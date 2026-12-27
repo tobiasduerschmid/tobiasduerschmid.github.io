@@ -16,7 +16,7 @@ async function filmLines() {
 }
 
 // What the head of film-score.mjs explains.
-const fields = ['to','mood','looks','undertone','accents','cues','speech','stay','blocking','end','before','listens','stress'];
+const fields = ['to','mood','looks','plannedTurns','undertone','accents','cues','speech','stay','blocking','end','before','listens','stress'];
 
 test('every line of the film has its notes', async () => {
   const { speakers } = await import('../../js/voidbound/narrative.mjs');
@@ -28,6 +28,10 @@ test('every line of the film has its notes', async () => {
     assert.ok(listeners.includes(notes.to),`${clip} is for ${notes.to}`);
     assert.ok(['ease','hold'].includes(notes.end),`${clip} ends with ${notes.end}`);
     assert.deepEqual(Object.keys(notes).filter(field => !fields.includes(field)),[],`${clip} has a note nobody reads`);
+    if ('plannedTurns' in notes) {
+      assert.equal(typeof notes.plannedTurns,'boolean',clip+' needs a turn choice');
+      assert.ok(hasFace && !notes.blocking,clip+' cannot plan turns without a free gaze');
+    }
     if (!hasFace) continue;
     // Blocking moves the eyes itself. A look beside it would never show.
     assert.equal(notes.looks.length>0,!notes.blocking,`${clip} says ${notes.blocking ? 'twice' : 'nowhere'} where the eyes go`);

@@ -129,7 +129,7 @@ export function setupLattice(trigger,stop) {
     field('readout',label+' · '+(frame.flux*100).toFixed(1)+'% direct light');
     if (fault) {
       const buoy = sample(mode,time,true);
-      field('time','Inner world +'+time.toFixed(2)+' s · Outer buoy +'+buoy.localTime.toFixed(2)+' s ('+
+      field('time','Inner world +'+time.toFixed(2)+' s · Outer probe +'+buoy.localTime.toFixed(2)+' s ('+
         (100*buoy.flux).toFixed(1)+'% light). Event clocks aligned by '+travel+' s. Radio delivery excluded.');
     } else field('time',mapping ? 'One assembly · 12 wedges · 144 cells' : 'Original cadence · '+step+' seconds per beat');
     slider.value = time;

@@ -244,7 +244,9 @@ vec3 cavity(float u, float v, vec3 aperture) {
   shade = mix(dentalArc(ray,origin,shade,upper,true,exposed),shade,tip);
 #ifndef RECEIVER
   // Soft light from the front falls on the bared teeth as on the face.
-  shade *= 1.+.7*optics.z*bared;
+  // Even a lifted lip casts a soft shadow on the roots of the incisors.
+  float fill = lifelike ? .34+.23*smoothstep(.3,5.,top) : .7;
+  shade *= 1.+fill*optics.z*bared;
 #endif
   // The light reaches farther under a raised lip on F/V and recedes
   // with protrusion. Measure the wet rim in pixels so it doesn't widen

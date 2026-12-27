@@ -14,8 +14,9 @@ function execute({ action, model, payload }) {
     const after = analyzeArchitecture(plan.after);
     return { before, after, evidence: evaluateTacticConsequences(plan, before, after) };
   }
-  // The open design's own run also records its waiting places over time, for Results.
-  return analyzeArchitecture(model, {}, { queueDepth: true });
+  // The open design's own run also records its waiting places over time, for Results, and on a pipeline stage its
+  // flow inside a window (payload.flow), for the stage to draw moving.
+  return analyzeArchitecture(model, {}, { queueDepth: true, ...(payload?.flow && { flow: payload.flow }) });
 }
 
 self.addEventListener('message', ({ data }) => {

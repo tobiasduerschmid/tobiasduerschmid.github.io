@@ -13,6 +13,8 @@
  */
 import { captain } from '../voyage.mjs';
 import { newInstrumentScenario } from './new-instrument-interview.mjs';
+import { newInstrumentBoard } from './new-instrument-board.mjs';
+import { LINES, NEXT_EXERCISE_QUESTIONS } from './new-instrument-board-script.mjs';
 
 export { newInstrumentScenario };
 
@@ -408,8 +410,8 @@ const steps = [
 
 // The steps' own sentences, walked by the ledger test (new-instrument-ledger.mjs).
 const words = {
-  listenIntro: 'The survey buoy watches the star with its optical camera, and the ship’s analysis turns the camera’s frames into Sophia’s report: ' +
-    'one line each time the star dims. The buoy also carries a heat camera nobody has used yet. ' +
+  listenIntro: 'The survey probe watches the star with its optical camera, and the ship’s analysis turns the camera’s frames into Sophia’s report: ' +
+    'one line each time the star dims. The probe also carries a heat camera nobody has used yet. ' +
     'Build the scenario card from the crew’s own words: pin at least one quote in the crew interviews.',
   diagnoseIntro: 'Today’s analysis is a pipeline. Each step is a filter, one code module that does one step and passes its output down a pipe ' +
     'to the next filter, and each pipe has one reader. The optical input turns the camera’s raw frames into frames, normalize evens them out, ' +
@@ -545,36 +547,37 @@ export const newInstrument = {
       tactics: 'And one more, about the heartbeat watchdog that watches the air controllers.',
     },
   },
-  // This exercise's own checks, asked before exercise 3.
-  checks: [
-    {
-      id: 'change-cost',
-      prompt: 'Two designs read the galley’s recipe file. In one, the menu board and the shopping list each parse the file. In the other, an adapter parses it and both read its records. The file’s format changes. How many modules are edited in each?',
-      choices: [
-        { label: 'Two, and one.', correct: true, feedback: 'Right. Every module that reads the format changes, and the adapter keeps that to one.' },
-        { label: 'One, and one.', correct: false, feedback: 'Each reader that parses the file has to change, so the first design edits both.' },
-        { label: 'Two, and two.', correct: false, feedback: 'The board and the list read records from the adapter, so they do not see the format.' },
-      ],
-    },
-    {
-      id: 'layer-bypass',
-      prompt: 'The bridge display sits on the top layer, the ship’s records below it, the sensors at the bottom. To save a step, the display reads one sensor’s raw value. It still shows the right numbers. What broke?',
-      choices: [
-        { label: 'The rule that a layer uses only the one below it: the display now changes whenever that sensor’s format does.', correct: true,
-          feedback: 'Right. The display skipped the records layer, so the next sensor swap edits the display too.' },
-        { label: 'Nothing: the numbers are right.', correct: false, feedback: 'Right numbers today say nothing about the next sensor swap. The rule is about what a change will touch.' },
-        { label: 'The display got slower.', correct: false, feedback: 'One read fewer is, if anything, faster. The cost shows up at the next change.' },
-      ],
-    },
-  ],
-  checkInsOnFinish: [{ lesson: 'change-cost', due: 'exercise-3' }, { lesson: 'layer-bypass', due: 'exercise-3' }],
+  // This exercise's own checks, asked before exercise 3: built from the board script's questions about it
+  // (new-instrument-board-script.mjs, NEXT_EXERCISE_QUESTIONS). The order follows what a filter needs; a new camera
+  // costs what read its raw format.
+  // A check is the same for every student, so the camera question is asked of a chain where only Unpack reads a raw
+  // format, and the answer for copies says why it does not fit that chain. Spoken at exercise 3's start, the same
+  // question is asked of the student's own chain (x3-2-*, with Kite's minutes for it).
+  checks: NEXT_EXERCISE_QUESTIONS.map(question => (question.id === 'gyro' ? {
+    id: 'filter-order',
+    prompt: question.ask.map(id => LINES[id].text).join(' '),
+    choices: question.answers.map(answer => ({ label: LINES[answer.ask].text, correct: Boolean(answer.right), feedback: LINES[answer.reply].text })),
+  } : {
+    id: 'camera-change',
+    prompt: 'The new optical camera writes a different raw format. In a chain where only Unpack reads a raw format, and Report reads the old one through Kite’s patch, what does Kite have to write?',
+    choices: question.answers.map(answer => ({
+      label: LINES[answer.ask].text,
+      correct: answer.right === 'general',
+      feedback: answer.right === 'general' ? 'Right. One filter knew the old format, and Report, through Kite’s patch.'
+        : answer.right === 'copies' ? 'That is what a chain of copies needs. Here only Unpack reads the raw format: one new Unpack, and Report.' : LINES[answer.reply].text,
+    })),
+  })),
+  checkInsOnFinish: [{ lesson: 'filter-order', due: 'exercise-3' }, { lesson: 'camera-change', due: 'exercise-3' }],
   // Last Light calls this decision in: rail B takes the optical camera with it, and Mara fits the pods' camera.
   calledIn: [{
     at: 4, stimulusId: 'replace-optical', label: 'The optical camera was replaced',
     // Called with (measurement, design, products): the student's design names which module the change touched.
-    sentence: (measurement, design, products) => 'The buoy’s optical camera wore out, as Mara said it would, and she swapped in the new model. ' +
+    sentence: (measurement, design, products) => 'The probe’s optical camera wore out, as Mara said it would, and she swapped in the new model. ' +
       'In your design that touched one module, ' + (products?.design?.optionId === 'repository-heat' ? 'its adapter' : 'its input filter') + ', as your table said.',
     entry: () => ({ quality: 'Modifiability', scenario: 'Replacing the optical camera', value: '1 module', evidence: 'comes due' }),
   }],
   finished: { text: 'A New Instrument Before Dawn is done. Continue to the bridge.', where: 'Bridge' },
+  // Played on one board (board-model.mjs; new-instrument-board.mjs): Understand, Requirements and Design, the pipeline
+  // as the stage. The five steps' content above stays for the steps and tests that still read it.
+  board: newInstrumentBoard,
 };

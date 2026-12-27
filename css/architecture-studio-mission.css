@@ -157,3 +157,703 @@ html.dark-mode .architecture-studio .studio-diagram-node:is(.studio-run-host-dow
   border-color: transparent;
   background: none;
 }
+
+/* A pipeline stage (mission.pipeline with show.cards 'pipeline' and show.flow; js/architecture-studio/editor-pipeline.mjs,
+   pipeline-graph.mjs, diagram-flow.mjs). A card is a component with its stage name, as wide as its name needs; port
+   names show only on a card with two inputs (Match), and stay in the accessibility tree elsewhere. A pipe is a plain
+   line: its control is a small ring on the line, drawn only while it is pointed at, focused or selected. The
+   flow's items are dots beside the pipes, each mark with its own shape; the colours are the Studio's tokens with a
+   mark colour per theme, and print shows no flow (print is the light diagram alone). */
+/* Every card of a row as tall as the others, its ports at its foot, so the pipes between them run straight. */
+.architecture-studio .studio-pipeline-card {
+  display: flex;
+  flex-direction: column;
+  inline-size: max-content;
+  min-inline-size: 5.5em;
+  max-inline-size: 7em;
+  min-block-size: 4.6em;
+}
+
+.architecture-studio .studio-pipeline-card > .studio-diagram-ports { margin-block-start: auto; }
+
+/* A box with one input and one output, as the SE Book draws a filter: its input port on its left edge and its output
+   port on its right, half way down, so the card is no taller than its name. */
+.architecture-studio .studio-pipeline-card:not(.has-named-ports) {
+  justify-content: center;
+  min-block-size: 3.4em;
+  padding-inline: 1em;
+}
+
+.architecture-studio .studio-pipeline-card:not(.has-named-ports) > .studio-diagram-ports {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+}
+
+
+.architecture-studio .studio-pipeline-card:not(.has-named-ports) .studio-diagram-port {
+  inline-size: 33px;
+  min-block-size: 33px;
+  padding: 0;
+}
+
+/* Each port's target straddles the card's edge, its pin on the edge: a stage is read at about 75 %, where a 2 em target
+   still keeps 24 px (WCAG 2.5.8): 33 drawing px at 75 %. */
+.architecture-studio .studio-pipeline-card:not(.has-named-ports) .studio-diagram-port-column[data-direction="input"] { translate: -16.5px 0; }
+.architecture-studio .studio-pipeline-card:not(.has-named-ports) .studio-diagram-port-column[data-direction="output"] { translate: 16.5px 0; }
+/* A connector stage's card with several ports on one side (the feed with three lines out): tall enough that each port's
+   33 px target lies on the straight part of the edge, clear of the corners. */
+.architecture-studio .studio-pipeline-card[data-port-rows="2"] { min-block-size: calc(2 * 33px + 12px); }
+.architecture-studio .studio-pipeline-card[data-port-rows="3"] { min-block-size: calc(3 * 33px + 12px); }
+.architecture-studio .studio-pipeline-card[data-port-rows="4"] { min-block-size: calc(4 * 33px + 12px); }
+.architecture-studio .studio-pipeline-card[data-port-rows]:not(.has-named-ports) > .studio-diagram-ports { inset-block: 6px; }
+.architecture-studio .studio-pipeline-card:not(.has-named-ports) .studio-diagram-port .studio-uml-pin {
+  inset-inline: calc(50% - .33em) auto;
+}
+
+.architecture-studio .studio-pipeline-card :is(.studio-diagram-node-label, .studio-diagram-open) { min-block-size: 33px; }
+/* A named port (Match's) is a keyboard control on a stage, not a pointer target: a line of text is enough. */
+.architecture-studio .studio-pipeline-card.has-named-ports .studio-diagram-port { min-block-size: 0; padding-block: .05em; }
+.architecture-studio .studio-pipeline-card .studio-diagram-open { min-inline-size: 33px; }
+
+/* Every filter port carries the same kind of item in the Studio's model; the kind a pipe carries is the page's words. */
+.architecture-studio .studio-pipeline-card .studio-diagram-port-event { display: none; }
+
+/* A port's + (start a pipe here) shows while its card is pointed at or holds focus, and while a pipe is being drawn,
+   so it does not cover the items on the short pipes between the cards. */
+.architecture-studio .studio-pipeline-card:not(:hover, :focus-within) .studio-uml-extend { visibility: hidden; }
+.architecture-studio .studio-diagram-viewport.is-connecting .studio-pipeline-card .studio-uml-extend { visibility: visible; }
+
+/* The component glyph of a box with nothing to open: the stage draws every box as a component, so it says nothing. */
+.architecture-studio .studio-pipeline-card > .studio-diagram-node-header > .studio-uml-component-glyph { display: none; }
+
+.architecture-studio .studio-pipeline-card .studio-uml-classifier { display: none; }
+
+.architecture-studio .studio-pipeline-card .studio-uml-instance-title,
+.architecture-studio .studio-pipeline-card .studio-uml-instance-title .studio-diagram-node-label { text-decoration: none; }
+
+.architecture-studio .studio-pipeline-card .studio-uml-instance-title .studio-diagram-node-label::after { content: none; }
+
+.architecture-studio .studio-pipeline-fold { border-width: 3px; border-style: double; border-color: var(--studio-border); }
+
+/* A folded branch's name and a two-input box's port names need a little more room than a filter's name. */
+.architecture-studio .studio-pipeline-fold { inline-size: 7.9em; max-inline-size: none; }
+.architecture-studio .studio-pipeline-card .studio-diagram-node-label { overflow-wrap: normal; }
+.architecture-studio .studio-pipeline-card.has-named-ports { max-inline-size: 7.9em; }
+/* A card that holds Open or Fold makes room for it beside its name. */
+.architecture-studio .studio-pipeline-card:has(> .studio-diagram-node-header > .studio-diagram-open) { max-inline-size: 9.4em; }
+.architecture-studio .studio-pipeline-card.has-named-ports > .studio-diagram-ports { grid-template-columns: max-content auto; }
+
+.architecture-studio .studio-pipeline-fold > .studio-diagram-node-detail { padding-block-end: .1em; }
+
+.architecture-studio .studio-diagram-edge[data-notation="pipe"][data-branch] {
+  inline-size: 33px;
+  min-inline-size: 33px;
+  min-block-size: 33px;
+}
+
+/* A pointer selects a pipe on its line (the route's hit area); the control is the keyboard's way to it, out of sight
+   until it has focus, as a link's label is on a stage. */
+.architecture-studio:is(:not(.studio-pipeline-armed), .studio-pipeline-connecting) .studio-diagram-edge[data-notation="pipe"]:not(:focus-visible, .is-selected) {
+  position: absolute !important;
+  inline-size: 1px !important;
+  min-inline-size: 0 !important;
+  block-size: 1px !important;
+  min-block-size: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.architecture-studio .studio-diagram-edge[data-notation="pipe"]:is(:focus-visible, .is-selected) {
+  border: 2px solid var(--studio-accent);
+  border-radius: 50%;
+  background: var(--studio-bg);
+}
+
+/* A filter or a box waits for a pipe: every pipe shows its ring, so the student sees where it can go. Connect waits for
+   a box instead: the boxes that can take the pipe are ringed (editor-pipeline.mjs `is-connect-target`). */
+.architecture-studio.studio-pipeline-armed .studio-diagram-node.studio-pipeline-card.is-connect-target {
+  outline: 3px dashed var(--studio-accent);
+  outline-offset: 4px;
+}
+.architecture-studio.studio-pipeline-armed:not(.studio-pipeline-connecting) .studio-diagram-edge[data-notation="pipe"] {
+  border: 2px dashed var(--studio-accent);
+  border-radius: 50%;
+  background: var(--studio-emphasis);
+}
+
+.architecture-studio .studio-diagram-flow {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  pointer-events: none;
+  --flow-plain: var(--studio-accent);
+  --flow-damaged: #a1261d;
+  --flow-late: #7a4f00;
+}
+
+html.dark-mode .architecture-studio .studio-diagram-flow {
+  --flow-damaged: #ff9c8f;
+  --flow-late: #ffcf70;
+}
+
+.architecture-studio .studio-diagram-flow.is-hidden { display: none; }
+
+.architecture-studio .studio-flow-item { stroke-width: 2; vector-effect: non-scaling-stroke; }
+.architecture-studio .studio-flow-item.is-plain { fill: var(--flow-plain); stroke: none; }
+.architecture-studio .studio-flow-item.is-damaged { fill: none; stroke: var(--flow-damaged); stroke-width: 2.5; }
+.architecture-studio .studio-flow-item.is-late { fill: var(--studio-bg); stroke: var(--flow-late); }
+.architecture-studio .studio-flow-item.is-unpaired { fill: var(--studio-bg); stroke: var(--flow-late); }
+.architecture-studio .studio-flow-item.is-doubled { fill: var(--studio-bg); stroke: var(--flow-plain); }
+
+.architecture-studio .studio-flow-track {
+  fill: none;
+  stroke: var(--studio-divider);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.architecture-studio .studio-flow-hold {
+  fill: none;
+  stroke: var(--flow-late);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Words on the stage are a card's secondary text (90 % of its 17 drawing px), so they scale with the diagram. */
+.architecture-studio .studio-diagram-flow text {
+  font-size: 15.5px;
+  font-family: inherit;
+  fill: var(--studio-text);
+  stroke: var(--studio-bg);
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+
+
+/* On a pipeline stage the palette offers the mission's filters alone: no Search, and no Text (the design is edited on
+   the stage, where the page's guard hears every change). */
+.architecture-studio.studio-mission-pipeline :is([data-studio-parts-search], .studio-build-separator, [data-studio-representation-toggle]) {
+  display: none;
+}
+
+/* On a stage the ports are the keyboard's way to draw a pipe; a pointer uses Connect and then the box it feeds, so a
+   press near a card's edge selects the pipe, whose hit area is the whole line (WCAG 2.5.8: every pointer target on
+   the fitted stage keeps 24 px without overlapping another). */
+.architecture-studio .studio-pipeline-card .studio-diagram-port { pointer-events: none; }
+/* A port there is a pin on the card's edge and, on Match, its name: no button's ground or border. */
+.architecture-studio .studio-pipeline-card button.studio-diagram-port:disabled {
+  border-color: transparent;
+  background: transparent;
+  color: var(--studio-text);
+}
+.architecture-studio .studio-pipeline-card .studio-diagram-port-state { display: none; }
+.architecture-studio.studio-mission-pipeline .studio-diagram-route-hit { stroke-width: 24; }
+
+/* A stage's prompt and its note on panning stand in the bar's line, in place of the pace while they show, never over
+   the diagram; the status line under the canvas still says them to a screen reader. */
+.architecture-studio .studio-stage-prompt { margin: 0; font-size: .9em; }
+.architecture-studio .studio-stage-prompt:empty { display: none; }
+.architecture-studio .studio-stage-prompt.is-refusal { color: var(--studio-error); font-weight: 700; }
+.architecture-studio .studio-flow-legend:has(> .studio-stage-prompt:not(:empty)) > p:not(.studio-stage-prompt) { display: none; }
+.architecture-studio.studio-mission-pipeline [data-studio-diagram-status] {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The selection's toolbar on a stage holds Move and Delete; the actions menu leads into the full Studio. */
+.architecture-studio.studio-mission-pipeline .studio-selection-toolbar :is([data-studio-component-actions], [data-studio-properties-toggle]) {
+  display: none !important;
+}
+
+/* On a stage the palette's one button lays its icon beside its name, so the bar is one compact line: with its margins
+   at most 40 px of the frame's height, the rest for the rows. An empty top row takes no room. */
+.architecture-studio.studio-mission-pipeline .studio-build-bar {
+  flex-direction: row;
+  align-items: center;
+  margin-block: 0;
+  padding-block: 2px;
+  line-height: 1.2;
+}
+.architecture-studio.studio-mission-pipeline :is(.studio-build-button, .studio-flow-pause) {
+  min-block-size: 24px;
+  padding-block: 0;
+  line-height: 1.2;
+}
+.architecture-studio.studio-mission-pipeline.studio-panels-in-flow .studio-float-row-top { padding-block: 0; min-block-size: 0; }
+.architecture-studio.studio-mission-pipeline.studio-panels-in-flow .studio-visual-panel { padding: 4px; }
+.architecture-studio.studio-mission-pipeline .studio-build-bar > .studio-flow-legend { padding-block: 0; }
+.architecture-studio.studio-mission-pipeline .studio-build-bar > .studio-flow-legend p { line-height: 1.2; }
+.architecture-studio.studio-mission-pipeline .studio-build-categories { flex-direction: row; }
+.architecture-studio.studio-mission-pipeline :is(.studio-build-button, .studio-build-bar .studio-diagram-tool) { flex-direction: row; padding-inline: .5em; }
+
+/* The legend states the slowing and any thinning, and holds Pause: at the end of the palette's bar, or a floating panel
+   of the top row. */
+.architecture-studio .studio-build-bar > .studio-flow-legend {
+  align-self: stretch;
+  margin-inline-start: .4em;
+  padding-inline-start: .6em;
+  border: 0;
+  border-inline-start: 1px solid var(--studio-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.architecture-studio .studio-flow-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3em .6em;
+  max-inline-size: min(34em, calc(100% - 24px));
+  margin: 0;
+  padding: .3em .6em;
+  border: 1px solid var(--studio-border);
+  border-radius: .4em;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+}
+
+.architecture-studio .studio-flow-legend[hidden] { display: none; }
+.architecture-studio .studio-flow-legend p { margin: 0; font-size: .9em; }
+
+.architecture-studio .studio-flow-pause {
+  min-block-size: 24px;
+  min-inline-size: 24px;
+  font: inherit;
+}
+
+@media print {
+  .architecture-studio :is(.studio-diagram-flow, .studio-flow-legend) { display: none !important; }
+}
+
+/* On a phone a stage's bar (the palette, the pace, a prompt) stands above the canvas, in the flow, never over a card. */
+@media screen and (width <= 680px) {
+  .architecture-studio.studio-mission-pipeline .studio-build { position: static; inline-size: auto; }
+}
+
+/* A pipeline stage's bar (editor-pipeline-bar.mjs): the palette's button, the chosen part's actions, the legend and
+   the prompt, in one line. The Studio's own parts of the build bar and its floating selection toolbar give way to it. */
+.architecture-studio.studio-mission-pipeline .studio-build-bar > :not(.studio-stage-palette-button, .studio-stage-actions, .studio-flow-legend, .studio-stage-prompt) {
+  display: none !important;
+}
+/* The drag's own note ("Moved …") is the Studio's for free positions; on a stage the edit's sentence and Undo say it.
+   A refusal is said in the bar's line (editor-pipeline.mjs), not in a note over the canvas that would narrow the fit. */
+.architecture-studio.studio-mission-pipeline [data-studio-float="gesture"],
+.architecture-studio.studio-mission-pipeline [data-studio-float="diagnostics"],
+.architecture-studio.studio-mission-pipeline [data-studio-float="selection"],
+.architecture-studio.studio-mission-pipeline [data-studio-parts-box] { display: none !important; }
+
+/* The chosen part's keys, beside it on the canvas (editor-pipeline-bar.mjs places them; unscaled, so each keeps 24 px). */
+.architecture-studio .studio-stage-actions {
+  position: absolute;
+  inset: var(--stage-actions-y, 4px) auto auto var(--stage-actions-x, 4px);
+  z-index: 5;
+  display: flex;
+  gap: .3em;
+  padding: 3px;
+  border: 1px solid var(--studio-border);
+  border-radius: .4em;
+  background: var(--studio-surface);
+  box-shadow: 0 2px 8px rgba(16, 38, 61, .25);
+}
+html.dark-mode .architecture-studio .studio-stage-actions { box-shadow: 0 2px 8px rgba(0, 0, 0, .55); }
+.architecture-studio .studio-stage-actions:is([hidden], .is-waiting) { display: none; }
+@media print { .architecture-studio .studio-stage-actions { display: none !important; } }
+.architecture-studio :is(.studio-stage-palette-button, .studio-stage-action) {
+  min-block-size: 24px;
+  padding: 0 .5em;
+  font: inherit;
+  line-height: 1.2;
+}
+.architecture-studio .studio-stage-palette-button[hidden],
+.architecture-studio .studio-stage-action[hidden] { display: none; }
+/* A chosen queue's waiting items as keys (pipeline.pressItems): each at least 24 px each way (WCAG 2.5.8). */
+.architecture-studio .studio-stage-items { display: flex; flex-wrap: wrap; gap: 3px; }
+.architecture-studio .studio-stage-items:empty { display: none; }
+/* They run as the queue's cells do: the front, the oldest, at the receiver's end (the right), new ones further left. */
+.architecture-studio .studio-stage-actions.has-items { max-inline-size: var(--stage-actions-width, 20em); padding: 2px; }
+.architecture-studio .studio-stage-actions.has-items .studio-stage-items { direction: rtl; }
+.architecture-studio .studio-stage-item-key { min-inline-size: 24px; padding-inline: .2em; font-variant-numeric: tabular-nums; }
+/* A press on a waiting cell is a pointer shortcut to the same choice. */
+.architecture-studio .studio-stage-cell[data-stage-item] { cursor: pointer; }
+
+/* The palette: a list over the canvas, under the bar, scrolling inside the frame; the diagram stays where it is. */
+.architecture-studio .studio-stage-palette {
+  position: absolute;
+  inset-block-start: 4px;
+  /* On the right of the canvas: a pipeline's sources stand in its first column, and stay in view while it is open. */
+  inset-inline-end: 4px;
+  z-index: 6;
+  box-sizing: border-box;
+  inline-size: min(26em, calc(100% - 8px));
+  max-block-size: calc(100% - 8px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .4em .5em;
+  border: 1px solid var(--studio-border);
+  border-radius: .4em;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  box-shadow: 0 4px 14px rgba(16, 38, 61, .3);
+}
+html.dark-mode .architecture-studio .studio-stage-palette { box-shadow: 0 4px 14px rgba(0, 0, 0, .6); }
+.architecture-studio .studio-stage-palette[hidden] { display: none; }
+.architecture-studio .studio-stage-palette h3 { margin: .2em 0; font-size: 1em; }
+.architecture-studio .studio-stage-palette ul { margin: 0 0 .4em; padding: 0; list-style: none; }
+.architecture-studio .studio-stage-palette-entry {
+  display: block;
+  text-decoration: none;
+  inline-size: 100%;
+  min-block-size: 24px;
+  margin-block: .15em;
+  padding: .2em .4em;
+  font: inherit;
+  text-align: start;
+  cursor: grab;
+}
+.architecture-studio .studio-stage-palette-name { display: block; font-weight: 700; }
+.architecture-studio .studio-stage-palette-line { display: block; font-size: .9em; color: var(--studio-muted); }
+.architecture-studio .studio-stage-ghost {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 40;
+  padding: .2em .5em;
+  border: 1px dashed var(--studio-accent);
+  border-radius: .3em;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  pointer-events: none;
+}
+
+/* A refused pipe's two ports. */
+.architecture-studio .studio-diagram-port.is-refused .studio-uml-pin {
+  border: 3px solid var(--studio-error);
+  background: var(--studio-error-bg);
+}
+
+@media print {
+  .architecture-studio :is(.studio-stage-palette, .studio-stage-ghost) { display: none !important; }
+}
+
+/* A data store on a stage (a palette entry of group 'Stores'): a repository drawn as a cylinder, not a filter; the lines
+   writing into it and the line its reader reads by are dashed, not pipes. */
+/* Stronger than a card look's own rule for component cards (the board's ship look), so a store keeps its shape there. */
+.architecture-studio .studio-diagram-node.studio-pipeline-card.studio-pipeline-store[data-notation] {
+  border-radius: 50% / 1.1em;
+  padding-block: 1.1em .5em;
+}
+.architecture-studio .studio-diagram-node.studio-pipeline-card.studio-pipeline-store[data-notation]::before {
+  content: "";
+  position: absolute;
+  inset: -1px -1px auto;
+  block-size: 2.2em;
+  border: 1px solid var(--studio-panel-edge);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.architecture-studio .studio-diagram-route:is([data-line-role="write"], [data-line-role="read"], [data-line-role="later"]) { stroke-dasharray: 7 4; }
+
+/* A line that is not a pipe (mission.pipeline.bypass: a filter reading a source's file around its pipe): dashed, in
+   the warning colour, above the top row. */
+.architecture-studio .studio-flow-bypass {
+  fill: none;
+  stroke: var(--flow-late);
+  stroke-width: 2.5;
+  stroke-dasharray: 9 5;
+  vector-effect: non-scaling-stroke;
+}
+
+
+
+/* A stage's bar with nothing in it (editor-pipeline-bar.mjs) is not drawn, but keeps its place: words appearing in it
+   later (a prompt, a chosen pipe's kind) then move nothing on the stage. */
+.architecture-studio.studio-mission-pipeline .studio-build-bar.is-empty { visibility: hidden; }
+
+/* A card not named yet (pipeline.unnamed): its name and mark keep their room, unseen, so naming it moves nothing. */
+.architecture-studio .studio-pipeline-card.is-unnamed :is(.studio-diagram-node-label-hidden, .studio-uml-stereotype) { visibility: hidden; }
+
+/* What a box does, written on it (pipeline.notes): a little wider, so a caption of about 50 characters takes four lines
+   at the name's own size (12 px or more on the board's stages), whole words only. */
+.architecture-studio .studio-pipeline-card:has(> .studio-pipeline-note) { max-inline-size: 8em; }
+.architecture-studio .studio-pipeline-note {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+  text-wrap: pretty;
+}
+
+/* What travels in a pipe, under it (editor-pipeline-samples.mjs): text at the cards' own size, a small chart and a strip
+   of frame tiles, joined to its pipe by a thin leader. In the diagram's coordinates, so it moves with the cards. */
+.architecture-studio .studio-pipe-samples { position: absolute; inset: 0; pointer-events: none; }
+.architecture-studio .studio-pipe-sample {
+  position: absolute;
+  inset: var(--diagram-y, 0) auto auto var(--diagram-x, 0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  inline-size: max-content;
+  max-inline-size: 9em;
+  padding: 2px 6px 3px;
+  border: 1px solid var(--studio-divider);
+  border-radius: .4em;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  line-height: 1.2;
+  text-align: center;
+}
+.architecture-studio .studio-pipe-sample-leader {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: var(--sample-leader-x, 50%);
+  inline-size: 0;
+  block-size: var(--sample-leader-length, 0);
+  border-inline-start: 1px dashed var(--studio-muted);
+}
+.architecture-studio .studio-pipe-sample-text { font-weight: 600; text-wrap: balance; }
+.architecture-studio .studio-pipe-sample-chart { inline-size: 96px; block-size: 22px; overflow: visible; }
+.architecture-studio .studio-pipe-sample-chart polyline { fill: none; stroke: var(--studio-accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.architecture-studio .studio-pipe-sample-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-inline-size: 96px; }
+.architecture-studio .studio-pipe-sample-tile {
+  inline-size: 6px;
+  block-size: 8px;
+  border: 1px solid var(--studio-muted);
+  background: var(--studio-panel-edge, var(--studio-muted));
+}
+.architecture-studio .studio-pipe-sample-tile.is-dark { background: #000; border-color: var(--studio-text); }
+@media (forced-colors: active) {
+  .architecture-studio .studio-pipe-sample-tile { background: CanvasText; }
+  .architecture-studio .studio-pipe-sample-tile.is-dark { background: Canvas; }
+}
+
+/* No port squares yet (pipeline.ports false): the pipes end at the cards' edges, where the squares would be. */
+.architecture-studio.studio-pipeline-no-ports .studio-pipeline-card .studio-uml-pin { visibility: hidden; }
+
+/* The list's groups: a heading and the page's line under it; a data store's entry shows a store's shape. */
+.architecture-studio .studio-stage-palette-intro { margin: 0 0 .3em; font-size: .9em; color: var(--studio-muted); }
+.architecture-studio .studio-stage-palette-store {
+  display: inline-block;
+  inline-size: .8em;
+  block-size: .95em;
+  margin-inline-end: .35em;
+  border: 1.5px solid currentColor;
+  border-radius: 50% / .25em;
+  vertical-align: -.1em;
+}
+
+/* The stage's bar is one line (30 px) whatever it holds (nothing, a prompt, a chosen pipe's name, the actions): its
+   sentences are short enough for one line beside its buttons at the board's sizes, and one that is not wraps rather
+   than being cut (only then does the stage below it refit, after a press, never on a hover). In a
+   phase where nothing can change and nothing moves (`studio-pipeline-quiet`, editor-pipeline.mjs) it is left out
+   altogether and its room goes to the diagram. A phone's bar wraps instead (its stage pans, and its actions must all
+   stay in reach). */
+@media (min-width: 681px) {
+  .architecture-studio.studio-mission-pipeline .studio-build-bar {
+    box-sizing: border-box;
+    min-block-size: 30px;
+    max-inline-size: 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .architecture-studio.studio-mission-pipeline .studio-build-bar > .studio-flow-legend { min-inline-size: 0; max-inline-size: none; flex-wrap: nowrap; }
+  .architecture-studio.studio-mission-pipeline .studio-build-bar > .studio-flow-legend > p {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .architecture-studio.studio-mission-pipeline .studio-build-bar :is(button, .studio-stage-actions) { flex: none; white-space: nowrap; }
+}
+.architecture-studio.studio-pipeline-quiet.studio-mission-pipeline .studio-build-bar:not(:has(.studio-stage-prompt:not(:empty))) { display: none !important; }
+/* A phase with no edits holds only the legend (and a phone's pan note): one line is enough, the rest is diagram. */
+@media (min-width: 681px) {
+  .architecture-studio.studio-pipeline-read-only.studio-mission-pipeline .studio-build-bar { block-size: auto; min-block-size: 30px; }
+}
+
+/* A pipe under the pointer lights up, and a card does: signs that cost no layout (a stroke, an outline). */
+.architecture-studio.studio-mission-pipeline path.studio-diagram-route-hit[data-diagram-edge^="connection:"] { cursor: pointer; }
+.architecture-studio.studio-mission-pipeline path.studio-diagram-route[data-notation="pipe"]:has(+ path.studio-diagram-route-hit:hover) {
+  stroke: var(--studio-accent);
+  stroke-width: 3.5;
+}
+.architecture-studio.studio-mission-pipeline .studio-pipeline-card:hover:not(.is-selected) {
+  outline: 2px solid color-mix(in srgb, var(--studio-accent) 70%, transparent);
+  outline-offset: 2px;
+}
+.architecture-studio.studio-mission-pipeline .studio-pipeline-card .studio-diagram-node-label { cursor: pointer; }
+.architecture-studio.studio-mission-pipeline:not(.studio-pipeline-no-move) .studio-pipeline-card:not([data-diagram-node^="fold:"]) .studio-diagram-node-label { cursor: grab; }
+
+/* A mission's frame (editor.mjs `studio-mission-frame`): no skip links, the frame holds only the Studio. */
+html.studio-mission-frame :is(.skip-link, .studio-skip-link) { display: none !important; }
+
+/* A group of the list the page starts collapsed (pipeline.groups[].collapsed): its heading is a disclosure button. */
+.architecture-studio .studio-stage-palette-toggle {
+  display: flex;
+  align-items: center;
+  gap: .4em;
+  inline-size: 100%;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+.architecture-studio .studio-stage-palette-toggle::before {
+  content: "";
+  inline-size: .45em;
+  block-size: .45em;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  rotate: -45deg;
+  transition: rotate .15s;
+}
+.architecture-studio .studio-stage-palette-toggle[aria-expanded="true"]::before { rotate: 45deg; }
+@media (prefers-reduced-motion: reduce) { .architecture-studio .studio-stage-palette-toggle::before { transition: none; } }
+
+/* A Filters entry under the pointer is lit like the stage's other keys, not underlined. */
+/* (Stronger than the Studio's underline on every button under the pointer.) */
+.architecture-studio button.studio-stage-palette-entry:not(:disabled, [aria-disabled="true"]):hover,
+.architecture-studio button.studio-stage-palette-entry:hover * { text-decoration: none; }
+.architecture-studio .studio-stage-palette-entry:hover { background: var(--studio-emphasis); }
+
+/* Connectors drawn as what they promise (a stage in columns, pipeline-connectors.mjs). A tray: its name, its line (the
+   page's note), and one cell per place it holds, 20 to a row. The event bus: one long upright channel. Their ends are
+   quiet: connectors carry no ports. */
+.architecture-studio .studio-diagram-node.studio-pipeline-card.studio-stage-tray,
+.architecture-studio .studio-diagram-node.studio-stage-tray {
+  min-inline-size: 0;
+  max-inline-size: none;
+  inline-size: max-content;
+  min-block-size: 0;
+  padding: .15em .35em .3em;
+  border-radius: .35em;
+}
+.architecture-studio .studio-stage-tray .studio-diagram-node-label { min-block-size: 24px; font-size: .9em; font-weight: 600; }
+.architecture-studio .studio-stage-cells {
+  display: grid;
+  grid-template-columns: repeat(min(20, var(--tray-columns, 20)), 13px);
+  gap: 2px;
+  justify-content: start;
+}
+.architecture-studio .studio-stage-cells[data-capacity="1"] { --tray-columns: 1; }
+.architecture-studio .studio-stage-cell {
+  display: block;
+  inline-size: 13px;
+  block-size: 13px;
+  border: 1px solid var(--studio-border);
+  border-radius: 2px;
+  background: var(--studio-bg);
+}
+.architecture-studio .studio-stage-cell.is-held { background: var(--studio-accent); border-color: var(--studio-accent); }
+.architecture-studio .studio-stage-cell.is-lost { background: transparent; border: 2px solid var(--studio-error); }
+.architecture-studio :is(.studio-stage-tray, .studio-stage-bus) :is(.studio-uml-pin, .studio-diagram-port-name, .studio-uml-component-glyph) { visibility: hidden; }
+.architecture-studio :is(.studio-stage-tray, .studio-stage-bus) .studio-diagram-ports { border: 0; }
+.architecture-studio .studio-diagram-node.studio-stage-bus {
+  min-inline-size: 0;
+  max-inline-size: none;
+  inline-size: 2.4em;
+  padding: .4em .1em;
+  border-radius: 1.2em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.architecture-studio .studio-stage-bus .studio-diagram-node-header { writing-mode: vertical-rl; transform: rotate(180deg); }
+.architecture-studio .studio-stage-bus .studio-diagram-node-label { font-weight: 700; }
+@media print {
+  .architecture-studio .studio-stage-cell.is-held { background: #1d4f91; border-color: #1d4f91; }
+}
+
+/* A connector stage's run state (pipeline-run-state.mjs). Each tone has its sign and its words on the card, so colour is
+   never the only sign: works, waiting (dashed edge), paused (dotted, dimmed name), idle. What a waiting part waits for is
+   marked with a dashed ring. The lines are always there, so nothing moves as the run plays. */
+.architecture-studio :is(.studio-stage-state, .studio-stage-tray-status, .studio-stage-carrying) {
+  display: block;
+  min-block-size: 1.25em;
+  font-size: .9em;
+  line-height: 1.25;
+}
+.architecture-studio .studio-stage-state {
+  align-self: stretch;
+  block-size: 1.35em;
+  min-block-size: 1.35em;
+  padding: 0 .33em .15em;
+  overflow: visible;
+  white-space: nowrap;
+  color: var(--studio-text);
+}
+.architecture-studio .studio-stage-tray-status { color: var(--studio-error); font-weight: 700; }
+.architecture-studio .studio-stage-carrying { writing-mode: vertical-rl; transform: rotate(180deg); min-block-size: 0; min-inline-size: 1.25em; }
+.architecture-studio .studio-diagram-node.studio-pipeline-card.is-tone-waiting { outline: 3px dashed var(--studio-accent); outline-offset: 2px; }
+.architecture-studio .studio-diagram-node.studio-pipeline-card.is-tone-paused { outline: 3px dotted var(--studio-muted); outline-offset: 2px; }
+.architecture-studio .studio-diagram-node.studio-pipeline-card.is-tone-idle .studio-stage-state { color: var(--studio-muted); }
+.architecture-studio .studio-diagram-node.studio-pipeline-card.is-waited-for { box-shadow: 0 0 0 3px var(--studio-bg), 0 0 0 5px var(--studio-accent); }
+@media print {
+  .architecture-studio .studio-diagram-node.studio-pipeline-card:is(.is-tone-waiting, .is-tone-paused) { outline-color: #1d4f91; }
+}
+
+/* On a connector stage a component's card has one width, wide enough for its state line ("⌛ waits for an answer") on
+   one line, so a run's words never widen or heighten it. */
+.architecture-studio.studio-pipeline-columns .studio-diagram-node.studio-pipeline-card[data-diagram-node^="instance:"] {
+  inline-size: 11em;
+  min-inline-size: 11em;
+  max-inline-size: 11em;
+}
+
+.architecture-studio .studio-stage-tray > .studio-diagram-node-header { display: flex; align-items: baseline; gap: .6em; }
+.architecture-studio .studio-stage-tray .studio-stage-tray-status { margin-inline-start: auto; min-block-size: 0; white-space: nowrap; }
+/* The front of a queue is its end at the receiver (on the right): the oldest item fills the rightmost cell, new ones join
+   on the left, and a second row is right-aligned too. */
+.architecture-studio .studio-stage-cells { direction: rtl; justify-content: start; }
+
+/* A call on a connector stage: as wide as a queue's tray, its word on its line. The bus's ends take no room (they are
+   only where its lines meet it), so its height is its word's, never a row's more. */
+.architecture-studio .studio-diagram-node.studio-pipeline-card.studio-stage-call {
+  inline-size: 12em;
+  min-inline-size: 12em;
+  max-inline-size: 12em;
+  min-block-size: 0;
+  padding: .1em .4em;
+  border-radius: 999px;
+  text-align: center;
+}
+.architecture-studio .studio-stage-call .studio-diagram-node-label { min-block-size: 24px; font-style: italic; }
+.architecture-studio .studio-stage-call .studio-diagram-node-header { justify-content: center; }
+.architecture-studio :is(.studio-stage-call, .studio-stage-bus) > .studio-diagram-ports {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0;
+  pointer-events: none;
+}
+.architecture-studio .studio-stage-call :is(.studio-uml-pin, .studio-diagram-port-name, .studio-uml-component-glyph) { visibility: hidden; }
+.architecture-studio .studio-diagram-node.studio-pipeline-card.studio-stage-bus { min-block-size: 0; padding-block: .25em; }
+.architecture-studio .studio-stage-bus .studio-diagram-node-label { min-block-size: 0; min-inline-size: 0; font-size: .85em; }
+
+.architecture-studio .studio-diagram-node.studio-pipeline-card.studio-stage-bus.is-one-row { inline-size: auto; padding: .2em .6em; }
+.architecture-studio .studio-stage-bus.is-one-row :is(.studio-diagram-node-header, .studio-stage-carrying) { writing-mode: horizontal-tb; transform: none; }
+.architecture-studio .studio-stage-bus.is-one-row { flex-direction: column; }

@@ -50,6 +50,7 @@ def main():
     parser.add_argument('--server', default='http://127.0.0.1:8000')
     parser.add_argument('--retake', action='append', default=[])
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--list-stale', action='store_true', help='list the clips a render would record again, and record nothing')
     parser.add_argument('--create', action='append', default=[],
                         help='a new clip to record (repeat for each, or "all"); without it new clips are only listed')
     args = parser.parse_args()
@@ -68,7 +69,7 @@ def main():
     # Say which clips this render would add before recording anything (voidbound_render_plan.py).
     from voidbound_render_plan import creatable, new_clips
     fresh = new_clips(lines, lambda key: (MEDIA / (key + '.mp3')).is_file())
-    if fresh and not args.check:
+    if fresh and not args.check and not args.list_stale:
         print('New clips in the cast: ' + ', '.join(fresh), flush=True)
         skipped = [clip for clip in fresh if not creatable(clip, args.create)]
         if skipped:
@@ -78,6 +79,10 @@ def main():
         parser.error('Not a new clip: ' + ', '.join(sorted(unknown)))
     # Their take records are carried over unchanged, so the manifest still ties each to its recording.
     takes = {key: previous[key] for key in owned if key in previous}
+    # Records of clips this cast does not name at all (lines other renderers record from their own lists: Kite's and
+    # the student's lines of the board exercises) are carried over too: this render does not own them.
+    cast_ids = {line['id'] for line in lines} | set(owned)
+    takes.update({key: record for key, record in previous.items() if key not in cast_ids})
     speakers = {}
     opening = {}
     sources = read_sources()
@@ -106,6 +111,9 @@ def main():
             if 'cues' in line:
                 opening[key] = record['timing']
             takes[key] = record
+            continue
+        if args.list_stale:
+            print('stale', key, flush=True)
             continue
         if args.check:
             parser.error('Missing or stale voice performance for ' + key)
@@ -143,6 +151,8 @@ def main():
                 'lines': {f'{key}-{i}': value for i, value in enumerate(line_hashes)},
             }
         print('Encoded', key, flush=True)
+    if args.list_stale:
+        return
     cue_file = ROOT / 'js/voidbound/opening-cues.mjs'
     cues = opening_cues(opening, takes)
     if args.check:

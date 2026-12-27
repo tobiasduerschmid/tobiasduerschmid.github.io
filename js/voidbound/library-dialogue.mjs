@@ -57,7 +57,7 @@ function flightRecord(words, lesson) {
     return reply(lesson, 'orbit', 'Our planned exit a quarter of a light-year from the star never opened. As the bubble collapsed, backup guidance set our exit speed and direction. A short thruster burn put us in a temporary orbit 400 kilometres up. We’re falling, but moving sideways fast enough to keep missing the surface.');
   }
   if (/\b(rock damage|fragment damage|main antenna|short range antenna|antenna damage|lost the antenna|what broke)\b/.test(words)) {
-    return reply(lesson, 'damage', 'The fragment knocked out our main antenna and damaged a power line. A breaker tripped to isolate the fault. Both oxygen controllers lost power. We can still talk to the survey buoy through a separate short-range antenna, but that link is unreliable.');
+    return reply(lesson, 'damage', 'The fragment knocked out our main antenna and damaged a power line. A breaker tripped to isolate the fault. Both oxygen controllers lost power. We can still talk to the survey probe through a separate short-range antenna, but that link is unreliable.');
   }
   if (/\b(warp|jump|emergency exit|superluminal|light speed|lightspeed|collision|survive the rock)\b/.test(words)) {
     return reply(lesson, 'jump', 'Our ship barely moved inside the bubble. The bubble carried us twelve light-years in twelve seconds. Debris disturbed its front edge, so the drive shut down automatically. That sudden slowdown was the corridor collapsing. Only then did a fragment hit us, at a much lower relative speed.');

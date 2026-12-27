@@ -35,6 +35,12 @@
 .board-rail-signals .ship-signals { background: transparent; padding: 0; gap: .2em .55em; justify-content: center; }
 .board-rail-signals .ship-signal { gap: .25em; }
 .board-rail-signals .ship-signal-label { font-family: inherit; letter-spacing: 0; }
+/* The lamp a line of Kite's is about ("That lamp is Count."): ringed in gold while the line stands. Print has no rail. */
+.board-rail-signals .ship-signal[data-pointed] { border-radius: 1em; outline: 2px solid var(--gold, #ffcb3d); outline-offset: .15em; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.still) .board-rail-signals .ship-signal[data-pointed] { animation: ship-signal-pointed 1.2s ease-out 2; }
+}
+@keyframes ship-signal-pointed { 0%, 100% { outline-offset: .15em; } 40% { outline-offset: .45em; } }
 /* Narrower than that, the signals take a second line of the rail of their own. */
 @media (max-width: 1279px) {
   .board-rail-signals { order: 1; flex-basis: 100%; }
@@ -162,6 +168,15 @@
 .ship-signal[data-tone="warn"] .ship-signal-lamp-shape { fill: var(--lamp-warn); stroke: var(--lamp-warn); }
 /* No power and stopped: the lamp is dark, its ring still visible. */
 .ship-signal[data-tone="off"] .ship-signal-lamp-shape { fill: none; stroke: var(--lamp-off); }
+/* A gauge signal (a processor's load): a small meter, its fill the share; over full it is marked by the words, and the
+   fill takes the warning colour. */
+.ship-signal-meter { flex: none; inline-size: 2.4em; block-size: .75em; }
+/* Its words keep one width ("no reading", "17 %", "114 %, late"), so a new reading moves nothing on the rail. */
+.ship-signal[data-gauge] .ship-signal-state { display: inline-block; min-inline-size: 5.6em; }
+.ship-signal-meter-frame { fill: none; stroke: var(--lamp-off); stroke-width: 1.5; }
+.ship-signal-meter-fill { fill: var(--lamp-ok); transition: width .3s ease; }
+.ship-signal[data-tone="warn"] .ship-signal-meter-fill { fill: var(--lamp-warn); }
+@media (prefers-reduced-motion: reduce) { .ship-signal-meter-fill { transition: none; } }
 
 /* ---------------------------------------------------------------- Kite's emblem */
 
@@ -210,6 +225,8 @@ html.still .ship-signal *, html.still .kite-emblem * { transition: none !importa
   .ship-signals { background: #fff !important; }
   .ship-signal-label, .ship-signal-state { color: #000 !important; }
   .ship-signal .ship-signal-lamp-shape { fill: none !important; stroke: #000 !important; transition: none; }
+  .ship-signal-meter-frame { stroke: #000 !important; }
+  .ship-signal-meter-fill { fill: #000 !important; transition: none; }
   .kite-emblem { color: #000; }
   .kite-emblem [data-part="body"] { fill: #fff; stroke: #000; stroke-width: 1.5; }
   .kite-emblem [data-part="spar"] { stroke: #555; }

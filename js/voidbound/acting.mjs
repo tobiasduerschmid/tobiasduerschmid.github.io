@@ -80,7 +80,7 @@ const performances = {
   'intro-3-captain': [listen, ['daughter', tender], ['asking', remember], ['answer', confide]],
   voice: [tender, ['all', remember], ['costs', regret], ['check', eyeContact], ['give', confide]],
   window: [insist, ['route', readLog], ['optional', explain], ['show', hope], ['alone', reassure]],
-  sizes: [panel, ['route', readLog], ['buoy', windowView], ['anything', warning], ['overwritten', regret]],
+  sizes: [panel, ['route', readLog], ['probe', windowView], ['anything', warning], ['overwritten', regret]],
 };
 
 function ease(t) {

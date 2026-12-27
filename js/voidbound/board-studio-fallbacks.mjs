@@ -34,8 +34,14 @@ const ALWAYS_HIDDEN = [
 // labels on a line («queued»). A press on them falls through to the part or the canvas under them.
 const NOT_PRESSED = ['.studio-diagram-overlay-link', '.studio-diagram-edge-caption', '.studio-diagram-edge-tags'];
 
-/** Hides the Studio's controls that the board does not need. */
-export function hideStudioChrome(frameDocument) {
+/**
+ * Hides the Studio's controls that the board does not need. A pipeline stage (exercise 2, `pipeline: true`) keeps the
+ * fold's Open and Fold controls (`.studio-diagram-open`), the build bar with its palette and Pause, and the zoom row is
+ * the mission's own to hide (`show.canvas: false`); only the views' switch and the save status go (studio-interface.md
+ * section 6a).
+ */
+const PIPELINE_HIDDEN = ['.studio-views-panel', '.studio-status-line', '.studio-context-menu'];
+export function hideStudioChrome(frameDocument, { pipeline = false } = {}) {
   if (!frameDocument?.head) return;
   let style = frameDocument.getElementById(CHROME_STYLE_ID);
   if (!style) {
@@ -43,7 +49,8 @@ export function hideStudioChrome(frameDocument) {
     style.id = CHROME_STYLE_ID;
     frameDocument.head.append(style);
   }
-  style.textContent = `${ALWAYS_HIDDEN.join(', ')} { display: none !important; } ${NOT_PRESSED.join(', ')} { pointer-events: none !important; }`;
+  style.textContent = pipeline ? `${PIPELINE_HIDDEN.join(', ')} { display: none !important; }`
+    : `${ALWAYS_HIDDEN.join(', ')} { display: none !important; } ${NOT_PRESSED.join(', ')} { pointer-events: none !important; }`;
 }
 
 /** Whether the Studio itself offers the heartbeat timeout in a mission. */

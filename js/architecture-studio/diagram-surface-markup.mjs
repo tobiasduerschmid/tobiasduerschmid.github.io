@@ -280,6 +280,8 @@ export function diagramNode(document, node, { idPrefix = 'studio-diagram' } = {}
   card.dataset.diagramNode = node.id;
   card.dataset.kind = node.kind;
   if (node.availability) card.classList.add('is-availability');
+  // A stage's own kind of card (a pipeline's, pipeline-graph.mjs), styled in its own module.
+  if (node.cardClass) card.classList.add(...node.cardClass.split(' '));
   if (node.notation) card.dataset.notation = node.notation;
   if (node.eventDirection) card.dataset.eventDirection = node.eventDirection;
   if (node.notation === 'initial') {
@@ -289,6 +291,13 @@ export function diagramNode(document, node, { idPrefix = 'studio-diagram' } = {}
   const label = node.readOnly
     ? textSpan(document, 'studio-diagram-node-label studio-uml-static-label', node.label)
     : diagramButton(document, 'studio-diagram-node-label', node.label);
+  // A card whose name is not shown yet (a pipeline stage's `unnamed`): the name keeps its room, hidden, and the control
+  // says what it is instead.
+  if (node.labelName && !node.readOnly) {
+    label.replaceChildren(textSpan(document, 'studio-diagram-node-label-hidden', node.label));
+    label.firstChild.setAttribute('aria-hidden', 'true');
+    label.setAttribute('aria-label', node.labelName);
+  }
   if (!node.readOnly) label.dataset.diagramSelectNode = node.id;
   const header = document.createElement('div');
   header.className = 'studio-diagram-node-header';
@@ -313,13 +322,13 @@ export function diagramNode(document, node, { idPrefix = 'studio-diagram' } = {}
   }
   if (node.open) {
     const content = node.openLabel ?? ({ behavior: 'behavior', topology: 'assembly' })[node.open.kind] ?? 'details';
-    const open = diagramButton(document, 'studio-diagram-open', 'Open', `Open ${node.label} ${content}`);
+    const open = diagramButton(document, 'studio-diagram-open', 'Open', node.openName ?? `Open ${node.label} ${content}`);
     open.dataset.diagramOpen = node.id;
     if (node.notation === 'component') {
       open.classList.add('studio-diagram-open-definition');
       open.dataset.noTooltip = '';
       open.title = open.getAttribute('aria-label');
-      const indicator = textSpan(document, 'studio-diagram-open-indicator', '↗');
+      const indicator = textSpan(document, 'studio-diagram-open-indicator', node.openIndicator ?? '↗');
       indicator.setAttribute('aria-hidden', 'true');
       open.replaceChildren(componentGlyph(document), indicator);
     }
@@ -347,6 +356,28 @@ export function diagramNode(document, node, { idPrefix = 'studio-diagram' } = {}
     card.prepend(styleRole);
   }
   if (node.detail && !occurrence) card.append(textSpan(document, 'studio-diagram-node-detail', node.detail));
+  // A stage's second line on a card (a pipeline's note, such as a Match's window), after its name.
+  if (node.note) header.after(textSpan(document, 'studio-diagram-node-detail studio-pipeline-note', node.note));
+  // A connector's tray on a stage (pipeline-connectors.mjs): one cell per place it holds; the run fills them.
+  if (node.tray) {
+    const cells = document.createElement('span');
+    cells.className = 'studio-stage-cells';
+    cells.setAttribute('aria-hidden', 'true');
+    cells.dataset.capacity = String(node.tray.capacity);
+    for (let index = 0; index < node.tray.capacity; index += 1) cells.append(textSpan(document, 'studio-stage-cell', ''));
+    (card.querySelector('.studio-pipeline-note') ?? header).after(cells);
+    // How many a full queue lost so far: on the tray's name line, so the tray keeps its height as the count appears.
+    header.append(textSpan(document, 'studio-stage-tray-status', ''));
+  }
+  // A line a run's state is written on (pipeline-run-state.mjs), kept whether it holds words or not.
+  if (node.stateLine) card.append(textSpan(document, 'studio-stage-state', ''));
+  if (node.carrying) card.append(textSpan(document, 'studio-stage-carrying', ''));
+  if (node.connector) card.dataset.connector = node.connector;
+  if (node.receiver) card.dataset.receiver = node.receiver;
+  if (node.front) card.dataset.front = node.front;
+  if (node.quietProblems) card.dataset.quietProblems = 'true';
+  // The most ports on one side of a stage's card: the card is tall enough for each on the straight part of its edge.
+  if (node.portRows > 1) card.dataset.portRows = String(node.portRows);
   // A component's tagged values, such as a watchdog's interval and timeout, under its title as on a connector box. As on
   // a line, the name stays the visible title (WCAG 2.5.3) and the values are read once, as the title's description.
   let tagLine;
@@ -391,6 +422,8 @@ export function diagramNode(document, node, { idPrefix = 'studio-diagram' } = {}
 export function diagramEdge(document, markerIds, edge, name) {
   const route = svgElement(document, 'path', { class: 'studio-diagram-route', 'data-kind': edge.kind });
   if (edge.notation) route.dataset.notation = edge.notation;
+  // A pipeline stage's line into or out of a data store (pipeline-graph.mjs): drawn as writing or reading.
+  if (edge.lineRole) route.dataset.lineRole = edge.lineRole;
   if (edge.presentation) route.dataset.presentation = edge.presentation;
   // A generalization ends in its triangle. Every other line ends in open arrowheads: a shape of its own over the cards,
   // with the classes its colour depends on. What a line is stays marked on the line alone.

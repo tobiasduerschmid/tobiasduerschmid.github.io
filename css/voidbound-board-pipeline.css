@@ -1,0 +1,286 @@
+/* Exercise 2's stage and instruments on the board (js/voidbound/exercises/new-instrument-board-studio-stage.mjs and
+   -play.mjs): the frame of Architecture Studio drawing the pipeline, the report, the stream, the processors'
+   bars, the scenario table and Kite's clock, and the controls of Kite's column. Text inherits the room's size; secondary
+   text is .9em at least. The console is dark in both reader themes, as the board is; print is light. */
+
+/* The stage's view keys (Pipeline, Runs on) over the Studio's frame. */
+.ni-stage-views { display: flex; gap: .4em; padding: .4em .8em 0; }
+.ni-quiet { color: var(--muted); }
+
+/* Kite's column: the keys an act asks for, and Design's one edit at a time. */
+.ni-act { display: grid; gap: .5em; }
+.ni-keys { display: flex; flex-wrap: wrap; gap: .4em; }
+.ni-keys-name { flex-basis: 100%; margin: .3em 0 0; font-weight: 600; }
+/* Keys that stay on one row: the first keeps its name whole, a longer one after it wraps inside its key. */
+/* Where the lamp a line of Kite's is about stands (the rail's ring, css/voidbound-console.css). */
+.ni-pointer { margin: 0; font-size: .9em; color: var(--gold); }
+@media print { .ni-pointer { color: #000; } }
+.ni-keys--one-row { flex-wrap: nowrap; }
+.ni-keys--one-row > button { flex: 0 1 auto; min-inline-size: 0; text-align: start; }
+.ni-keys--one-row > button:first-child { flex-shrink: 0; }
+/* Showing the crew the scenarios stands apart from the cards of the part being filled: a rule above it, room between. */
+.ni-cards-show { margin-block-start: .7em; padding-block-start: .6em; border-block-start: 1px solid var(--line, #3d5a7a); }
+.ni-student-key { text-align: start; }
+.ni-screen-line { font-size: .95em; color: var(--muted); }
+.ni-edit { display: grid; gap: .45em; }
+.ni-edit-fields { display: grid; gap: .45em; }
+.ni-field { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); align-items: center; gap: .15em .5em; }
+.ni-field-name { font-size: .95em; color: var(--muted); }
+.ni-field select, .ni-field textarea { font: inherit; inline-size: 100%; min-block-size: 2em; color: #fff; background: var(--ink); border: 1px solid var(--line); border-radius: .2em; }
+.ni-edit-keys { display: flex; flex-wrap: wrap; gap: .4em; }
+.ni-design { display: grid; gap: .7em; }
+/* A short window keeps Design's controls closer, so Kite's own keys and "How much I say" stay in it once the laser's
+   controls have come (play-through 5, item 12). */
+@media (max-height: 760px) { .ni-design { gap: .45em; } }
+.ni-record { display: grid; gap: .5em; }
+.ni-record-lines, .ni-record-checks { margin: 0; padding-inline-start: 1.2em; }
+
+/* The deck: the report line by line, a wrong count marked in words and colour. */
+.ni-report { display: grid; gap: .6em; }
+.ni-report-title { font-size: 1em; margin: 0 0 .3em; }
+.ni-report-lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5em, 1fr)); gap: .1em .6em; margin: 0; padding: 0; list-style: none; }
+#exercise-room .ni-report-key { font: inherit; inline-size: 100%; text-align: start; padding: .05em .35em; min-block-size: 24px; background: transparent; color: #fff; border: 1px solid transparent; border-radius: .2em; box-shadow: none; }
+#exercise-room .ni-report-key:hover { border-color: var(--line); }
+#exercise-room .ni-report-key[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 -.2em 0 var(--gold); }
+.ni-report-line[data-wrong] { color: var(--gold); font-weight: 600; }
+.ni-report-line[data-note] { grid-column: 1 / -1; }
+#exercise-room .ni-report-line[data-wrong] .ni-report-key { color: var(--gold); }
+.ni-stream-pipe { font-weight: 600; margin: 0; }
+.ni-bar-list { display: grid; gap: .35em; margin: 0; padding: 0; list-style: none; }
+.ni-bar { display: grid; gap: .15em; }
+.ni-bar-fill { display: block; block-size: .5em; inline-size: calc(var(--ni-share, 0) * 100%); background: var(--cyan); border-radius: .2em; }
+/* Past its whole time a processor's bar is gold and full, and its words say the items queue. */
+.ni-bar[data-over="true"] .ni-bar-fill { background: var(--gold); }
+.ni-load details, .ni-load summary, .ni-line-more, .ni-line-more summary { font: inherit; }
+.ni-line-more { margin: 0 0 .4em; color: var(--muted); }
+.ni-line-more summary { cursor: pointer; color: var(--muted); }
+.ni-line-more p { margin: .3em 0 0; }
+.ni-load summary { cursor: pointer; color: var(--muted); }
+.ni-scenario-table caption { text-align: start; }
+.ni-scenario-table { border-collapse: collapse; inline-size: 100%; }
+.ni-scenario-table :is(th, td) { text-align: start; padding: 0 .4em; line-height: 1.25; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ni-scenario-table td[data-holds="false"] { color: var(--gold); font-weight: 600; }
+/* A reading breaks between words, never inside one ("(estimated)" stays whole): the column takes the word's width. */
+.ni-scenario-table :is(th, td) { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+
+/* "More below": a gauge whose words run past its lower edge says so at that edge until it is scrolled to the end. */
+.board-gauge > .ni-more { display: none; }
+.board-gauge[data-more-below] > .ni-more {
+  display: block;
+  position: sticky;
+  inset-block-end: 0;
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: .9em .4em .15em;
+  text-align: center;
+  font-size: .9em;
+  font-weight: 600;
+  color: var(--ship-gold, #ffcb3d);
+  background: linear-gradient(to bottom, transparent, var(--ship-glass, #061427) 55%);
+  pointer-events: none;
+}
+/* The bench's cue: in the board's grid over the bench's lower edge, while the bench as a whole has more below. */
+.board > .ni-more-bench {
+  grid-area: bench;
+  align-self: end;
+  z-index: 1;
+  margin: 0 .8em 1px;
+  padding: .9em .4em .15em;
+  text-align: center;
+  font-size: .9em;
+  font-weight: 600;
+  color: var(--ship-gold, #ffcb3d);
+  background: linear-gradient(to bottom, transparent, #071322 55%);
+  pointer-events: none;
+}
+.ni-clock-lines { margin: 0; padding-inline-start: 1.1em; }
+
+@media print {
+  .board-gauge > .ni-more, .board-gauge[data-more-below] > .ni-more, .board > .ni-more-bench { display: none; }
+  .ni-field select, .ni-field textarea, .ni-report-key { background: #fff !important; color: #000 !important; border-color: #555 !important; box-shadow: none !important; }
+  .ni-quiet, .ni-field-name, .ni-screen-line { color: #333 !important; }
+  .ni-report-line[data-wrong], .ni-report-line[data-wrong] .ni-report-key, .ni-scenario-table td[data-holds="false"] { color: #000 !important; text-decoration: underline; }
+  .ni-bar-fill { background: #000 !important; }
+}
+
+/* The bench: one low row of pages under the stage (the scenarios, the report, the stream, the load and minutes), one
+   at a time with their keys, at every window height, as exercise 1 has it at 1280 by 720. The stage is what the student
+   designs on: it keeps at least three fifths of the height under the phases' tabs. Each page scrolls by itself, with
+   "More below" at its edge (new-instrument-board-play.mjs). */
+@media (width > 40em) and (height >= 30em) {
+  .board[data-stage="own"][data-phase] .board-bench {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "keys" "page";
+    align-content: stretch;
+    align-items: stretch;
+    block-size: clamp(8em, 24dvh, 18em);
+    min-block-size: 0;
+    max-block-size: none;
+    overflow: hidden;
+  }
+  /* A one-row diagram (Understand, Requirements) needs less height than the deck's report and stream: the deck gets
+     what it does not need (usability review, 4). */
+  .board[data-stage="own"]:is([data-phase="understand"], [data-phase="requirements"]) .board-bench { block-size: clamp(8em, 40dvh, 24em); }
+  /* The review's diagram has three rows, Kite's patch among them; the deck shows only the report there, and scrolls. */
+  .board[data-stage="own"][data-phase="design"][data-review] .board-bench { block-size: clamp(7em, 19dvh, 15em); }
+  .board[data-stage="own"][data-phase] .board-bench > .board-deck-keys { grid-area: keys; }
+  .board[data-stage="own"][data-phase] .board-bench > .board-gauge { grid-area: page; display: block; min-block-size: 0; max-block-size: 100%; overflow-y: auto; }
+}
+/* The terminal's plate stands above the stage, at the end of the phases' row, where it covers no card of the diagram
+   (the Studio fits the diagram up to its frame's edges). */
+@media (width > 40em) {
+  .board[data-stage="own"] .board-stage { overflow: visible; }
+  .board[data-stage="own"] .board-terminal-plate { inset-block: auto calc(100% + .45em); }
+}
+/* The load and minutes: the processors and Kite's clock side by side where there is room. */
+.ni-load { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16em, 100%), 1fr)); gap: .4em 1.4em; align-items: start; }
+.ni-load-title { margin: 0 0 .2em; font-size: 1em; font-weight: 600; }
+/* A phone, upright or sideways: the instruments one under the other, each as tall as it is; the page scrolls. */
+@media (max-width: 40em), (height < 30em) {
+  .board[data-stage="own"][data-phase] .board-bench { grid-template-areas: none; max-block-size: none; }
+  .board[data-stage="own"][data-phase] .board-bench > .board-gauge { grid-area: auto; display: block; }
+  .board[data-stage="own"] .board-stage { block-size: auto; min-block-size: 14em; }
+}
+
+/* Exercise 2: whoever of the crew speaks outside a conversation is large, across the top of Kite's column, with the
+   diagram beside it on the stage (the play-through: a 48 px portrait). */
+.board[data-stage="own"] .board-remark { grid-template-columns: minmax(0, 1fr); grid-template-areas: "face" "name" "words"; gap: .3em; }
+.board[data-stage="own"] .board-remark-face { inline-size: 100%; block-size: clamp(8em, 26dvh, 15em); }
+
+/* The stage as Architecture Studio (new-instrument-board-studio-stage.mjs): the view keys over the frame, the frame
+   filling the rest of the stage. */
+.ni-studio-stage { display: grid; grid-template-rows: auto auto minmax(0, 1fr); block-size: 100%; min-block-size: 0; }
+.ni-studio-frame { grid-row: 3; grid-column: 1; position: relative; min-block-size: 0; }
+.ni-studio-frame iframe { display: block; inline-size: 100%; block-size: 100%; border: 0; }
+
+/* The stage is the editor; the edit form in Kite's column only where the stage takes no input (a phone). */
+.ni-narrow-only { display: none; }
+@media (max-width: 40em), (height < 30em) {
+  /* In one column, Kite (what to do next) comes right under the stage; the deck's pages follow. */
+  .board[data-stage="own"] { grid-template-areas: "phases" "stage" "kite" "bench"; }
+  .ni-narrow-only { display: grid; }
+  .ni-wide-only { display: none; }
+  .board[data-stage="own"] .ni-studio-stage { min-block-size: 18em; }
+}
+/* Upright on a phone, the terminal's plate would lie over the Studio's legend; the stage keeps its name as a region. */
+@media (max-width: 40em) {
+  .board[data-stage="own"] .board-terminal-plate { display: none; }
+  /* The Studio's legend stands clear of the screen's rounded rim. */
+  .board[data-stage="own"] .ni-studio-stage { padding-block-start: .5em; }
+}
+
+/* A crew member's lines one after another share one portrait (new-instrument-board-play.mjs showLines): each further
+   line stands under the one before it, beside the same face. */
+.board-remark-text + .board-remark-text { grid-area: auto / 2; margin-block-start: .45em; }
+/* The crew's facts: one per line, who said it first. */
+.ni-facts { display: grid; gap: .25em; margin: 0; padding-inline-start: 1.1em; }
+
+/* Sophia's opening (new-instrument-board-studio-stage.mjs showOpening): the report large in the diagram's place, read
+   down in columns; the Studio loads behind it, unseen. */
+.ni-studio-frame.is-behind { visibility: hidden; }
+.ni-opening-report { grid-row: 3; grid-column: 1; inline-size: 100%; box-sizing: border-box; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: .3em; min-block-size: 0; padding: .6em 1em .8em; overflow: auto; }
+.ni-opening-title { margin: 0; font-size: 1.3em; color: #fff; }
+.ni-opening-under { margin: 0; color: var(--muted); }
+/* The keys fill the frame they have: seven rows that share its height, at least a key's height each. */
+.ni-opening-lines { inline-size: 100%; display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, minmax(2.2em, 1fr)); grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .45em .8em; align-content: stretch; margin: .4em 0 0; padding: 0; list-style: none; }
+.ni-opening-line { display: grid; }
+#exercise-room .ni-opening-key { inline-size: 100%; block-size: 100%; max-block-size: 3.4em; align-self: center; padding: .2em .7em; font: inherit; font-size: 1.15em; text-align: start; white-space: nowrap; }
+/* While the deck holds no page (Sophia's opening), it takes no room: the stage has the whole height. */
+.board[data-stage="own"][data-phase] .board-bench:not(:has(> .board-gauge)) { display: none; }
+/* Sophia counts lines one to four: each glows in turn. */
+#exercise-room .ni-opening-key[data-lit] { animation: ni-lit 1.2s ease-out calc(var(--lit, 0) * .9s) both; }
+@keyframes ni-lit {
+  0% { box-shadow: none; }
+  30% { box-shadow: 0 0 0 3px var(--gold), 0 0 14px rgb(255 203 61 / .6); }
+  100% { box-shadow: 0 0 0 2px var(--gold); }
+}
+@media (prefers-reduced-motion: reduce) { #exercise-room .ni-opening-key[data-lit] { animation: none; box-shadow: 0 0 0 2px var(--gold); } }
+html.still #exercise-room .ni-opening-key[data-lit] { animation: none; box-shadow: 0 0 0 2px var(--gold); }
+/* A line the student found: gold, its word "found" after the count (wrapping inside the key), and a bar under it as on
+   the deck's report; the same under the pointer. */
+#exercise-room.is-board .ni-opening-key[data-found], #exercise-room.is-board .ni-opening-key[data-found]:hover { color: var(--gold); border-color: var(--gold); box-shadow: inset 0 -.2em 0 var(--gold); white-space: normal; line-height: 1.2; }
+/* Where the window is wide enough, a found line keeps "· found" on its own row: its column takes the room the words
+   need from the others (play-through 5, item 29: "found" broke onto a second line). */
+@media (min-width: 1100px) {
+  .ni-opening-lines { grid-template-columns: repeat(6, minmax(min-content, 1fr)); }
+  #exercise-room.is-board .ni-opening-key[data-found] { white-space: nowrap; }
+}
+@media (max-width: 40em) { .ni-opening-lines { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(2, minmax(0, 1fr)); } #exercise-room .ni-opening-key { white-space: normal; } }
+/* On a phone the report is taller than the screen and Sophia stands under it: while it is open, her words and the key
+   that goes on stay at the foot of the screen, so a line pressed anywhere is answered where the student is (usability
+   review, blocking 3). The conversation's container is let go meanwhile, or the panel would be fixed to it, not to the
+   screen; the face keeps its width. The report gets room at its end, so its last line never lies under the panel. */
+@media screen and ((max-width: 40em) or (height < 30em)) {
+  .board:has(.ni-opening-report:not([hidden])) .board-conversation { container-type: normal; }
+  .board:has(.ni-opening-report:not([hidden])) .board-crew { --face: calc(100vw - 3em); }
+  .board:has(.ni-opening-report:not([hidden])) .board-crew-words { position: fixed; inset-inline: .4em; inset-block-end: .4em; z-index: 6; margin: 0; max-block-size: 45dvh; }
+  .board:has(.ni-opening-report:not([hidden])) .ni-opening-report { padding-block-end: 45dvh; }
+}
+@media print {
+  .ni-opening-title, .ni-opening-under { color: #000 !important; }
+  #exercise-room .ni-opening-key { background: #fff !important; color: #000 !important; border: 1px solid #555 !important; box-shadow: none !important; animation: none !important; }
+}
+
+/* The Stream page's burst five (new-instrument-board-play.mjs burstView): frames as tiles with the black one marked,
+   numbers as a chart, then the whole count, smaller. */
+.ni-burst { display: grid; gap: .35em; }
+.ni-burst p { margin: 0; }
+.ni-burst-strip { display: flex; flex-wrap: wrap; gap: 2px; max-inline-size: 60em; }
+.ni-burst-tile { inline-size: 9px; block-size: 9px; border-radius: 1px; background: linear-gradient(#cfe3ff, #8fb6e8); }
+.ni-burst-tile[data-black] { background: #000; outline: 2px solid var(--gold); outline-offset: 1px; }
+.ni-burst-chart { inline-size: min(100%, 40em); block-size: 4.5em; }
+.ni-burst-chart polyline { fill: none; stroke: var(--cyan); stroke-width: 2; }
+.ni-burst-count { font-size: 1.2em; font-weight: 600; }
+.ni-stream-whole { font-size: .9em; color: var(--muted); margin: .4em 0 0; }
+@media print {
+  .ni-burst-tile { background: #fff !important; border: 1px solid #555; }
+  .ni-burst-tile[data-black] { background: #000 !important; }
+  .ni-burst-chart polyline { stroke: #000 !important; }
+  .ni-stream-whole { color: #333 !important; }
+}
+
+/* In exercise 2's Design Kite's column needs its whole height for the goals and the controls: the bridge's monitor at
+   its foot is left out there (usability review, 9). */
+.board[data-stage="own"][data-phase="design"] .board-bridge-view { display: none; }
+
+/* Mara's power log as three boxes (new-instrument-board-play.mjs powerLogPicture), in the crew's panel, which is the
+   same near-black in both themes: the battery and the panels' link feed the pairing; its output leaves on the right.
+   Each pipe still open is a button, 24 px high at least; a pipe tried stays drawn, dashed. */
+.ni-power-log { display: grid; grid-template-columns: max-content minmax(1.8em, 1fr) max-content minmax(1.8em, 1fr) minmax(0, 5.5em); grid-template-rows: auto auto; align-items: center; gap: .3em .2em; inline-size: 100%; }
+.ni-power-box { padding: .2em .45em; border: 1px solid #86ccff; border-radius: .3em; color: #fff; background: rgb(20 50 90 / .7); text-align: center; }
+.ni-power-box[data-box="1"] { grid-area: 1 / 1; }
+.ni-power-box[data-box="2"] { grid-area: 2 / 1; }
+.ni-power-box[data-box="3"] { grid-area: 1 / 3 / 3 / 4; align-self: center; }
+.ni-power-out { grid-area: 1 / 5 / 3 / 6; font-size: .9em; line-height: 1.25; color: #cfe6ff; overflow-wrap: normal; }
+#exercise-room .ni-power-pipe { position: relative; display: block; inline-size: 100%; min-block-size: 24px; padding: 0; border: 0; border-radius: .2em; background: transparent; box-shadow: none; cursor: pointer; }
+.ni-power-pipe[data-pipe="pipe-battery"] { grid-area: 1 / 2; }
+.ni-power-pipe[data-pipe="pipe-panels"] { grid-area: 2 / 2; }
+.ni-power-pipe[data-pipe="pipe-after"] { grid-area: 1 / 4 / 3 / 5; align-self: center; }
+.ni-power-pipe::before { content: ""; position: absolute; inset-inline: .1em .55em; inset-block-start: calc(50% - 1.5px); block-size: 3px; background: #86ccff; }
+.ni-power-pipe::after { content: ""; position: absolute; inset-inline-end: .1em; inset-block-start: calc(50% - 6px); border-block: 6px solid transparent; border-inline-start: 9px solid #86ccff; }
+#exercise-room .ni-power-pipe:is(:hover, :focus-visible)::before { background: #ffcb3d; block-size: 5px; inset-block-start: calc(50% - 2.5px); }
+#exercise-room .ni-power-pipe:is(:hover, :focus-visible)::after { border-inline-start-color: #ffcb3d; }
+#exercise-room .ni-power-pipe:focus-visible { outline: 2px solid #ffcb3d; outline-offset: 2px; }
+.ni-power-pipe.is-tried { cursor: default; }
+.ni-power-pipe.is-tried::before { background: repeating-linear-gradient(90deg, #6d8fb0 0 6px, transparent 6px 10px); }
+.ni-power-pipe.is-tried::after { border-inline-start-color: #6d8fb0; }
+@media print {
+  .ni-power-box { color: #000 !important; background: #fff !important; border-color: #555 !important; }
+  .ni-power-out { color: #000 !important; }
+  .ni-power-pipe::before { background: #000 !important; }
+  .ni-power-pipe::after { border-inline-start-color: #000 !important; }
+}
+
+/* Exercise 2's top rail is exercise 1's: Back, the title and the ship's signals share one row with Handbook, Quality
+   sheet and Music (usability review, 10), so the phases start where exercise 1's do. From goal three on, with the
+   processors' gauges lit (their lamps read "Proc. 1" and "Proc. 2"), the signals still need about 820 px and only
+   about 480 px are left beside the title at 1280 by 720: they take a row of their own, Handbook, Quality sheet and
+   Music with them, at every width, so the header does not change shape between window sizes. */
+@media (min-width: 60em) {
+  #exercise-room.is-board:has(.ni-studio-stage) .mission-bar:has(.ship-signal[data-gauge]:not([hidden])) > * { order: 3; }
+  #exercise-room.is-board:has(.ni-studio-stage) .mission-bar:has(.ship-signal[data-gauge]:not([hidden])) > :is(:first-child, h2) { order: 1; }
+  #exercise-room.is-board:has(.ni-studio-stage) .mission-bar:has(.ship-signal[data-gauge]:not([hidden]))::before { content: ''; order: 2; flex-basis: 100%; block-size: 0; }
+  #exercise-room.is-board:has(.ni-studio-stage) .mission-bar:has(.ship-signal[data-gauge]:not([hidden])) > .board-rail-signals { flex: 1 1 auto; }
+}

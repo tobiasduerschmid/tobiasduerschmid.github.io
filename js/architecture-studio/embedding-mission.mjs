@@ -6,7 +6,8 @@
  * - `show`: what is shown at first. A key left out shows everything of its kind (see `showKeys`);
  * - `steps`: named steps, each `{ show, highlight, text }`: what it adds to `show`, the part of the Studio to point at
  *   (a guided tour's highlight target, tour-targets.mjs) and the words beside it;
- * - `revealed`: the names of the steps already taken, applied at once and without highlights (the page keeps them).
+ * - `revealed`: the names of the steps already taken, applied at once and without highlights (the page keeps them);
+ * - `pipeline`: how a pipeline stage draws and names the design (pipeline-mission.mjs), or absent.
  * Steps only add. The result is shaped like an exercise (`{ offer, given, start: { design } }`), so the exercise page's
  * rules and refusals (exerciseRulesFor, exerciseRefusalFor) apply to it; its offer reads the visible set as it is now.
  */
@@ -15,9 +16,12 @@ import { componentKinds } from './component-kinds.mjs';
 import { lineModes, typedConnectorKinds } from './connector-catalog.mjs';
 import { ensure } from './exercise-error.mjs';
 import { givenFaults } from './exercise-given.mjs';
+import { readPipeline } from './pipeline-mission.mjs';
 
+/** `a`, `a or b`, `a, b or c`. */
+const orList = items => (items.length < 3 ? items.join(' or ') : `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`);
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const missionKeys = ['given', 'show', 'steps', 'revealed'];
+const missionKeys = ['given', 'show', 'steps', 'revealed', 'pipeline'];
 const stepKeys = ['show', 'highlight', 'text'];
 
 /**
@@ -26,14 +30,16 @@ const stepKeys = ['show', 'highlight', 'text'];
  * as toasts (still said to a screen reader); and a network link's label (still its accessible name).
  */
 export const shownUnits = ['menu', 'run', 'palette', 'properties', 'notation', 'canvas', 'guide', 'assistant',
-  'ports', 'history', 'overlays', 'more', 'help', 'banner', 'toasts', 'linkLabels'];
+  'ports', 'history', 'overlays', 'more', 'help', 'banner', 'toasts', 'linkLabels', 'announce'];
 
 /**
  * How the Studio is laid out for a stage, each off by default: `cards: 'compact'` draws cards with what a student
  * reading where parts run and who talks to whom needs, `fill: true` gives the canvas the whole frame. A step may set
- * them again.
+ * them again. A pipeline stage (the mission's `pipeline`, pipeline-mission.mjs) adds `layout: 'rows'` (a row per
+ * branch), `cards: 'pipeline'` (a card's stage name, plain pipes) and `flow` (the stage moving with the simulator's run,
+ * or with the page's).
  */
-const layoutKeys = { cards: ['full', 'compact'], fill: [true, false] };
+const layoutKeys = { cards: ['full', 'compact', 'pipeline'], fill: [true, false], layout: ['rows', 'columns', 'auto'], flow: ['simulator', 'page', false] };
 
 /** The sections of Results a mission can show, by id; `outcome:<workload>` names one workload's outcome card. */
 export const resultSections = [
@@ -46,6 +52,8 @@ const known = {
   connectors: [...lineModes.map(line => line.mode), ...typedConnectorKinds.map(entry => entry.id)],
   tactics: Object.keys(tacticDefinitions),
   styles: Object.keys(styleProfiles),
+  // A pipeline stage's edits the student may make now (pipeline-edits.mjs); every one when left out.
+  edits: ['insert', 'remove', 'move', 'connect', 'disconnect', 'host'],
 };
 
 /** Every key of `show`. */
@@ -80,7 +88,7 @@ function readShow(raw, where, { views }) {
   }
   for (const [key, allowed] of Object.entries(layoutKeys)) {
     if (raw[key] === undefined) continue;
-    ensure(allowed.includes(raw[key]), `${where}.${key}`, `Write ${allowed.join(' or ')}.`);
+    ensure(allowed.includes(raw[key]), `${where}.${key}`, `Write ${orList(allowed)}.`);
     show[key] = raw[key];
   }
   if (raw.zoom !== undefined) {
@@ -192,12 +200,13 @@ export function readMission(raw, design, { views } = {}) {
     ensure(step.text === undefined || (typeof step.text === 'string' && step.text.trim() !== ''), `${where}.text`, 'Write the text as words.');
     return [name, { show: readShow(step.show ?? {}, `${where}.show`, { views }), highlight: step.highlight, text: step.text }];
   }));
+  const pipeline = raw.pipeline === undefined ? null : readPipeline(raw.pipeline, design);
   const revealed = raw.revealed ?? [];
   readList(revealed, 'mission.revealed', Object.keys(steps));
   for (const name of revealed) current = widenShow(current, steps[name].show);
   const show = () => current;
   return {
-    offer: liveOffer(show), given: structuredClone(given), start: { design: structuredClone(design) }, steps, show,
+    offer: liveOffer(show), given: structuredClone(given), start: { design: structuredClone(design) }, steps, show, pipeline,
     /** Widen the visible set by step `name`; returns the step, or null when the mission has no such step. */
     reveal(name) {
       const step = steps[name];

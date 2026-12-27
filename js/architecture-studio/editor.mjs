@@ -43,6 +43,7 @@ import { comparisonModel, versionOutcomes } from './version-comparison.mjs';
 import { createTourHost, diagramTargets, studioViewOf } from './tour-host.mjs';
 import { missionFaultSentence, readMission, shows, withoutOpenFields } from './embedding-mission.mjs';
 import { mountMission } from './editor-mission.mjs';
+import { mountPipeline } from './editor-pipeline.mjs';
 import { mountRunMoment } from './editor-run-moment.mjs';
 import { ExerciseError } from './exercise-error.mjs';
 import { mountStudioTour } from './editor-tour.mjs';
@@ -135,6 +136,9 @@ function mountStudio(root, linked) {
   const embeddedHost = linked || root.hasAttribute('data-studio-exercise') || root.hasAttribute('data-studio-tour')
     ? undefined : window.frameElement?.studioExercise;
   if (embeddedHost?.dark) document.documentElement.classList.add('dark-mode');
+  // A mission's frame shows the Studio alone: the page's and the Studio's skip links lead nowhere new there (and the
+  // page's took a tab stop, half outside the frame, with too little contrast on the game's ground).
+  if (embeddedHost?.mission) document.documentElement.classList.add('studio-mission-frame');
   mountStudioPageChrome(root);
   const menu = mountStudioMenu(root, { describeView: () => (shownDiagramView() ? diagram.description() : '') });
   const setTheme = mountStudioThemeButton(root, linked && (dark => linked.change('theme', { dark })));
@@ -219,6 +223,8 @@ function mountStudio(root, linked) {
   let undoStack = [];
   let redoStack = [];
   let lastHistoryGroup;
+  // Which way the history is being walked while restoreHistory commits ('undo' or 'redo'), for a stage's edit event.
+  let historyStep;
   // The open version's latest own run, { inputs, result }, shown again when the version is opened unchanged.
   let latestRun;
   const otherVersions = new Map();
@@ -242,6 +248,9 @@ function mountStudio(root, linked) {
   let backgroundJob = false;
   // While an Auto-run updates the results, they keep their place as placeholders (pendResults) rather than vanish.
   let resultsPending = false;
+  // A pipeline stage whose flow is the simulator's runs the design after every edit, whatever the student chose before:
+  // the stage moves again at once (editor-pipeline.mjs). Its choice is neither read nor written.
+  const stageFlow = Boolean(mission?.pipeline) && mission.show().flow === 'simulator';
   const autoRun = mountStudioAutoRun(root, {
     run: runInBackground,
     stale: () => !linked && runState === 'stale',
@@ -256,7 +265,7 @@ function mountStudio(root, linked) {
       publish();
       onStudioChange();
     },
-  }, { remember: !unsaved });
+  }, { remember: !unsaved && !stageFlow, ...(stageFlow && { delay: 120 }) });
   // Runs of any version under given run settings, for the page session: the open version's own runs and comparison runs.
   const runs = shared?.runs ?? createRunCache();
   let readinessIssues = [];
@@ -522,14 +531,26 @@ function mountStudio(root, linked) {
 
   // A run a page shows at a moment, drawn on whichever diagram is open (editor-run-moment.mjs).
   const runMoment = mountRunMoment();
+  // A mission's pipeline stage: its drawing, its direct edits asked of the page's guard, and its moving flow.
+  const pipelineStage = mission?.pipeline ? mountPipeline(root, {
+    mission, page: embeddedHost, getModel: () => model,
+    commit: (next, options) => commit(next, options), report: message => report(message), redraw: () => diagram.redraw(),
+    fitReadable: options => diagram.fitReadable(options),
+  }) : null;
   const diagram = mountDiagramEditor(root, {
+    pipeline: pipelineStage ?? undefined,
     commit, report, openView, showDiagramLocation, confirm, openDefinition: tools.openDefinition,
     getInspection: () => inspection, useTactic: tools.useTactic, editTactic: tools.editTactic, openStyles: tools.openStyles,
     placeChanged: notePlace, rememberOverlays: !unsaved, exercise: exerciseRules, getModel: () => model,
-    selected: target => embeddedHost?.event?.({ kind: 'select', target }),
-    drawn: viewport => {
+    selected: target => {
+      pipelineStage?.selected(target);
+      // A connector stage's queue, bus or call is told to the page as the connector it is (editor-pipeline.mjs).
+      embeddedHost?.event?.({ kind: 'select', target: pipelineStage?.selectionOf(target) ?? target });
+    },
+    drawn: (viewport, graph) => {
       missionView?.lockPorts(viewport);
       runMoment.decorate(viewport);
+      pipelineStage?.drawn(viewport, graph);
     },
   });
 
@@ -913,12 +934,15 @@ function mountStudio(root, linked) {
     }
   }
 
-  function commit(next, { selection, focus, notice, resetProject = false, recordHistory = true, historyGroup, replacement } = {}) {
+  function commit(next, { selection, focus, notice, resetProject = false, recordHistory = true, historyGroup, replacement, silent = false } = {}) {
+    // On a pipeline stage a pipe the Studio drew by its own means is named by its ends, as the stage names its pipes.
+    if (pipelineStage && !resetProject && recordHistory) next = pipelineStage.named(model, next);
     if (!resetProject && JSON.stringify(model) === JSON.stringify(next)) return true;
     const layoutOnly = semanticDocument(model) === semanticDocument(next);
     const issues = layoutOnly ? [] : validateArchitecture(next);
     if (issues.length) {
       reportIssues(issues, next);
+      pipelineStage?.studioRefused(model, next, issues[0].message);
       return false;
     }
     // On an exercise page, an edit that changes a given part or brings in what the exercise does not offer changes
@@ -927,6 +951,15 @@ function mountStudio(root, linked) {
     if (refusal) {
       if (!tourIsActing()) saveStatus.textContent = '';
       report(refusal);
+      pipelineStage?.studioRefused(model, next, refusal, 'given');
+      return false;
+    }
+    // A pipeline stage asks the page's guard before any change of the design but undo and redo, which go back to designs
+    // it allowed; a refusal is shown, and the page hears it (editor-pipeline.mjs).
+    const guarded = layoutOnly || resetProject || !recordHistory ? '' : pipelineStage?.check(model, next) ?? '';
+    if (guarded) {
+      if (!tourIsActing()) saveStatus.textContent = '';
+      report(guarded);
       return false;
     }
     if (linked) return changeLinked('edit', { next, notice, historyGroup }, { selection, focus });
@@ -956,6 +989,7 @@ function mountStudio(root, linked) {
     }
     keepComparisonEvidence(resetProject);
     reportDesignEvents(model, next);
+    const before = model;
     const affectsRun = resetProject || simulationInputs(model) !== simulationInputs(next);
     const wasRun = affectsRun && (runState === 'current' || Boolean(worker));
     if (affectsRun) {
@@ -977,8 +1011,10 @@ function mountStudio(root, linked) {
     if (resetProject) runState = 'none';
     renderModel(focus, resetProject);
     saveDraft(notice);
+    if (!resetProject && !silent) pipelineStage?.committed(before, next, { history: historyStep });
     return true;
   }
+
 
   function restoreHistory(direction) {
     diagram.flushProperties();
@@ -990,7 +1026,10 @@ function mountStudio(root, linked) {
     const hadFocus = root.contains(document.activeElement);
     diagram.cancelGesture();
     to.push(model);
-    if (!commit(snapshot, { notice: undo ? 'Change undone.' : 'Change redone.', recordHistory: false })) {
+    historyStep = direction;
+    const restored = commit(snapshot, { notice: undo ? 'Change undone.' : 'Change redone.', recordHistory: false });
+    historyStep = undefined;
+    if (!restored) {
       to.pop();
       from.push(snapshot);
       return false;
@@ -1357,6 +1396,7 @@ function mountStudio(root, linked) {
       },
     });
     missionView?.reduceResults(results);
+    pipelineStage?.showRun(result);
     embeddedHost?.report(model, result, results);
     updateResultsOverlayButton();
     refreshGuide();
@@ -1420,7 +1460,7 @@ function mountStudio(root, linked) {
     // A run that ends without results (an error, Cancel) leaves the placeholders as stale results, unless an edit has
     // already asked for the next run.
     // Whatever waited for these results is told they will not come, so nothing is left waiting.
-    const started = startJob('simulate', null, showRun, () => {
+    const started = startJob('simulate', pipelineStage?.payload() ?? null, showRun, () => {
       settleResults(new Error('The results were stopped before they came.'));
       window.setTimeout(() => {
         if (resultsPending && !worker && !autoRun.waiting()) hideResults(true);
@@ -1433,7 +1473,7 @@ function mountStudio(root, linked) {
   function beginSimulation() {
     if (worker && !backgroundJob) return false;
     if (worker) stopJob();
-    return startJob('simulate', null, showRun);
+    return startJob('simulate', pipelineStage?.payload() ?? null, showRun);
   }
 
   /** Press Run: simulate the open design and open Results. Returns whether the run started. */
@@ -1687,8 +1727,24 @@ function mountStudio(root, linked) {
          */
         showMoment: (timeMs, { timeline } = {}) => runMoment.show(model, timeline ? { availabilityTimeline: timeline } : embeddedState().result,
           timeMs, root.querySelector('[data-studio-viewport]')),
+        /**
+         * Put `design` in place of the open design without a step of its own: no undo entry, no guard, no edit event;
+         * the selection, the stage's folds and the history stay (a page's measured service times after an edit).
+         */
+        replaceDesign(next) {
+          diagram.flushProperties();
+          pipelineStage?.replaced();
+          return commit(structuredClone(next), { recordHistory: false, silent: true });
+        },
+        /** Undo or redo the last change, as the Studio's own buttons do; false when there is none. */
+        undo: () => { pipelineStage?.replaced(); return restoreHistory('undo'); },
+        redo: () => { pipelineStage?.replaced(); return restoreHistory('redo'); },
+        // A pipeline stage's calls: edit, fold, setPipeline, showFlow, flowMotion, flowState (editor-pipeline.mjs).
+        ...pipelineStage?.handle,
       });
       publish();
+      // A stage that moves with the simulator's run starts moving at once.
+      if (stageFlow) runInBackground();
     }
   }
 }

@@ -10,7 +10,9 @@ import { guardLines, kiteClip, kiteRecorded, checkInClip, payoffClip, spokenGuid
 import { guideLines } from '../js/voidbound/guide.mjs';
 import * as crewMembers from '../js/voidbound/voyage.mjs';
 import { exerciseDirections, sophiaSentences } from './voidbound-exercise-cast.mjs';
-import { boardCrewLines } from '../js/voidbound/crew-clips.mjs';
+import * as crewClips from '../js/voidbound/crew-clips.mjs';
+const { boardCrewLines } = crewClips;
+const exerciseCrewLines = crewClips.exerciseCrewLines ?? {};
 
 // The interview the game plays at mission `index`: the exercise's there, which may reword an opening under the
 // same recording, else the old mission's.
@@ -286,13 +288,15 @@ for (const { content } of exercises) {
 const crewAt = index => missions[index] ? [crewScenario(index)] : [];
 // A person or turn marked `unrecorded` is shown as text, so it is not recorded, nor is the question for it.
 const unrecordedTurns = new Set();
+// A turn still shown as text can be recorded ahead of its flag: VOIDBOUND_RECORD_UNRECORDED=id,id puts it in the cast.
+const recordAhead = new Set((process.env.VOIDBOUND_RECORD_UNRECORDED ?? '').split(',').filter(Boolean));
 for (const i of interviewIndexes) {
   for (const member of scenarioAt(i).stakeholders) {
     // Sophia is on camera in an interview, so her answers need mouth timing too.
     const face = member.id === 'sophia' || member.id === 'hana' ? true : undefined;
     if (!member.unrecorded) line('intro-' + i + '-' + member.id, member.id, member.intro, { face });
     for (const turn of member.turns) {
-      if (member.unrecorded || turn.unrecorded) unrecordedTurns.add(turn.id);
+      if ((member.unrecorded || turn.unrecorded) && !recordAhead.has(turn.id)) unrecordedTurns.add(turn.id);
       else line(turn.id, member.id, turn.reply, { face });
     }
   }
@@ -366,7 +370,7 @@ for (const [index, words] of proposals.entries()) {
 }
 // The crew's lines on Dead Air's board are recorded by scripts/render_board_crew.py and timed by
 // scripts/align_board_crew.py: listed so the cast names every recording, marked so render_voidbound.py leaves them.
-for (const { clip, person, text } of boardCrewLines) {
+for (const { clip, person, text } of [...boardCrewLines, ...Object.values(exerciseCrewLines).flat()]) {
   lines.push({ id: clip, voice: voices[person], words: text, direction: 'see scripts/render_board_crew.py', face: true, owner: 'render_board_crew' });
 }
 // Kite's Guard lines name the parts of the student's design: every wording is recorded.

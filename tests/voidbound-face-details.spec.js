@@ -18,16 +18,17 @@ test.beforeEach(async ({ page }) => {
     const gl = canvas.getContext('webgl2', { alpha: true, depth: true, antialias: true });
     const cameras = {};
     // The brightness of a face from 0 to 255 at a place of its portrait, or one of its colours.
-    window.portrait = async (person, pose, light) => {
+    window.portrait = async (person, pose, light, lifelike) => {
       const sheet = person === 'hana' ? 'hana' : 'crew';
-      if (!cameras[sheet]) {
+      const key = sheet + '-' + lifelike;
+      if (!cameras[key]) {
         const image = new Image();
         image.src = '/assets/voidbound/' + sheet + '.webp';
         await image.decode();
-        cameras[sheet] = portraitCamera(gl, image, true, false);
-        await cameras[sheet].loaded;
+        cameras[key] = portraitCamera(gl, image, true, false, lifelike);
+        await cameras[key].loaded;
       }
-      cameras[sheet](faces[person], pose, light);
+      cameras[key](faces[person], pose, light);
       const pixels = new Uint8Array(4 * side * side);
       gl.readPixels(0, 0, side, side, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       const read = (x, y, channel) => {
@@ -37,6 +38,32 @@ test.beforeEach(async ({ page }) => {
       return { face: faces[person], read };
     };
   }, side);
+});
+
+test('the skin above Sophia’s moving upper lip keeps the warmth of her cheek', async ({ page }) => {
+  const checks = await page.evaluate(async () => {
+    const light = { direction:[.45,-.55], key:[1,.70,.50], fill:[.54,.6,.68] };
+    const poses = { smiling:{ smile:.42 }, speaking:{ smile:.37, jaw:.29, wide:.28 }, rounded:{ smile:.05, round:.55, jaw:.22 } };
+    const checks = [];
+    for (const [name, pose] of Object.entries(poses)) {
+      const { read } = await window.portrait('hana',pose,light,true);
+      // Compare red to green so that the hollow above the lip can be
+      // darker. Sample strips across the near side in portrait units.
+      function warmth(left, top) {
+        let red = 0, green = 0;
+        for (let x = left; x < left+13; x += .5) for (let y = top; y < top+4; y += .5) {
+          red += read(x,y,0);
+          green += read(x,y,1);
+        }
+        return red/green;
+      }
+      const cheek = warmth(385,395);
+      const coolest = Math.min(...[395,398,401,404,407].map(y => warmth(421,y)));
+      checks.push({ name, ratio:coolest/cheek });
+    }
+    return checks;
+  });
+  for (const { name, ratio } of checks) expect.soft(ratio,name).toBeGreaterThan(.95);
 });
 
 test('the skin that a nose hides at rest joins the cheek without a seam', async ({ page }) => {

@@ -16,6 +16,9 @@ import { laterShots } from './narrative.mjs';
 import { betweenFrames } from './between-pictures.mjs';
 import { fetchPatiently } from './patient-loading.mjs';
 import { decodeImage, download } from './picture-files.mjs';
+import { retouched } from './portrait-sheet.mjs';
+import { createHairStrands } from './hair-strands.mjs';
+import { hasLooseHair } from './loose-hair.mjs';
 
 async function recordings(name) {
   const url = new URL('../../assets/voidbound/opening-'+name+'.json'+recordingRevision,import.meta.url);
@@ -23,15 +26,23 @@ async function recordings(name) {
   return JSON.parse(await (await fetchPatiently(url.href)).text());
 }
 
-const plate = async name => decodeImage(await download(name));
+async function plate(name, lifelike) {
+  const file = await download(name);
+  // A browser without bitmap or worker support can still show the original portrait.
+  return lifelike ? retouched(file, name, betweenFrames).catch(() => decodeImage(file)) : decodeImage(file);
+}
 
 // One private drawing buffer serves both sets of fitted meshes. Load and
 // warm the geometry before the flight recording so it never pops into a shot.
 // `quiet` resolves when the picture can stand still for a moment.
 export async function createCloseups(firstShot, quiet = () => {}) {
-  const compact = constrainedDevice();
+  // The compact portraits keep their painted hairline. Both film
+  // shader variants trim it to make room for the separate strand pass.
+  const compact = constrainedDevice(), lifelike = compact ? undefined : true;
   const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true});
+  // The full-size camera already samples twice in each direction. Avoid a
+  // second multisample pass over the dense skin and lid meshes.
+  const gl = canvas.getContext('webgl2',{alpha:true,depth:true,antialias:compact});
   if (!gl) return;
   void prepareCharacterMaps(compact);
   // A save can resume directly at a repair. Warm the reel that is
@@ -41,18 +52,23 @@ export async function createCloseups(firstShot, quiet = () => {}) {
   const arrives = name => recordings(name).then(tracks => { Object.assign(available,tracks); })
     .catch(() => { /* The faces speak from the phonemes alone. */ });
   const [crew, hana] = await Promise.all([
-    plate('crew').catch(() => null),
-    plate('hana').catch(() => null),
+    plate('crew',lifelike).catch(() => null),
+    plate('hana',lifelike).catch(() => null),
     // The faces do not wait long for their recorded acting. It then begins with
     // the next shot, because a shot keeps the acting that it began with.
     Promise.race([arrives(later ? 'cutaways' : 'performances'), new Promise(resolve => setTimeout(resolve,2800))]),
   ]);
-  let actors, scientist;
+  let actors, scientist, hair;
   const draw = person => person === 'hana' ? scientist : actors;
+  function portrait(person, pose, light, radio, share) {
+    draw(person)(faces[person],pose,light,radio,share);
+    if (hair && hasLooseHair(person)) hair.draw(person,pose,light);
+  }
   function setUp() {
     if (gl.isContextLost()) return;
-    actors = crew && portraitCamera(gl,crew,true,compact);
-    scientist = hana && portraitCamera(gl,hana,true,compact);
+    actors = crew && portraitCamera(gl,crew,true,compact,lifelike);
+    scientist = hana && portraitCamera(gl,hana,true,compact,lifelike);
+    hair = lifelike && createHairStrands(gl);
   }
   function restore() {
     setUp();
@@ -63,15 +79,24 @@ export async function createCloseups(firstShot, quiet = () => {}) {
     // To make room for a picture of this size can hold up a busy card.
     canvas.width = canvas.height = largest;
     const neutral = { ...direction(null), ...articulation(null,0,0), blink:0, breath:0 };
-    for (const [person,face] of Object.entries(faces)) draw(person)?.(face,neutral);
+    const light = { direction:[0,-1], key:[0,0,0], fill:[0,0,0] };
+    for (const person of Object.keys(faces)) if (draw(person)) {
+      if (hair && hasLooseHair(person)) hair.prepare(person);
+      portrait(person,neutral,light);
+    }
   }
   canvas.addEventListener('webglcontextlost', event => event.preventDefault());
   canvas.addEventListener('webglcontextrestored', restore);
-  await preparePrograms(gl,betweenFrames);
+  await preparePrograms(gl,betweenFrames,lifelike);
   await quiet();
   setUp();
   for (const [person,face] of Object.entries(faces)) {
     for (const _ of draw(person)?.prepare(face) ?? []) {
+      await betweenFrames();
+      await quiet();
+    }
+    if (hair && draw(person) && hasLooseHair(person)) {
+      hair.prepare(person);
       await betweenFrames();
       await quiet();
     }
@@ -121,7 +146,8 @@ export async function createCloseups(firstShot, quiet = () => {}) {
       const light = portraitLight(shot,time,{
         width, height, inset, size, anchor, mirrored:cut.placement === 'right',
       },!!(before && cut.arrival?.acrossCut));
-      actor(faces[cut.person],portraitPose(cuts,shot,cut,time,!!before),light,radio,visible/size);
+      const pose = portraitPose(cuts,shot,cut,time,!!before);
+      portrait(cut.person,{ ...pose, clock:time },light,radio,visible/size);
       ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';

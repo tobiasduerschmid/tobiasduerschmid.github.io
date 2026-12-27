@@ -27,25 +27,26 @@ const score = {
   gather:      [[9.88,10.34,1.7],[10.78,11.20,-1.6]],
   lidsFar:     [[9.62,9.98,3.4],[10.80,11.16,1.7],[11.66,12.55,-2.7]],
   lidsNear:    [[9.62,9.96,3.7],[10.78,11.13,2.0],[11.60,12.50,-3.1]],
-  lowerFar:    [[9.66,10.10,-.4],[11.92,12.66,1.9]],
-  lowerNear:   [[9.66,10.08,-.4],[11.80,12.56,2.7]],
-  seal:        [[9.92,10.42,.42],[10.84,11.32,-.5],[11.46,12.3,.1]],
-  jaw:         [[9.88,10.40,-.030],[10.82,11.36,.040],[11.52,12.50,-.014]],
-  lip:         [[10.88,11.38,.5],[11.62,12.56,1.7]],
-  smileNear:   [[10.92,11.42,.12],[11.42,12.50,.80]],
-  smileFar:    [[11.60,12.62,.78]],
-  cheekNear:   [[11.52,12.56,.92]],
-  cheekFar:    [[11.72,12.70,.84]],
+  // The smile crests in the blink. On the outward breath the lips ease
+  // first. Her cheeks keep a little of the smile under her eyes.
+  lowerFar:    [[9.66,10.10,-.4],[11.92,12.66,1.9],[13.08,14.22,-.44]],
+  lowerNear:   [[9.66,10.08,-.4],[11.80,12.56,2.7],[12.96,14.07,-.68]],
+  seal:        [[9.92,10.42,.42],[10.84,11.32,-.5],[11.46,12.3,.1],[12.76,13.86,.14]],
+  jaw:         [[9.88,10.40,-.030],[10.82,11.36,.040],[11.52,12.50,-.014],[12.63,13.62,-.006]],
+  lip:         [[10.88,11.38,.5],[11.62,12.56,1.7],[12.60,13.49,-.85]],
+  smileNear:   [[10.92,11.42,.12],[11.42,12.50,.86],[12.54,13.46,-.14]],
+  smileFar:    [[11.60,12.62,.81],[12.68,13.62,-.15]],
+  cheekNear:   [[11.52,12.56,.92],[12.95,14.07,-.16]],
+  cheekFar:    [[11.72,12.70,.84],[13.06,14.2,-.13]],
   nostrils:    [[10.80,11.16,1],[11.36,11.98,-.8]],
   swallow:     [[10.18,10.48,1],[10.54,10.94,-1]],
 };
 // Where each line stands at the cut.
 const atRest = { lidsFar:-2.6, lidsNear:-2.6, lowerFar:.5, lowerNear:.6, jaw:-.009 };
 
-// The dissolve lays the star of the next shot on the light in her eye. All that
-// is written down here runs on this clock, which comes to rest shortly before.
-// Nothing has to stop by itself then, and she holds her smile. A trace of breath
-// and the drift of her muscles stay, so she does not turn into a photograph.
+// The dissolve lays the star of the next shot on the light in her eye. Her
+// stance and head come to rest for the match. The muscles of her face keep
+// their own time as she breathes out.
 const tires = 12.3;
 export const restsAt = 13.3;
 export function settled(t) {
@@ -115,8 +116,7 @@ export function bodyAt(time) {
 const degrees = Math.PI/180;
 
 export function faceAt(story) {
-  const played = settled(story);
-  const act = Object.fromEntries(lines.map(name => [name,lineAt(name,played)+(drifting[name] ?? 0)*drift(name,story)]));
+  const act = Object.fromEntries(lines.map(name => [name,lineAt(name,story)+(drifting[name] ?? 0)*drift(name,story)]));
   const blink = blinks.reduce((sum,start) => sum+blinkAt(start,story),0);
   // The lower lid comes up a little in a blink and slides towards the nose.
   // The upper one stops where it meets it, higher when she smiles.

@@ -4,6 +4,7 @@
  *   ?screen=bridge                                    the bridge
  *   ?mission=dead-air&phase=design&view=deployment    an exercise; phase and diagram view for one played on a board
  *   ?clip=dead-air                                    the scene that follows an exercise
+ *   ?clip=all                                         the opening and every story clip, one after the other
  * The ids are the exercise's own (exercise-registry.mjs, a board's phases), so a new label changes no address.
  *
  * A place is `{ screen: 'bridge' }`, `{ clip }` or `{ mission, phase, view }`, with the Studio's id of the view; a phase or a view
@@ -11,7 +12,7 @@
  */
 
 /** The diagram views by the names on their keys, with the Studio's ids. */
-const VIEWS = new Map([['architecture', 'topology'], ['availability', 'availability'], ['deployment', 'deployment-diagram']]);
+const VIEWS = new Map([['architecture', 'topology'], ['availability', 'availability'], ['deployment', 'deployment-diagram'], ['pipeline', 'pipeline'], ['runs-on', 'runs-on']]);
 const NAMES = new Map([...VIEWS].map(([name, id]) => [id, name]));
 const OWN = ['screen', 'clip', 'mission', 'phase', 'view'];
 

@@ -236,7 +236,9 @@ test('Escape stops the film but never leaves it', async ({ page }) => {
 
 test('the line that is spoken can be read, once, with the name of the speaker', async ({ page }) => {
   await play(page);
-  await seek(page, 60.8);
+  // The line runs from 61.62 to 65.02. Seek into it so the check
+  // also works when the computer needs time to prepare this scene.
+  await seek(page, 63);
   const line = film(page).getByText('Malik: You can’t wrap a star in soap bubbles.').filter({ visible: true });
   await expect(line).toHaveCount(1);
   // A caption can have its place and still lie under the picture. Hit testing says what is on top.
@@ -338,6 +340,20 @@ test('a scene whose files do not come stops the film with a way on, and plays on
   await button(page, 'Play clip').click();
   await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(152.3);
   await expect(film(page).locator('canvas.film-scenery')).toHaveCount(1);
+});
+
+test('Play retries a missing portrait and returns to live faces', async ({ page }) => {
+  const address = '**/voidbound/hana.webp';
+  await page.route(address, route => route.fulfill({ status: 503 }));
+  await openClip(page);
+  await expect(film(page).getByRole('status')).toContainText('Try again', { timeout: 30000 });
+  await page.unroute(address);
+  await button(page, 'Play clip').click();
+  await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(.3);
+  await seek(page, 33);
+  await expect(film(page).getByText('Sophia: Nice work, Architect.').filter({ visible: true })).toHaveCount(1, { timeout: 30000 });
+  await expect(film(page).locator('canvas.film-scenery')).toBeVisible();
+  await expect(film(page).getByRole('status')).toHaveText('');
 });
 
 test('a headset or a media key can stop the film, and one click lets it go on', async ({ page }) => {
@@ -597,4 +613,20 @@ test('a film that cannot be loaded says so, and the student can go on or try aga
   await button(page, 'Play clip').click();
   await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(.3);
   await expect(film(page).getByRole('status')).toHaveText('');
+});
+
+test('one address shows the opening and every story clip in order, and then the bridge', async ({ page }) => {
+  await page.goto('/games/stargazer/?clip=all');
+  const shown = name => page.getByRole('dialog', { name, exact: true });
+  // Nothing plays before the student asks; after that each film follows the one before by itself.
+  await expect(shown('Stargazer').getByRole('button', { name: 'Play intro' })).toBeVisible();
+  for (const [name, skip, next] of [['Stargazer', 'Skip intro', 'Eyes on the star'], ['Eyes on the star', 'Skip clip', 'Cold Plates']]) {
+    await shown(name).getByRole('button', { name: skip }).click();
+    await expect(shown(next)).toBeVisible();
+    await expect(shown(next).getByRole('button', { name: 'Play clip' }), 'a later film begins without another click').toBeHidden();
+  }
+  await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(.3);
+  await shown('Cold Plates').getByRole('button', { name: 'Skip clip' }).click();
+  await expect(page.locator('#story-film')).toBeHidden();
+  await expect.poll(() => place(page)).toEqual({ screen: 'bridge' });
 });

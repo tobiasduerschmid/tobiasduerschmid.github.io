@@ -59,19 +59,20 @@ test('a decoded piece starts at the sample it was cut at', async ({ page }) => {
 
 const line = 'Measured on your ship: 10 ticks at 4 watts, against 2 ticks at 6 watts.';
 
-test('a joined line is its pieces in order, overlapping only by the crossfade', async ({ page }) => {
+test('a joined line is its pieces in order, each at its gain, overlapping only by the crossfade', async ({ page }) => {
   const result = await page.evaluate(async text => {
-    const { kitePlan, pieceSamples, joinedSamples } = await import('/js/voidbound/kite-join.mjs');
+    const { kitePlan, pieceSamples, joinedSamples, seamGains } = await import('/js/voidbound/kite-join.mjs');
     const { kitePieces } = await import('/js/voidbound/kite-pieces.mjs');
     const plan = kitePlan(text);
     const pieces = await Promise.all(plan.map(pieceSamples));
     const joined = await joinedSamples(text);
-    // Each piece's middle is found where the plan puts it, and nowhere earlier.
+    // Each piece's middle is found where the plan puts it, at the gain that matches its loudness to the line's.
+    const gains = seamGains(plan).map(db => 10 ** (db / 20));
     let at = 0;
     const places = pieces.map((piece, index) => {
       const middle = Math.floor(piece.length / 2);
       let same = true;
-      for (let i = middle - 50; i < middle + 50; i++) if (Math.abs(joined[at + i] - piece[i]) > 1e-6) same = false;
+      for (let i = middle - 50; i < middle + 50; i++) if (Math.abs(joined[at + i] - piece[i] * gains[index]) > 1e-5) same = false;
       const place = { index, at, same };
       at += piece.length - kitePieces.fade;
       return place;

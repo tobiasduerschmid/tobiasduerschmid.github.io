@@ -42,7 +42,7 @@ export function lastLightScenario(crewScenario3) {
       turn('last-light-docking', 'What does docking need?', '', pinned(
         'Pod air at the collar has to act within four ticks of the report. Docking opens the hatch only when it knows pod air acted, and a message that might have arrived isn’t enough.')),
       turn('last-light-budget', 'How much time do we have?',
-        'With rail B gone, one processor does everything. Crew air takes 2 ticks, pod air 2, the voice channel 3 and the charts 4. That’s eleven, and the buoy hides us in ten.',
+        'With rail B gone, one processor does everything. Crew air takes 2 ticks, pod air 2, the voice channel 3 and the charts 4. That’s eleven, and the probe slips out of sight in ten.',
         { kind: 'Probe', requires: ['last-light-docking'] }),
     ]),
     speaker(captain, intro('captain'), [

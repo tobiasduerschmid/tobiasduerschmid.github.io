@@ -435,7 +435,7 @@ const steps = [
 
 const words = {
   listenIntro: 'Rail B has failed, and one processor now serves every job that depends on the pods’ position. ' +
-    'Each pass of the buoy brings one position report from the pods, and ten ticks later the buoy passes out of sight: that is one docking frame. ' +
+    'Each pass of the survey probe brings one position report from the pods, and ten ticks later the probe passes out of sight: that is one docking frame. ' +
     'A job can run sampled, doing less work in fewer ticks and losing detail. ' +
     'Ask the crew what they need and pin at least one quote, then rank their scenario cards and finish Sophia’s.',
   diagnoseIntro: 'As found, the tracker, which works out each position from the pods’ report, passes it on by calling the jobs in turn and waiting for each reply: crew air, ' +

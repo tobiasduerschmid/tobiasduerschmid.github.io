@@ -1,5 +1,7 @@
-# Kite's concept pictures for Stargazer exercise 1, Dead Air (plan:
-# docs/superpowers/plans/2026-12-21-stargazer-adventure-exercise-1.md, section 5).
+# Kite's concept pictures for Stargazer: exercise 1, Dead Air (plan:
+# docs/superpowers/plans/2026-12-21-stargazer-adventure-exercise-1.md, section 5), then
+# exercise 2, A New Instrument Before Dawn (its follow-ups in
+# js/voidbound/exercises/new-instrument-board.mjs say when each may open).
 #
 # Each picture is a short animation on the SE Book's narration stage, drawn by
 # js/video-narration/stargazer-concepts.js and posed by the stage page
@@ -202,3 +204,102 @@ pictures:
     reuses: [UmlKit.frame, UmlKit.node, UmlKit.component, ScenarioKit.verdict]
     watch: { href: /SEBook/software_architecture.html#the-dichotomy-of-architecture, label: 'Read in the SE Book: The dichotomy of architecture' }
     opensAfter: Kite’s repair has passed the check that cuts each rail
+
+  # ---- Exercise 2, A New Instrument Before Dawn: the ideas a student most likely asks Kite about.
+
+  - id: filter-pipe
+    art: filter-pipe
+    heading: { kind: Style, name: Pipes and filters, icon: forward }
+    start: 101
+    end: 112
+    settle: 111.4
+    steps:
+      - { id: chain, at: 0, text: 'The telescope’s chain draws box by box: the camera as the source, the filters each with its one job, and the Report as the sink.' }
+      - { id: flow, at: 3.6, text: 'Frames travel the pipes in order; Measure turns each into a number, Detect dims turns numbers into a dim, and Count bursts sends a burst to the Report.' }
+    description: >-
+      The telescope’s chain as it runs once Drop damaged comes first: the optical camera, six boxes, and a pipe between each two. Each filter does
+      one job to every item that reaches it and passes the result on, so frames become numbers, numbers become dims,
+      and dims become the bursts the Report writes down.
+    reuses: [UmlKit.frame, UmlKit.component, UmlKit.connector, ArchKit.token]
+    watch: { href: /SEBook/architectural_styles/pipes_and_filters.html#structural-paradigms-elements-and-constraints, label: 'Read in the SE Book: Pipes and filters' }
+    opensAfter: The student has found where the burst of twelve came from and put Drop damaged first
+
+  - id: filter-order
+    art: filter-order
+    heading: { kind: Rule, name: Order of filters, icon: sortAsc }
+    start: 114
+    end: 124
+    settle: 123.4
+    steps:
+      - { id: right, at: 0, text: 'With Drop damaged first, a damaged frame fails its checksum and is thrown out.' }
+      - { id: wrong, at: 4.2, text: 'With Calibrate first, the same frame is written out anew with a fresh checksum and passes Drop damaged.' }
+      - { id: count, at: 7.6, text: 'The burst of eleven is counted as eleven in the first order and as twelve in the second.' }
+    description: >-
+      The same three filters in two orders, and one damaged frame through each. With Drop damaged first it is thrown
+      out; with Calibrate first it gets a fresh checksum, passes Drop damaged, and the burst of eleven is counted as twelve.
+    facts:
+      burst: 11
+      counted: 12
+    reuses: [UmlKit.frame, UmlKit.component, UmlKit.connector, ArchKit.token, ArchKit.cross, ArchKit.readout]
+    watch: { href: /SEBook/architectural_styles/pipes_and_filters.html#structural-paradigms-elements-and-constraints, label: 'Read in the SE Book: Elements and constraints' }
+    opensAfter: The student has put Drop damaged before Calibrate
+
+  - id: match-wait
+    art: match-wait
+    heading: { kind: Style, name: Two streams meet, icon: merge }
+    start: 126
+    end: 137
+    settle: 136.4
+    steps:
+      - { id: meet, at: 0, text: 'A dim and a heat sample reach Match together and leave as one item.' }
+      - { id: late, at: 3.4, text: 'The next heat sample comes late: the dim waits at Match, and Count bursts waits behind it.' }
+      - { id: window, at: 7, text: 'When the heat line stalls, the dim waits the whole window and goes on without heat.' }
+    description: >-
+      Dims and heat samples meet at Match, which pairs them by time. A dim waits for a late heat sample, about three
+      tenths of a second, and everything behind it waits too; when the heat line stalls, the dim waits its whole window of 600 ms and goes on without heat.
+    facts:
+      windowMs: 600
+      lateMs: 300
+    reuses: [UmlKit.frame, UmlKit.component, UmlKit.connector, UmlKit.label, ArchKit.token, ArchKit.readout, ArchKit.tag]
+    watch: { href: /SEBook/architectural_styles/pipes_and_filters.html#structural-paradigms-elements-and-constraints, label: 'Read in the SE Book: Elements and constraints' }
+    opensAfter: Kite has put Match in the palette
+
+  - id: copies-general
+    art: copies-general
+    heading: { kind: Trade-off, name: Copies or general filters, icon: copy }
+    start: 139
+    end: 149
+    settle: 148.4
+    steps:
+      - { id: copies, at: 0, text: 'By copies, the laser needs its own Calibrate C and Measure C.' }
+      - { id: general, at: 3.6, text: 'With general filters, the laser needs only Unpack C, and the general filters serve it as they are.' }
+      - { id: next, at: 7, text: 'The filters Kite must write are marked new, and each design shows its cost in Kite’s minutes.' }
+    description: >-
+      The laser added to two designs. By copies Kite writes Calibrate C and Measure C, 23 of his minutes; with general
+      filters he writes only Unpack C and reuses the rest, 13 minutes.
+    facts:
+      copies: { written: [Calibrate C, Measure C], minutes: 23 }
+      general: { written: [Unpack C], minutes: 13 }
+    reuses: [UmlKit.frame, UmlKit.component, UmlKit.connector, ArchKit.readout]
+    watch: { href: /SEBook/architectural_styles/pipes_and_filters.html#quality-attribute-trade-offs, label: 'Read in the SE Book: Quality attribute trade-offs' }
+    opensAfter: The heat camera is built
+
+  - id: runs-on
+    art: runs-on
+    heading: { kind: Tactic, name: Where a filter runs, icon: chip }
+    start: 151
+    end: 162
+    settle: 161.4
+    steps:
+      - { id: load, at: 0, text: 'Processor 1 carries the optical, heat and laser branches: 111 % of its time.' }
+      - { id: queue, at: 3.6, text: 'More than its whole time is asked of it, so items wait in the pipes.' }
+      - { id: move, at: 7, text: 'The laser’s filters move to processor 2, the probe’s spare, and both are under their limit.' }
+    description: >-
+      Each filter takes some of its processor’s time for every item. With the laser’s filters added, processor 1 is
+      asked for 111 % of its time and items wait in the pipes; moved to processor 2, Malik’s spare, the laser’s filters leave 56 % and 55 %.
+    facts:
+      before: { p1: 111 }
+      after: { p1: 56, p2: 55 }
+    reuses: [ArchKit.readout, ArchKit.queue, ArchKit.tag]
+    watch: { href: /SEBook/architectural_tactics.html#introduce-concurrency, label: 'Read in the SE Book: Introduce concurrency' }
+    opensAfter: The laser is built

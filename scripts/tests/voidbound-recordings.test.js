@@ -242,3 +242,11 @@ test('every module that plays or shows a character’s line is one this test rea
   const unread = files.filter(file => speaking.test(readFileSync(path.join(dir, file), 'utf8')) && !readers[file] && !ledger(file));
   assert.deepEqual(unread, []);
 });
+
+test('every take record belongs to a recording on disk', () => {
+  // A record outlives its clip when a wording is retired and only the file is deleted; the renderers would then take
+  // a stale record for a current one. No record is kept on purpose without its file.
+  const takes = JSON.parse(readFileSync(path.join(media, 'takes.json'), 'utf8'));
+  const orphans = Object.keys(takes).filter(clip => !existsSync(path.join(media, clip + '.mp3')));
+  assert.deepEqual(orphans, []);
+});

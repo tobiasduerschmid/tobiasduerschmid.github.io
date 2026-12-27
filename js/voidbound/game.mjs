@@ -565,6 +565,21 @@ const playIntro = () => playFilm(storyFilms.opening, {
     return () => title.focus({ preventScroll: true });
   },
 });
+/** `?clip=all`: the opening and every story clip in the order of the voyage, one after the other. Then the bridge. */
+const EVERY_FILM = 'all';
+function screenEveryFilm([id, ...rest] = Object.keys(storyFilms), covered = true) {
+  playFilm(storyFilms[id], {
+    covered,
+    // The first click also allows the voices of the bridge that follows the last film.
+    began() { if (covered) enableVoices(true); },
+    then() {
+      if (rest.length) return () => screenEveryFilm(rest, false);
+      showPlace(BRIDGE, { step: true });
+      returnToBridge();
+      return () => title.focus({ preventScroll: true });
+    },
+  });
+}
 function replayIntro() {
   closePanel();
   playIntro();
@@ -575,6 +590,7 @@ async function begin(place) {
   const restored = restoreFinished();
   if (!place) return playIntro();
   await restored;
+  if (place.clip === EVERY_FILM) return screenEveryFilm();
   if (clipNamed(place.clip)) {
     flow.visitAfter(place.clip);
     return screenFilm(place.clip, true);

@@ -2,7 +2,7 @@
 
 For years, a star twelve light-years from Earth has dimmed in groups that count the prime numbers. Crews on the Moon built the Stargazer to find out who is counting. Captain Minho Ko and his daughter, astrophysicist Dr. Sophia Ko, lead its 24 crew members. At the star they find something vast opening and closing in front of it, nobody answering, and a world below them with clouds. Could there be liquid water beneath them?
 
-Students play the ship’s software architect. After the first jump damages power and communications, they must restore life support, decode the survey buoy’s signal, launch two teams and guide them back with samples.
+Students play the ship’s software architect. After the first jump damages power and communications, they must restore life support, decode the survey probe’s signal, launch two teams and guide them back with samples.
 
 By the end, each pair should be able to defend an architecture decision with a crew quote, a measurable requirement, a test that distinguishes two designs and a remaining risk.
 
@@ -65,7 +65,7 @@ Select **Practice this mission** in the **Ship log** or the full editor’s miss
 | **Dead Air** · Trip the breakers | Put the replica on B. Trip each rail separately. Independent hosts keep a controller reachable after either cut. Compare failover with two active replicas. The second reply is safe for a reading, but costs extra work. | Cut rail A. |
 | **The Signal** · Beat the beacon | In the drill, queue the archive and select **Beacon first**, then **Crew air first**. In Studio, **Asynchronous queue** with **Earliest deadline first** finishes air, beacon and archive at ticks 2, 5 and 9, due by 3, 6 and 10. | Does crew air finish by tick 3? |
 | **Double Echo** · Catch the echo | Deliver 41, 42, 41. A hangar receiver that remembers every request number this flight launches 1, 1, 0 pods. Keeping only the last number permits a third launch. | Does the retry launch zero pods? |
-| **Last Light** · Ten ticks to dock | Rail B fails. The first design must still supply air to the 16 aboard and the eight returning. Finish crew air and pod air by tick 4, send coordinates by tick 7 and save the buoy’s route by tick 10. Keeping voice and full charts takes 11 ticks. Shorten either service for 9 ticks or both for 7. | Is pod air ready by tick 4? |
+| **Last Light** · Ten ticks to dock | Rail B fails. The first design must still supply air to the 16 aboard and the eight returning. Finish crew air and pod air by tick 4, send coordinates by tick 7 and save the probe’s route by tick 10. Keeping voice and full charts takes 11 ticks. Shorten either service for 9 ticks or both for 7. | Is pod air ready by tick 4? |
 
 **Lost recordings** — After pinning the first quote, return to the bridge. Choose **Recover recording** at Command and Communications during Dead Air, then at Life Support during The Signal. Recover all three before the final deployment to see Sophia show Minho the two sample bottles at the hatch.
 

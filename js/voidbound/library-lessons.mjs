@@ -40,7 +40,7 @@ export const lessons = [
     title: 'Message queues',
     keywords: [
       'asynchronous', 'synchronous', 'blocking call', 'scheduler', 'scheduling', 'queue discipline',
-      'arrival order', 'earliest deadline first', 'priority', 'processor', 'tick', 'latency', 'beacon', 'buoy', 'archive',
+      'arrival order', 'earliest deadline first', 'priority', 'processor', 'tick', 'latency', 'beacon', 'buoy', 'survey probe', 'archive',
     ],
     question: 'Will a queue make urgent work faster?',
     answer: 'A blocking call makes me wait for a reply. With asynchronous messaging, I can leave a request in a message queue and keep working. You still need a scheduling rule to decide which waiting job runs next. The processor has the same amount of work.',

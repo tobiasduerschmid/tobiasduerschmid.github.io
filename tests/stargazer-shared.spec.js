@@ -230,16 +230,17 @@ for (const [design, ending] of [['call-voice-full', 'First Rain'], ['call-charts
 
 // ---------------------------------------------------------------- Check-ins and decisions called in
 
+// Exercise 2 plays on a board, which asks no check-in; the room asks them from exercise 3 on (A New Instrument's two).
 test('the check-in asks before Listen and lets a wrong answer through', async ({ page }) => {
-  const { lessons } = await import('../js/voidbound/library-lessons.mjs');
-  await seedVoyage(page, await finishedDeadAirVoyage());
+  const { checkFor } = await import('../js/voidbound/check-ins.mjs');
+  await seedVoyage(page, await finishedVoyage('new-instrument'));
   await openGame(page);
   await button(page, 'Continue').click();
   const checkIn = room(page).getByRole('region', { name: 'Check-in' });
   await expect(checkIn).toBeVisible();
   await expect(page.locator('#exercise-now')).toContainText('check-in');
-  for (const lesson of ['air', 'tactics']) {
-    const { check } = lessons.find(item => item.id === lesson);
+  for (const lesson of ['filter-order', 'camera-change']) {
+    const { check } = checkFor(lesson);
     const wrong = check.choices.find(choice => !choice.correct);
     await checkIn.getByRole('group', { name: check.prompt }).getByLabel(wrong.label).check();
     await expect(checkIn.getByRole('status').filter({ hasText: wrong.feedback })).toBeVisible();
@@ -247,7 +248,7 @@ test('the check-in asks before Listen and lets a wrong answer through', async ({
   await expect(page.locator('#exercise-now')).not.toContainText('check-in');
   await checkpoint(page, 'Check-in before Listen');
   const voyage = await saved(page);
-  expect(voyage.checkIns.filter(item => item.answers.length).map(item => item.lesson)).toEqual(['air', 'tactics']);
+  expect(voyage.checkIns.filter(item => item.answers.length).map(item => item.lesson)).toEqual(['filter-order', 'camera-change']);
 });
 
 test('a check-in before Keep Watching the Star asks the two checks A New Instrument left', async ({ page }) => {

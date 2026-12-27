@@ -154,23 +154,36 @@ test('both shots of a cut show the same face at the same moment', async () => {
   }
 });
 
-test('whoever is asked looks at the person who asks', async () => {
-  const { viewerMark } = await import('../../js/voidbound/acting.mjs');
-  const { turns } = await film();
-  let asked = 0;
-  for (const { name, first, from, to, pose } of await returns()) {
-    const question = turns.find(turn => turn.cut.lines.length && turn.cut.person !== first.cut.person
-      && turn.start >= from && turn.end <= to);
-    if (!question) continue;
-    asked++;
-    const { gazeX, gazeY } = viewerMark(first.cut.person);
-    for (const t of framesIn(question.start+.3,question.end)) {
-      const face = pose(t);
-      // Eyes wander over the face they look at.
-      assert.ok(Math.hypot(face.gazeX-gazeX,face.gazeY-gazeY) < .28,`${name} looks away at ${t}`);
+for (const which of ['opening','clip']) {
+  test(which+' listeners look at whoever is speaking on the bridge', async () => {
+    const { marks } = await import('../../js/voidbound/poses.mjs');
+    const { turns } = await film(which);
+    const asked = [];
+    for (const { name, first, from, to, pose } of await returnsIn(which)) {
+      const question = turns.find(turn => turn.cut.lines.length && turn.cut.person !== first.cut.person
+        && turn.start >= from && turn.end <= to);
+      if (!question) continue;
+      asked.push(first.cut.person);
+      const { gazeX, gazeY } = marks[first.cut.person][question.cut.person];
+      // Allow time to find the speaker and to turn back to the answer.
+      for (const t of framesIn(question.start+.35,Math.min(question.end,to-.3))) {
+        const face = pose(t);
+        assert.ok(Math.hypot(face.gazeX-gazeX,face.gazeY-gazeY) < .28,`${name} looks away at ${t}`);
+      }
     }
+    assert.deepEqual(asked,which === 'opening' ? ['pilot'] : ['captain','hana']);
+  });
+}
+
+test('Sophia and the captain blink and relax their worried brows while listening', async () => {
+  const { turns } = await film('clip');
+  for (const { name, first, from, to, pose } of await returnsIn('clip')) {
+    if (first.shot.id !== 'theories') continue;
+    const other = turns.find(turn => turn.start >= from && turn.end < to);
+    const lids = framesIn(other.start,other.end-.3).map(t => pose(t).blink);
+    assert.ok(Math.max(...lids) > .95,name+' stares through the reply');
+    assert.ok(pose(other.start+2).inner < pose(from).inner-.2,name+' holds the last word’s expression');
   }
-  assert.ok(asked,'nobody is asked anything');
 });
 
 test('only the shot somebody stays into is known as one, and never the menu', async () => {

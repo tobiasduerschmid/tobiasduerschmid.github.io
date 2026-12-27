@@ -55,19 +55,43 @@ const airless = madeBy('silence','ridge','velar','seal');
 // Centiseconds on the phoneme clock. A second bilabial picks up the
 // same seal at its point of full contact, as in “assembled”. A final M
 // vents through the nose, so it stays closed into the following breath.
-function releaseStart({ at, end, sound, release, meet }, next) {
+function releaseStart({ at, end, sound, release, meet }, next, maxLead = 5.2) {
   if (bilabial(next)) return end+1;
   if (silent(next) && sound === 'M') return end+anticipation;
   // Anticipate the burst into a vowel while reserving 20 ms of
   // contact. A short shared vowel already has a timed release.
-  const lead = release || silent(next) ? 0 : Math.min(5.2, Math.max(1.35, .62*(end-at-4.5)));
+  const lead = release || silent(next) ? 0 : Math.min(maxLead, Math.max(1.35, .62*(end-at-4.5)));
   // Two pictures of closed lips are the least that anybody can see.
   return Math.max(at+meet+1, at+3, end-lead);
 }
 
-function gestures(track) {
+// In the film recordings the B releases close to the vowel, and the M
+// (as in “Minho”) vents through the nose almost until the vowel starts.
+const filmLead = { M:1.35, B:3 };
+
+// The aligner groups the closure and the air escaping after it. Match
+// the sound and both boundaries so a recut won't inherit the timing.
+// [sound cue, next phone, burst, optional start of silence], in take centiseconds.
+const stopBursts = {
+  'lost-2': [['264P',283,266.5]],              // patterns
+  'lost-5': [['117P',133,119.5]],              // prime numbers
+  'shipyard-3': [['671P',702,678.5,684]],      // ship
+  'preface-1': [['78P',93,84.5],['384P',395,388]], // pilot, paradise
+  'crossing-1': [['161P',182,165.5,171],['292P',304,298.5]], // jump, Prime Star
+  'arrival-dark-3': [['95P',116,104.5]],       // Prime Star
+  'theories-0': [['166P',182,174]],            // plates
+  'two-cameras-0': [['96P',110,103.5],['143B',153,148.5]], // probe
+  'two-cameras-1': [['231P',243,236],['557P',572,565]], // plate, plate
+  'two-cameras-2': [['18P',30,22.5],['226P',238,232],['265P',280,272.5]], // plate, up, plate
+  'two-cameras-3': [['97P',117,102]],          // power
+  'past-the-rings-1': [['80P',99,89],['131B',142,137.5]], // probe
+};
+
+function gestures(track, clip) {
+  const bursts = stopBursts[clip];
+  const lead = Object.hasOwn(openingPerformances,clip) ? filmLead : {};
   const phones = track.split(' ').map(key => ({
-    at: parseInt(key, 10), sound: key.replace(/^\d+/, ''),
+    key, at: parseInt(key, 10), sound: key.replace(/^\d+/, ''),
   }));
   const keys = [];
   for (let i = 0; i < phones.length; i++) {
@@ -77,6 +101,16 @@ function gestures(track) {
     // Some alignments split one breath across adjacent silence markers.
     if (sound === 'SIL' && keys.at(-1)?.sound === 'SIL') {
       keys.at(-1).end = end;
+      continue;
+    }
+    // The released air has the same opening as a soft H. Keep the original
+    // phone and word timing for stress, pauses and the rest of the acting.
+    const burst = bursts?.find(([cue,to]) => cue === phones[i].key && to === end);
+    if (burst) {
+      const [,,releaseAt,quietAt=end] = burst;
+      keys.push({ at, end:releaseAt, phoneEnd:end, sound, manner:'seal', shape:targets.get(sound), releaseAt });
+      keys.push({ at:releaseAt, end:quietAt, shape:targets.get('HH') });
+      if (quietAt < end) keys.push({ at:quietAt, end, manner:'silence', shape:targets.get('SP') });
       continue;
     }
     const tail = release[sound];
@@ -113,7 +147,7 @@ function gestures(track) {
     keys[i-1].release = keys[i+1].attack = ramp;
   }
   for (const [i,key] of keys.entries()) {
-    if (bilabial(key.sound)) key.releaseAt = releaseStart(key,keys[i+1]?.sound);
+    if (bilabial(key.sound)) key.releaseAt ??= releaseStart(key,keys[i+1]?.sound,lead[key.sound]);
   }
   return keys;
 }
@@ -121,7 +155,7 @@ function gestures(track) {
 function keysFor(clip) {
   if (!cache.has(clip)) {
     const take = performances[clip] ?? openingPerformances[clip];
-    cache.set(clip, take ? gestures(take[0]) : []);
+    cache.set(clip, take ? gestures(take[0],clip) : []);
   }
   return cache.get(clip);
 }

@@ -397,6 +397,18 @@ export interface AvailabilityTimeline {
 
 }
 
+/**
+ * The first run's flow inside a window from its start (analyzeArchitecture's `flow` option): each hand-off a connection
+ * carried, when it was sent, and each item a component took, when it was admitted and when its service started and ended.
+ */
+export interface RunFlow {
+  windowMs: number;
+  items: { connection: string; sentMs: number }[];
+  services: { instance: string; admittedMs: number; startMs: number; endMs: number }[];
+  /** Whether records were left out for want of room. */
+  truncated: boolean;
+}
+
 /** The first run's waiting places over time (analyzeArchitecture's `queueDepth` option). */
 export interface QueueDepth {
   /** Where the buckets start (the observation window's start) and how long each is. */
@@ -607,6 +619,7 @@ export interface AnalysisResult {
   /** The first run's availability over time, when a component or its host can fail or a watchdog runs. */
   availabilityTimeline?: AvailabilityTimeline;
   queueDepth?: QueueDepth;
+  flow?: RunFlow;
   /** The network links' outages at a set time inside the horizon; absent when no link has one. */
   linkOutages?: { link: string; fromMs: number; toMs: number }[];
   /** Offered but unobserved outputs with no structural path even with all devices up. */

@@ -1,7 +1,8 @@
 /**
  * Kite's voice beside an exercise: plays his recorded lines (kite-clips.mjs) as the guide shows them.
  *
- * Each `say(texts)` replaces what Kite was saying and plays the voiced texts in order, once. Nothing plays before the
+ * Each `say(texts)` plays the voiced texts in order, once: in place of what Kite was saying if the student pressed
+ * something since he began, else after it (kite-turns.mjs: a board drawn again never cuts him off). Nothing plays before the
  * student's first press on the page, while `quiet()` holds (a crew line, a picture, an open interview), or while his
  * voice is switched off; a crew line that starts silences him. Playing never moves focus. The clips go through the
  * game's voice mix, so its volume applies, and the music ducks under him as it does under the crew.
@@ -13,12 +14,13 @@
  * Every line plays at the speed the student chose (kite-speed.mjs), its pitch kept; `setSpeed` also retimes the line
  * playing now. The speed is his voice's alone: the crew's lines and the films play at their own pace.
  *
- * createKiteVoice({ on(), quiet() }) → { say(texts), replay(text), stop(), voiced(text), speaking(), silent(),
- *   setSpeed(speed), dispose() }
+ * createKiteVoice({ on(), quiet() }) → { say(texts), replay(text), stop(), voiced(text), speaking(), saying(), silent(),
+ *   interrupted(), presses(), setSpeed(speed), dispose() }
  * `kiteStarts` fires `start` as a clip of his begins, so a crew line on a board ends (board-crew-voice.mjs).
  */
 import { kiteClip, kiteVoiced } from './kite-clips.mjs';
 import { joinedSpeech, kitePlan } from './kite-join.mjs';
+import { createTurns } from './kite-turns.mjs';
 import { voices } from './mixer.mjs';
 import { playerFor } from './players.mjs';
 import { speech, voiceStarts } from './sound.mjs';
@@ -55,6 +57,12 @@ export function createKiteVoice({ on, quiet }) {
     clip.playbackRate = speed;
   };
   let queue = [];
+  // The lines of every say() he is still on, as keys: the same lines handed over again go on as they are.
+  let saying = new Set();
+  // Whether the student pressed since he began (kite-turns.mjs).
+  const turns = createTurns();
+  const press = event => { if (event.type === 'pointerdown' || event.key === 'Enter' || event.key === ' ') turns.press(); };
+  if (globalThis.document) for (const kind of ['pointerdown', 'keydown']) document.addEventListener(kind, press, { capture: true });
   // Lines that arrived under a crew line, said once it ends. A talk in a place says when it speaks but not when it
   // stops, so the wait also looks again every few tenths of a second.
   let waiting = null;
@@ -119,7 +127,20 @@ export function createKiteVoice({ on, quiet }) {
   function say(texts, { asked = false } = {}) {
     const lines = [texts].flat().filter(kiteSpeaks);
     if (!lines.length) return;
+    const key = JSON.stringify(lines);
+    const busy = Boolean(audio || waitingFor || queue.length || waiting);
+    // The very lines he is on, handed over again (a board drawn twice): he goes on, not from the start. New lines with
+    // no press of the student's since he began wait behind his; after a press they replace his.
+    const move = turns.next(lines, { busy, asked, same: saying.has(key) });
+    if (move === 'keep') return;
+    if (move === 'append') {
+      saying.add(key);
+      if (audio || waitingFor || queue.length) queue.push(...lines);
+      else hold([...waiting, ...lines]);
+      return;
+    }
     stop();
+    saying = new Set([key]);
     // A replay is the student's own request: it plays even with his voice switched off.
     if (!asked && (!pressed || !on())) return;
     if (!asked && quiet()) {
@@ -160,6 +181,8 @@ export function createKiteVoice({ on, quiet }) {
     voiced: kiteSpeaks,
     /** Whether one of his clips is playing now (his emblem on the board speaks while it does). */
     speaking: () => Boolean(audio && !audio.paused && !audio.ended),
+    /** Whether he is still on the lines of his last say(): one plays, the next is loading, or more wait their turn. */
+    saying: () => Boolean(audio || waitingFor || queue.length),
     /** Settles once he has said what he was given, or was stopped; at once if he says nothing. */
     silent: () => (audio || waitingFor || waiting || queue.length ? new Promise(resolve => { listeners.push(resolve); }) : Promise.resolve()),
     /** Speaks at `speed` from now on, the line playing now included. */
@@ -167,8 +190,13 @@ export function createKiteVoice({ on, quiet }) {
       speed = next;
       if (audio) retime(audio);
     },
+    /** Whether the student pressed something since the lines he is on were handed over. */
+    interrupted: () => turns.interrupted(),
+    presses: () => turns.presses(),
+    begin: () => turns.begin(),
     dispose() {
       stop();
+      if (globalThis.document) for (const kind of ['pointerdown', 'keydown']) document.removeEventListener(kind, press, { capture: true });
       voiceStarts.removeEventListener('start', silence);
       voiceStarts.removeEventListener('end', resume);
     },

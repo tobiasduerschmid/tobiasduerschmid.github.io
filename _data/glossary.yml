@@ -622,6 +622,10 @@
   description: A family of standards for Unix-like operating system interfaces, including shell behavior, filesystem conventions, and system APIs.
   related: [OS, CLI]
 
+- term: Proc.
+  definition: Processor
+  description: Short for processor on the ship's signal rail in the Stargazer game, where Proc. 1 and Proc. 2 are the survey probe's two processors.
+
 - term: PR
   definition: Pull Request
   description: A request to merge a branch of code into another branch — usually a long-lived integration branch like main or master. Pull requests are the unit of code review on GitHub, GitLab, and similar platforms.

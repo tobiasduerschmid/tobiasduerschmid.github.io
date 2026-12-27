@@ -218,7 +218,487 @@ export const boardCrewLines = [
  }
 ];
 
-const recorded = new Set(["crew-0209631e", "crew-088a5957", "crew-0f31d5de", "crew-1009ccf0", "crew-17011fd7", "crew-18e1d6f7", "crew-30e14e95", "crew-368c62fd", "crew-37704ebb", "crew-4cd783a8", "crew-4e796eb4", "crew-5499daec", "crew-5b6150ec", "crew-5be974df", "crew-67c96372", "crew-6bd26fba", "crew-71157688", "crew-735f8152", "crew-84501ca8", "crew-8eaa25e0", "crew-8f950cca", "crew-9be5263f", "crew-a5b51494", "crew-a9045a5b", "crew-ad23e133", "crew-aefeee48", "crew-b47df03d", "crew-bdd04be3", "crew-c1d79485", "crew-c3b37c7e", "crew-dd384344", "crew-ded4863b", "crew-e15af655", "crew-ea4c7a13", "crew-f079af62"]);
+/** The crew lines of the other exercises' boards, by exercise: the same shape. */
+export const exerciseCrewLines = {
+ "new-instrument": [
+  {
+   "clip": "crew-74af1a2d",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "There you are. Thank you for the air."
+  },
+  {
+   "clip": "crew-5ab83f5f",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "I’ve waited a long time to point a heat camera at that star. But before it goes in, read something with me."
+  },
+  {
+   "clip": "crew-7334de4e",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "This is the star’s last whole count, as our software wrote it from the ship’s telescope."
+  },
+  {
+   "clip": "crew-6f079708",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "You know how the star counts: two dims, a pause, three dims, a pause, five."
+  },
+  {
+   "clip": "crew-c2b8f211",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Each group is a burst, and each burst gets one line."
+  },
+  {
+   "clip": "crew-dbc5e10a",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Yes, that one. Twelve. The star has never done twelve: I counted that burst myself, and it was eleven."
+  },
+  {
+   "clip": "crew-e2093c84",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "I want to believe what the heat camera shows us. If our software miscounts with one camera, I can’t trust it with two."
+  },
+  {
+   "clip": "crew-8909c08f",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "So help me first: find where the twelve comes from. Then we add the heat camera."
+  },
+  {
+   "clip": "crew-e480cfc4",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "I only read what it writes. Kite built it. He’ll show you the inside."
+  },
+  {
+   "clip": "crew-5de96a68",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Two, three, five, seven, eleven… all thirty-seven, in order. Thank you."
+  },
+  {
+   "clip": "crew-e2bc22d2",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Ask me anything. The heat camera is how we find out what those plates do with all that light."
+  },
+  {
+   "clip": "crew-701e5a1a",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "For each burst: how warm a plate is while it’s closed, and whether that’s warmer than just before."
+  },
+  {
+   "clip": "crew-5a90fd96",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "One line per burst, count and heat side by side. Not a second report I’d line up by eye."
+  },
+  {
+   "clip": "crew-bcfcd56a",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "I’d like every dim, but nine in ten is enough. Each line averages its burst, and losing one dim in ten barely moves it."
+  },
+  {
+   "clip": "crew-6e71f564",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Before the next burst is over. I count along, and the bursts are only two and a half seconds apart."
+  },
+  {
+   "clip": "crew-a38434a9",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Thank you for asking first. Get this right, and I’ll have both cameras on a whole count for the first time."
+  },
+  {
+   "clip": "crew-0a0387bb",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Tonight the chain runs on the survey probe and reads its two cameras. Its optical one is the same as our telescope’s."
+  },
+  {
+   "clip": "crew-6c0ea82d",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "The probe’s been out an hour and caught the count’s last four bursts on both cameras."
+  },
+  {
+   "clip": "crew-6043370b",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "More instruments, one at a time, as I get each one working. Each in its own format, I expect."
+  },
+  {
+   "clip": "crew-ac8d800e",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "And after tonight I’ll replace the optical camera with the newer model. It writes a different raw format."
+  },
+  {
+   "clip": "crew-d9759cad",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "About ten minutes to write and test a filter, five to change one that works, one to rewire."
+  },
+  {
+   "clip": "crew-a1d4c364",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Dawn is seventy of his minutes away. Anything he changes that works, he checks on the whole count again."
+  },
+  {
+   "clip": "crew-7995d624",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Good luck with it. A replay will tell us what your design costs, tonight and later."
+  },
+  {
+   "clip": "crew-233ca17c",
+   "speaker": "Malik",
+   "person": "pilot",
+   "text": "One thing before you design. The survey probe’s second processor is its spare: if the first one quits, I steer with it."
+  },
+  {
+   "clip": "crew-0bcb9e88",
+   "speaker": "Malik",
+   "person": "pilot",
+   "text": "Without it, the probe drifts into the plates. Heat fits on the first one. If something later needs the spare, ask me."
+  },
+  {
+   "clip": "crew-1dfb3b03",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Yes. The heat camera first, and after it whatever Mara gets working."
+  },
+  {
+   "clip": "crew-f780e2e5",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Good. The next one inside what’s left of the seventy minutes: that’s the number I’ll be watching."
+  },
+  {
+   "clip": "crew-e062fe0d",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Yes. Nine in ten is enough for me."
+  },
+  {
+   "clip": "crew-a4afb150",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Yes. Before the next burst is over, so I can count along."
+  },
+  {
+   "clip": "crew-ff3fe95c",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "That’s what I need, and on time. Mara?"
+  },
+  {
+   "clip": "crew-6eed9334",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "And the next instrument is in there, with Kite’s minutes. Go and design it."
+  },
+  {
+   "clip": "crew-624bca8a",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Four bursts, and closed or open, the plates stay just as warm. I won’t say it out loud until a whole count agrees."
+  },
+  {
+   "clip": "crew-a6145fcb",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "One more, if there’s time. The survey probe holds its distance with a ranging laser, a hundred readings a second."
+  },
+  {
+   "clip": "crew-f732f86d",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Its log is in the probe’s recording too, in a format of its own: C. Sophia wants it."
+  },
+  {
+   "clip": "crew-74ce3120",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Whether a plate moves when it closes: its distance during the dim, against just before."
+  },
+  {
+   "clip": "crew-7e144fb6",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "A few millimetres, at every burst. A plate that moves when it closes. I want the whole count before I believe it."
+  },
+  {
+   "clip": "crew-35438af4",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "My power log pairs each battery reading with the panels’ reading from the same moment. The panels’ link runs late."
+  },
+  {
+   "clip": "crew-ff6e3d23",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "The pairing waits up to three seconds. The low-battery alarm reads after it. When does it hear a sudden drop?"
+  },
+  {
+   "clip": "crew-ac6277ff",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Yes. The alarm waits for panel data it doesn’t even need. Here’s my power log, drawn your way: which pipe should it read from?"
+  },
+  {
+   "clip": "crew-8bd70719",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Yes, there: straight from the battery, before the pairing. It never waits for the panels. I’ll give the alarm its own branch."
+  },
+  {
+   "clip": "crew-abf45900",
+   "speaker": "Captain",
+   "person": "captain",
+   "text": "Both cameras at dawn, and the count read right. Thank you, architect."
+  },
+  {
+   "clip": "crew-b1db9ac4",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Of course. What do you need?"
+  },
+  {
+   "clip": "crew-ce914ece",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "That one’s right. Take your time: from the top, two, three, five, seven."
+  },
+  {
+   "clip": "crew-7bf19fe7",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Nineteen, where seventeen belongs. You read further than I did. Two lines up there’s a twelve: that’s where I stopped."
+  },
+  {
+   "clip": "crew-332a52c9",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Nineteen is right there. Look one line up."
+  },
+  {
+   "clip": "crew-32cf84c3",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Never. Years of counts from the lunar base, same telescope, same software. Something’s different since we came here, and I don’t know what."
+  },
+  {
+   "clip": "crew-49b7f3bc",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "No. It writes its frames in its own format. Its firmware is sealed in the probe, and nobody changes it out there."
+  },
+  {
+   "clip": "crew-a4edd401",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "So the chain reads what the camera gives it. That one isn’t up for discussion."
+  },
+  {
+   "clip": "crew-053fb84f",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Optical sends twenty frames a second. Heat sends ten, and each one arrives about three tenths of a second late."
+  },
+  {
+   "clip": "crew-b1eb31a6",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Its line stalls every half minute or so, up to two point four seconds. And it was switched on only tonight."
+  },
+  {
+   "clip": "crew-c8a1b277",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "The probe has two processors, beside its cameras. The chain gets the first; the second is the probe’s spare."
+  },
+  {
+   "clip": "crew-3a236f87",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "You remembered my newer camera. But that comes after tonight, and this scenario is about tonight, once heat is built. Keep it for the record."
+  },
+  {
+   "clip": "crew-7ff58fa7",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "I’d like every dim, but nine in ten is enough. Ask for every one, and a single stall fails it."
+  },
+  {
+   "clip": "crew-d3862d52",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "By dawn is too late for me. I count along: each line before the next burst ends."
+  },
+  {
+   "clip": "crew-28d9b32d",
+   "speaker": "Malik",
+   "person": "pilot",
+   "text": "That’s my spare. What does the laser need it for?"
+  },
+  {
+   "clip": "crew-6e47af68",
+   "speaker": "Malik",
+   "person": "pilot",
+   "text": "Then it’s the laser’s tonight. If processor one quits, I take it back, and you lose the laser."
+  },
+  {
+   "clip": "crew-0c54eb27",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "The battery reading is on time. But it waits in the pairing for its panel partner, and the alarm sits behind it."
+  },
+  {
+   "clip": "crew-f3ca6411",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "That’s where it reads now, after the pairing: up to three seconds behind."
+  },
+  {
+   "clip": "crew-1d6c403f",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "That pipe carries the panels’ readings. The alarm needs the battery’s, and those come in on time."
+  },
+  {
+   "clip": "crew-51653e6c",
+   "speaker": "Captain",
+   "person": "captain",
+   "text": "Both cameras at dawn, and the count read right. The patch comes out after the count. Thank you, architect."
+  },
+  {
+   "clip": "crew-0b391d87",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Then the next instrument may miss dawn. Your call. It goes in the record."
+  },
+  {
+   "clip": "crew-327c16aa",
+   "speaker": "Captain",
+   "person": "captain",
+   "text": "Heat at dawn, as I asked. The laser joins at the next count."
+  },
+  {
+   "clip": "crew-2c391fd3",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "A count later, then. I’d rather have it right than early."
+  },
+  {
+   "clip": "crew-a4bbde77",
+   "speaker": "Captain",
+   "person": "captain",
+   "text": "Heat at dawn, and the count read right; the rest follows after the count. Thank you, architect."
+  },
+  {
+   "clip": "crew-67b90cd7",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Sure. What do you need?"
+  },
+  {
+   "clip": "crew-1028dcf2",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Not never: the pairing gives up after three seconds and sends it on. So, three seconds late, every time."
+  },
+  {
+   "clip": "crew-06cbd42f",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "Nineteen for seventeen: you read further than I did. I stopped at the twelve. Two wrong lines, then."
+  },
+  {
+   "clip": "crew-00e3f4a0",
+   "speaker": "Sophia",
+   "person": "sophia",
+   "text": "If the plates warmed, they’d warm at the dims. These warm whether they’re closed or not: that’s the camera settling, not the plates."
+  },
+  {
+   "clip": "crew-d6c4afd4",
+   "speaker": "Malik",
+   "person": "pilot",
+   "text": "Thank you. I’d rather keep it free."
+  },
+  {
+   "clip": "crew-46039078",
+   "speaker": "Malik",
+   "person": "pilot",
+   "text": "Since the rock, my gyro, which says where we point, throws a wild spike now and then."
+  },
+  {
+   "clip": "crew-7a84ce35",
+   "speaker": "Malik",
+   "person": "pilot",
+   "text": "My chain averages each second of gyro readings, then drops any reading that jumps too far. What does that drop filter catch?"
+  },
+  {
+   "clip": "crew-ddb68c8e",
+   "speaker": "Malik",
+   "person": "pilot",
+   "text": "That’s what I feared. A spike gets smeared over a whole second and nudges the heading. I’ll have Kite drop spikes first, then average."
+  },
+  {
+   "clip": "crew-abdc6a80",
+   "speaker": "Malik",
+   "person": "pilot",
+   "text": "That’s its job. But after the average, a spike is mixed into a second of good readings, and nothing jumps any more."
+  },
+  {
+   "clip": "crew-055ceb63",
+   "speaker": "Malik",
+   "person": "pilot",
+   "text": "You’d think some get through whole. But every spike passes the average first, so none still jumps when it gets there."
+  },
+  {
+   "clip": "crew-577ead74",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "The new optical camera is in. It writes a different raw format. With the chain you built, what does Kite have to write?"
+  },
+  {
+   "clip": "crew-73a7b67c",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "One filter knew the old format, and Report, through Kite’s patch."
+  },
+  {
+   "clip": "crew-1cebe6f7",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Every filter that read format A had to be copied, and Report, through Kite’s patch."
+  },
+  {
+   "clip": "crew-9d80ddd4",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Same kind, new raw format. Whatever read the old format directly has to change."
+  },
+  {
+   "clip": "crew-db30a24c",
+   "speaker": "Mara",
+   "person": "engineer",
+   "text": "Only what read the raw format. Detect dims and Count bursts never saw it."
+  }
+ ]
+};
+
+const recorded = new Set(["crew-00e3f4a0", "crew-0209631e", "crew-053fb84f", "crew-055ceb63", "crew-06cbd42f", "crew-088a5957", "crew-0a0387bb", "crew-0b391d87", "crew-0bcb9e88", "crew-0c54eb27", "crew-0f31d5de", "crew-1009ccf0", "crew-1028dcf2", "crew-17011fd7", "crew-18e1d6f7", "crew-1cebe6f7", "crew-1d6c403f", "crew-1dfb3b03", "crew-233ca17c", "crew-28d9b32d", "crew-2c391fd3", "crew-30e14e95", "crew-327c16aa", "crew-32cf84c3", "crew-332a52c9", "crew-35438af4", "crew-368c62fd", "crew-37704ebb", "crew-3a236f87", "crew-46039078", "crew-49b7f3bc", "crew-4cd783a8", "crew-4e796eb4", "crew-51653e6c", "crew-5499daec", "crew-577ead74", "crew-5a90fd96", "crew-5ab83f5f", "crew-5b6150ec", "crew-5be974df", "crew-5de96a68", "crew-6043370b", "crew-624bca8a", "crew-67b90cd7", "crew-67c96372", "crew-6bd26fba", "crew-6c0ea82d", "crew-6e47af68", "crew-6e71f564", "crew-6eed9334", "crew-6f079708", "crew-701e5a1a", "crew-71157688", "crew-7334de4e", "crew-735f8152", "crew-73a7b67c", "crew-74af1a2d", "crew-74ce3120", "crew-7995d624", "crew-7a84ce35", "crew-7bf19fe7", "crew-7e144fb6", "crew-7ff58fa7", "crew-84501ca8", "crew-8909c08f", "crew-8bd70719", "crew-8eaa25e0", "crew-8f950cca", "crew-9be5263f", "crew-9d80ddd4", "crew-a1d4c364", "crew-a38434a9", "crew-a4afb150", "crew-a4bbde77", "crew-a4edd401", "crew-a5b51494", "crew-a6145fcb", "crew-a9045a5b", "crew-abdc6a80", "crew-abf45900", "crew-ac6277ff", "crew-ac8d800e", "crew-ad23e133", "crew-aefeee48", "crew-b1db9ac4", "crew-b1eb31a6", "crew-b47df03d", "crew-bcfcd56a", "crew-bdd04be3", "crew-c1d79485", "crew-c2b8f211", "crew-c3b37c7e", "crew-c8a1b277", "crew-ce914ece", "crew-d3862d52", "crew-d6c4afd4", "crew-d9759cad", "crew-db30a24c", "crew-dbc5e10a", "crew-dd384344", "crew-ddb68c8e", "crew-ded4863b", "crew-e062fe0d", "crew-e15af655", "crew-e2093c84", "crew-e2bc22d2", "crew-e480cfc4", "crew-ea4c7a13", "crew-f079af62", "crew-f3ca6411", "crew-f732f86d", "crew-f780e2e5", "crew-ff3fe95c", "crew-ff6e3d23"]);
 
 /** Whether the crew line `text` has a recording (its mouth timing is speech-cues.mjs performances[crewClip(text)]). */
 export const crewVoiced = text => recorded.has(crewClip(text));

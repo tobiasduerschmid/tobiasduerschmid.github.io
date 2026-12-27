@@ -24,7 +24,7 @@ This is the script of the five exercises, the endings and the closing scene, for
 
 The breaker trip has stopped both oxygen controllers, and twenty-four people are breathing reserve air behind sealed cabin doors. Yesterday's drill passed, so the crew cannot see why the spare did not take over this time. The student interviews Mara and the captain and watches the loop open on the air instrument. They find that both controllers draw power from rail A, move one of them to the other rail, and choose how ready the spare should be. Kite then starts the spare on the primary's rail "because that computer has more room". Yesterday's drill still passes, and only cutting each rail in turn catches the patch.
 
-[Ship log, on screen: A fragment hit us as we came out of the jump. We lost the main antenna, and a damaged power line tripped a breaker. The star is wrapped in a shell of plates, and when they go dark, it dims. That is the count. We released a survey buoy toward the shell. Now all 24 of us are on reserve air.]
+[Ship log, on screen: A fragment hit us as we came out of the jump. We lost the main antenna, and a damaged power line tripped a breaker. The star is wrapped in a shell of plates, and when they go dark, it dims. That is the count. We released a survey probe toward the shell. Now all 24 of us are on reserve air.]
 
 Mara: We made it to another star. Then the cabin air stopped moving. We've got 24 people breathing reserve air. (recorded, reworded; was "Then both oxygen controllers went dark.")
 
@@ -88,11 +88,11 @@ Kite: You caught a shared power rail. I put the spare back on rail B and cut eac
 
 Mara: Hear that? I cut power to one controller and the fans are still turning. Your fix held. (recorded, unchanged)
 
-Mara: There's the survey buoy. Hear that pulse under the static? (recorded, unchanged)
+Mara: There's the survey probe. Hear that pulse under the static? (recorded with "buoy"; to record again)
 
 ## 2. A New Instrument Before Dawn
 
-The survey buoy reports over the short-range antenna. Besides its optical camera it carries a heat camera that nobody has used yet. Sophia wants to know whether the plates warm up when they close, and she wants the answer before the star starts its next count, which the crew calls dawn. The analysis today is a pipeline. The student counts what adding the heat stream touches in a pipeline and in a shared repository, and finds that one change tells the two designs apart and another does not. The plates turn out to stay cold, because they are mirrors. Kite then lets the matcher read the heat camera's raw format, and the module rules check catches it.
+The survey probe reports over the short-range antenna. Besides its optical camera it carries a heat camera that nobody has used yet. Sophia wants to know whether the plates warm up when they close, and she wants the answer before the star starts its next count, which the crew calls dawn. The analysis today is a pipeline. The student counts what adding the heat stream touches in a pipeline and in a shared repository, and finds that one change tells the two designs apart and another does not. The plates turn out to stay cold, because they are mirrors. Kite then lets the matcher read the heat camera's raw format, and the module rules check catches it.
 
 [Check-in, before Listen. Mara asks two questions from the air repair.]
 
@@ -112,7 +112,7 @@ Sophia: When the plates close, they dim the star. If they soak up that light, th
 
 Sophia: My optical report is our record of every dim since the jump. With the heat camera added, last night's replay must give exactly the same report, line for line. (new)
 
-Mara: The buoy has a heat camera next to the optical one, and I can switch it on tonight. (new)
+Mara: The probe has a heat camera next to the optical one, and I can switch it on tonight. (new)
 
 [Student asks: "How does the heat camera connect?"]
 
@@ -210,7 +210,7 @@ Kite: You caught a broker that waits. Each consumer has its own queue of 64 agai
 
 ## 4. Last Light
 
-Both survey pods are coming back up from the planet with eight researchers and their water samples. Then rail B fails for real and takes the optical camera with it, and the archive stalls again. Before Listen, the student replays each earlier decision against what happened. A single processor now has ten ticks before the buoy passes behind the shell, and the work needs eleven. The student ranks the crew's four needs and finds that the order in which the processor takes jobs saves pod air, not sampling. A buffer twice as large buys only twice the time. They decide who gets less: the voice channel, the charts, or both. Kite then publishes pod air like the others, and the style check catches it. One of three endings follows.
+Both survey pods are coming back up from the planet with eight researchers and their water samples. Then rail B fails for real and takes the optical camera with it, and the archive stalls again. Before Listen, the student replays each earlier decision against what happened. A single processor now has ten ticks before the probe passes behind the shell, and the work needs eleven. The student ranks the crew's four needs and finds that the order in which the processor takes jobs saves pod air, not sampling. A buffer twice as large buys only twice the time. They decide who gets less: the voice channel, the charts, or both. Kite then publishes pod air like the others, and the style check catches it. One of three endings follows.
 
 [Decisions called in, on screen, each with a replay. For example: "Rail B failed for real before docking. Your warm spare on rail A took over 6 ticks later, the gap you accepted in Dead Air, and the air never stopped." There is one item for each of exercises 1, 2 and 3.]
 
@@ -220,7 +220,7 @@ Malik: Before we go down to the pods, something from the stall has been on my mi
 
 Malik: And one about the archive, now that we know it can stall. (new)
 
-[Ship log, on screen: Both teams have their samples. Sixteen of us are aboard and eight are flying back in two pods. Rail B just failed, and the buoy is about to pass behind the shell.]
+[Ship log, on screen: Both teams have their samples. Sixteen of us are aboard and eight are flying back in two pods. Rail B just failed, and the survey probe is about to pass behind the shell.]
 
 [Crew interviews.]
 
@@ -232,7 +232,7 @@ Mara: Pod air at the collar has to act within four ticks of the report. Docking 
 
 [Student asks: "How much time do we have?"]
 
-Mara: With rail B gone, one processor does everything. Crew air takes 2 ticks, pod air 2, the voice channel 3 and the charts 4. That's eleven, and the buoy hides us in ten. (new)
+Mara: With rail B gone, one processor does everything. Crew air takes 2 ticks, pod air 2, the voice channel 3 and the charts 4. That's eleven, and the probe slips out of sight in ten. (new)
 
 Captain: My daughter Sophia's in the first pod. She keeps asking if I can hear her. I'd like to answer. (recorded, unchanged)
 
@@ -293,7 +293,7 @@ Captain: All 24 aboard. Both samples confirm liquid water. You kept the channel 
 
 ### The charts in full: Another Blue World
 
-Mara: Both pods made it on coordinates alone. Come see what the buoy picked up in the charts you saved. (recorded, unchanged)
+Mara: Both pods made it on coordinates alone. Come see what the probe picked up in the charts you saved. (recorded with "buoy"; to record again)
 
 Captain: All 24 aboard. Both samples confirm liquid water. Look at the charts you saved. See that blue dot by the next star? We have a second world to explore. (recorded, unchanged)
 
@@ -397,7 +397,7 @@ The recorded interviews and bridge lines of the old missions 2 to 4 (The Signal,
 
 ## Decisions for you
 
-1. **The heat camera:** I put it on the survey buoy, beside its optical camera, and the answer it gives is that the plates stay cold because they are mirrors.
+1. **The heat camera:** I put it on the survey probe, beside its optical camera, and the answer it gives is that the plates stay cold because they are mirrors.
 2. **"Dawn":** I used it to mean the star's next count, the time Sophia has to beat. The star has no dawn of its own.
 3. **The beam in exercise 3:** the light thrown back by the mirrors forms a beam, and Malik moves the ship to keep it in view. I did not say where the beam goes.
 4. **The planet and the endings:** the pods go down to the planet the ship orbits, for water samples, so the three recorded endings (liquid water, rain, a second blue world) stay unchanged. The second version of the missions script had the pods go to a plate and a foundry instead.

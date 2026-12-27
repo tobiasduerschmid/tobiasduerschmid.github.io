@@ -40,14 +40,17 @@ async function faceOf(person, voice, { tracks = new Map() } = {}) {
 const most = (poses, key) => Math.max(...poses.map(pose => pose[key]));
 const mean = (poses, key) => poses.reduce((sum, pose) => sum + pose[key], 0) / poses.length;
 
+/** Every crew line of both exercises on a board, by its id. */
 async function crewLines() {
   const { script } = await at('exercises/dead-air-board-script.mjs');
+  const { LINES } = await at('exercises/new-instrument-board-script.mjs');
   const lines = new Map();
   (function walk(value) {
     if (!value || typeof value !== 'object') return;
     if (value.id && ['Captain', 'Mara', 'Malik'].includes(value.speaker)) lines.set(value.id, value);
     for (const item of Object.values(value)) walk(item);
   })(script);
+  for (const line of Object.values(LINES)) if (['Captain', 'Mara', 'Malik', 'Sophia'].includes(line.speaker)) lines.set(line.id, line);
   return lines;
 }
 async function recordedLine() {
@@ -58,7 +61,7 @@ async function recordedLine() {
   return { line: { ...line, clip }, duration: Math.max(...Object.values(performances[clip][1])) / 100 + .6 };
 }
 
-test('every crew line of the exercise has its feeling, and every change of it stands on a word of the line', async () => {
+test('every crew line of both exercises has its feeling, and every change of it stands on a word of the line', async () => {
   const { ACTING } = await at('board-crew-acting.mjs');
   const { createEmotionTrack } = await import('../../js/face-engine/emotions.mjs');
   const lines = await crewLines();
@@ -154,7 +157,8 @@ async function actedLines(ids) {
   const { performances } = await at('speech-cues.mjs');
   const { ACTING } = await at('board-crew-acting.mjs');
   const lines = await crewLines();
-  const people = { Captain: 'captain', Mara: 'engineer', Malik: 'pilot' };
+  // Sophia's marks are her fitted head's, 'hana' (crew-cast.mjs actorKey).
+  const people = { Captain: 'captain', Mara: 'engineer', Malik: 'pilot', Sophia: 'hana' };
   const acted = [];
   for (const id of ids ?? lines.keys()) {
     const line = lines.get(id);
@@ -188,6 +192,7 @@ test('the head only follows the look: a feeling or a nod never lowers the chin b
   const { marks } = await at('poses.mjs');
   const { createPerformance } = await at('performance.mjs');
   const { crewClip } = await at('crew-clips.mjs');
+  const { withinPainting } = await at('portrait-range.mjs');
   const lines = await crewLines();
   const over = [];
   for (const { id, person, row, poses } of await actedLines()) {
@@ -205,7 +210,10 @@ test('the head only follows the look: a feeling or a nod never lowers the chin b
       if (frame < 20) return;
       frames += 1;
       if (pose.nod - own.nod - lens.nod > .04) down += 1;
-      if (Math.abs(pose.turn - own.turn - lens.turn) > .04) aside += 1;
+      // Aside is measured against where the painting lets the head go (portrait-range.mjs): a head held back by it, short
+      // of the look and its sway, is no turn away.
+      const carried = withinPainting({ ...pose, turn: own.turn + lens.turn }, person).turn;
+      if (Math.abs(pose.turn - carried) > .04) aside += 1;
     });
     // A glance that comes a moment sooner or later than in the plain line is no further turn: it is over in half a second.
     if (down / frames > .05 || aside / frames > .15) over.push(`${id}: further down in ${down} of ${frames} pictures, further aside in ${aside}`);
@@ -394,4 +402,27 @@ test('the face lives in a frame with a clock of its own: a call, a look at the d
   const calm = watch(.1).at(-1);
   acting.react('air-stopped', 'captain');
   assert.ok(watch(.6).at(-1).inner > calm.inner + .2, 'the news is on his face');
+});
+
+test('exercise 2: every crew line has its acting, and none names a word its line does not say', async () => {
+  const { ACTING } = await at('board-crew-acting.mjs');
+  const { LINES } = await at('exercises/new-instrument-board-script.mjs');
+  const crew = Object.values(LINES).filter(line => ['Captain', 'Mara', 'Malik', 'Sophia'].includes(line.speaker));
+  assert.ok(crew.length > 50);
+  assert.deepEqual(crew.filter(line => !ACTING[line.id]).map(line => line.id), []);
+  for (const line of crew) {
+    const words = line.text.toLowerCase().replaceAll('’', '\'').match(/[a-z']+|\{\w+\}/g);
+    const { cues = [], looks } = ACTING[line.id];
+    const named = [...cues.map(cue => cue.at), ...looks.slice(1).map(look => look[0])].filter(word => typeof word === 'string');
+    assert.deepEqual(named.filter(word => !words.includes(word)), [], line.id);
+  }
+});
+
+test('Sophia acts on the board as the others do: her face, from the shared marks, follows her line without an error', async () => {
+  const voice = fakeVoice();
+  const face = await faceOf('sophia', voice);
+  voice.says({ id: 'd-g3-sophia', speaker: 'Sophia', text: 'Whether a plate moves when it closes: its distance during the dim, against just before.', clip: null }, 3);
+  const poses = face.watch(2);
+  assert.ok(poses.every(pose => pose && Number.isFinite(pose.gazeX)));
+  assert.ok(face.acting.still('sophia'));
 });

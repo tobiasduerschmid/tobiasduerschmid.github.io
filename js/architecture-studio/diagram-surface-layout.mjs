@@ -19,8 +19,9 @@ export function diagramPosition(geometry, point) {
  * a drag or a Move button can put a card. A card shown between grid lines could never be moved back into line with
  * it. Placed and pushed cards go to the next grid line, so their gaps are never smaller than without the grid.
  */
-export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap = hostGap, balance = false, topInset = 0, grid } = {}) {
+export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap = hostGap, balance = false, topInset = 0, grid, stageRowGap } = {}) {
   const ahead = value => (grid ? Math.ceil(value / grid - 1e-9) * grid : value);
+  if (cards.some(item => !item.parent && item.node.row !== undefined)) return rowBoxes(cards, { gap, ahead, stageRowGap });
   const nearest = value => (grid ? Math.round(value / grid) * grid : value);
   const contents = layoutDeploymentContents(cards, positions);
   // Cards in a band (the event type hierarchy) are placed under the columns, after them.
@@ -83,6 +84,76 @@ export function diagramBoxes(cards, positions = {}, { gap = columnGap, deviceGap
     });
   }
   return boxes;
+}
+
+/**
+ * The room between two rows of a pipeline: a joining pipe turns there, and the moving stage writes a line of words under
+ * each card (its queue, its hold, the page's label; diagram-flow.mjs), which must not reach the row below.
+ */
+const pipelineRowGap = 30;
+
+/**
+ * A pipeline's cards in rows and columns (pipeline-graph.mjs gives each its `row` and `column`): a column as wide as its
+ * widest card, a row as tall as its tallest, `gap` between columns, the cards of a row centred on one line, where a
+ * filter's ports are (half way down its sides), so the pipes along a row run straight. In a row where most cards carry a
+ * caption (`node.note`), every card is made as tall as the row (its `min-block-size`, a measured value), so the row reads
+ * as one band. Saved positions do not apply: the rows are the layout.
+ */
+/** The extra room before a column that a pipe rises into from another row: the rising line stands clear of both cards. */
+const risingGap = 24;
+
+function rowBoxes(cards, { gap, ahead, stageRowGap = pipelineRowGap }) {
+  const standalone = cards.filter(item => !item.parent);
+  const widths = new Map();
+  const heights = new Map();
+  // The cards of a row are one height (the tallest's): measured at their own height first.
+  for (const { card } of standalone) card.style.removeProperty('min-block-size');
+  for (const { node, card } of standalone) {
+    widths.set(node.column, Math.max(widths.get(node.column) ?? 0, card.offsetWidth));
+    // A card spanning rows (pipeline-connectors.mjs `rowSpan`) does not set a row's height; the rows set its place.
+    if (!node.rowSpan) heights.set(node.row, Math.max(heights.get(node.row) ?? 0, card.offsetHeight));
+  }
+  for (const { node } of standalone) {
+    if (!node.rowSpan) continue;
+    for (let row = node.rowSpan[0]; row <= node.rowSpan[1]; row += 1) if (!heights.has(row)) heights.set(row, 0);
+  }
+  // A column a pipe rises into from another row (pipeline-graph.mjs `riseBefore`) has a wider gap before it.
+  const risen = new Set(standalone.filter(({ node }) => node.riseBefore).map(({ node }) => node.column));
+  const starts = (sizes, space, extraBefore = () => 0) => {
+    const at = new Map();
+    let next = ahead(diagramMargin);
+    for (const key of [...sizes.keys()].sort((left, right) => left - right)) {
+      if (at.size) next = ahead(next + extraBefore(key));
+      at.set(key, next);
+      next = ahead(next + sizes.get(key) + space);
+    }
+    return at;
+  };
+  // A row of captioned cards (most of its cards carry a note: what each box does) reads as one band, every card as tall
+  // as its tallest; a row with a caption here and there keeps each card its own height, so one tall card does not
+  // make the whole row, and the fit, taller.
+  const captioned = new Map();
+  for (const { node } of standalone) {
+    const [notes, all] = captioned.get(node.row) ?? [0, 0];
+    captioned.set(node.row, [notes + (node.note ? 1 : 0), all + 1]);
+  }
+  const banded = row => { const [notes, all] = captioned.get(row); return notes * 2 > all; };
+  for (const { node, card } of standalone) if (banded(node.row)) card.style.setProperty('min-block-size', `${heights.get(node.row)}px`);
+  const xs = starts(widths, gap, column => (risen.has(column) ? risingGap : 0));
+  const ys = starts(heights, stageRowGap);
+  return new Map(standalone.map(({ node, card }) => {
+    if (node.rowSpan) {
+      // A spanning card stands over its rows: the bus fills them (its height a measured value), a sender is centred.
+      const top = ys.get(node.rowSpan[0]);
+      const bottom = ys.get(node.rowSpan[1]) + heights.get(node.rowSpan[1]);
+      if (node.spanFill) card.style.setProperty('min-block-size', `${Math.max(card.offsetHeight, bottom - top)}px`);
+      const height = card.offsetHeight;
+      return [node.id, { x: xs.get(node.column), y: node.spanFill ? top : top + (bottom - top - height) / 2, width: card.offsetWidth, height }];
+    }
+    return [node.id, {
+      x: xs.get(node.column), y: ys.get(node.row) + (heights.get(node.row) - card.offsetHeight) / 2, width: card.offsetWidth, height: card.offsetHeight,
+    }];
+  }));
 }
 
 /** The room between the columns and the band, and between the band's layers, where generalizations run. */
@@ -298,6 +369,35 @@ function orthogonalRoute(points) {
   return { path, segments };
 }
 
+/**
+ * The line through `points` (orthogonal) without the places where it runs past its turn and comes back: where a stretch is
+ * followed, one turn later, by a stretch back the other way along the same axis, the turn moves to where it came back to.
+ * The line then stays between the two ends of the stretch it shortened, so it keeps clear of whatever it was clear of.
+ */
+export function diagramStraightened(points) {
+  const axis = (a, b) => (Math.abs(a.y - b.y) < .01 ? 'x' : 'y');
+  const merged = list => list.filter((point, index) => index === 0 || Math.abs(point.x - list[index - 1].x) > .01 || Math.abs(point.y - list[index - 1].y) > .01)
+    .filter((point, index, all) => index === 0 || index === all.length - 1 || axis(all[index - 1], point) !== axis(point, all[index + 1]));
+  let list = merged(points.map(point => ({ x: point.x, y: point.y })));
+  for (let changed = true; changed;) {
+    changed = false;
+    for (let index = 0; index + 3 < list.length; index += 1) {
+      const [a, b, c, d] = list.slice(index, index + 4);
+      const along = axis(a, b);
+      if (axis(c, d) !== along || axis(b, c) === along) continue;
+      if (Math.sign(b[along] - a[along]) === Math.sign(d[along] - c[along])) continue;
+      // Back past where it came from would need a turn the other way: leave that line as it is.
+      if (Math.sign(d[along] - a[along]) !== Math.sign(b[along] - a[along])) continue;
+      list[index + 1] = { ...b, [along]: d[along] };
+      list[index + 2] = { ...c, [along]: d[along] };
+      list = merged(list);
+      changed = true;
+      break;
+    }
+  }
+  return orthogonalRoute(list);
+}
+
 function segmentCrossesBox(segment, box, clearance = 0) {
   return segment.x < box.x + box.width + clearance && segment.x + segment.width > box.x - clearance &&
     segment.y < box.y + box.height + clearance && segment.y + segment.height > box.y - clearance;
@@ -324,7 +424,9 @@ export function diagramDirectRoute(source, target, sourceBox, targetBox, { offse
     if (clear(route)) return route;
   }
   const [low, high] = [Math.min(source.x, target.x) + 16, Math.max(source.x, target.x) - 16];
-  for (const ratio of [firstElbow, .32, .68]) {
+  // The channel half way, then a third of the way from either end, then right beside either end: a line that rises
+  // to a card past another (a pipeline's branch joining the row above) turns in the last gap before its target.
+  for (const ratio of [firstElbow, .32, .68, 1, 0]) {
     const x = Math.max(low, Math.min(high, source.x + span * ratio + laneShift));
     const route = orthogonalRoute([source, { x, y: source.y }, { x, y: target.y }, target]);
     if (clear(route)) return route;

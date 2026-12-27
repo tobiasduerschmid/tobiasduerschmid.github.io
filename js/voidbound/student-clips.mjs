@@ -184,5 +184,455 @@ export const boardStudentLines = [
  }
 ];
 
+/** Other exercises' student lines, by exercise, in the same shape. */
+export const exerciseStudentLines = {
+ "new-instrument": [
+  {
+   "id": "new-instrument-u-q-before",
+   "text": "Has it ever miscounted before?",
+   "female": {
+    "clip": "ask-female-new-instrument-u-q-before",
+    "seconds": 1.78
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-u-q-before",
+    "seconds": 1.87
+   }
+  },
+  {
+   "id": "new-instrument-u-q-start",
+   "text": "Where would you start?",
+   "female": {
+    "clip": "ask-female-new-instrument-u-q-start",
+    "seconds": 1.13
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-u-q-start",
+    "seconds": 1.22
+   }
+  },
+  {
+   "id": "new-instrument-a-cal-repaired",
+   "text": "It repaired the frame.",
+   "female": {
+    "clip": "ask-female-new-instrument-a-cal-repaired",
+    "seconds": 1.37
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-a-cal-repaired",
+    "seconds": 1.49
+   }
+  },
+  {
+   "id": "new-instrument-a-cal-checksum",
+   "text": "It gave every frame a new checksum.",
+   "female": {
+    "clip": "ask-female-new-instrument-a-cal-checksum",
+    "seconds": 2.47
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-a-cal-checksum",
+    "seconds": 2.64
+   }
+  },
+  {
+   "id": "new-instrument-a-cal-count",
+   "text": "Nothing: the count in the panel below is wrong.",
+   "female": {
+    "clip": "ask-female-new-instrument-a-cal-count",
+    "seconds": 3.24
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-a-cal-count",
+    "seconds": 3.38
+   }
+  },
+  {
+   "id": "new-instrument-a-measure-zero",
+   "text": "It adds a dip: no light reads as zero.",
+   "female": {
+    "clip": "ask-female-new-instrument-a-measure-zero",
+    "seconds": 3.19
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-a-measure-zero",
+    "seconds": 3.6
+   }
+  },
+  {
+   "id": "new-instrument-a-measure-skip",
+   "text": "Nothing: Measure skips a black frame.",
+   "female": {
+    "clip": "ask-female-new-instrument-a-measure-skip",
+    "seconds": 2.64
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-a-measure-skip",
+    "seconds": 2.76
+   }
+  },
+  {
+   "id": "new-instrument-a-measure-short",
+   "text": "Nothing: one black frame is too short to count as a dim.",
+   "female": {
+    "clip": "ask-female-new-instrument-a-measure-short",
+    "seconds": 4.06
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-a-measure-short",
+    "seconds": 4.49
+   }
+  },
+  {
+   "id": "new-instrument-a-change-move",
+   "text": "Move a filter.",
+   "female": {
+    "clip": "ask-female-new-instrument-a-change-move",
+    "seconds": 1.13
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-a-change-move",
+    "seconds": 1.2
+   }
+  },
+  {
+   "id": "new-instrument-a-change-change",
+   "text": "Change a filter.",
+   "female": {
+    "clip": "ask-female-new-instrument-a-change-change",
+    "seconds": 1.08
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-a-change-change",
+    "seconds": 1.15
+   }
+  },
+  {
+   "id": "new-instrument-a-order-broke",
+   "text": "Calibrate damaged the frame.",
+   "female": {
+    "clip": "ask-female-new-instrument-a-order-broke",
+    "seconds": 1.8
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-a-order-broke",
+    "seconds": 2.04
+   }
+  },
+  {
+   "id": "new-instrument-a-order-checksum",
+   "text": "Drop damaged needs the camera’s own checksum, and Calibrate replaces it.",
+   "female": {
+    "clip": "ask-female-new-instrument-a-order-checksum",
+    "seconds": 4.56
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-a-order-checksum",
+    "seconds": 4.87
+   }
+  },
+  {
+   "id": "new-instrument-a-order-kind",
+   "text": "Calibrate hands on a different kind of item.",
+   "female": {
+    "clip": "ask-female-new-instrument-a-order-kind",
+    "seconds": 2.54
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-a-order-kind",
+    "seconds": 2.81
+   }
+  },
+  {
+   "id": "new-instrument-s-q-see",
+   "text": "Heat in the report: what exactly do you want to see there?",
+   "female": {
+    "clip": "ask-female-new-instrument-s-q-see",
+    "seconds": 3.26
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-s-q-see",
+    "seconds": 3.7
+   }
+  },
+  {
+   "id": "new-instrument-s-q-when",
+   "text": "At dawn you’ll be watching the star yourself. When do you need each burst’s line?",
+   "female": {
+    "clip": "ask-female-new-instrument-s-q-when",
+    "seconds": 4.82
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-s-q-when",
+    "seconds": 5.42
+   }
+  },
+  {
+   "id": "new-instrument-s-q-every",
+   "text": "The heat camera is new out there. Do you need a heat reading for every single dim?",
+   "female": {
+    "clip": "ask-female-new-instrument-s-q-every",
+    "seconds": 4.73
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-s-q-every",
+    "seconds": 5.28
+   }
+  },
+  {
+   "id": "new-instrument-m-q-format",
+   "text": "Is the heat camera the same kind as the optical one?",
+   "female": {
+    "clip": "ask-female-new-instrument-m-q-format",
+    "seconds": 2.88
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-m-q-format",
+    "seconds": 3.19
+   }
+  },
+  {
+   "id": "new-instrument-m-q-data",
+   "text": "What does the heat camera’s data look like next to the optical camera’s?",
+   "female": {
+    "clip": "ask-female-new-instrument-m-q-data",
+    "seconds": 3.77
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-m-q-data",
+    "seconds": 4.22
+   }
+  },
+  {
+   "id": "new-instrument-m-q-time",
+   "text": "Kite has to write whatever we design. How much of his time is there before dawn?",
+   "female": {
+    "clip": "ask-female-new-instrument-m-q-time",
+    "seconds": 4.85
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-m-q-time",
+    "seconds": 5.3
+   }
+  },
+  {
+   "id": "new-instrument-m-q-after",
+   "text": "Once the heat camera works, what else is coming for this chain?",
+   "female": {
+    "clip": "ask-female-new-instrument-m-q-after",
+    "seconds": 3.48
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-m-q-after",
+    "seconds": 3.74
+   }
+  },
+  {
+   "id": "new-instrument-m-q-where",
+   "text": "What will the chain run on, out on the probe?",
+   "female": {
+    "clip": "ask-female-new-instrument-m-q-where",
+    "seconds": 2.45
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-m-q-where",
+    "seconds": 2.69
+   }
+  },
+  {
+   "id": "new-instrument-d-g3-q",
+   "text": "Sophia, what would the laser tell you about the plates?",
+   "female": {
+    "clip": "ask-female-new-instrument-d-g3-q",
+    "seconds": 3.24
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-d-g3-q",
+    "seconds": 3.34
+   }
+  },
+  {
+   "id": "new-instrument-k-malik-a",
+   "text": "Processor one can’t carry everything and keep up.",
+   "female": {
+    "clip": "ask-female-new-instrument-k-malik-a",
+    "seconds": 2.88
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-k-malik-a",
+    "seconds": 3.36
+   }
+  },
+  {
+   "id": "new-instrument-k-malik-b",
+   "text": "It doesn’t need it. I’ll put it back on processor one.",
+   "female": {
+    "clip": "ask-female-new-instrument-k-malik-b",
+    "seconds": 3.19
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-k-malik-b",
+    "seconds": 3.6
+   }
+  },
+  {
+   "id": "new-instrument-p-a-right",
+   "text": "Report reads the camera’s raw file itself. A camera with a new format would break it.",
+   "female": {
+    "clip": "ask-female-new-instrument-p-a-right",
+    "seconds": 5.59
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-p-a-right",
+    "seconds": 6.02
+   }
+  },
+  {
+   "id": "new-instrument-p-a-refuse",
+   "text": "Report now gets raw frames it can’t read.",
+   "female": {
+    "clip": "ask-female-new-instrument-p-a-refuse",
+    "seconds": 2.9
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-p-a-refuse",
+    "seconds": 3.12
+   }
+  },
+  {
+   "id": "new-instrument-p-a-nothing",
+   "text": "No, it’s fine: both recordings passed.",
+   "female": {
+    "clip": "ask-female-new-instrument-p-a-nothing",
+    "seconds": 2.81
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-p-a-nothing",
+    "seconds": 2.74
+   }
+  },
+  {
+   "id": "new-instrument-e2-a-right",
+   "text": "Up to three seconds late, whenever the panels’ reading is late.",
+   "female": {
+    "clip": "ask-female-new-instrument-e2-a-right",
+    "seconds": 3.41
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-e2-a-right",
+    "seconds": 3.72
+   }
+  },
+  {
+   "id": "new-instrument-e2-a-once",
+   "text": "At once: the battery reading isn’t late.",
+   "female": {
+    "clip": "ask-female-new-instrument-e2-a-once",
+    "seconds": 2.81
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-e2-a-once",
+    "seconds": 2.93
+   }
+  },
+  {
+   "id": "new-instrument-e2-a-never",
+   "text": "Never, if the panels’ link fails.",
+   "female": {
+    "clip": "ask-female-new-instrument-e2-a-never",
+    "seconds": 2.3
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-e2-a-never",
+    "seconds": 2.59
+   }
+  },
+  {
+   "id": "new-instrument-x3-1-a-right",
+   "text": "Almost nothing: the average has already blended each spike in.",
+   "female": {
+    "clip": "ask-female-new-instrument-x3-1-a-right",
+    "seconds": 4.13
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-x3-1-a-right",
+    "seconds": 4.3
+   }
+  },
+  {
+   "id": "new-instrument-x3-1-a-job",
+   "text": "Every spike: that’s its job.",
+   "female": {
+    "clip": "ask-female-new-instrument-x3-1-a-job",
+    "seconds": 2.16
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-x3-1-a-job",
+    "seconds": 2.26
+   }
+  },
+  {
+   "id": "new-instrument-x3-1-a-half",
+   "text": "About half of them.",
+   "female": {
+    "clip": "ask-female-new-instrument-x3-1-a-half",
+    "seconds": 1.15
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-x3-1-a-half",
+    "seconds": 1.27
+   }
+  },
+  {
+   "id": "new-instrument-x3-2-a-general",
+   "text": "One new Unpack, and Report changed for the exposure.",
+   "female": {
+    "clip": "ask-female-new-instrument-x3-2-a-general",
+    "seconds": 3.41
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-x3-2-a-general",
+    "seconds": 3.65
+   }
+  },
+  {
+   "id": "new-instrument-x3-2-a-copies",
+   "text": "New copies of the optical filters, and Report changed for the exposure.",
+   "female": {
+    "clip": "ask-female-new-instrument-x3-2-a-copies",
+    "seconds": 4.08
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-x3-2-a-copies",
+    "seconds": 4.39
+   }
+  },
+  {
+   "id": "new-instrument-x3-2-a-nothing",
+   "text": "Nothing: it’s the same kind of camera.",
+   "female": {
+    "clip": "ask-female-new-instrument-x3-2-a-nothing",
+    "seconds": 2.45
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-x3-2-a-nothing",
+    "seconds": 2.62
+   }
+  },
+  {
+   "id": "new-instrument-x3-2-a-every",
+   "text": "Every filter in the chain.",
+   "female": {
+    "clip": "ask-female-new-instrument-x3-2-a-every",
+    "seconds": 1.61
+   },
+   "male": {
+    "clip": "ask-male-new-instrument-x3-2-a-every",
+    "seconds": 1.85
+   }
+  }
+ ]
+};
+
 /** The line with `id`, or undefined. */
-export const boardStudentLine = id => boardStudentLines.find(line => line.id === id);
+export const boardStudentLine = id => [...boardStudentLines, ...Object.values(exerciseStudentLines).flat()].find(line => line.id === id);

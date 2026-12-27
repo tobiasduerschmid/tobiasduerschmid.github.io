@@ -158,6 +158,15 @@ export function mountExerciseRoom({ exercise, getState, views, labels = {}, serv
   room.querySelector('[data-bridge]').addEventListener('click', () => leave('back'), { signal });
   room.addEventListener('cancel', event => {
     event.preventDefault();
+    // Escape closes what is open first ("Why?", a follow-up, a disclosure), focus back on its key (usability review, 7).
+    const open = [...room.querySelectorAll('[aria-expanded="true"]')].find(key => key.checkVisibility?.() ?? true);
+    if (open) {
+      open.click();
+      open.focus({ preventScroll: true });
+      return;
+    }
+    // On a board, Escape with nothing else to stop asks before it leaves: a stray press must not end the exercise.
+    if (room.classList.contains('is-board') && !window.confirm('Leave the exercise for the bridge? Your work so far is kept.')) return;
     leave('back');
   }, { signal });
   room.querySelector('[data-handbook]').addEventListener('click', () => onHandbook(), { signal });

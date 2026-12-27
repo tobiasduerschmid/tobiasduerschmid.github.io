@@ -18,14 +18,15 @@ function element(document, tag, text, className) {
  * - `onReport(model, result)` runs after each Studio run and returns whether the design meets the card, or null
  *   when the game cannot say; a boolean adds the ship's verdict to the top of Results.
  * - `mission` is what the Studio's mission mode shows (studio-console.mjs studioMission), or undefined for the whole
- *   Studio; `onConnect(api)` receives the Studio's handle once it has loaded, for the mission-mode wrapper.
+ *   Studio; `onConnect(api)` receives the Studio's handle once it has loaded, for the mission-mode wrapper;
+ *   `onFault(sentence)` hears why the Studio could not read the mission, if it could not.
  * - The frame is hidden behind the loading status until the Studio has connected (its mission applied) and the
  *   promise `onConnect` may return has settled (the caller's own view drawn), so the student never sees the Studio's
  *   whole interface while it loads.
  * - The Studio's events (a view opened, an element selected, a tactic applied, a style claim saved) are dispatched on
  *   `container` as a bubbling `studio-event` whose `detail` is the event, for whoever listens around the frame.
  */
-export function mountExerciseStudio(container, { design, onApplied, onReport, mission, onConnect }) {
+export function mountExerciseStudio(container, { design, onApplied, onReport, mission, onConnect, onFault }) {
   const { ownerDocument: document } = container;
   const frame = element(document, 'iframe');
   const loading = element(document, 'p', 'Loading Architecture Studio…', 'exercise-studio-loading');
@@ -69,6 +70,8 @@ export function mountExerciseStudio(container, { design, onApplied, onReport, mi
     update,
     report,
     ...(mission ? { mission } : {}),
+    // A mission the Studio cannot read: it says why, and the caller hears it (else it would wait for a connect).
+    fault: message => onFault?.(message),
     event(detail) {
       container.dispatchEvent(new CustomEvent('studio-event', { bubbles: true, detail }));
     },

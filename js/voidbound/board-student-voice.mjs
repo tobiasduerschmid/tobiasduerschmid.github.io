@@ -11,13 +11,14 @@
 import { bindStudentVoice } from '../stakeholder-interview/student-voice.mjs';
 import { element } from './board-dom.mjs';
 import { studentVoices } from './interviewer.mjs';
-import { boardStudentLines } from './student-clips.mjs';
+import { boardStudentLines, exerciseStudentLines } from './student-clips.mjs';
 
 /** As _data/interview_student_voices.yml has them for the interviews' own select. */
 export const voiceChoices = Object.entries(studentVoices).map(([name, id]) => ({ id, label: name[0].toUpperCase() + name.slice(1) }));
 
 const plain = words => (words ?? '').trim().replace(/\.$/, '');
-const lines = new Map(boardStudentLines.map(line => [plain(line.text), line]));
+// Every board's student lines: exercise 1's and each later exercise's (exercise 2's talks were silent without them).
+const lines = new Map([...boardStudentLines, ...Object.values(exerciseStudentLines).flat()].map(line => [plain(line.text), line]));
 
 export const studentLine = words => lines.get(plain(words));
 

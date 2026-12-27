@@ -17,12 +17,13 @@ const design = import('../../js/voidbound/exercises/dead-air-design.mjs');
 const measuring = import('../../js/voidbound/measure.mjs');
 const exercise = import('../../js/voidbound/exercises/dead-air.mjs');
 
-// The nine pictures of exercise 1, in the order the student meets their concepts.
-const ORDER = ['scenario', 'views', 'process-control', 'shared-cause', 'redundancy', 'heartbeat', 'trade-off', 'decision-record', 'as-built'];
+// The nine pictures of exercise 1, then the five of exercise 2, each in the order the student meets their concepts.
+const ORDER = ['scenario', 'views', 'process-control', 'shared-cause', 'redundancy', 'heartbeat', 'trade-off', 'decision-record', 'as-built',
+  'filter-pipe', 'filter-order', 'match-wait', 'copies-general', 'runs-on'];
 // The gap between two pictures on the track, in seconds.
 const GAP = 2;
 
-test('exercise 1 has its nine pictures, in the order the student meets them, each id once', () => {
+test('exercise 1 has its nine pictures and exercise 2 its five, in the order the student meets them, each id once', () => {
   assert.deepEqual(pictures.map(picture => picture.art), ORDER);
   assert.equal(new Set(pictures.map(picture => picture.id)).size, pictures.length);
   for (const { id } of pictures) assert.match(id, /^[a-z][a-z0-9-]*$/, `${id} is safe in a URL`);
@@ -92,8 +93,11 @@ function headingId(text) {
 function anchorsOf(markdown) {
   const anchors = new Set();
   for (const line of markdown.split('\n')) {
+    // A heading that sets its own id (`## Name {#id}`) has that id instead of the automatic one.
+    const own = line.match(/^#{1,6}\s+.*\{#([\w-]+)\}\s*$/);
     const heading = line.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
-    if (heading) anchors.add(headingId(heading[1]));
+    if (own) anchors.add(own[1]);
+    else if (heading) anchors.add(headingId(heading[1]));
     for (const [, id] of line.matchAll(/\{:\s*[^}]*#([\w-]+)[^}]*\}/g)) anchors.add(id);
   }
   return anchors;
@@ -116,8 +120,8 @@ test('every lesson link points at an SE Book page and a heading that exist', () 
 });
 
 test('the anchor reader finds automatic ids and set ids, and nothing else', () => {
-  const anchors = anchorsOf('# Trade-offs and Synergies\n### Process Control\n{: #process-control }\ntext #not-an-anchor');
-  assert.deepEqual([...anchors].sort(), ['process-control', 'trade-offs-and-synergies']);
+  const anchors = anchorsOf('# Trade-offs and Synergies\n### Process Control\n{: #process-control }\n## Elements {#set-here}\ntext #not-an-anchor');
+  assert.deepEqual([...anchors].sort(), ['process-control', 'set-here', 'trade-offs-and-synergies']);
 });
 
 // ------------------------------------------------------------------ the game's own numbers
@@ -225,4 +229,79 @@ test('the shared cause reaches every part Kite’s line names: both controllers 
   const choreography = fs.readFileSync(path.join(ROOT, 'js/video-narration/stargazer-concepts.js'), 'utf8');
   const drawing = choreography.slice(choreography.indexOf('function drawSharedCause'), choreography.indexOf('function drawRedundancy'));
   for (const part of ['Primary controller', 'Spare controller', 'Watchdog']) assert.ok(drawing.includes(`'${part}'`), part);
+});
+
+// ------------------------------------------------------------------ exercise 2's numbers are the game's own
+
+const ex2 = file => import(`../../js/voidbound/exercises/new-instrument-board-${file}.mjs`);
+
+/** The design a student builds for goal 1 by copies: Calibrate B and Measure B on the heat camera, joined by Match. */
+async function heatByCopies() {
+  const { applyEdit } = await ex2('edits');
+  const { boardDesign } = await ex2('design');
+  let design = boardDesign({ optical: 'legacy' });
+  for (const edit of [{ op: 'add', filter: 'measureB', after: 'heat' }, { op: 'add', filter: 'calibrateB', after: 'heat' }, { op: 'add', filter: 'match', after: 'detect' }]) design = applyEdit(design, edit).design;
+  const node = filter => design.nodes.find(item => item.filter === filter).id;
+  // A new Match waits for nothing; the student sets the wait (here the third hint's, which holds).
+  const { HINT_WINDOW } = await ex2('script');
+  const joined = applyEdit(design, { op: 'connect', from: node('measureB'), to: node('match') }).design;
+  return applyEdit(joined, { op: 'window', node: node('match'), ms: HINT_WINDOW }).design;
+}
+
+test('the order picture counts the burst the chain as found miscounts, as the chain counts it', async () => {
+  const { wholeCountReport } = await ex2('understand');
+  const { asFound } = await ex2('design');
+  const { PRIMES } = await ex2('recordings');
+  const counts = wholeCountReport(asFound());
+  const wrong = counts.findIndex((count, i) => count !== PRIMES[i]);
+  assert.deepEqual({ burst: PRIMES[wrong], counted: counts[wrong] }, byId['filter-order'].facts);
+});
+
+test('the Match picture waits as the game’s Match does: a wait that works (the one the third hint sets), the heat camera as late as it is', async () => {
+  const { HINT_WINDOW } = await ex2('script');
+  const { INSTRUMENTS } = await ex2('recordings');
+  assert.deepEqual(byId['match-wait'].facts, { windowMs: HINT_WINDOW, lateMs: INSTRUMENTS.heatLateMs });
+});
+
+test('the copies picture costs the laser in Kite’s minutes as the game’s clock does, by copies and with general filters', async () => {
+  const { applyEdit, nameOf } = await ex2('edits');
+  const { clockFor } = await ex2('judge');
+  const copies = await heatByCopies();
+  const general = applyEdit(copies, { op: 'general' }).design;
+  const cost = design => {
+    const clock = clockFor(design, { built: design });
+    return { written: clock.nextWritten.map(filter => nameOf(design, filter) ?? filter), minutes: clock.nextEstimate };
+  };
+  const { facts } = byId['copies-general'];
+  assert.equal(cost(copies).minutes, facts.copies.minutes);
+  assert.equal(cost(general).minutes, facts.general.minutes);
+  assert.equal(cost(copies).written.length, facts.copies.written.length);
+  assert.equal(cost(general).written.length, facts.general.written.length);
+});
+
+test('the processors picture is the game’s own load: the laser added in general filters, then moved to the spare', async () => {
+  const { applyEdit, branchSources } = await ex2('edits');
+  const { judge } = await ex2('judge');
+  let design = applyEdit(await heatByCopies(), { op: 'general' }).design;
+  let previous = 'laser';
+  const added = (before, after) => after.nodes.find(node => !before.nodes.some(item => item.id === node.id)).id;
+  for (const filter of ['unpackC', 'drop', 'calibrate']) {
+    const next = applyEdit(design, { op: 'add', filter, after: previous }).design;
+    previous = added(design, next);
+    design = next;
+  }
+  const heatMatch = design.nodes.find(node => node.filter === 'match').id;
+  const withMatch = applyEdit(design, { op: 'add', filter: 'match', after: heatMatch }).design;
+  const laserMatch = added(design, withMatch);
+  design = applyEdit(applyEdit(withMatch, { op: 'window', node: laserMatch, ms: 0 }).design, { op: 'connect', from: previous, to: laserMatch }).design;
+  const sources = ['camera', 'heat', 'laser'];
+  const before = judge(design, { sources });
+  let moved = design;
+  for (const [id, branch] of Object.entries(branchSources(design))) {
+    if (branch === 'laser' && moved.nodes.some(node => node.id === id && node.filter !== 'match')) moved = applyEdit(moved, { op: 'runs-on', node: id, processor: 2 }).design;
+  }
+  const after = judge(moved, { sources });
+  assert.equal(before.kind, 'not-keeping-up');
+  assert.equal(after.kind, 'holds');
+  assert.deepEqual(byId['runs-on'].facts, { before: { p1: before.values.load1 }, after: { p1: after.values.load1, p2: after.values.load2 } });
 });

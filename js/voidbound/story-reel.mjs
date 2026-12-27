@@ -25,7 +25,10 @@ export function reelOf(shots, answer) {
     if (answer && before?.shot.id === answer.after && before.shot === shots[i-1]) {
       const asked = before.voice+openingAudio[before.shot.id].duration+answer.holds;
       voice = asked+answer.lead;
-      cuts.push({ shot, scene:before.scene, from:asked, voice, camera:before.camera, pictured:before.shot, runsOn:true });
+      // The reply uses the next recording, but the speaker is still in the previous picture.
+      // Its scene tells the portrait renderer whose face is already on screen.
+      const reply = { ...shot, scene:before.scene };
+      cuts.push({ shot:reply, scene:reply.scene, from:asked, voice, camera:before.camera, pictured:before.shot, runsOn:true });
       from = voice+starts[1]-lead/1000;
       cuts.push({ shot, scene:shot.scene, from, voice, camera:voice-lead/1000, pictured:shot, firstLine:1 });
     } else cuts.push({ shot, scene:shot.scene, from, voice, camera:from, pictured:shot });

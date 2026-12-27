@@ -31,6 +31,14 @@ TurnedEye turnEye(vec2 p, vec2 aim, vec2 counter) {
 // A reflection sits on the cornea and moves less than the iris behind it.
 const float reflectionShare = .78;
 
+// The catchlight follows the centre of curvature of the cornea, partway
+// between the centre of the globe and the iris. Only a change of sightline
+// separates it from the pupil. A nod while holding a gaze moves both together.
+vec2 cornealTravel(vec2 travel, vec2 counter) {
+  vec2 fixedGaze = -${globeRadius.toFixed(4)}*sin(counter);
+  return mix(fixedGaze,travel,.58);
+}
+
 // The brightest light as a sharp point at \`offset\` from its middle. Convolve
 // it over one pixel. Unresolved glints on a phone should fade smoothly rather
 // than pop on alternate frames. In the foreshortened eye the projected iris is
@@ -46,6 +54,25 @@ float lampPoint(vec2 offset, vec2 irisRadius, vec2 pixel) {
 float irisFibres(vec2 q, vec2 pixel) {
   vec2 fibre = vec2(.75,.742)+.242*clamp(q,vec2(-.96),vec2(.96));
   return reliefMap(fibre,300.*max(pixel.x,pixel.y));
+}
+
+// The pigment around the pupil bunches up in a broken ring (the
+// collarette), then fans out into the dark rim. It turns with the eye.
+// Use the same filtered photograph for its broad folds and fine fibres.
+vec3 irisPigment(vec2 q, vec2 pixel, float seed) {
+  float r = length(q), a = sin(seed), b = cos(seed);
+  float grain = clamp(irisFibres(mat2(b,a,-a,b)*q,pixel),-.16,.16);
+  float ridge = (r-.52-.34*grain-.022*sin(dot(q,vec2(13.,9.))+seed))/.085;
+  float band = smoothstep(.32,.47,r)*(1.-smoothstep(.78,.98,r));
+  float clear = 1.-smoothstep(.055,.16,max(pixel.x,pixel.y));
+  return vec3(1.,.65,.38)*band*(.069+clear*(.065*exp2(-ridge*ridge)+.85*grain));
+}
+
+// The curved cornea picks up a broad, cool reflection of the cabin
+// just below the lashes. Its arc slips past the iris as the eye turns.
+float cabinReflection(vec2 pane) {
+  vec2 arc = vec2(1.44*pane.x,5.7*(pane.y+.19-.30*pane.x*pane.x));
+  return exp2(-dot(arc,arc));
 }
 `;
 
@@ -113,10 +140,14 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
   mat2 sharp = .6*footprint;
   vec4 light = eyeLayer(eye,${layer('light')},rest,sharp);
   vec3 ball = ${ballRange.toFixed(2)}*eyeLayer(eye,${layer('ball')},rim.xy+turned.painted*iris.zw,sharp).rgb;
-  float r = length(turned.painted*iris.zw/rim.zw);
+  vec2 pigment = turned.painted*iris.zw/rim.zw;
+  float r = length(pigment);
   if (hasDetail) {
-    float grain = irisFibres(turned.painted,pixel);
-    ball *= 1.+1.9*grain*smoothstep(.3,.5,r)*(1.-smoothstep(.85,1.,r));
+    if (isolate && lifelike) ball = max(vec3(0.),ball+irisPigment(pigment,pixel,rim.x));
+    else {
+      float grain = irisFibres(turned.painted,pixel);
+      ball *= 1.+1.9*grain*smoothstep(.3,.5,r)*(1.-smoothstep(.85,1.,r));
+    }
   }
   if (isolate && lifelike) {
     // Light that enters on one side of the cornea gathers on the other side of the iris and shows how deep it lies.
@@ -135,7 +166,7 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
     deep = mix(deep,vec3(1.),smoothstep(mix(.05,.57,outer),mix(.62,.92,outer),lids.aperture))*mix(1.,mix(.55,1.,smoothstep(.0,.62,lids.height)),outer);
     ball = mix(ball,min(white,vec3(1.1))*deep,.9*outside);
     // Where the iris meets the white it has a dark soft rim. It shows where somebody looks.
-    ball *= 1.-.50*exp2(-90.*(r-.95)*(r-.95));
+    ball *= 1.-(.50-.11*softness)*exp2(-90.*(r-.95)*(r-.95));
     ball *= 1.+2.1*gathered*min(vec3(1.2),sourceColor);
   }
   vec3 seen = ball*mix(vec3(light.a),light.rgb,smoothstep(${softRim.join()},r));
@@ -147,7 +178,7 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
   seen = mix(seen,light.rgb,max(skin,.8*(1.-slit)*(1.-smoothstep(0.,1.5,lids.sill))));
 
   // The upper lid and the rim of the cornea cover the reflections, too.
-  vec2 pane = p-reflectionShare*turned.travel;
+  vec2 pane = p-(isolate && lifelike ? cornealTravel(turned.travel,counter) : reflectionShare*turned.travel);
   vec3 glass = eyeLayer(eye,${layer('glass')},rim.xy+pane*iris.zw,sharp).rgb;
   float point = (.6+.52*optics.x)*lampPoint(pane-(lamp-rim.xy)/iris.zw,iris.zw,pixel);
   float uncovered = smoothstep(.02,.16,lids.height)*(1.-smoothstep(.9,1.,lids.height))
@@ -169,7 +200,7 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
     float there = 1.-smoothstep(1.-soften,1.+soften,e), middle = exp2(-2.2*e*e);
     // The girders between the plates of the star, once a disc is large enough for them.
     vec3 rows = abs(fract(vec3(q.x,.5*q.x+.866*q.y,.5*q.x-.866*q.y)*1.45+.25)-.5);
-    float girders = smoothstep(.13,.02,min(rows.x,min(rows.y,rows.z)))*smoothstep(.55,.22,max(unit.x,unit.y));
+    float girders = (1.-smoothstep(.02,.13,min(rows.x,min(rows.y,rows.z))))*(1.-smoothstep(.22,.55,max(unit.x,unit.y)));
     vec3 mirrored = mirrorColour*mix(vec3(1.),vec3(.80,.80,.86)+vec3(.35,.55,1.1)*middle,mirrorLook.y)*(1.-.30*max(0.,mirrorLook.z)*girders*(1.-.5*middle));
     // Or it is a row of upright stones with the dark between them.
     mirrored *= 1.-max(0.,-mirrorLook.z)*(.92-.92*smoothstep(-.1,.75,cos(11.6*q.x+1.1+.8*sin(3.*q.x)+.9*q.y)));
@@ -177,6 +208,30 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
     float under = pane.y-mirrorWorld.w-.34*pane.x*pane.x+.16*pane.x, air = under/max(.05,1.3*pixel.y);
     vec3 below = mirrorWorld.rgb*(smoothstep(-.03,.08,under)*exp2(-1.3*max(0.,under))+vec3(.45,.80,1.0)*exp2(-air*air))*(1.-smoothstep(.70,.98,r));
     float cover = smoothstep(.05,.22,lids.height)*(1.-smoothstep(.93,1.,lids.height))*(1.-slit);
+#ifdef LIFELIKE
+    // A turn rolls the window towards the edge of the cornea. The lashes
+    // shade it before the upper lid reaches it, especially in a downward look.
+    cover *= (1.-smoothstep(.78,1.10,r))*(1.-skin)*mix(.50,1.,smoothstep(.11,.46,lids.height));
+    // A pinpoint at the centre of the star, but keep the broad reflections
+    // of the rows of stones in the library.
+    float disc = 1.-smoothstep(.20,.38,max(mirrorAt.z,mirrorAt.w));
+    float core = lampPoint(off,iris.zw,pixel);
+    mirrored *= mix(.76,.38+.62*middle,disc);
+    mirrored += disc*core*mirrorColour*vec3(.16,.28,.64);
+    // In a clear, side-lit eye the broad reflection is faint. Break
+    // the edge under the lashes and leave a small, pale centre.
+    float shade = 1.-smoothstep(.08,.50,lids.height);
+    // A distant lamp is a small pale point within a much fainter
+    // reflection. The far eye sees less of it under the outer lashes.
+    float farEye = float(eye)*smoothstep(.06,.54,p.x);
+    mirrored *= (1.-softness*(.31+.24*shade))*(1.-.24*farEye);
+    // Keep a pupil visible behind the broad reflections of the slabs.
+    float slabs = clamp(-2.*mirrorLook.z,0.,1.);
+    mirrored *= 1.-slabs*(.50-.27*smoothstep(.18,.60,r));
+    mirrored += core*(.14*disc+.42*slabs)*vec3(1.,.94,.83)*max(mirrorColour.r,mirrorColour.g);
+    mirrored = mix(mirrored,vec3(max(mirrored.r,max(mirrored.g,mirrored.b))),softness*(.21+.37*core));
+    below = (.72-.37*softness)*below+vec3(.078,.098,.125)*cabinFill*cabinReflection(pane);
+#endif
     // A soft shine around it, from the room on the same side.
     vec2 glow = (pane-mirrorAt.xy*1.1)*vec2(1.7,2.1);
     lampInEye = cover*(mirrored*there+below+.05*mirrorColour*exp2(-dot(glow,glow))*(1.-smoothstep(.84,1.05,r)));
@@ -188,9 +243,10 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
   seen += .16*light.a*exp2(-wet*wet)*(1.-skin)*(1.-slit);
   if (isolate && lifelike) {
     // It shines most where the light comes from, and runs together in the corner.
-    float side = dot(p,normalize(sourceDirection)*vec2(1.,0.));
-    float broken = .62+.38*smoothstep(.2,.9,.5+.5*sin(7.*p.x+2.7*sin(4.1*p.x+float(eye))));
-    lampInEye += .17*sourceColor*exp2(-wet*wet)*(1.-skin)*(1.-slit)*broken*(.12+.88*exp2(-3.*(side-.6)*(side-.6)));
+    float side = p.x-.86*sourceDirection.x+counter.x;
+    float broken = .33+.67*smoothstep(-.4,.85,sin(7.*p.x+2.7*sin(4.1*p.x+float(eye))));
+    float meniscus = exp2(-wet*wet)*(1.-skin)*(1.-slit);
+    lampInEye += .19*sourceColor*meniscus*broken*(.12+.88*exp2(-2.7*side*side));
   }
   return seen*(1.-.57*lids.blink);
 }
@@ -257,8 +313,7 @@ vec3 eyeSurface(vec3 original, vec4 iris, vec2 highlight, vec2 shift,
   float scatter = smoothstep(-.39,.54,q.y)*shade;
   pigment += vec3(.096,.051,.032)*scatter;
   if (hasDetail) {
-    float grain = irisFibres(q,pixel);
-    pigment+=grain*vec3(.56,.36,.18)*smoothstep(.28,.55,r)*shade;
+    pigment = max(vec3(0.),pigment+irisPigment(q,pixel,iris.x)*shade);
   }
   pigment *= (1.-.56*ring)*(.61+.39*shade);
   pigment = mix(.31*pigment+vec3(.014,.008,.007),pigment,smoothstep(.31,.49,r));
@@ -266,7 +321,7 @@ vec3 eyeSurface(vec3 original, vec4 iris, vec2 highlight, vec2 shift,
 
   // Recover the actual window reflection. The tear film keeps fine
   // glints over the limbus.
-  vec2 reflection = p-reflectionShare*travel;
+  vec2 reflection = p-(hasDetail ? cornealTravel(travel,counter) : reflectionShare*travel);
   vec3 glass = atlas(iris.xy+reflection*iris.zw);
   float window = (1.-smoothstep(.71,1.03,length(reflection)))*smoothstep(-.66,-.36,reflection.y)
     *(1.-smoothstep(.06,.32,reflection.y));
@@ -281,10 +336,12 @@ vec3 eyeSurface(vec3 original, vec4 iris, vec2 highlight, vec2 shift,
   vec3 pin = vec3(.95,1.,1.06)*(.6+.52*key)*lampPoint(reflection-lamp,iris.zw,pixel);
   float visible = smoothstep(.01,.18,v)*(1.-smoothstep(.82,.99,v));
   visible *= 1.-smoothstep(.55,.92,blink);
+  if (hasDetail) visible *= 1.-smoothstep(.78,1.10,r);
   // A downcast eye comes under the shade of the following lid.
   visible *= 1.-smoothstep(.26,.66,travel.y)*(.37+.44*(1.-smoothstep(.03,.53,v)));
   vec2 sky = (reflection-vec2(.14,-.22))*vec2(1.58,4.25);
   vec3 fill = vec3(.043,.054,.075)*exp2(-dot(sky,sky))*key;
+  if (hasDetail) fill = vec3(.062,.078,.10)*cabinReflection(reflection)*key;
   eye += (max(pin,sheen)+.14*min(pin,sheen)+fill)*visible;
   // A wet line runs along the edge of the lower lid, fixed to the
   // canthus. It fades as the lids come together.

@@ -7,23 +7,26 @@ const fixturePath = '/studio-embed-fixture.html';
 /**
  * Open the fixture page: it embeds the Studio in a frame whose host object has `mission` (unless undefined), opened on
  * `design`, at `src` (the Studio by default), in a frame of `frame` size (`{ width, height }` px), and records every
- * call the Studio makes on `window.calls`.
+ * call the Studio makes on `window.calls`. `guard` is the source of the host's guard function, which may read
+ * `window.guardAnswer`; `dark` starts the Studio dark; `viewport` sizes the page.
  */
-async function embed(page, { mission, design, src = '/SEBook/tools/architecture-studio', frame: size = { width: 1300, height: 820 } }) {
-  await page.setViewportSize({ width: 1400, height: 900 });
-  const config = JSON.stringify({ mission, design, src, size });
-  await page.route(`**${fixturePath}`, route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
+async function embed(page, { mission, design, src = '/SEBook/tools/architecture-studio', frame: size = { width: 1300, height: 820 },
+  guard, dark = false, viewport = { width: 1400, height: 900 } }) {
+  await page.setViewportSize(viewport);
+  const config = JSON.stringify({ mission, design, src, size, dark });
+  await page.route(`**${fixturePath}`, route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html>
 <html lang="en"><head><title>Embedding fixture</title></head><body>
 <script type="module">
 import { projectOf } from '/js/architecture-studio/project-versions.mjs';
-const { mission, design, src, size } = ${config};
+const { mission, design, src, size, dark } = ${config};
 window.calls = { connects: 0, faults: [], events: [], updates: [] };
 const frame = document.createElement('iframe');
 frame.title = 'Architecture Studio';
 frame.width = String(size.width);
 frame.height = String(size.height);
 frame.studioExercise = {
-  project: projectOf(design),
+  project: projectOf(design), dark,
+  ${guard ? `guard: ${guard},` : ''}
   ...(mission !== undefined && { mission }),
   update: state => window.calls.updates.push({ result: state.result ? 'result' : null }),
   report() {},

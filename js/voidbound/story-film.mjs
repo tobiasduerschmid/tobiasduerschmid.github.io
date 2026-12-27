@@ -142,6 +142,7 @@ export function storyFilm() {
   // --- Playing -------------------------------------------------------------------------------------------------------------
   async function start() {
     if (spoken.ended) return finish();
+    const current = film;
     const covered = !cover.hidden;
     cover.hidden = true;
     say('');
@@ -154,11 +155,17 @@ export function storyFilm() {
     if (covered) room.focus({ preventScroll: true });
     sound.reload();
     sound.fetch();
-    if (!await sound.allow()) return showCover();
-    const { time } = sound, [there] = await Promise.all([ready(time), sound.musicReady()]);
+    const allowed = await sound.allow();
+    if (!wanted || film !== current) return;
+    if (!allowed) return showCover();
+    const { time } = sound, first = ready(time), { signal } = opening;
+    const [there] = await Promise.all([first, sound.musicReady()]);
+    // A pause, seek or skip can win while the sound loads. The next clip
+    // owns the screen then, even if these pictures were ready first.
+    if (!there || signal.aborted || !wanted || film !== current) return;
     // The film begins calmly. What comes after the first scene should be there, but not at any price.
-    if (there && !time) await Promise.race([pictures.settle?.(opening.signal).catch(() => {}), new Promise(resolve => setTimeout(resolve, calm))]);
-    if (there) run();
+    if (!time && pictures?.settle) await Promise.race([pictures.settle(signal).catch(() => {}), new Promise(resolve => setTimeout(resolve, calm))]);
+    if (!signal.aborted && film === current) run();
   }
 
   async function ready(time) {
@@ -407,7 +414,7 @@ export function storyFilm() {
   if (flicker) flicker.onclick = async () => {
     setGentle(!gentle());
     flicker.setAttribute('aria-pressed', String(gentle()));
-    if (film && pictures && !wanted) await ready(sound.time);
+    if (film && pictures && !wanted) await ready(cover.hidden ? sound.time : film.cover ?? 0);
   };
   let stood = still();
   new MutationObserver(async () => {
@@ -417,7 +424,7 @@ export function storyFilm() {
     sound.pause();
     if (live && canBeHeld(film)) pictures = moving();
     else letGo();
-    if (await ready(sound.time)) run();
+    if (await ready(cover.hidden ? sound.time : film.cover ?? 0)) run();
   }).observe(document.documentElement, { attributeFilter: ['class'] });
   // Browsers close a dialog on the second Escape in a row, whatever its cancel event says. They leave it alone if the
   // key itself is taken.

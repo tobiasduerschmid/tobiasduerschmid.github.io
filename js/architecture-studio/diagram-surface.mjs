@@ -4,7 +4,7 @@ import { facingDistance, parallelGap } from './diagram-detour.mjs';
 import { createLineRoutes } from './diagram-line-routes.mjs';
 import { showAttachmentChooser } from './diagram-surface-chooser.mjs';
 import { containDeploymentItems, deploymentDropHost, hostLocalPlacement } from './diagram-surface-containment.mjs';
-import { diagramArrowheads, diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel, portAlignmentShifts, sharedArea, upwardLineEnds } from './diagram-surface-layout.mjs';
+import { diagramArrowheads, diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel, diagramStraightened, portAlignmentShifts, sharedArea, upwardLineEnds } from './diagram-surface-layout.mjs';
 import {
   diagramEdge, diagramEndpointKey, diagramLayers, diagramNode, diagramOverlay, markProposalEdge,
 } from './diagram-surface-markup.mjs';
@@ -12,6 +12,8 @@ import { mountDiagramParts } from './diagram-parts.mjs';
 import { clearPan, largestFreeRect, revealDelta } from './workspace-insets.mjs';
 
 const viewMargin = 24;
+/** The band of words under a pipeline's card (diagram-surface-layout.mjs pipelineRowGap holds it between rows). */
+const pipelineBand = 28;
 const minimumZoom = .2;
 const maximumZoom = 2.5;
 const paletteNotations = new Map([
@@ -39,10 +41,32 @@ function widthFitCamera(bounds, width) {
   return { zoom, pan: { x, y: viewMargin - bounds.y * zoom } };
 }
 
-function zoomToFit(bounds, width, height) {
+/**
+ * The zoom that shows `bounds` inside `width` × `height` with `margin` round it, at most `most`. A pipeline stage fills
+ * its frame (stageFit); every other drawing keeps 100 % as its largest, so its controls keep their 24 px targets.
+ */
+function zoomToFit(bounds, width, height, { margin: wanted = viewMargin, most = 1 } = {}) {
   if (!bounds || !width || !height) return 1;
-  const margin = Math.min(viewMargin, width / 4, height / 4);
-  return Math.min(1, (width - 2 * margin) / bounds.width, (height - 2 * margin) / bounds.height);
+  const margin = Math.min(wanted, width / 4, height / 4);
+  return Math.min(most, (width - 2 * margin) / bounds.width, (height - 2 * margin) / bounds.height);
+}
+
+/** How a pipeline stage (graph.layout 'rows') fits: little margin, and a little past 100 % where the frame has room. */
+const stageFit = { margin: 12, most: 1.1 };
+
+/** The point half way along a route's segments, measured along them. */
+function routeMidpoint({ segments }) {
+  const length = segment => Math.hypot(segment.end.x - segment.start.x, segment.end.y - segment.start.y);
+  let rest = segments.reduce((sum, segment) => sum + length(segment), 0) / 2;
+  for (const segment of segments) {
+    const span = length(segment);
+    if (rest <= span) {
+      const ratio = span ? rest / span : 0;
+      return { x: segment.start.x + (segment.end.x - segment.start.x) * ratio, y: segment.start.y + (segment.end.y - segment.start.y) * ratio };
+    }
+    rest -= span;
+  }
+  return segments.at(-1)?.end ?? { x: 0, y: 0 };
 }
 
 function projectionSignature({ nodes, edges }) {
@@ -176,6 +200,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     camera.pan.x += dx;
     camera.pan.y += dy;
     camera.entry = undefined;
+    camera.fitted = false;
     drawCamera();
   }
 
@@ -251,12 +276,18 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     camera.pan = fits || !lasting.length ? { ...origin } : { x: origin.x + viewMargin - x, y: origin.y + viewMargin - y };
   }
 
+  // The lasting panels' boxes when a fitted camera last followed them.
+  let lastingPanels = '[]';
   function setObstacles(rects) {
     obstacles = rects;
     const { left, top } = viewportFrame();
     obstaclesFrame = { left, top };
     freeCache = undefined;
     seatEntryCamera();
+    // A fitted camera follows the lasting panels (a box opened for a moment does not move the drawing).
+    const lasting = JSON.stringify(rects.filter(rect => !rect.transient).map(({ left, top, width, height }) => [left, top, width, height]));
+    if (camera.fitted && lasting !== lastingPanels) fit();
+    lastingPanels = lasting;
     drawCamera();
   }
 
@@ -281,7 +312,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     const { zoom: oldZoom } = camera;
     // Zooming out stops at the whole drawing, as Fit shows it in the free part of the canvas.
     const area = workArea();
-    const fitted = zoomToFit(drawingBounds, area.width, area.height);
+    const fitted = zoomToFit(drawingBounds, area.width, area.height, graph?.layout === 'rows' ? stageFit : undefined);
     const floor = Math.min(minimumZoom, fitted, oldZoom);
     const zoom = Math.max(floor, Math.min(maximumZoom, oldZoom * factor));
     if (zoom === oldZoom) return;
@@ -293,6 +324,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     camera.pan.y = anchorY - (anchorY - camera.pan.y) * zoom / oldZoom;
     camera.zoom = zoom;
     camera.entry = undefined;
+    camera.fitted = false;
     drawCamera();
   }
 
@@ -320,13 +352,51 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     const frame = viewportFrame();
     if (!frame.width || !frame.height) return;
     const bounds = drawingBounds ?? diagramBounds(geometry, boxes.values());
-    const free = largestFreeRect(frame, currentObstacles(frame), (width, height) => zoomToFit(bounds, width, height));
+    const fitting = graph?.layout === 'rows' ? stageFit : undefined;
+    const free = largestFreeRect(frame, currentObstacles(frame), (width, height) => zoomToFit(bounds, width, height, fitting));
     const area = free.width && free.height ? free : frame;
-    camera.zoom = zoomToFit(bounds, area.width, area.height);
+    camera.zoom = zoomToFit(bounds, area.width, area.height, fitting);
     camera.pan.x = area.left - frame.left + (area.width - bounds.width * camera.zoom) / 2 - bounds.x * camera.zoom;
     camera.pan.y = area.top - frame.top + (area.height - bounds.height * camera.zoom) / 2 - bounds.y * camera.zoom;
     camera.entry = undefined;
+    // A fit holds: until the camera is moved, the frame's later sizes and panels are fitted again (reflow).
+    camera.fitted = true;
     drawCamera();
+  }
+
+  /**
+   * A pipeline stage's camera: the whole drawing fitted (fit), unless the frame is too narrow for that at `least` zoom.
+   * Then the stage keeps `least`, starts with the card `start` at the free area's left edge (the drawing centred in the
+   * height, or from the start card's row when it is taller) and is panned from there. Returns `{ zoom, whole }`.
+   */
+  function fitReadable({ least, start }) {
+    const frame = viewportFrame();
+    if (!frame.width || !frame.height) return { zoom: camera.zoom, whole: true };
+    const bounds = drawingBounds ?? diagramBounds(geometry, boxes.values());
+    const area = workArea();
+    const widthFit = (area.width - 2 * stageFit.margin) / bounds.width;
+    const heightFit = (area.height - 2 * stageFit.margin) / bounds.height;
+    // Whole only when it fits both ways at `least` or more: a drawing too tall pans as one too wide does.
+    if (Math.min(widthFit, heightFit) >= least) {
+      fit();
+      return { zoom: camera.zoom, whole: true };
+    }
+    const box = boxes.get(start) ?? [...boxes.values()].reduce((left, item) => (item.x < left.x ? item : left));
+    camera.zoom = least;
+    const fitsHeight = bounds.height * least <= area.height - 2 * stageFit.margin;
+    const fitsWidth = bounds.width * least <= area.width - 2 * stageFit.margin;
+    // The start card at the left of the free area, but no further than leaves the drawing's right end at its right; a
+    // drawing that fits the width is centred in it.
+    const leftmost = area.left - frame.left + area.width - stageFit.margin - (bounds.x + bounds.width) * least;
+    camera.pan.x = fitsWidth ? area.left - frame.left + (area.width - bounds.width * least) / 2 - bounds.x * least
+      : Math.max(area.left - frame.left + stageFit.margin - box.x * least, leftmost);
+    // A drawing taller than the area starts at the start card's row; one that fits is centred.
+    camera.pan.y = area.top - frame.top + (fitsHeight ? (area.height - bounds.height * least) / 2 - bounds.y * least
+      : stageFit.margin - Math.max(bounds.y, box.y - stageFit.margin) * least);
+    camera.entry = undefined;
+    camera.fitted = false;
+    drawCamera();
+    return { zoom: least, whole: false, wide: !fitsWidth, tall: !fitsHeight };
   }
 
   function toStage(clientX, clientY) {
@@ -350,6 +420,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
    * Returns whether the drawing moved.
    */
   function ensureVisible(element, { selection = false, reveal = true } = {}) {
+    if (callbacks.fixedCamera?.()) return false;
     absorbScroll();
     const { left, top, width, height } = element.getBoundingClientRect();
     const target = { left, top, width, height };
@@ -560,7 +631,11 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
       laneShift: shifts.get(edge.id), firstElbow: filteredSources.has(diagramEndpointKey(edge.from)) ? .28 : undefined,
     }));
     const standing = [...cards.values()].filter(item => !item.parent).map(item => item.node.id);
-    return lineRoutes(lines, new Map(standing.map(id => [id, boxes.get(id)])), { dragging });
+    const shapes = lineRoutes(lines, new Map(standing.map(id => [id, boxes.get(id)])), { dragging });
+    // A stage in columns has narrow gaps, where a line's way out of its port can run past its turn and come back.
+    if (!graph?.columns) return shapes;
+    return new Map([...shapes].map(([id, shape]) => [id, shape.segments.length < 3 ? shape
+      : diagramStraightened([shape.segments[0].start, ...shape.segments.map(segment => segment.end)])]));
   }
 
   /** Put every card, line and caption in its place. While the card `dragged` is on its way, all that it does not concern stays. */
@@ -610,27 +685,41 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
           selectedGrips.push({ grip, position });
         }
       }
-      drawn.push({ id: edge.id, shape, control, nearDestination: hasSubscriberFilter(edge) });
+      drawn.push({ id: edge.id, shape, control, nearDestination: hasSubscriberFilter(edge), onLine: edge.notation === 'pipe' });
     }
     placeGripRoles(selectedGrips, occupied);
     const lines = drawn.flatMap(({ shape }) => shape.segments);
     const before = captionPlaces;
     captionPlaces = new Map();
     const inTheWay = dragged === undefined ? null : boxes.get(dragged);
-    for (const { id, shape, control, nearDestination } of drawn) {
+    for (const { id, shape, control, nearDestination, onLine } of drawn) {
       if (control.hidden) continue;
       const labelSize = {
         width: control.offsetWidth + 4, height: control.offsetHeight + 4,
       };
       const last = before.get(id);
       const stays = inTheWay && last?.shape === shape && !geometry.overlaps(diagramLabelBox(last.position, labelSize), inTheWay);
-      const position = stays ? last.position
+      // A pipeline stage's pipe has no caption: its control (a ring while a pipe is being chosen) sits on its line.
+      const position = onLine ? routeMidpoint(shape) : stays ? last.position
         : diagramRouteLabel(geometry, shape, occupied, labelSize, lines, control.dataset.branch, nearDestination);
       captionPlaces.set(id, { shape, position });
       setPosition(control, position);
-      occupied.push(diagramLabelBox(position, labelSize));
+      // A control on its own line takes no room of its own: the line is in the drawing already, and the fit stays the
+      // same whatever size the control has now (a ring while a pipe is chosen).
+      if (!onLine) occupied.push(diagramLabelBox(position, labelSize));
     }
-    drawingBounds = diagramBounds(geometry, [...occupied, ...lines, ...(structureFrame ? [structureFrame] : [])]);
+    // A pipeline's rows keep a band of words under each card (diagram-flow.mjs): the last row's is part of the drawing.
+    const bands = graph?.layout === 'rows' && !graph.columns ? [...boxes.values()].map(box => ({ x: box.x, y: box.y + box.height, width: box.width, height: pipelineBand })) : [];
+    // Lines that are not pipes run above a pipeline's top row (graph.bypassRoom): the drawing keeps that room.
+    if (graph?.sampleRoom && boxes.size) {
+      const bottom = Math.max(...[...boxes.values()].map(box => box.y + box.height));
+      bands.push({ x: Math.min(...[...boxes.values()].map(box => box.x)), y: bottom, width: 1, height: graph.sampleRoom });
+    }
+    if (graph?.bypassRoom && boxes.size) {
+      const top = Math.min(...[...boxes.values()].map(box => box.y));
+      bands.push({ x: Math.min(...[...boxes.values()].map(box => box.x)), y: top - graph.bypassRoom, width: 1, height: graph.bypassRoom });
+    }
+    drawingBounds = diagramBounds(geometry, [...occupied, ...lines, ...bands, ...(structureFrame ? [structureFrame] : [])]);
     drawPreview();
   }
 
@@ -640,6 +729,9 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     drawCamera();
     drawPositions();
     seatEntryCamera();
+    // A fitted camera the student has not moved is fitted to the frame's size now: the last measured size wins, not the
+    // size the frame had when the fit was asked for (a board's frame settles a moment after its first fit).
+    if (camera.fitted) fit();
     drawCamera();
   }
 
@@ -648,8 +740,8 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
       ? Math.max(112, ...[...edges.values()].filter(({ edge }) => !edge.readOnly && edge.presentation !== 'internal')
         .map(({ control }) => control.offsetWidth + 30))
       : graph?.internalStructure ? 136
-        // A connector's pipeline has up to seven columns and no captions between them.
-        : graph?.notation === 'connector' ? 56 : undefined;
+        // A connector's pipeline has up to seven columns and no captions between them; so has a pipeline stage's.
+        : graph?.notation === 'connector' ? 56 : graph?.columns ? 28 : graph?.layout === 'rows' ? 28 : undefined;
     const filtered = [...edges.values()].filter(({ edge }) => hasSubscriberFilter(edge));
     // Keep enough of the inbound leg free for the subscriber's own caption and its port handle.
     const gap = filtered.length ? Math.max(baseGap ?? 112, ...filtered.map(({ control }) => control.offsetWidth + 100)) : baseGap;
@@ -658,8 +750,9 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     // Site frames keep room for a site link caption before the first link exists, so a frame placed now stays usable.
     const linkRoom = graph?.nodes.some(node => node.notation === 'site') ? 180 : 112;
     const deviceGap = links.length || linkRoom > 112 ? Math.max(linkRoom, ...links.map(({ control }) => control.offsetWidth + 40)) : undefined;
+    // A stage in columns (pipeline-connectors.mjs) keeps its rows close: no words stand under its cards.
     return diagramBoxes([...cards.values()], saved, { gap, deviceGap, balance, topInset: graph?.internalStructure ? 32 : 0,
-      grid: geometry.SNAP_GRID });
+      grid: geometry.SNAP_GRID, ...(graph?.columns && { stageRowGap: 14 }) });
   }
 
   function select(kind, id) {
@@ -698,7 +791,8 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
       if (described.length) control.setAttribute('aria-describedby', described.join(' '));
       else control.removeAttribute('aria-describedby');
     }
-    for (const [id, { card, label }] of cards) mark(card, label, id);
+    // A stage may draw an open end on purpose (a bus nobody is on yet): its card shows no problem (`quietProblems`).
+    for (const [id, { card, label }] of cards) mark(card, label, card.dataset.quietProblems === 'true' ? null : id);
     for (const [key, { control }] of ports) mark(control, control, key);
     for (const [id, { route, head, hit, control }] of edges) {
       mark(route, control, id);
@@ -1083,6 +1177,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
       move: next => {
         camera.pan = { x: initial.x + next.clientX - clientX, y: initial.y + next.clientY - clientY };
         camera.entry = undefined;
+        camera.fitted = false;
         drawCamera();
       },
       finish: () => viewport.classList.remove('is-panning'),
@@ -1435,6 +1530,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
   viewport.addEventListener('pointerdown', event => {
     // Once the student works on the canvas, the camera stays where they left it.
     camera.entry = undefined;
+    camera.fitted = false;
     panned = false;
     if (readOnly) {
       if (!event.target.closest('button, [data-diagram-edge]')) dragPan(event);
@@ -1489,7 +1585,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     callbacks.remove(target);
   });
 
-  return { update, fit, zoom, panBy, positionOf, place, placeTool, attachPalette, closePalette, focusPaletteTool, moveBy, reveal, keepClear, lineFor, boxOnScreen, cancel, setObstacles, currentObstacles, freeArea,
+  return { update, fit, fitReadable, zoom, panBy, positionOf, place, placeTool, attachPalette, closePalette, focusPaletteTool, moveBy, reveal, keepClear, lineFor, boxOnScreen, cancel, setObstacles, currentObstacles, freeArea,
     beginAt(endpoint) {
       const origin = ports.get(diagramEndpointKey(endpoint));
       if (origin) startConnection(origin);

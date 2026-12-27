@@ -11,6 +11,7 @@ import { newInstrument, newInstrumentScenario } from './new-instrument.mjs';
 import { options, startingDesign } from './new-instrument-design.mjs';
 import { entry } from './new-instrument-entry.mjs';
 import { crewScenario } from '../crew-dialogue.mjs';
+import { textRefs } from '../student-ledger.mjs';
 import { lessons } from '../library-lessons.mjs';
 import { changeReadout, LAYERS, MARK_WORDS } from '../change-readout.mjs';
 import { ASSUMPTIONS } from '../change-instrument.mjs';
@@ -51,7 +52,7 @@ export const vocabulary = [
 
 /** What questions need, each with the moment that brings it and its kind: told, seen or done. */
 export const facts = [
-  { id: 'buoy-cameras', kind: 'told', by: 'listen-intro', text: 'The buoy’s optical camera feeds Sophia’s report; its heat camera has never been used.' },
+  { id: 'buoy-cameras', kind: 'told', by: 'listen-intro', text: 'The probe’s optical camera feeds Sophia’s report; its heat camera has never been used.' },
   { id: 'heat-question', kind: 'told', by: 'a-heat-question', text: 'Sophia wants to know whether the plates warm up when they close, before dawn.' },
   { id: 'dawn-deadline', kind: 'told', by: 'a-heat-question', text: 'The answer is wanted before the star’s next count, at dawn.' },
   { id: 'pinned-a-quote', kind: 'done', by: 'a-heat-question', text: 'The student pinned a crew quote.' },
@@ -223,6 +224,8 @@ export const offScreen = [
     text, why: 'Called in at the start of Last Light (shared plan S9), walked in that exercise’s ledger.',
   })),
   { text: content.calledIn[0].label, why: 'Called in at the start of Last Light (shared plan S9), walked in that exercise’s ledger.' },
+  // The board that replaces these steps has its own ledger (new-instrument-board-ledger.mjs), which walks its words.
+  ...textRefs(content).filter(({ path }) => path.startsWith('board.')).map(({ text }) => ({ text, why: 'The board’s, walked by new-instrument-board-ledger.mjs.' })),
 ];
 
 /** The one thing each step carries (section 23, rule 7). */

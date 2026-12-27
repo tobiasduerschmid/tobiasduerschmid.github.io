@@ -113,7 +113,8 @@ test('the guide is on by default in Dead Air, saved per exercise, and absent fro
   const changed = withSetting(record, deadAir, 'instructions');
   assert.equal(settingOf(changed, deadAir), 'instructions');
   assert.throws(() => withSetting(record, deadAir, 'loud'));
-  for (const { content } of exercises.slice(1)) assert.equal(settingOf(changed, content), 'off', content.id);
+  // An exercise played on a board has Kite's guide too (exercise 2); the others have none.
+  for (const { content } of exercises.slice(1)) assert.equal(settingOf(changed, content), content.board ? 'full' : 'off', content.id);
 });
 
 test.skip('a typed question is answered by a follow-up reachable here, or plainly not at all', async () => {

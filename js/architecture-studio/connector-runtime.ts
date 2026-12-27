@@ -308,7 +308,9 @@ class MountedConnector<Item extends ConnectorItem> {
   private bufferedLanes(released: () => void): Lane<Item>[] {
     const receiverBuffer = this.pipeline.receiver!;
     return this.receivers.map(receiver => {
-      const buffer = this.receiverBuffer(receiver, this.policy(receiverBuffer, true, receiver.endpoint), released);
+      // A receiver's own buffer (a subscriber's queue) in place of the type's.
+      const own = receiver.buffer ? { ...receiverBuffer, ...receiver.buffer } : receiverBuffer;
+      const buffer = this.receiverBuffer(receiver, this.policy(own, true, receiver.endpoint), released);
       return { receiver, ready: () => buffer.hasRoom(), offer: (offer: Offer<Item>) => buffer.offer(offer) };
     });
   }

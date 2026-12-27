@@ -546,8 +546,8 @@ export const keepWatching = {
   checkIns: {
     askedBy: 'sophia',
     framing: {
-      'change-cost': 'Before we chase the light, I keep thinking about how we counted changes to my analysis.',
-      'layer-bypass': 'And one about the shortcut Kite tried with my camera.',
+      'filter-order': 'Before we chase the light, Malik asked me about his gyro. It’s the same question as our burst of twelve.',
+      'camera-change': 'And Mara has one about the camera she’s fitting.',
     },
   },
   checkInsOnFinish: [{ lesson: 'styles', due: 'last-light' }, { lesson: 'retry', due: 'last-light' }],

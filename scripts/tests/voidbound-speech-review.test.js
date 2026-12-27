@@ -71,9 +71,12 @@ test('Sophia keeps jaw travel for the vowel after the P in “patterns”', asyn
   const [phones, words] = openingPerformances[clip];
   const at = auditionLine('hana', clip, track.duration, track);
   const vowel = parseInt(phones.split(' ').find(key => key.endsWith('AE') && parseInt(key,10)>words.patterns),10)/100;
-  const held = at(vowel-.07);
+  // The aspirated P in this take bursts at 2.665 s. The aligner counts the
+  // next 165 ms of audible air as part of the P, before the voiced vowel.
+  const held = at(words.patterns/100);
   assert.ok(held.jaw < .04 && held.compression > .9, 'P closes the lips');
   assert.ok(held.mandible > .12 && held.mandible < .4, 'no full jaw drop during the seal');
+  assert.ok(at(2.72).jaw > .12, 'the lips have parted for the air after the burst');
   const released = at(vowel+.02);
   assert.ok(released.jaw > .4 && released.mandible > held.mandible+.06, 'jaw follows the opening');
 });

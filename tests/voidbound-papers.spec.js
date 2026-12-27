@@ -6,6 +6,30 @@ const { installAreaFlashScreen, flashesAllowed } = require('./helpers/area-flash
 // front page. These tests look at what a viewer sees around that cut.
 test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference', launchOptions: graphicsLaunchOptions() });
 
+test('Sophia stays opaque when the last count becomes the newspaper photograph', async ({ page }) => {
+  await page.goto('/games/stargazer/');
+  const opacity = await page.evaluate(async () => {
+    const { openingReel } = await import('/js/voidbound/opening-film.mjs');
+    const { createClipPictures } = await import('/js/voidbound/clip-pictures.mjs');
+    const { createVista } = await import('/js/voidbound/vista.mjs');
+    const host = document.body.appendChild(document.createElement('div'));
+    const player = await createClipPictures(host, createVista(() => {}, 640), openingReel);
+    const { from } = openingReel.cuts.find(({ shot }) => shot.id === 'shipyard');
+    // Sample the rendered portrait layer at the cheek. The background changes cameras here.
+    const layer = host.querySelector('.clip-people');
+    const cheek = async time => {
+      while (!player.show(time)) await new Promise(requestAnimationFrame);
+      const { data } = layer.getContext('2d').getImageData(.12*layer.width,.84*layer.height,1,1);
+      return Number(getComputedStyle(layer).opacity)*data[3]/255;
+    };
+    const values = [await cheek(from-1/60), await cheek(from), await cheek(from+1/60)];
+    player.dispose();
+    host.remove();
+    return values;
+  });
+  expect(Math.min(...opacity), 'cheek opacity before, at and after the cut: '+opacity).toBeGreaterThan(.95);
+});
+
 // Draws the film's picture for a moment on the clock of a shot's voice.
 async function openCamera(page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });

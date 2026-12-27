@@ -98,7 +98,31 @@ export function mountWorkspace({ entry, contents, getState, change, refresh, com
 
   const leave = () => { close(); onBridge(); };
   dialog.querySelector('[data-bridge]').addEventListener('click', leave, { signal: lifetime.signal });
-  dialog.addEventListener('cancel', event => { event.preventDefault(); leave(); }, { signal: lifetime.signal });
+  // Escape closes what is open first ("Why?", a follow-up, a disclosure) and otherwise asks before it leaves: a stray
+  // press must not end the exercise (play-through 4, item 4).
+  function escape() {
+    const open = [...dialog.querySelectorAll('[aria-expanded="true"]')].find(key => key.checkVisibility?.() ?? true);
+    if (open) {
+      open.click();
+      open.focus({ preventScroll: true });
+      return;
+    }
+    if (window.confirm('Leave the exercise for the bridge? Your work so far is kept.')) leave();
+  }
+  // Browsers close a dialog on the second Escape in a row, whatever its cancel event says; they leave it alone if the
+  // key itself is taken. A dialog opened over the board (the handbook, a setting) keeps its own Escape.
+  dialog.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !board) return;
+    if (event.target.closest?.('dialog') !== dialog) return;
+    event.preventDefault();
+    if (!event.repeat) escape();
+  }, { signal: lifetime.signal });
+  // The back gesture of a phone arrives without a key; when the browser no longer lets the page refuse, it leaves.
+  dialog.addEventListener('cancel', event => {
+    if (!event.cancelable) return leave();
+    event.preventDefault();
+    escape();
+  }, { signal: lifetime.signal });
   dialog.querySelector('[data-handbook]').addEventListener('click', () => handbook.open(), { signal: lifetime.signal });
   dialog.querySelector('[data-sheet]').addEventListener('click', () => sheet.open(), { signal: lifetime.signal });
 

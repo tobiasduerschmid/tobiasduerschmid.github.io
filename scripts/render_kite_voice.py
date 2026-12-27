@@ -244,6 +244,9 @@ def main():
         prefetched = upcoming and (upcoming['clip'], ahead.submit(speaker.synthesize, tagged(upcoming['text']), 0, 3))
         # Three takes; three more when none is heard as written, and three with brisker tags when the best is slow.
         takes = speaker.takes(spoken, written, 0, 3)
+        # A retake hears six new takes besides the cached ones.
+        if clip in args.retake:
+            takes += speaker.takes(spoken, written, 6, 6)
         best = choose(takes, written)
         if best['slip']:
             takes += speaker.takes(spoken, written, 3, 3)

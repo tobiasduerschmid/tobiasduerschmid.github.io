@@ -14,6 +14,19 @@ const layout = { floor:1, limit:.245 };
 // The next scene is made ready so many seconds after a cut. In the first moments every late picture shows.
 const settled = 1.4;
 
+/** How much of the previous picture and the incoming portrait we see.
+ * The private reply and the public order show Minho at different scales.
+ * Clear the receiver first, then bring him back over the ship, both in
+ * the pause before “All hands”. */
+export function dissolve(cut, elapsed, seconds, stays) {
+  if (cut.firstLine && seconds > 0) {
+    const half = Math.min(seconds,timing(cut.shot.id).lead/1000)/2;
+    if (half > 0) return { previous:1-eased(elapsed/half), portrait:eased((elapsed-half)/half) };
+  }
+  const entered = elapsed < seconds ? eased(elapsed/seconds) : 1;
+  return { previous:1-entered, portrait:stays ? 1 : entered };
+}
+
 function sheet(host, name) {
   const canvas = document.createElement('canvas');
   canvas.className = name;
@@ -28,7 +41,7 @@ function fit(canvas, width, height) {
 /** Draws a REEL of story-reel.mjs into HOST. VIEW is the camera of the game, which goes back to the bridge after `dispose`. */
 export async function createClipPictures(host, view, reel) {
   if (!view) throw new Error('This computer has no camera for the film');
-  const { cuts, cover, darkens } = reel, shots = [...new Set(cuts.map(({ shot }) => shot))];
+  const { cuts, cover, darkens } = reel, shots = [...new Set(cuts.map(({ pictured }) => pictured))];
   const scenery = document.createElement('div');
   scenery.className = 'clip-scenery';
   host.append(scenery);
@@ -40,6 +53,10 @@ export async function createClipPictures(host, view, reel) {
   const guide = createGuide(host);
   // The text goes on without its speakers if they cannot be drawn.
   const portraits = await createCloseups(shots[0]).catch(() => undefined);
+  // A continuous performance can cross a hard cut in the scenery. Keep
+  // it joined for the whole shot so the head and its light can settle
+  // at their own pace, even after a seek past the background dissolve.
+  const joined = new Set(cuts.slice(1).filter(({ shot }) => portraits?.staysThroughCut(shot)));
   let readying, shown, warmed, gone = false, carries;
   // How long the picture of the cover has been seen, if the film begins with it. And whether it still lives: it does until the film moves, however long its sound takes to load.
   let waited, waiting = false;
@@ -70,12 +87,12 @@ export async function createClipPictures(host, view, reel) {
     const outgoing = last && { ...last, voiceTime:last.voice, context:before.getContext('2d') };
     view.refresh(performance.now());
     if (!view(scenery, now.scene, now.seconds, now.count, outgoing, now.receiver, 1000/60, now.voice)) return false;
-    const melted = now.elapsed < melts ? eased(now.elapsed/melts) : 1;
-    before.style.opacity = last ? 1-melted : 0;
-    dark.style.opacity = fromDark ? 1-melted : darkens && time < darkens.until ? Math.max(0, 1-(darkens.until-time)/darkens.lasts) : 0;
+    const stays = joined.has(cut);
+    const opacity = dissolve(cut, now.elapsed, melts, stays);
+    before.style.opacity = last ? opacity.previous : 0;
+    dark.style.opacity = fromDark ? opacity.previous : darkens && time < darkens.until ? Math.max(0, 1-(darkens.until-time)/darkens.lasts) : 0;
     fit(people, width, height);
-    const stays = last && portraits?.staysThroughCut(now.shot);
-    people.style.opacity = stays ? 1 : melted;
+    people.style.opacity = opacity.portrait;
     portraits?.(people.getContext('2d'), now.shot, now.voice, layout, true, portraitWeight(now.shot, now.voice), stays ? layout : undefined);
     guide(now.shot, now.voice);
     if (now.elapsed > settled) readyAfter(place);

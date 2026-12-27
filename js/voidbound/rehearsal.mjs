@@ -28,10 +28,10 @@ export function watchStates(gl) {
     return numbers.get(one);
   }
   const place = kind => kind === gl.RENDERBUFFER ? kind : kind+' '+unit;
-  const store = (kind, format) => { formats.set(bound.get(place(kind)), format); };
+  const store = (kind, format, samples = 0) => { formats.set(bound.get(place(kind)), { format, samples }); };
   function attach(point, image, sampled) {
     if (!targets.has(target)) targets.set(target, new Map());
-    if (image) targets.get(target).set(point, { format:formats.get(image), sampled });
+    if (image) targets.get(target).set(point, { ...formats.get(image), sampled });
     else targets.get(target).delete(point);
   }
   // How the corners lie in their buffers, by the number of the attribute.
@@ -61,7 +61,8 @@ export function watchStates(gl) {
     bindRenderbuffer:(kind, image) => { bound.set(kind, image); },
     texStorage2D:(kind, levels, format) => store(kind, format),
     texImage2D:(kind, level, format) => { if (bound.get(place(kind))) store(kind, format === gl.RGBA ? gl.RGBA8 : format); },
-    renderbufferStorage:store,
+    renderbufferStorage:(kind, format) => store(kind, format),
+    renderbufferStorageMultisample:(kind, samples, format) => store(kind, format, samples),
     bindFramebuffer:(kind, next) => { target = next; },
     framebufferTexture2D:(kind, point, face, image) => attach(point, image, true),
     framebufferRenderbuffer:(kind, point, sort, image) => attach(point, image, false),
@@ -126,7 +127,7 @@ export function paperContext(gl, canvas) {
 function sheet(gl, formats) {
   const target = gl.createFramebuffer(), parts = [];
   gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-  for (const [point, { format, sampled }] of formats) {
+  for (const [point, { format, sampled, samples }] of formats) {
     const part = sampled ? gl.createTexture() : gl.createRenderbuffer();
     if (sampled) {
       gl.activeTexture(gl.TEXTURE0+15);
@@ -135,12 +136,13 @@ function sheet(gl, formats) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, point, gl.TEXTURE_2D, part, 0);
     } else {
       gl.bindRenderbuffer(gl.RENDERBUFFER, part);
-      gl.renderbufferStorage(gl.RENDERBUFFER, format, 4, 4);
+      if (samples) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, 4, 4);
+      else gl.renderbufferStorage(gl.RENDERBUFFER, format, 4, 4);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, point, gl.RENDERBUFFER, part);
     }
     parts.push(() => sampled ? gl.deleteTexture(part) : gl.deleteRenderbuffer(part));
   }
-  const colours = formats.map(([point]) => point).filter(point => point !== gl.DEPTH_ATTACHMENT);
+  const colours = formats.map(([point]) => point).filter(point => point >= gl.COLOR_ATTACHMENT0 && point <= gl.COLOR_ATTACHMENT15);
   gl.drawBuffers(colours.length ? colours : [gl.NONE]);
   return () => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

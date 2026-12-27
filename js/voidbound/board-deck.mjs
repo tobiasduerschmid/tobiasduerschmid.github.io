@@ -12,7 +12,9 @@
 
 export const PAGED = '(30em <= height < 840px) and (width > 40em)';
 
-export const INSTRUMENTS = Object.freeze(['criterion', 'air', 'pins']);
+// Exercise 1's three, then exercise 2's: its scenarios, the report, the stream in a pipe, the processors' load and Kite's
+// minutes (one page; their numbers stand on the rail), and the crew's facts.
+export const INSTRUMENTS = Object.freeze(['criterion', 'air', 'pins', 'table', 'report', 'stream', 'load', 'facts']);
 
 /** The instruments present, in the order of their keys. */
 export const deckPages = present => INSTRUMENTS.filter(id => present.includes(id));

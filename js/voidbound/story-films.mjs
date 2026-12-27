@@ -36,6 +36,8 @@ export const storyFilms = {
     music: new URL('../../assets/voidbound/music/clip-1.mp3?mix=' + mixedFor.music, import.meta.url).href,
     musicLevel: .42,
     effects: new URL('../../assets/voidbound/' + clipEffects, import.meta.url).href,
+    /** As loud beside the music as in the next clip, for they share some of their sounds. */
+    effectsLevel: .77,
     gentle: true,
     async live(host, camera) {
       const { createClipPictures } = await import('./clip-pictures.mjs');

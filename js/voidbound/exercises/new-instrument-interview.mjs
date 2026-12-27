@@ -29,7 +29,7 @@ export const stakeholders = Object.freeze([
       reply: 'My optical report is our record of every dim since the jump. With the heat camera added, last night’s replay must give exactly the same report, line for line.',
     },
   ]),
-  person(engineer, 'The buoy has a heat camera next to the optical one, and I can switch it on tonight.', [
+  person(engineer, 'The survey probe has a heat camera next to the optical one, and I can switch it on tonight.', [
     {
       id: 'heat-connect', kind: 'Open', label: 'How does the heat camera connect?',
       evidence: 'It speaks its own raw format, nothing like the optical camera’s. Something in the analysis has to turn that into readings it understands.',

@@ -80,6 +80,8 @@ function selectedItem(graph, selection) {
 /** Compose the accessible diagram surface and properties pane over one authored document. */
 export function mountDiagramEditor(root, host) {
   const get = name => root.querySelector(`[data-studio-${name}]`);
+  // A pipeline stage's hooks (editor-pipeline.mjs), or undefined.
+  const { pipeline } = host;
   const title = get('diagram-title');
   const emptyCanvas = mountEmptyCanvas(root);
   const workloadPrerequisite = get('workload-prerequisite');
@@ -152,6 +154,8 @@ export function mountDiagramEditor(root, host) {
   const surface = mountDiagramSurface(get('viewport'), {
     select,
     remove,
+    // A pipeline stage that shows its whole pipeline keeps its fitted camera: choosing a part does not pan it.
+    fixedCamera: () => Boolean(pipeline?.fittedWhole()),
     open: openScope,
     connect: (from, to) => change(() => diagramConnect(model, view, from, to, { connector: drawConnector }), 'Connection saved.'),
     rejectConnection(message, { node, port }, retry) {
@@ -166,7 +170,7 @@ export function mountDiagramEditor(root, host) {
     clearConnectionIssue: () => host.report(),
     // A drag (selectMoved false) keeps the selection as it was, so moving a component to another device does not
     // open its properties; a keyboard move selects it.
-    allocate: (sources, to, position, { selectMoved = true } = {}) => change(() => {
+    allocate: (sources, to, position, { selectMoved = true } = {}) => pipeline?.allocate(sources, to) || change(() => {
       let reallocated = model;
       for (const from of sources) reallocated = diagramConnect(reallocated, view, from, to).model;
       return { model: reallocated, select: selectMoved ? { kind: 'node', id: sources[0].node } : selection };
@@ -194,9 +198,12 @@ export function mountDiagramEditor(root, host) {
     reconnect: (move, endpoint) => change(() => move(endpoint), 'Connection moved.'),
     position: (id, point) => {
       cancel.hidden = true;
+      const card = get('viewport').querySelector(`[data-diagram-node="${CSS.escape(id)}"]`);
+      if (pipeline?.position(id, point, card && { width: card.offsetWidth, height: card.offsetHeight })) return true;
       return host.commit(withPosition(model, graph.key, id, point), { notice: 'Diagram position saved.' });
     },
     add: (toolId, position) => {
+      if (pipeline?.add(toolId, position)) return undefined;
       const result = change(() => diagramAdd(model, view, toolId, selection), 'Element added.', position);
       return result?.select?.id;
     },
@@ -364,7 +371,9 @@ export function mountDiagramEditor(root, host) {
   }
 
   function graphFor(current, architecture = model) {
-    const drawn = availableDiagramSnapshot(architecture, current);
+    const projected = availableDiagramSnapshot(architecture, current);
+    // A pipeline stage draws the Architecture and Deployment its own way (editor-pipeline.mjs).
+    const drawn = pipeline ? pipeline.graph(projected, current) : projected;
     // The replicas a tactic places can be moved only where a page's mission lets the student move them.
     const snapshot = exercise?.movesReplicas?.() ? drawn : readOnlyReplicas(drawn);
     return snapshot?.palette && exercise ? { ...snapshot, palette: offered(snapshot.palette, architecture) } : snapshot;
@@ -414,7 +423,7 @@ export function mountDiagramEditor(root, host) {
       for (const [node, list] of rows) rows.set(node, list.map(row => (row.kind === 'results' ? { ...row, pending: true } : row)));
     }
     surface.update(graph, { positions, selection, marks: marksForView(problems, view), rows });
-    host.drawn?.(root.querySelector('[data-studio-viewport]'));
+    host.drawn?.(root.querySelector('[data-studio-viewport]'), graph);
   }
 
   function renderSelection() {
@@ -575,6 +584,8 @@ export function mountDiagramEditor(root, host) {
   }
 
   function select(next) {
+    // A pipe chosen while a filter or a box waits for one takes it, rather than being selected.
+    if (pipeline?.choosePipe(next)) return;
     if (next?.id === selection?.id && next?.kind === selection?.kind) return;
     properties.flush();
     selection = next;
@@ -585,6 +596,7 @@ export function mountDiagramEditor(root, host) {
   }
 
   function remove(target = selection) {
+    if (pipeline?.remove(selectedItem(graph, target))) return;
     if (!canRemoveDiagramItem(selectedItem(graph, target))) return;
     select(target);
     if (change(() => diagramRemove(model, view, selection), 'Element removed.')) {
@@ -595,6 +607,11 @@ export function mountDiagramEditor(root, host) {
 
   /** Open the nested scope `next` (a behavior, a connector type, an assembly); its title takes focus unless `focus` is false. */
   function openScope(next, { focus = true } = {}) {
+    // A fold of a pipeline stage opens in place.
+    if (next?.kind === 'fold') {
+      pipeline?.fold(next.id, next.open);
+      return;
+    }
     properties.flush();
     closeCode();
     if (!graphFor(next)) return;
@@ -833,6 +850,12 @@ export function mountDiagramEditor(root, host) {
     flushProperties: properties.flush,
     cancelGesture: surface.cancel,
     /** Set the canvas's zoom, as a share of 100 % from the zoom it shows now, or fit the drawing (`'fit'`). */
+    /** Fit the whole drawing into the free part of the canvas, as Fit does, without moving focus. */
+    fit() {
+      surface.fit();
+    },
+    /** A pipeline stage's fit: the whole drawing, or `least` zoom from card `start` on (diagram-surface.mjs fitReadable). */
+    fitReadable: options => surface.fitReadable(options),
     zoomTo(value) {
       if (value === 'fit') surface.fit();
       else surface.zoom(value);
@@ -931,6 +954,10 @@ export function mountDiagramEditor(root, host) {
     lineFor: id => (graph ? surface.lineFor(id) : null),
     /** What the open diagram view shows, for About this view; '' for a view without a description. */
     description: () => emptyCanvas.description(),
+    /** Draw the open diagram again, as it is (a pipeline stage's fold opened, a drag put back). */
+    redraw() {
+      if (graph) draw();
+    },
     update(next, { reset = false, layoutOnly = false, problems: updatedProblems = problems } = {}) {
       model = next;
       problems = updatedProblems;

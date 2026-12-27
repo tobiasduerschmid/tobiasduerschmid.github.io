@@ -12,6 +12,8 @@
 // looks      the pose at the start, then [word, pose, delay in seconds]. A pose
 //            can be toward(somebody), with the expression of another pose.
 //            Without looks and without blocking the speaker looks at `to`.
+// plannedTurns  let the eyes lead one continuous turn through the looks
+//            of consecutive lines, even across a very short pause
 // undertone  the slow feeling under the line, from and to. It changes with the
 //            last look, or on a word given as the third
 // accents    [word, inflection]: the words on which the face makes a point
@@ -269,6 +271,8 @@ export const filmScore = {
       { at:0, emotion:{ smile:-.5 }, offset:-1, until:'star', release:.6 },
       { at:'star', emotion:{ smile:.14 }, offset:-.2, until:'life', release:.5 },
       { at:'life', emotion:{ smile:0 }, offset:-.25, attack:.5, until:'not', release:.5 },
+      // It costs her something to admit that half a lifetime has brought no answer.
+      { at:'not', emotion:{ inner:.51, tilt:.16, smile:-.29 }, offset:-.2, attack:1.25, until:'answer', release:.95 },
       { at:'what', emotion:'concern', intensity:.44, offset:-.11, hold:Infinity },
       // Her mood would lift the sad mouth half of the way back.
       { at:'what', emotion:{ smile:-.24 }, offset:-.11, hold:Infinity },
@@ -290,7 +294,9 @@ export const filmScore = {
     cues:[
       { at:"let's", emotion:'affection', intensity:.62, attack:.41, hold:.52 },
       { at:'go', emotion:{ brow:.42, inner:.4, squint:-.08 }, intensity:.6, offset:-.12, attack:.34, hold:.25, release:.7 },
-      { at:'out', emotion:{ lean:.42 }, offset:-.11, attack:.52 },
+      // The corner of his mouth lifts first. His eyes soften as he finishes the promise.
+      { at:'find', emotion:{ asymmetry:.24, tilt:-.13 }, offset:-.19, attack:.31, hold:.21, release:.55 },
+      { at:'out', emotion:{ lean:.42, inner:.35, squint:.26 }, offset:-.11, attack:.52 },
     ],
   }),
   // The order to jump, first to everybody, then to Malik beside him. How close
@@ -551,6 +557,7 @@ export const filmScore = {
     looks:[checkFault, ['listen', listen]],
     undertone:[focused, intent],
     accents:[['listen', catchBreath]],
+    cues:[{ at:'listen', emotion:{ inner:.5, tilt:.28, smile:-.45 }, offset:-.12, attack:.4 }],
     end:'hold',
   }),
   // They turn. The fear of the last hour leaves her face, and she looks at the person
@@ -592,6 +599,7 @@ export const filmScore = {
     looks:[readLog, ['transmissions', controls]],
     undertone:[focused, uneasy],
     accents:[['beacons', underline]],
+    cues:[{ at:'beacons', emotion:{ brow:-.12, inner:.48, smile:-.28, tilt:-.17 }, offset:-.45, attack:.72 }],
     end:'hold',
   }),
   // The one point that is left is them. Then he looks up at his captain.
@@ -653,6 +661,7 @@ export const filmScore = {
   // tear herself away to explain it.
   'plates-2': notes({
     to:'crew',
+    plannedTurns:true,
     mood:['interest', .6],
     looks:[wonder, ['shell', toward('crew', discovery)], ['catch', wonder]],
     undertone:[intent, fond],
@@ -666,12 +675,16 @@ export const filmScore = {
   // Decades of theories, and she is the first to stand before one.
   'plates-3': notes({
     to:'crew',
+    plannedTurns:true,
     mood:['affection', .3],
     looks:[toward('crew', explain), ['nobody', skyward]],
     undertone:[composed, fond],
     accents:[['ever', realise], ['now', soften]],
     cues:[
+      // She lets “nobody” sink in. As on the hill, the smile starts on one side.
+      { at:'nobody', emotion:{ smile:-.24, squint:-.14 }, offset:-.18, attack:.51, until:'seen', release:.74 },
       { at:'seen', emotion:'longing', intensity:.6, offset:-.3, attack:.5, hold:.5 },
+      { at:'until', emotion:{ asymmetry:.33, tilt:.18 }, offset:-.12, attack:.46, hold:.12, release:.59 },
       { at:'now', emotion:'joy', intensity:.95, offset:-.2, attack:.45, hold:1.4 },
     ],
     end:'hold',
@@ -714,8 +727,12 @@ export const filmScore = {
     looks:[windowView, ['flies', danger]],
     undertone:[uneasy, uneasy],
     accents:[['flies', challenge]],
-    cues:[{ at:'flies', emotion:'worry', intensity:.9, offset:-.2, attack:.45, hold:1.2 }],
-    end:'hold',
+    cues:[
+      // His eyes narrow on the comparison, then open wide on its implication.
+      { at:'not', emotion:{ brow:-.24, tilt:.29, squint:.25, nod:.12 }, offset:-.24, attack:.62, until:'light', release:1.12 },
+      // The shock settles back into caution as he turns to Sophia.
+      { at:'flies', emotion:'worry', intensity:.9, offset:-.2, attack:.45, hold:1.2, release:1.4 },
+    ],
     listens:true,
   }),
   // The star has just gone dark. She cannot say what it is, and wants to go closer so much that
@@ -728,9 +745,9 @@ export const filmScore = {
     accents:[['closer', soften], ["can't", concede]],
     cues:[
       { at:"can't", emotion:{ inner:.8, brow:-.14, squint:-.1, smile:-.7, press:.4 }, intensity:.8, offset:-.2, attack:.4, hold:.9 },
-      { at:'closer', emotion:{ inner:.72, brow:.06, squint:-.1, smile:-.4, incline:-.2 }, intensity:.85, offset:-.35, attack:.5, hold:1 },
+      // Her appeal fades as she hears the order to hold position.
+      { at:'closer', emotion:{ inner:.72, brow:.06, squint:-.1, smile:-.4, incline:-.2 }, intensity:.85, offset:-.35, attack:.5, hold:1, release:1.2 },
     ],
-    end:'hold',
     listens:true,
   }),
   // Firm and final. Then he looks at the thing again, and one sees why.

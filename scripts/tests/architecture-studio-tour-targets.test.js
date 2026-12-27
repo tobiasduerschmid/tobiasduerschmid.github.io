@@ -99,3 +99,13 @@ test('a target is ringed only where every box that clips it shows it, and not at
   assert.equal(clipped.ring, null, 'clipped out of sight: no ring anywhere');
   assert.equal(clipped.label, null, 'and no label');
 });
+
+test('a straight line is ringed: a target with no height (a level pipe) still gets its ring', async () => {
+  const { placeHighlight } = await highlight;
+  // The window clips it as every target: a box of no height shares no area with it unless the line is given its width.
+  const clips = [{ left: 0, top: 0, width: 2000, height: 2000 }];
+  const { ring } = placeHighlight({ target: { left: 400, top: 200, width: 30, height: 0 }, frame, label, clips, gap: 4 });
+  assert.ok(ring, 'a ring');
+  assert.equal(ring.width, 38);
+  assert.ok(ring.height >= 8);
+});

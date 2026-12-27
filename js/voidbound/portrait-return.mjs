@@ -3,8 +3,9 @@ import { openingAudio } from './opening-cues.mjs';
 import { interludes, prologue } from './narrative.mjs';
 import { inPicture } from './speaker-frame.mjs';
 import { faces } from './crew-geometry.mjs';
-import { lidPosition, watchListener } from './attention.mjs';
+import { lidPosition, longestRest, watchListener } from './attention.mjs';
 import { lidFollow } from './eye-motion.mjs';
+import { marks } from './poses.mjs';
 import { seedOf } from './seed.mjs';
 
 // Somebody who is back in the same corner this soon never leaves it. Nor does anybody who
@@ -48,7 +49,15 @@ function questionFor(first, second, turns) {
     && cut.person !== first.cut.person && end > first.end && start < second.start);
   if (!question) return;
   const { person } = first.cut;
-  return { from:question.start, to:question.end, seed:seedOf(first.cut.person)%89, eyes:watchListener(person,faces[person].column*.43+question.index*.59) };
+  const mark = marks[person]?.[question.cut.person];
+  const focus = mark && (() => ({ look:mark.gazeX, down:mark.gazeY }));
+  // The listener has been resting since their last word. Leave room for
+  // the blink that accompanies the turn back to their own answer.
+  const pause = second.start-first.end;
+  const eyes = watchListener(person,faces[person].column*.43+question.index*.59,focus,{
+    longest:longestRest, busy:[[pause-recollect-1.2,Infinity]],
+  });
+  return { from:question.start, to:question.end, seed:seedOf(person)%89, eyes:t => eyes(t-first.end) };
 }
 
 /**
@@ -92,7 +101,7 @@ function eyesBetween(first, second, pause) {
     const a = first(time), b = second(time);
     let look = a.gazeX, down = a.gazeY;
     if (question) {
-      const face = question.eyes(time-question.from);
+      const face = question.eyes(time);
       const asked = leap(time,question.from+reaction,Math.hypot(face.look-look,face.down-down));
       look += asked*(face.look-look);
       down += asked*(face.down-down);
@@ -118,11 +127,12 @@ function eyesOpen(first, second, { from, to }) {
 function lidsBetween(first, second, pause, time) {
   const { blink } = time < eyesOpen(first,second,pause) ? first(time) : second(time);
   if (!pause.question) return blink;
-  return Math.max(blink,lidPosition([{ at:lastLeap(pause), closing:.083, shut:.032, opening:.15 }],time));
+  return Math.max(blink,pause.question.eyes(time).blink,
+    lidPosition([{ at:lastLeap(pause), closing:.083, shut:.032, opening:.15 }],time));
 }
 
-// In a long pause somebody listens. They keep the feeling of their last words until shortly
-// before their next ones, and only their head goes along a little: it drifts in its own
+// In a long pause somebody listens. The emotion of the last words can subside
+// while the head goes along a little. It drifts in its own
 // slow time, and once the other person has finished it sinks for a moment, as they take it in.
 const beforeTheNext = patience;
 const drift = { turn:[.030, 4.7], nod:[.026, 3.3] }, takesIn = .075; // units of the pose, seconds

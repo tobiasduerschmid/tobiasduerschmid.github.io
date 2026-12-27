@@ -33,7 +33,7 @@ test('a faulty mission says what is wrong', async () => {
   const fault = (raw, sentence) => assert.throws(() => readMission(raw, design, { views }), { name: 'ExerciseError', message: sentence });
   fault({ show: { tactics: ['nope'] } }, /: Unknown "nope"; use /);
   fault({ given: [{ path: 'hosts.none', name: 'X' }] }, /: The given path "hosts\.none" selects nothing in the given design\.$/);
-  fault({ extra: 1 }, /: Unknown key "extra"; use given, show, steps, revealed\.$/);
+  fault({ extra: 1 }, /: Unknown key "extra"; use given, show, steps, revealed, pipeline\.$/);
   fault({ show: { menu: 'no' } }, /^mission\.show\.menu: Write true or false\.$/);
   fault({ show: { views: ['topology', 'map'] } }, /^mission\.show\.views: Unknown "map"; use /);
   fault({ show: { results: ['outcome:jobs', 'charts'] } }, /^mission\.show\.results: Unknown "charts"; use /);
@@ -130,6 +130,6 @@ test('a stage\'s layout keys are off unless a mission sets them, and a step may 
   assert.deepEqual([stage.show().linkLabels, stage.show().cards, stage.show().fill], [false, 'compact', true]);
   stage.reveal('edit');
   assert.equal(stage.show().cards, 'full');
-  assert.throws(() => readMission({ show: { cards: 'small' } }, design), /mission\.show\.cards: Write full or compact\./);
+  assert.throws(() => readMission({ show: { cards: 'small' } }, design), /mission\.show\.cards: Write full, compact or pipeline\./);
   assert.throws(() => readMission({ show: { fill: 'yes' } }, design), /mission\.show\.fill: Write true or false\./);
 });

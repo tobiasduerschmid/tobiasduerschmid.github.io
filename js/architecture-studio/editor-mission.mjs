@@ -71,7 +71,8 @@ export function mountMission(root, mission, host) {
       button.classList.toggle(hiddenClass, !shows(show(), 'views', button.dataset.studioView));
     }
     for (const [unit, mark] of Object.entries(rootMarks)) root.classList.toggle(mark, !showsUnit(show(), unit));
-    root.classList.toggle('studio-mission-compact', show().cards === 'compact');
+    // A pipeline stage's cards are compact as well: in Deployment a device without its lanes and handles' names.
+    root.classList.toggle('studio-mission-compact', ['compact', 'pipeline'].includes(show().cards));
     root.classList.toggle('studio-mission-fill', show().fill === true);
     fitCanvas();
     // The site's bar ("SE Book · Architecture Studio") sits outside the Studio, in the page the frame shows; the Studio
@@ -112,10 +113,15 @@ export function mountMission(root, mission, host) {
       const card = port.closest('[data-diagram-node]');
       const [kind, id] = (card?.dataset.diagramNode ?? '').split(':');
       const [list, lines] = lists[kind] ?? [];
-      const locked = !showsUnit(show(), 'ports')
+      // On a pipeline stage a pipe is drawn with Connect on a box and then the box it feeds, so the ports, too small
+      // to press at a stage's zoom, are not controls there.
+      const locked = !showsUnit(show(), 'ports') || show().cards === 'pipeline' || Boolean(show().edits && !show().edits.includes('connect'))
         || Boolean(list && (host.isGiven([list, id]) || lines.some(line => host.isGiven([line]))));
       port.disabled = locked;
       port.classList.toggle('is-mission-locked', locked);
+      // On a pipeline stage a port is a drawing, not a control: it is not read out ("Out · Item") either.
+      if (show().cards === 'pipeline' && locked) port.setAttribute('aria-hidden', 'true');
+      else port.removeAttribute('aria-hidden');
     }
   }
 

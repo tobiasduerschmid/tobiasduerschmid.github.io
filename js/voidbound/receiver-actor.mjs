@@ -31,10 +31,17 @@ function ramp(t, from, to) {
   return u * u * (3 - 2 * u);
 }
 
-function blink(t, start, duration = .24) {
-  const u = (t-start)/duration;
-  return ramp(u,0,.285)*(1-ramp(u,.39,1));
+// Each blink starts with a specific action on the scene clock. Allow
+// enough real time for the lids even when the camera is moving faster.
+function blink(start, seconds) {
+  const end = sceneTime('distress',shotTime('distress',start)+seconds);
+  return t => {
+    const u = (t-start)/(end-start);
+    return ramp(u,0,.285)*(1-ramp(u,.39,1));
+  };
 }
+
+const checking = blink(1.33,.27), hearing = blink(5.92,.28), deciding = blink(10.69,.265);
 
 function hold(t, begin, arrive, release, end) {
   return ramp(t,begin,arrive)-ramp(t,release,end);
@@ -75,8 +82,7 @@ export function captain(t) {
   const nod = hold(t,13.23,13.66,13.71,14.45);
   const answer = ramp(t,13.37,14.14);
   const meet = ramp(t,13.25,13.39);
-  // The early part of the camera move runs faster than real time.
-  const lids = blink(t,1.33,.32)+blink(t,5.92,.263)+blink(t,10.69,.265);
+  const lids = checking(t)+hearing(t)+deciding(t);
   return {
     head: [-.028*bow+.014*recognize-.009*weigh-.015*nod+.005*answer,
       .019*bow-.014*recognize+.009*question,
@@ -278,15 +284,14 @@ export function createReceiver(gl, compile, compact=false) {
     const face = expressivePose({...speech,blink:performance.eyes[2]},response);
     // Mara's large face is acted for this picture. The portrait that speaks
     // the same line lends her its mouth, and only a trace of its own mood.
-    if (!isCaptain) for (const key of ['brow','inner','tilt','squint','arch']) face[key] = .2*(face[key] ?? 0);
-    // Retain the eyeline and blinks of the wide shot. Let the recorded
-    // phrase colour the expression without moving the whole body.
-    if (!isCaptain || face.reply) {
-      performance.eyes[3] = combine(performance.eyes[3],.67*face.brow);
-      if (!isCaptain) performance.action[3] = combine(performance.action[3],face.press);
-      // Leave the portrait's nods out. Mara's report already marks her words,
-      // and the private reply has its own decision nod.
-    }
+    // The Captain's recorded expression comes and goes with his voice.
+    // A boolean gate on the brow makes it jump on the first frame.
+    const speaking = isCaptain ? face.reply ?? 0 : 1;
+    const feeling = isCaptain ? speaking : .2;
+    for (const key of ['brow','inner','tilt','squint','arch']) face[key] = feeling*(face[key] ?? 0);
+    if (isCaptain) face.smile *= speaking;
+    else performance.action[3] = combine(performance.action[3],face.press);
+    performance.eyes[3] = combine(performance.eyes[3],.67*face.brow);
     const { body, curls } = performance;
     const bones=model.rig(body);
     gl.uniformMatrix4fv(uniforms.chestBone,false,bones.chest);
@@ -296,7 +301,7 @@ export function createReceiver(gl, compile, compact=false) {
     for (const key of ['skull','sleeve','forearm','upperBrace','lowerBrace']) {
       if (bones[key]) gl.uniformMatrix4fv(uniforms[key],false,bones[key]);
     }
-    gl.uniform1f(uniforms.speaking,isCaptain ? face.reply ?? 0 : 1);
+    gl.uniform1f(uniforms.speaking,speaking);
     const sight = eyes[scene](seconds,bones.skull,performance.eyes[2]);
     performance.eyes.splice(0,3,...sight.aim,sight.shut);
     gl.uniform2fv(uniforms.headTurn,sight.counter);

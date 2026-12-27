@@ -149,7 +149,7 @@ const lastLight = [
     {
       id: 'sizes', kind: 'Confirm', requires: ['window'], label: 'How much time does each transmission take?',
       ...evidence('Coordinates take 1 tick, or 3 with voice. The route takes 2 ticks, or 4 with full charts.',
-        'At tick 10 the buoy slips behind the planet. Anything we haven’t copied by then gets overwritten on the next pass.'),
+        'At tick 10 the survey probe slips behind the planet. Anything we haven’t copied by then gets overwritten on the next pass.'),
     },
   ]),
 ];

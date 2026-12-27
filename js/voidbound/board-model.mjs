@@ -100,6 +100,8 @@ export const sayOf = (stop, facts) => {
  * every one is voiced, else nothing (a wording is said whole or not at all).
  */
 export function spokenOf(stop, facts, voiced) {
+  // A stop made of recorded lines names them (`spoken`): they are said one after the other, as recorded.
+  if (stop.spoken?.length) return stop.spoken.every(voiced) ? [...stop.spoken] : [];
   const whole = sayOf(stop, facts);
   if (voiced(whole)) return [whole];
   const sentences = sentencesOf(stop, facts);

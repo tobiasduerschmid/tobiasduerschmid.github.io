@@ -70,7 +70,7 @@ export function planLine({clip,person,track,start=0,end,narration=false}, settin
     pauses:speechPauses(clip,start,end), shortPauses:shortPauses(clip,start,end), accents:accentTimes(clip,starts),
     phrases:speechPhrases(clip,start,end), stretches:spokenStretches(clip,start,end),
     stresses:speechStresses(clip,start,end),
-    sounds:sheet && readSounds(sheet,start,end), pictures:notes?.pictures,
+    sounds:sheet && readSounds(sheet,start,end),
     speak:(time,base)=>sampleSpeech(time-start,base) };
 }
 
@@ -119,9 +119,9 @@ export function speakerMouth(lines,lineAt,edges) {
   // Lines whose sounds are known exactly share one mouth, which also knows what to do between them.
   if (lines.every(({ sounds }) => sounds)) {
     const mouth=createSpokenMouth(lines.flatMap(({ sounds }) => sounds),{ seed:seedOf(lines[0].clip) });
-    // A picture of a film stands for a moment. It shows the middle of that moment.
-    const middle=lines[0].pictures ? .5/lines[0].pictures : 0;
-    return (time,face) => Object.assign(face,mouth(time+middle,face));
+    // The live clock already gives the instant heard. The mouth anticipates vowels
+    // itself, while consonant contacts stay on their recorded boundaries.
+    return (time,face) => Object.assign(face,mouth(time,face));
   }
   return createRestingMouth({ ...edges, draws:restingDraws, phrases:lines.flatMap(line => line.stretches),
     shapeAt:time => speakCloseup(lineAt(time),time,{}) });

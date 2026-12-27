@@ -9,6 +9,34 @@ test.beforeEach(async ({ page }) => {
   test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL2 unavailable');
 });
 
+test('the cover can rehearse both plain and multisampled views of the shell without WebGL errors', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { watchStates, paperContext, drawOnce } = await import('/js/voidbound/rehearsal.mjs');
+    const { compile } = await import('/js/voidbound/shader-program.mjs');
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const paper = paperContext(gl, gl.canvas), planned = watchStates(paper), drawn = watchStates(gl);
+    const { program } = compile(gl, '#version 300 es\nprecision highp float; out vec4 colour; void main() { colour = vec4(1.); }');
+    paper.useProgram(program);
+    // The same shader needs two pipelines. The shell uses a combined depth and stencil buffer.
+    for (const samples of [0, 4]) {
+      paper.bindFramebuffer(gl.FRAMEBUFFER, paper.createFramebuffer());
+      for (const [point, format] of [[gl.COLOR_ATTACHMENT0, gl.RGBA8], [gl.DEPTH_STENCIL_ATTACHMENT, gl.DEPTH24_STENCIL8]]) {
+        const part = paper.createRenderbuffer();
+        paper.bindRenderbuffer(gl.RENDERBUFFER, part);
+        if (samples) paper.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, 4, 4);
+        else paper.renderbufferStorage(gl.RENDERBUFFER, format, 4, 4);
+        paper.framebufferRenderbuffer(gl.FRAMEBUFFER, point, gl.RENDERBUFFER, part);
+      }
+      paper.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    for (const state of planned.fresh()) drawOnce(gl, state);
+    return { error: gl.getError(), planned: planned.described(), drawn: drawn.described() };
+  });
+  expect(result.error, 'WebGL error during the cover rehearsal').toBe(0);
+  expect(result.planned).toHaveLength(2);
+  expect(result.drawn).toEqual(result.planned);
+});
+
 // On a first visit the graphics card knows none of the programs. The first draw
 // of each, and of each new way to blend or kind of picture, stops the film for
 // a tenth of a second or more. So the cover must have met them all.

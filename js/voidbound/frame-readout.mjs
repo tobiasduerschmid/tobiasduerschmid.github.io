@@ -46,7 +46,7 @@ export function frameReadout(measurement) {
 
 /** What the instrument assumes, shown in its disclosure. */
 export const FRAME_ASSUMPTIONS = [
-  'One tick is one simulated millisecond. Each pass of the buoy brings one position report from the pods, and the next comes ten ticks later: that is one docking frame.',
+  'One tick is one simulated millisecond. Each pass of the survey probe brings one position report from the pods, and the next comes ten ticks later: that is one docking frame.',
   'The processor has one lane and finishes a job before it starts the next.',
   'Sampled, the voice channel takes 1 tick instead of 3, and the charts 2 instead of 4. Sampling is modelled as a shorter job.',
   'The reports reach the processor in the order they are sent, crew air’s first and pod air’s last.',

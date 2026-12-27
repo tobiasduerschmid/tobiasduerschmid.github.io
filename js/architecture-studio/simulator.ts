@@ -30,6 +30,8 @@ import { SpareMeasurements, StandbyPool } from './standby-pool.ts';
 import type { Waiting } from './lane-scheduling.ts';
 import type { RestartOutcome } from './component-lifecycle.ts';
 import { DepthRecorder } from './queue-depth.ts';
+import { FlowRecorder } from './flow-recorder.ts';
+import type { FlowRequest } from './flow-recorder.ts';
 import { CompletionGaps } from './completion-gaps.ts';
 
 export { analyzeExact } from './statistics.ts';
@@ -841,6 +843,8 @@ type RunOptions = {
   network: { specification: PhysicalNetwork; ports: PhysicalPorts };
   /** Records the waiting places' depth over time (the first run only, when asked for). */
   depth?: DepthRecorder;
+  /** Records the hand-offs and services inside a window (the first run only, when asked for). */
+  flow?: FlowRecorder;
 };
 
 class SimulationRun {
@@ -1505,6 +1509,7 @@ class SimulationRun {
     job.phase = 'emitting';
     job.execution = ticks(outcome.durationMs);
     this.windowed(instance, invocation)?.execution.add(milliseconds(job.execution));
+    this.options.flow?.service(instance.definition.id, job.admittedAt, job.startedAt!, this.now);
     this.record('Service finishes', job.address, 'Processor lane released', invocation);
     if (outcome.nextState !== undefined) {
       instance.state = outcome.nextState;
@@ -1809,6 +1814,7 @@ class SimulationRun {
   /** A queued hand-off: the delay is transfer latency, and the sender has already moved on. */
   private offer(link: Connection, invocation: Invocation): void {
     this.record('Offer', link.to, 'Queued handoff sent', invocation);
+    this.options.flow?.item(link.id, this.now);
     this.transfer(link.from, link.to, invocation, link.delayMs, () => this.admit(link.to, invocation));
   }
 
@@ -1827,6 +1833,7 @@ class SimulationRun {
       else settleBack();
     };
     this.record('Offer', link.to, 'Blocking call sent', invocation);
+    this.options.flow?.item(link.id, this.now);
     this.transfer(link.from, link.to, invocation, link.delayMs, () => this.admit(link.to, invocation, settle),
       { messageKind: 'call', blocking: true });
   }
@@ -1846,6 +1853,7 @@ class SimulationRun {
     const { link } = controller.bindings.find(binding => binding.link.to === selected.id)!;
     const sent = { ...invocation, definition: link.id };
     this.record('Dispatched', link.to, `Connection ${link.id}`, sent);
+    this.options.flow?.item(link.id, sentAt);
     const settle = definition.onSettle?.length ? this.routeSettlement(controller, link.to, invocation) : undefined;
     const deliver = () => this.admit(link.to, sent, settle);
     this.transfer(link.from, link.to, sent, implicit ? 0 : link.delayMs, deliver, { immediate: implicit, sentAt });
@@ -1882,7 +1890,7 @@ function unreachableOutputs(model: ArchitectureModel, summaries: AnalysisResult[
 /** Execute a validated snapshot. An exhausted budget throws without returning partial results. */
 export function simulate(model: ArchitectureModel, elaborated: ElaboratedArchitecture,
   namedConnectors: readonly ResolvedConnector[], network: PhysicalNetwork, origins?: InstanceOrigins,
-  { queueDepth = false }: { queueDepth?: boolean } = {}): AnalysisResult {
+  { queueDepth = false, flow }: { queueDepth?: boolean; flow?: FlowRequest } = {}): AnalysisResult {
   const { model: executable, controllers } = elaborated;
   const topology = compile(executable);
   const reachable = compileReachability(executable, namedConnectors, network);
@@ -1900,11 +1908,14 @@ export function simulate(model: ArchitectureModel, elaborated: ElaboratedArchite
   const networkSamples: NetworkSamples[] = [];
   const depth = queueDepth ? new DepthRecorder(ticks(experiment.observationStartMs ?? 0),
     ticks(experiment.observationEndMs ?? experiment.horizonMs)) : undefined;
+  // A window longer than the run is the run.
+  const flowRecorder = flow ? new FlowRecorder({ ...flow, windowMs: Math.min(flow.windowMs, experiment.horizonMs) }) : undefined;
 
   for (let replication = 0; replication < experiment.replications; replication += 1) {
     const run = new SimulationRun(executable, topology, {
       replication, measurements, executions, reachable, controllers, namedConnectors, watchPlans: plans, network: transport,
       eventLimit: MAX_EVENTS - processedEvents, ...(replication === 0 && depth && { depth }),
+      ...(replication === 0 && flowRecorder && { flow: flowRecorder }),
     });
     run.run();
     networkSamples.push(run.networkSamples());
@@ -1924,6 +1935,7 @@ export function simulate(model: ArchitectureModel, elaborated: ElaboratedArchite
   return { experiment: { ...experiment }, stochastic: measurements.stochastic, exact: analyzeExact(model), simulated, trace, traceTruncated, processedEvents,
     executionSequences: executions.result(),
     ...(depth && { queueDepth: depth.result() }),
+    ...(flowRecorder && { flow: flowRecorder.result() }),
     ...(linkOutages.length > 0 && { linkOutages }),
     ...(timeline && { availabilityTimeline: timeline }),
     ...(unreachable.length > 0 && { unreachableOutputs: unreachable }) };

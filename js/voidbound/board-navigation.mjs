@@ -55,12 +55,19 @@ const placeInPhase = (board, state) => {
 };
 const atStop = (state, phase, key) => ({ ...state, place: { phase, stops: { ...state.place?.stops, [phase]: key } } });
 
-/** Whether the phase on screen has a stop before the one shown. */
-export const canStepBack = (board, state) => placeInPhase(board, state).index > 0;
-/** The state one stop back in the phase on screen, or `state` at its first stop. */
+/**
+ * Whether the phase on screen has a stop before the one shown that Back may go to. A stop that `holdsBack(state)`
+ * keeps the student once its act has changed what the stops before it describe (exercise 2's search: the walk's
+ * words over a chain already looked into or moved; play-through 3, item 14).
+ */
+export const canStepBack = (board, state) => {
+  const { stops, index } = placeInPhase(board, state);
+  return index > 0 && !stops[index]?.stop.holdsBack?.(state);
+};
+/** The state one stop back in the phase on screen, or `state` at its first stop (or at a stop that holds Back). */
 export function stepBack(board, state) {
   const { position, stops, index } = placeInPhase(board, state);
-  return index > 0 ? atStop(state, position.phase, stops[index - 1].key) : state;
+  return canStepBack(board, state) ? atStop(state, position.phase, stops[index - 1].key) : state;
 }
 /**
  * The state one stop on from a stop being re-read: the next seen stop, then the open one; past the last stop of a

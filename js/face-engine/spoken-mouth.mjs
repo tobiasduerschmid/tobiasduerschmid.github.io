@@ -121,12 +121,12 @@ function contacts(sounds) {
   for (const [i,{ at, end, sound }] of sounds.entries()) {
     if (!seals.has(sound)) continue;
     const last = found.at(-1), before = sounds[i-1], after = sounds[i+1];
-    if (last && at-last.to < .012) { last.to = end; last.next = after; }
+    if (last && at-last.to < .012) { last.to = end; last.sound = sound; last.next = after; }
     else {
       // Nobody hears when the lips meet behind a tongue that already holds the air, or in a silence.
       const hidden = before && (manners.held.has(before.sound) || before.sound === 'SIL' || before.sound === 'IN');
       const early = !hidden ? 0 : before.sound === 'SIL' || before.sound === 'IN' ? Math.min(.09,.5*(before.end-before.at)) : Math.min(.035,.5*(before.end-before.at));
-      found.push({ from:at-early, to:end, next:after });
+      found.push({ from:at-early, to:end, sound, next:after });
     }
   }
   // A picture lasts a thirtieth of a second. Lips that touch for less than that might never be seen together.
@@ -213,6 +213,10 @@ export function createSpokenMouth(sounds, { seed = 0 } = {}) {
       const middle = at+.55*(end-at);
       ask(asks[halves[sound][0]],at-early,middle-late,{ strength, gather });
       ask(asks[halves[sound][1]],middle-late,end-late,{ strength });
+    } else if (sound === 'W') {
+      // The corners already gather ahead of a W. Moving the whole gesture
+      // earlier rounds the preceding vowel and releases a quick W too soon.
+      ask(asks.W,at,end,{ strength, gather });
     } else {
       const places = asks[askedBy(sounds,i)];
       if (!places) throw new RangeError('Unknown sound '+sound);
@@ -221,10 +225,16 @@ export function createSpokenMouth(sounds, { seed = 0 } = {}) {
   }
   // The lips go through the contact, and what is left of the way becomes pressure.
   const through = .16, ties = new Float64Array(count);
-  for (const { from:a, to:b } of lipSeals) {
-    const deep = through*clamp((b-a)/.09,.45,1);
+  for (const { from:a, to:b, sound, next } of lipSeals) {
+    const deep = through*clamp((b-a)/.09,.45,1), pressure = 6;
     for (let i = Math.max(0,Math.ceil(indexOf(a))); i <= Math.min(count-1,Math.floor(indexOf(b))); i++) {
-      weights.gap[i] = 6; pulls.gap[i] = -6*deep;
+      weights.gap[i] = pressure; pulls.gap[i] = -pressure*deep;
+    }
+    // After a final M there is no burst. Relax the pressure toward closed lips
+    // so the path cannot rebound into another syllable before the next breath.
+    if (sound === 'M' && next?.sound === 'SIL') {
+      const until = Math.min(b+.12,next.end);
+      for (let i = Math.floor(indexOf(b))+1; i < indexOf(until); i++) weights.gap[i] += pressure;
     }
     for (const at of [a,b]) {
       const x = indexOf(at), i = Math.floor(x), t = x-i, hold = 4000;
@@ -241,16 +251,24 @@ export function createSpokenMouth(sounds, { seed = 0 } = {}) {
   }
 
   const bitten = sounds.filter(({ sound }) => bites.has(sound));
+  // Blend overlapping gestures toward the highest contact last. The tongue can
+  // prepare TH while the lips are still sealed, as in “keep the light”.
   const tongues = sounds.filter(({ sound }) => manners.tip.has(sound)).map(({ at, end, sound }) => ({ at, end, height:manners.tip.get(sound) }));
+  tongues.sort((a,b) => a.height-b.height);
+  // Pressure builds gradually through contact. The pinned gap above controls
+  // when the lips actually meet and part, independently of their softness.
+  const pressure = lipSeals.map(({from,to}) => ({ at:from+.02, end:to-.02 }));
   const noise = (t, k, pace) => {
     const x = t/pace, i = Math.floor(x), u = ease(x-i), draw = j => 2*hash(seed+31.7*k+7.3*j)-1;
     return draw(i)+(draw(i+1)-draw(i))*u;
   };
-  const most = (list, t, before, after, value = () => 1) => {
-    let top = 0;
-    for (const one of list) if (t > one.at-before && t < one.end+after) top = Math.max(top,value(one)*held(t,one.at,one.end,before,after));
-    return top;
-  };
+  function amount(list,t,edge) {
+    let value = 0;
+    for (const { at, end, height=1 } of list) if (t>at-edge && t<end+edge) {
+      value += (height-value)*held(t,at,end,edge,edge);
+    }
+    return value;
+  }
 
   function shapeAt(t) {
     const x = indexOf(t), shape = {};
@@ -281,16 +299,14 @@ export function createSpokenMouth(sounds, { seed = 0 } = {}) {
     // A smile pulls the corners against every round sound. Spread sounds and the bared teeth gain from it.
     const purse = clamp(shape.purse)*(1-.3*joy), funnel = clamp(shape.funnel)*(1-.35*joy);
     const round = clamp(1.03*purse+.64*funnel), wide = clamp(clamp(shape.wide)+.25*joy*(1-round)*(.35+.65*open));
-    const dental = most(bitten,t,.05,.05);
-    const tongue = most(tongues,t,.065,.055,({ height }) => height);
-    // Lips press in the contact and stick at the corners for a moment after it.
-    let compression = 0;
-    for (const seal of lipSeals) if (t > seal.from-.03 && t < seal.to+.07) compression = Math.max(compression,held(t,seal.from+.012,seal.to-.012,.03,.075));
+    const dental = amount(bitten,t,.075);
+    const tongue = amount(tongues,t,.075);
+    const compression = amount(pressure,t,.1);
     const sway = noise(t,1,.41);
     return {
       press:clamp(Math.max(press+idle.press,.45*compression)), asymmetry:clamp(asymmetry+.11*open*noise(t,2,.67),-1),
       jaw:gap, mandible, wide, round, pucker:purse, funnel, dimple:.3*wide,
-      raise:clamp(clamp(shape.raise)+.12*joy*open), depress:clamp(shape.depress), dental, tongue:tongue*(1-compression), compression,
+      raise:clamp(clamp(shape.raise)+.12*joy*open), depress:clamp(shape.depress), dental, tongue, compression,
       lateral:.07*mandible*sway, forward:.24*round-.09*dental-.07*wide,
       // The cheek is soft and comes a little later than the corner of the mouth that pulls it.
       cheekPull:.5*spreadOf(shapeAt(t-.02))+.5*spreadOf(shapeAt(t-.05)),

@@ -104,3 +104,19 @@ test('a block that is replaced before its turn is not said, and after a remark c
   cut.settle();
   assert.deepEqual(await cut.said(), ['First.', '(Kite is done)', cut.recorded.text]);
 });
+
+test('the reply he is saying, handed over again (the board drawn twice), goes on: it is neither stopped nor started again', async () => {
+  const { createReplyVoice } = await reply;
+  const voice = { ...fakeVoice(), speaking: () => true };
+  const replies = createReplyVoice({ voice, setting: () => 'full' });
+  assert.equal(await replies.speak(['Twelve dips.', 'What did Calibrate do?']), true);
+  const before = voice.calls.length;
+  assert.equal(await replies.speak(['Twelve dips.', 'What did Calibrate do?']), true);
+  assert.deepEqual(voice.calls.slice(before), [], 'no stop, no second say');
+  // Other lines, or the same once he has finished them, are said as before.
+  assert.equal(await replies.speak(['Another.']), true);
+  assert.deepEqual(voice.calls.slice(before), [['stop'], ['say', ['Another.']]]);
+  voice.speaking = () => false;
+  assert.equal(await replies.speak(['Another.']), true);
+  assert.deepEqual(voice.calls.slice(before + 2), [['stop'], ['say', ['Another.']]]);
+});

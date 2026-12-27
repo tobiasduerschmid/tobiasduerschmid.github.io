@@ -6,14 +6,14 @@
 
 The stereo effects of the clip, on the clock of the whole clip. Its music and its voices are tracks of their own.
 
-One hears what the crew or the probe could hear. Inside there is air: the fan, the bridge, the hologram. Outside
+One hears what the crew or the probe could hear. Inside there is air: the fan and the hologram. Outside
 there is none, so of the ship only what her hull carries is heard, dull and deep, and the louder the nearer. Of the
 star, which is far away, there is nothing but a breath when one looks at its plates through the telescope or they all
 shut on “flies”. The torn antenna gives static. With the cut to the ship alone everything stops, and no effect sounds
 until the star appears. All of it stays under the voices and the music.
 
-The sounds lie in scripts/voidbound-effects. They were made with Stable Audio 3 Small SFX. Those of the shell and of the
-bridge are the same as in the clip after the second exercise. The tones of the scanner and the beat in the static are
+The sounds lie in scripts/voidbound-effects. They were made with Stable Audio 3 Small SFX. Those of the shell are
+the same as in the clip after the second exercise. The opening cabins, the tones of the scanner and the beat in the static are
 synthesized, and the glass of the hologram is tuned, for they belong to the music. How loud something is says LOUD, in LUFS, as an ear hears it, at its
 strongest moment.
 """
@@ -32,10 +32,10 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.signal import butter, fftconvolve, sosfilt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from render_voidbound_foley import RATE, ROOT, air, ease, edges, oscillator, place, time  # noqa: E402
+from render_voidbound_foley import RATE, ROOT, air, ease, edges, impact, oscillator, place, time  # noqa: E402
 
 LOUD = {
-    'fan': -24, 'breaker': -24, 'hull': -45, 'lamp': -42, 'door': -38, 'holo': -38, 'bridge': -45, 'static': -45,
+    'fan': -24, 'breaker': -24, 'hull': -45, 'lamp': -42, 'holo': -38, 'static': -45,
     'plates': -42, 'shut': -31, 'opens': -36, 'deck': -46, 'lens': -45, 'servo': -40, 'latch': -30, 'arm': -36,
     'stop': -35, 'release': -32, 'wings': -38, 'ignition': -23, 'engine': -42, 'grit': -50, 'shadow': -33,
 }
@@ -126,17 +126,29 @@ def still_turning(track, edit):
 
 
 def cabins_open(track, edit):
-    """The camera glides along her side. Row by row the lights come on, and then one door after another opens, all of it felt through her hull."""
+    """The camera glides along her side. Row by row the lights come on, heard through her hull. Then the cabins open, see seals."""
     start, stop = edit['cues']['cabins-open']['start'], edit['cues']['all-clear']['start']
     rumble(track, edit, start, stop, .7, .5)
-    lamp, door, hiss = dull(sound('lamp'), 900), dull(sound('door'), 420), dull(sound('hiss'), 1300, 1)
+    lamp = dull(sound('lamp'), 900)
     for i in range(5):
         track.lay('lamp', edit['music'] + .2 + .42 * i, stretched(lamp, 1 + .05 * (i % 3)), -1.2 * i, -.5 + .25 * i)
-    chance = np.random.default_rng(311)
+
+
+def seals(track, begin):
+    """Each cabin lets out a breath of air, and its bolt falls back. The bulkheads nearby return the sound."""
+    puffs, dry = np.random.default_rng(311), np.zeros((round(6 * RATE), 2), np.float32)
     for i in range(8):
-        at, pan, further = edit['opened'] + .7 + .39 * i + chance.uniform(-.09, .09), -.62 + .16 * i, 1.1 * abs(i - 2)
-        track.lay('door', at + .13, stretched(door, chance.uniform(.92, 1.12)), -further, pan)
-        track.lay('door', at, stretched(hiss, chance.uniform(.9, 1.15)), -7 - further, pan)
+        at, pan, further = .1 + .39 * i + puffs.uniform(-.09, .09), -.62 + .16 * i, 1.5 * abs(i - 2)
+        t = time(.9)
+        breath = air(t, 420, 2300) * np.exp(-5.5 * t) + .5 * air(t, 1700, 5200) * np.exp(-13 * t)
+        place(dry, at, edges(t, .012, .3) * breath, -39 - further, pan)
+        impact(dry, at + .11, puffs.uniform(78, 98), -31 - further, pan)
+    wet = dry.copy()
+    for delay, gain in [(.013, .12), (.021, .09), (.035, .06), (.052, .03)]:
+        n = round(delay * RATE)
+        wet[n:] += dry[:-n, ::-1] * gain
+    first = round((begin - .1) * RATE)
+    track.mix[first:first + len(wet)] += wet
 
 
 def rumble(track, edit, start, stop, comes, goes):
@@ -147,15 +159,9 @@ def rumble(track, edit, start, stop, comes, goes):
     track.lay('hull', start, bed, gain=near * edges(time(stop - start), comes, goes), measured=bed[:4 * RATE])
 
 
-def room(track, start, stop, comes=.8, goes=.5):
-    bed = endless(sound('bridge'), round((stop - start) * RATE))
-    track.lay('bridge', start, bed, gain=edges(time(stop - start), comes, goes), measured=bed[:4 * RATE])
-
-
 def scan(track, edit):
     """The map opens like glass. Much later a small warm tone tells of the only ship that it finds."""
     begin = edit['cues']['all-clear']['start']
-    room(track, begin, edit['cues']['far-from-home']['start'])
     track.lay('holo', begin + .05, sound('holo'), pan=-.12)
     t = time(2.6)
     for pitch, late in ((440, 0), (587.33, .12)):
@@ -289,8 +295,9 @@ def render():
     launch(track, cues)
     rings(track, cues)
     beat(track, cues)
-    room(track, cues['cues']['before-dawn']['start'], cues['clipEnd'])
     aside(track, cues)
+    # Last, for its noise comes from the same source as that of the others, which would sound different after it.
+    seals(track, cues['opened'] + .7)
     mix = track.mix
     path = ROOT / 'assets/voidbound/clip-1-foley.mp3'
     subprocess.run([get_ffmpeg_exe(), '-loglevel', 'error', '-f', 'f32le', '-ar', str(RATE),

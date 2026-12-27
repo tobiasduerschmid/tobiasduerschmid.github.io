@@ -47,6 +47,17 @@ test('the second blink comes as her smile lands', async () => {
   assert.ok(second.start > lands && second.start < lands+.45,`the smile lands at ${lands}, the blink starts at ${second.start}`);
 });
 
+test('as the smile settles, the lips ease first and the cheeks stay lifted', async () => {
+  const { faceAt, restsAt } = await acting, [,second] = await blinksOf();
+  const peak = faceAt(second.start+.16).act, easing = faceAt(restsAt).act, rest = faceAt(restsAt+.8).act;
+  for (const side of ['Near','Far']) {
+    const corner = 'smile'+side, cheek = 'cheek'+side;
+    assert.ok(peak[corner]-easing[corner] > .06,side+' lip corner is still held at the peak');
+    assert.ok(easing[cheek] > rest[cheek]+.05,side+' cheek should settle after the mouth');
+    assert.ok(rest[corner] > .55 && rest[cheek] > .55,side+' loses the smile before the dissolve');
+  }
+});
+
 test('no muscle of her face jumps', async () => {
   const poses = await closeUp(), blinks = await blinksOf();
   const calm = time => blinks.every(({ start,end }) => time < start-.02 || time > end+.02);

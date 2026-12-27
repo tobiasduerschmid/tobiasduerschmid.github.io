@@ -452,3 +452,13 @@ test('an arrowhead points into the port, its tip on the edge the line comes from
   assert.deepEqual(both.slice(8, 10), [106, 50]);
   assert.ok(both[6] > 106, 'it opens towards the line');
 });
+
+test('a line that overshoots its turn and comes back is drawn straight, turning where it came back to', async () => {
+  const { diagramStraightened } = await layout;
+  // As the connector stage drew it: right past its turn, a step aside, back left, then on.
+  const route = diagramStraightened([{ x: 436, y: 89.9 }, { x: 453.5, y: 89.9 }, { x: 453.5, y: 98 }, { x: 450, y: 98 }, { x: 450, y: 64.1 }, { x: 470, y: 64.1 }]);
+  assert.equal(route.path, 'M436 89.9 H450 V64.1 H470');
+  assert.ok(route.segments.every((segment, index, all) => index === 0 || segment.horizontal !== all[index - 1].horizontal));
+  // A line that never comes back is left as it is.
+  assert.equal(diagramStraightened([{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 40 }, { x: 60, y: 40 }]).path, 'M0 0 H20 V40 H60');
+});

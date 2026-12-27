@@ -109,6 +109,9 @@ html.sgc-document.dark-mode:not(.print-light-mode) {
 
   .uk-component.is-busy { background: var(--sgc-works); }
   .uk-component:is(.is-down, .is-idle) { background: var(--sgc-off); }
+  /* Exercise 2: a filter Kite writes new, and one reused as it is. */
+  .uk-component.is-new { background: var(--sgc-warn); }
+  .uk-component.is-same { background: var(--sgc-holds); }
 
   .ak-card, .ak-pan { color: var(--ak-ink); box-shadow: var(--vn-paper-shadow), inset 0 0 0 2px var(--vn-panel-line); }
   .ak-card.is-down { background: var(--sgc-off); outline-color: #a9b7d8; box-shadow: var(--vn-paper-shadow); }
@@ -134,3 +137,31 @@ html.sgc-still { color-scheme: light; }
   /* The posed picture is what prints: it keeps its size and its fills. */
   .sgc-document .stage { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* ---- Exercise 2's pictures: the items in a pipe, and a processor's load ----
+   The arch kit's frame token stands for a whole frame; a damaged frame carries a red edge and a red mark, a number a
+   small cyan disc, a dim a gold disc, a burst a gold square. Each keeps its shape in both palettes, so a state is never
+   in colour alone. */
+.ak-token--damaged { border: 3px solid var(--vn-red-ink); border-radius: 6px; background: linear-gradient(160deg, #2d3f73, #111a33); }
+.ak-token--damaged::after { content: ''; width: 40%; height: 40%; border-radius: 50%; background: var(--vn-red-ink); }
+.ak-token--sample { border: 3px solid var(--vn-cyan-ink); border-radius: 50%; background: var(--vn-label-bg); }
+.ak-token--dim { border: 3px solid var(--vn-gold-ink); border-radius: 50%; background: var(--vn-panel-lit); }
+.ak-token--burst { border: 3px solid var(--vn-gold-ink); border-radius: 4px; background: var(--vn-gold-ink); }
+
+/* A share of a processor's time: a bar as long as the share, named inside. */
+.sgc-load {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  height: 60px;
+  padding: 0 10px;
+  border: 2px solid var(--vn-panel-line);
+  border-radius: 6px;
+  background: var(--vn-panel-lit);
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.sgc-load--laser { border-color: var(--vn-cyan-ink); border-width: 3px; }

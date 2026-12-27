@@ -34,6 +34,9 @@ import { mountKiteEmblem } from './kite-emblem.mjs';
 import { bringIntoView } from './board-in-view.mjs';
 
 const PLAYING = 'kite-picture-playing';
+/** Kite's words for a typed question no follow-up answers: two plain sentences, each recorded once. */
+export const NO_ANSWER = 'I can’t answer that one from here.';
+export const NO_ANSWER_WHERE = 'Try the handbook, on the bar at the top.';
 const reduced = () => document.documentElement.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function mountBoardKite(column, { content, state, complete, record, change, handbook, renderAct, point, topicOf, cover, onStop = () => {},
@@ -95,9 +98,13 @@ export function mountBoardKite(column, { content, state, complete, record, chang
     lastSaid = texts;
     hear.hidden = !texts.length;
     voice.say(texts);
+    markSaying();
   };
+  // Still on his lines, or with a reply handed over and not yet said (between two clips too): whatever waits for him to
+  // finish can see it at once, not at the next look of the watch below.
+  const markSaying = () => column.toggleAttribute('data-saying', Boolean(voice.saying?.() || replies?.waiting()));
   // The replies the acts hand over (board-kite-reply.mjs), through the same voice.
-  const replies = createReplyVoice({ voice: { stop: () => voice.stop(), voiced: voice.voiced, say: sayNow }, setting });
+  const replies = createReplyVoice({ voice: { stop: () => voice.stop(), voiced: voice.voiced, say: sayNow, speaking: () => voice.speaking() || voice.saying?.(), interrupted: () => voice.interrupted(), presses: () => voice.presses(), begin: () => voice.begin() }, setting });
   const todoText = element('p', '', 'board-kite-todo');
   const actArea = element('div', '', 'board-kite-act');
   const next = button('Next', () => goOn(), 'action board-kite-next');
@@ -171,6 +178,8 @@ export function mountBoardKite(column, { content, state, complete, record, chang
     const open = whereButton.getAttribute('aria-expanded') !== 'true';
     whereButton.setAttribute('aria-expanded', String(open));
     whereText.hidden = !open;
+    // Said as "Why?" is, where its lines are recorded (play-through 4, item 11).
+    if (open && setting() === 'full') voice.say([...whereText.children].map(line => line.textContent), { asked: true });
     show(whereText);
   }, 'board-kite-where-toggle');
   whereButton.setAttribute('aria-expanded', 'false');
@@ -197,6 +206,7 @@ export function mountBoardKite(column, { content, state, complete, record, chang
   const speakingWatch = setInterval(() => {
     const speaking = voice.speaking();
     if (speaking !== emblem.speaking()) emblem.setSpeaking(speaking);
+    markSaying();
   }, 400);
   column.append(header, noteText, holding, stopArea, offer, more, whyText, whereText, background, follow, announcer);
 
@@ -223,6 +233,8 @@ export function mountBoardKite(column, { content, state, complete, record, chang
     const keys = [];
     for (const item of beat.stops.slice(beat.stops.indexOf(stop))) {
       if ((item.act?.kind ?? 'next') !== 'next' || item.todo) break;
+      // A stop that starts a part of a walk ends the skip: "I know this" goes to the next part, not past the walk.
+      if (keys.length && item.part) break;
       keys.push(stopKey(beat, item));
     }
     return keys;
@@ -360,7 +372,9 @@ export function mountBoardKite(column, { content, state, complete, record, chang
   }
 
   // ---------------------------------------------------------------- Follow-ups
-  let followFrom = null;
+  // Where the column was scrolled when the list of follow-ups opened: "Back to where we were" brings it back there, with
+  // the goal, Kite's line and Next in view again (play-through 4, item 5).
+  let followScroll = null;
   // A follow-up with `when` is offered only once the board's state holds it (a question that needs a later event).
   const followUpOffered = id => followUps[id].when?.(state()) ?? true;
   const followUpsHere = () => {
@@ -378,6 +392,7 @@ export function mountBoardKite(column, { content, state, complete, record, chang
     const open = followToggle.getAttribute('aria-expanded') !== 'true';
     followToggle.setAttribute('aria-expanded', String(open));
     follow.hidden = !open;
+    followScroll = open ? column.scrollTop : null;
     if (open) renderFollowList();
     else answer.replaceChildren();
     show(follow);
@@ -386,14 +401,13 @@ export function mountBoardKite(column, { content, state, complete, record, chang
   function renderFollowList() {
     followList.replaceChildren(...followUpsHere().map(id => {
       const item = element('li');
-      item.append(button(followUps[id].question, event => showAnswer(id, event.currentTarget)));
+      item.append(button(followUps[id].question, () => showAnswer(id)));
       return item;
     }));
   }
 
-  function showAnswer(id, from) {
+  function showAnswer(id) {
     const item = followUps[id];
-    followFrom = from;
     change(current => countUse(current, 'followUp', id));
     const card = item.card && cards.find(entry => entry.id === item.card);
     if (card) handbook?.introduce?.([item.card]);
@@ -402,6 +416,9 @@ export function mountBoardKite(column, { content, state, complete, record, chang
     if (setting() === 'full') voice.say(texts, { asked: true });
     answer.replaceChildren(element('h3', item.question), ...texts.map(text => element('p', text)),
       button('Back to where we were', () => backFromAnswer()));
+    // A follow-up may carry a concept picture, shown on the stage once the board's state allows it (`picture.when`):
+    // a picture that shows what the student is about to find out waits until they have.
+    if (item.picture && (item.picture.when?.(state()) ?? true)) showPicture(item.picture, item.picture.name ?? item.question);
     answer.focus({ preventScroll: true });
     show(answer);
   }
@@ -409,8 +426,17 @@ export function mountBoardKite(column, { content, state, complete, record, chang
   function backFromAnswer() {
     voice.stop();
     answer.replaceChildren();
-    if (followFrom?.isConnected) followFrom.focus();
-    else followToggle.focus();
+    if (pictureHandle && !openConceptId) {
+      unmountPicture();
+      cover?.hide({ focus: false });
+    }
+    // Back to where the student was: the list closed, the column scrolled as it was before it opened, and focus on
+    // "Ask a follow-up", which is in view there.
+    followToggle.setAttribute('aria-expanded', 'false');
+    follow.hidden = true;
+    if (followScroll !== null) column.scrollTo({ top: followScroll });
+    followScroll = null;
+    followToggle.focus({ preventScroll: true });
   }
 
   form.addEventListener('submit', event => {
@@ -418,12 +444,14 @@ export function mountBoardKite(column, { content, state, complete, record, chang
     const question = askInput.value.trim();
     if (!question) return;
     const result = answerTyped({ followUps }, question, reachable(), topicOf?.(question) ?? null);
-    if (result.followUp) return showAnswer(result.followUp, askInput);
-    followFrom = askInput;
-    const elsewhere = result.topic
-      ? 'The handbook and the ship’s library cover it under “' + result.topic.title + '”, and so does the SE Book.'
-      : 'Try the handbook, or the SE Book section a background links to.';
-    answer.replaceChildren(element('p', 'I have no answer of my own to that one here. ' + elsewhere), button('Back to where we were', () => backFromAnswer()));
+    if (result.followUp) return showAnswer(result.followUp);
+    // A plain sentence, said as any answer is; the list of follow-ups gives way to it, and the column goes back to
+    // where it stood before the list opened, so his header and goal stay in view (exercise 2's play-through 5, item 10).
+    const texts = [NO_ANSWER, result.topic ? 'The handbook and the ship’s library cover it under “' + result.topic.title + '”.' : NO_ANSWER_WHERE];
+    if (setting() === 'full') voice.say(texts, { asked: true });
+    followList.replaceChildren();
+    answer.replaceChildren(...texts.map(text => element('p', text)), button('Back to where we were', () => backFromAnswer()));
+    if (followScroll !== null) column.scrollTo({ top: followScroll });
     answer.focus({ preventScroll: true });
     show(answer);
   });
@@ -446,6 +474,8 @@ export function mountBoardKite(column, { content, state, complete, record, chang
     stopArea.classList.remove('is-acting');
     next.hidden = kind !== 'next' && !revisited;
     knowThis.hidden = revisited || kind !== 'next' || mode !== 'full' || Boolean(stop.todo);
+    // A walk's stop (Next and "I know this"): its keys keep their place from one stop to the next (css/voidbound-board.css).
+    stopArea.toggleAttribute('data-walking', !knowThis.hidden);
     if (kind !== 'next') {
       const key = stopKey(beat, stop);
       // An act done before, done again: what it does shows, and "Next" moves on.
@@ -518,9 +548,11 @@ export function mountBoardKite(column, { content, state, complete, record, chang
     met.add(stopKey(beat, stop));
     // An act that speaks for its stop (Design) has said its own words by now, once.
     if (stopArea.classList.contains('is-acting')) { /* said by the act */ }
-    else if (seenBefore) voice.stop();
+    // A stop seen before is not said again; what he is saying goes on unless the student pressed (a redraw cuts nothing).
+    else if (seenBefore) { if (voice.interrupted()) voice.stop(); }
     else if (mode === 'full') voice.say([...spoken, stop.todo].filter(Boolean));
     else if (mode === 'instructions') voice.say(stop.todo ? [stop.todo] : spoken);
+    markSaying();
     announcer.textContent = mode === 'full' || position.revisited ? [said, stop.todo].filter(Boolean).join(' ') : (stop.todo ?? said);
     // Focus on a control this stop removed or hid goes to the stop's words, never into the Studio.
     const kept = active && active !== document.body && active.isConnected && !active.closest('[hidden]') && !active.disabled;
@@ -531,7 +563,7 @@ export function mountBoardKite(column, { content, state, complete, record, chang
   return {
     update,
     /** An act's reply, his lines as they appear on screen, said once `after` settles: board-kite-reply.mjs. */
-    speak: (texts, options) => replies.speak(texts, options),
+    speak: (texts, options) => { const said = replies.speak(texts, options); markSaying(); return said; },
     /** Settles once he has said what he was given. */
     silent: () => voice.silent(),
     /** His face: 'working' while a run is measured, then 'pleased' or 'concerned' until a few seconds after he stops speaking. */

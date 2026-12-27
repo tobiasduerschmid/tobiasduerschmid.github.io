@@ -132,20 +132,33 @@ test('Mara closes her lips over a moving jaw without a one-frame snap in the rep
   assert.deepEqual(pose(1),frames[60], 'replaying a syllable restores the same pose');
 });
 
-test('the private answer releases into silence before the public command', async () => {
-  const { prologue } = await import('../../js/voidbound/narrative.mjs');
-  const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');
-  const { coverage, openingTracks, privateReply } = await import('../../js/voidbound/opening-acting.mjs');
+test('the captain answers in person and falls silent before his portrait gives the public command', async () => {
+  const { opening, openingReel } = await import('../../js/voidbound/opening-film.mjs');
+  const { cutAt } = await import('../../js/voidbound/story-reel.mjs');
+  const { portraitCuts, openingTracks, privateReply } = await import('../../js/voidbound/opening-acting.mjs');
   const { inPicture } = await import('../../js/voidbound/speaker-frame.mjs');
   const bundle = require('../../assets/voidbound/opening-performances.json');
-  const jump = prologue.find(s => s.id === 'crossing');
-  const room = { ...jump, scene:'signal' };
-  const takes = coverage(room,openingTracks(room,bundle));
-  const [answer,order] = takes;
-  assert.ok(inPicture(room,answer), 'no duplicate captain in the private call');
-  assert.ok(!inPicture(jump,order), 'the order has its own portrait over the ship');
-  const beforeOrder = openingAudio.crossing.starts[1]-.5;
-  const frames = Array.from({ length:60 }, (_,i) => privateReply(room,takes,i/60));
+  const answer = opening.lines.find(line => line.words.startsWith('Let’s go and find out'));
+  const order = opening.lines.find(line => line.words.startsWith('All hands, brace'));
+  const { shot:room, voice } = cutAt(openingReel,answer.at);
+  const command = cutAt(openingReel,order.at);
+  const { shot:jump } = command;
+  const takes = portraitCuts(room,openingTracks(room,bundle));
+  const captain = takes.find(cut => cut.person === 'captain');
+  assert.ok(inPicture(room,captain), 'no duplicate captain in the private call');
+  assert.ok(!inPicture(jump,captain), 'the order has its own portrait over the ship');
+  const { dissolve } = await import('../../js/voidbound/clip-pictures.mjs');
+  const { timing } = await import('../../js/voidbound/edit.mjs');
+  const seconds = timing(jump.id).dissolve/1000;
+  const viewAt = t => dissolve(command,t-command.from,seconds,false);
+  assert.equal(viewAt(command.from).previous,1);
+  for (const time of every(command.from,command.from+seconds)) {
+    const { previous, portrait } = viewAt(time);
+    assert.equal(previous*portrait,0,'two captains at '+time);
+  }
+  assert.equal(viewAt(order.at).portrait,1,'the speaker is visible on “All hands”');
+  const beforeOrder = order.at-voice-.5;
+  const frames = every(answer.at,answer.until).map(t => privateReply(room,takes,t-voice));
   assert.ok(Math.max(...frames.map(f => f.jaw)) > .31, 'the reply opens the mouth');
   assert.ok(Math.max(...frames.map(f => f.round)) > .4, 'rounded vowels change the lip shape');
   assert.equal(privateReply(room,takes,beforeOrder).jaw,0);
@@ -351,6 +364,18 @@ function leapsOf(gaze,seconds) {
   const moves = looks.map(({look,down},i) => i > 0 && Math.hypot(look-looks[i-1].look,down-looks[i-1].down) > 1e-9);
   return moves.flatMap((moving,i) => moving && !moves[i-1] ? [(i-1)/fps] : []);
 }
+
+test('the captain’s lids take a full blink even while the receiver shot speeds up', async () => {
+  const { receiverPerformance } = await import('../../js/voidbound/receiver-actor.mjs');
+  const { sceneTime } = await import('../../js/voidbound/edit.mjs');
+  const closed = t => receiverPerformance('signal',sceneTime('distress',t)).eyes[2];
+  const lids = every(0,10).map(closed);
+  assert.ok(Math.max(...lids.slice(0,2*fps)) > .95,'he blinks as he looks down');
+  // Leave at least three frames at 60 Hz for a lid to travel across the eye.
+  for (const [i,lid] of lids.slice(1).entries()) {
+    assert.ok(Math.abs(lid-lids[i]) < .35,'the lid snaps at '+i/fps+' s');
+  }
+});
 
 test('the eyes of the large figures look at the next detail in real time', async () => {
   const actor = await import('../../js/voidbound/receiver-actor.mjs');

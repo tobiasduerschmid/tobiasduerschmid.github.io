@@ -219,3 +219,17 @@ test('a plain note says what stands in for a phase passed over, and that changed
   const changed = { ...inDesign(nav), design: withCriterion(await measuredDesign(), OWN) };
   assert.match(note(changed), /^Your scenarios changed\./);
 });
+
+test('exercise 2: Back from the search goes into the walk only until the first pipe is looked into', async () => {
+  const nav = await import('../../js/voidbound/board-navigation.mjs');
+  const model = await import('../../js/voidbound/board-model.mjs');
+  const { newInstrumentBoard: board } = await import('../../js/voidbound/exercises/new-instrument-board.mjs');
+  const walked = nav.stopsOf(board, 'understand').map(item => item.key).filter(key => key !== 'chain/twelve');
+  const opened = [{ kind: 'line', line: 5 }, { kind: 'close' }, { kind: 'handover' }];
+  const atSearch = ni => ({ ...model.emptyBoardState(), done: walked, ni: { understand: ni } });
+  assert.equal(nav.shownPosition(board, atSearch(opened)).stop, 'twelve');
+  assert.equal(nav.canStepBack(board, atSearch(opened)), true, 'before the search, the walk can be read again');
+  const looked = atSearch([...opened, { kind: 'pipe', pipe: 4 }]);
+  assert.equal(nav.canStepBack(board, looked), false);
+  assert.equal(nav.shownPosition(board, nav.stepBack(board, looked)).stop, 'twelve', 'Back keeps the student at the search');
+});

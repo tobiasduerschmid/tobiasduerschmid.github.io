@@ -16,7 +16,7 @@
  *   at the diagram for `ms`.
  * A face that is disposed of leaves its still portrait.
  */
-import { boardCrewLines, crewVoiced } from './crew-clips.mjs';
+import { boardCrewLines, crewVoiced, exerciseCrewLines } from './crew-clips.mjs';
 import { createCrewActing } from './board-crew-acting.mjs';
 import { crewScenario } from './crew-dialogue.mjs';
 
@@ -91,6 +91,13 @@ export function sessionWith(session, id) {
   } });
 }
 
+/**
+ * The recorded clips of person `id` on every board: exercise 1's and each later exercise's (exercise 2's Sophia speaks
+ * only on its board). The face acts a line only with its clip among these.
+ */
+export const clipsFor = id => [...boardCrewLines, ...Object.values(exerciseCrewLines).flat()]
+  .filter(line => line.person === id && crewVoiced(line.text)).map(line => line.clip);
+
 /** The board's voice as one face hears it: a line that is someone else's is silence. */
 export function ownVoice(voice, acts) {
   const own = () => Boolean(voice.line()) && acts(voice.line());
@@ -150,7 +157,7 @@ export function mountCrewFace(container, { person, services, content, voice, act
       const place = { name: 'the board', talkBack: 'Back to the board', backdrop: { scene: person.scene } };
       talk = mountCrewTalk(container, { ctx, place, onClose: () => {} });
       // The board's voice says the lines; the frame only draws the face, so its script is one silent line.
-      const clips = boardCrewLines.filter(line => line.person === person.id && crewVoiced(line.text)).map(line => line.clip);
+      const clips = clipsFor(person.id);
       talk.show({ speaker: person.id, script: [{ id: 'board', speaker: person.id, text: person.name, recorded: false, unrecorded: true }],
         acting: { ...acting, audio: heard.audio, clips, loading } }, { id: 'crew-' + person.id, label: person.name });
       const frame = container.querySelector('iframe');

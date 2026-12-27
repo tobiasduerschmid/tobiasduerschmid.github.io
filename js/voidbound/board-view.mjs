@@ -57,6 +57,7 @@ import { mountDeck } from './board-deck-view.mjs';
 import { mountStageTags } from './board-stage-tags.mjs';
 import { airWords } from './board-deck.mjs';
 import { dressFrame, mountShipLook, plainLook } from './board-ship-look.mjs';
+import { settingOf } from './guide.mjs';
 
 // Where the page scrolls in one column (css/voidbound-board.css): a phone held upright or sideways.
 const NARROW = '(max-width: 40em), (height < 30em)';
@@ -154,8 +155,11 @@ export function mountBoard(container, { content, entry, state, change: changeSta
   });
   // The deck's pages on a short window: the strip is one from the start.
   // While a line of Kite's names the strip, its rows of who was on duty are open.
-  const deck = mountDeck(bottom, { signal, onName: named => air.setNamed(named === 'air') });
-  deck.add('air', stripBox, { name: 'Air strip', words: () => airWords(air.facts()), state: () => air.facts() });
+  const deck = mountDeck(bottom, { signal, onName: named => air.setNamed(named === 'air'), paged: entry.board.deck === 'paged' });
+  // An exercise without runs of the Studio (`entry.board.strip === false`) has no air strip on its deck.
+  const hasStrip = entry.board.strip !== false;
+  stripBox.hidden = !hasStrip;
+  if (hasStrip) deck.add('air', stripBox, { name: 'Air strip', words: () => airWords(air.facts()), state: () => air.facts() });
   // "The run tick by tick" opens inside the deck without growing it: from the press that opens it, the deck keeps the
   // height it had and scrolls, so the stage keeps its size (on instrument pages the page scrolls on its own).
   bottom.addEventListener('click', event => {
@@ -211,7 +215,36 @@ export function mountBoard(container, { content, entry, state, change: changeSta
   let studio = null;
   let currentGiven = null;
   const frameDocument = () => frameBox.querySelector('iframe')?.contentDocument ?? null;
+  // An exercise may draw its own stage instead of the Studio's frame (`entry.board.stage(container, { emit, ctx })`,
+  // exercise 2's pipeline): it answers the few calls the board makes of the Studio, and its selections and views are
+  // heard as the Studio's are.
+  let ownStage = null;
+  function mountOwnStage() {
+    studio?.dispose();
+    ownStage = entry.board.stage(frameBox, {
+      emit: detail => {
+        emit(detail);
+        if (detail.kind === 'view') { openNow = detail.view; reportPlace(); }
+      },
+      ctx: () => ctx,
+    });
+    studio = { dispose: () => ownStage?.dispose(), setLocked: () => {} };
+    api = {
+      openView: view => ownStage.openView(view), highlight: target => ownStage.highlight(target), snapshot: () => ({ model: null }),
+      reveal: () => {}, shown: () => ({ views: [ownStage.view()] }), apply: () => false,
+    };
+    fitKey.hidden = true;
+    root.dataset.stage = 'own';
+    connected(api);
+    queueMicrotask(() => {
+      ownStage.refresh();
+      openView(askedView ?? beatView());
+      askedView = null;
+      describeStage();
+    });
+  }
   function mountStudio(design) {
+    if (entry.board.stage) return mountOwnStage();
     if (api) ready = new Promise(resolve => { connected = resolve; });
     studio?.dispose();
     api = null;
@@ -246,6 +279,7 @@ export function mountBoard(container, { content, entry, state, change: changeSta
   signal.addEventListener('abort', () => stopWatchingRefusals?.());
   /** The stage's text alternative: where each part runs in the design on the stage now. */
   function describeStage() {
+    if (ownStage) { stageText.textContent = ownStage.describe(); return; }
     const model = api?.snapshot().model;
     if (!model?.hosts) return;
     stageText.textContent = deploymentSentence(model, names);
@@ -280,6 +314,8 @@ export function mountBoard(container, { content, entry, state, change: changeSta
 
   /** The whole diagram, as large as the frame allows: the Studio's own Fit (its zoom row is hidden). */
   function fitDiagram() {
+    // An exercise's own stage fits itself (exercise 2 keeps a readable zoom on an upright phone and pans).
+    if (ownStage) return;
     // The Studio's Fit takes focus into the frame; the student's focus stays where it was.
     const focused = document.activeElement;
     frameDocument()?.querySelector('[data-studio-diagram-fit]')?.click();
@@ -300,7 +336,7 @@ export function mountBoard(container, { content, entry, state, change: changeSta
   resizing.observe(frameBox);
   signal.addEventListener('abort', () => resizing.disconnect());
 
-  const VIEW_NAMES = { topology: 'Architecture', availability: 'Availability', 'deployment-diagram': 'Deployment' };
+  const VIEW_NAMES = { topology: 'Architecture', availability: 'Availability', 'deployment-diagram': 'Deployment', pipeline: 'Pipeline', 'runs-on': 'Runs on' };
   let openNow = null;
   function renderViewSwitch() {
     const views = shownViews();
@@ -478,8 +514,14 @@ export function mountBoard(container, { content, entry, state, change: changeSta
     const asked = root.dataset.talking ? null : crewVoice.asked();
     if (!asked?.done) return;
     askedInColumn.textContent = 'You: ' + asked.words;
-    kiteColumn.querySelector('.board-kite-reading')?.append(askedInColumn);
-    asked.done.then(() => askedInColumn.remove());
+    // Once the press has drawn its reply (the next frame): an exercise that prints the student's line in Kite's column
+    // itself shows it once, not twice (play-through 4, item 20).
+    let over = false;
+    requestAnimationFrame(() => {
+      const shown = [...kiteColumn.querySelectorAll('.board-student-said')].some(line => line !== askedInColumn && line.textContent === askedInColumn.textContent);
+      if (!over && !shown) kiteColumn.querySelector('.board-kite-reading')?.append(askedInColumn);
+    });
+    asked.done.then(() => { over = true; askedInColumn.remove(); });
   }, { capture: true, signal });
   const changeVoices = mutate => {
     changeRecord(mutate);
@@ -491,7 +533,9 @@ export function mountBoard(container, { content, entry, state, change: changeSta
   };
 
   const ctx = {
-    content, entry, state, change, names, goTo,
+    content, entry, state, change, names, goTo, handbook,
+    // Whether Kite explains fully ("Explain and guide"): a line marked `explain` is said only then.
+    explaining: () => settingOf(record(), content) === 'full',
     phase: () => position().phase,
     studio: {
       show(view) { shownView = null; chosenIn = null; if (api && board.studio.mission.steps?.[view]) api.reveal(view); openView(view); },
@@ -520,6 +564,8 @@ export function mountBoard(container, { content, entry, state, change: changeSta
       },
     },
     strip, gauges: gaugeApi, crew: crewApi, crewVoice, services, narrow, stage, cover: coverApi,
+    /** The exercise's own stage drawn again from the board state (entry.board.stage); nothing for the Studio. */
+    studioRefresh: () => { ownStage?.refresh(); describeStage(); },
     /** The exercise is finished: saved, and the bridge shows it done. */
     finish: () => complete?.(),
     /** Kite's column: focus his words after the act changed them. */
@@ -672,8 +718,19 @@ export function mountBoard(container, { content, entry, state, change: changeSta
 
   /** The phases as keys: each opens its phase where the student left it, and says in words how far it is. */
   const PHASE_WORDS = { done: 'done', open: 'now', skipped: 'skipped', locked: 'next' };
+  /**
+   * A phase key that would pass over an unfinished phase asks first, on a board that wants it (`askBeforeSkip`,
+   * play-through 5 of exercise 2, item 6: one stray press skipped Understand). A phase visited before opens at once.
+   */
+  const skipAllowed = phaseId => {
+    if (!board.askBeforeSkip) return true;
+    const states = phaseStates(board, state());
+    const target = states.findIndex(phase => phase.id === phaseId);
+    const left = states[target].state === 'locked' && states.slice(0, target).find(phase => phase.state !== 'done');
+    return !left || window.confirm(`Skip the rest of ${left.label} and go to ${states[target].label}? You can come back to it.`);
+  };
   const phaseKeys = board.phases.map((phase, index) => {
-    const key = button('', () => (position().phase === phase.id ? focusKite() : goTo(phase.id)), 'board-phase');
+    const key = button('', () => (position().phase === phase.id ? focusKite() : skipAllowed(phase.id) && goTo(phase.id)), 'board-phase');
     const word = element('span', '', 'board-phase-state');
     key.append(element('span', `${index + 1}. ${phase.label}`, 'board-phase-name'), ' ', word);
     const item = element('li');
@@ -716,6 +773,8 @@ export function mountBoard(container, { content, entry, state, change: changeSta
     signalsAtRest();
     kite.update();
     showBeatView();
+    ownStage?.refresh();
+    describeStage();
     gaugeApi.update();
     reportPlace();
   }

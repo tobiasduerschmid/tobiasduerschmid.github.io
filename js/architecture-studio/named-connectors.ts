@@ -3,7 +3,7 @@ import type { ArchitectureModel, ComponentType, ModelIssue } from './contracts.t
 import { missingHandlerIssue } from './model.mjs';
 import { EventTypeOrder } from './event-types.ts';
 import { classifyElements, connectorElements, elementIssues, elementPipeline, presetElements, settingTargets } from './connector-elements.ts';
-import type { ConnectorElement } from './connector-elements.ts';
+import type { ConnectorElement, WhenFull } from './connector-elements.ts';
 import { isMonitoringKind, isWatchedAttachment, monitoringIssues, monitoringLegs, watchRules, withWatchdogTimeout } from './watch.ts';
 
 export type ConnectorDirection = 'input' | 'output';
@@ -40,6 +40,8 @@ export interface ConnectorAttachment {
   role: string;
   endpoint: string;
   match?: string;
+  /** A receiving attachment's own buffer (a subscriber's queue), in place of the type's receiver buffer. */
+  buffer?: { capacity: number; whenFull: WhenFull };
 }
 
 export interface ConnectorInstance {
@@ -277,10 +279,33 @@ function attachmentRefusal(roleName: string, role: ConnectorRole, endpoint: stri
   return `${roleName} requires a component ${required} ${wanted}. ${endpoint} is an ${port.direction} carrying ${port.event}. Choose a matching port for this attachment.`;
 }
 
+/**
+ * A receiving attachment's own buffer: how many items wait for that receiver and what happens when it is full. Only on a
+ * type whose elements give each receiver a buffer (`scope: 'receiver'`); the type's buffer is then this receiver's default.
+ */
+function ownBuffer(value: unknown, role: ConnectorRole, hasReceiverBuffer: boolean, field: string, report: Report) {
+  if (value === undefined) return undefined;
+  if (role.direction !== 'output' || !hasReceiverBuffer) {
+    report(field, 'Give a buffer of its own only to a receiving attachment of a connector type with a receiver buffer.');
+    return undefined;
+  }
+  const { capacity, whenFull } = (row(value) ? value : {}) as Row;
+  if (!Number.isInteger(capacity) || (capacity as number) < 1 || (capacity as number) > 100000) {
+    report(`${field}.capacity`, 'Write the capacity as a whole number from 1 to 100000.');
+    return undefined;
+  }
+  if (!['block', 'drop-newest', 'drop-oldest'].includes(whenFull as string)) {
+    report(`${field}.whenFull`, 'Choose block, drop-newest or drop-oldest.');
+    return undefined;
+  }
+  return { capacity: capacity as number, whenFull: whenFull as WhenFull };
+}
+
 function readAttachments(value: unknown, type: ConnectorType, members: MemberSignatures, connector: { name: string; path: string },
   order: EventTypeOrder, report: Report) {
   const roles = new Map(type.roles.map(role => [role.id, role]));
-  const subscribes = elementPipeline(connectorElements(type)).distribute.to === 'matching';
+  const pipeline = elementPipeline(connectorElements(type));
+  const subscribes = pipeline.distribute.to === 'matching';
   const attachments: ResolvedConnectorAttachment[] = [];
   const endpoints = new Set<string>();
   for (const [binding, field] of records(value, connector.path, report, 128)) {
@@ -307,8 +332,9 @@ function readAttachments(value: unknown, type: ConnectorType, members: MemberSig
     if (match !== undefined && (!subscribes || role.direction !== 'output' || !id(match))) {
       report(`${field}.match`, 'Match one topic identifier on a subscriber attachment, or omit the match.');
     }
+    const buffer = ownBuffer(binding.buffer, role, Boolean(pipeline.receiver), `${field}.buffer`, report);
     attachments.push({ role: role.id, endpoint, authoredEndpoint: endpoint, direction: role.direction, event: role.event,
-      ...(role.phase && { phase: role.phase }), ...(typeof match === 'string' && { match }), path: field });
+      ...(role.phase && { phase: role.phase }), ...(typeof match === 'string' && { match }), ...(buffer && { buffer }), path: field });
   }
   return attachments;
 }

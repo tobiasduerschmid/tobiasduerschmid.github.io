@@ -102,7 +102,8 @@ function freeSkin(pen, left, scale, { area, beside, grey = 0, cold:[least, most]
     if (patch[i] < .004 && glow[i] < .004) continue;
     // A dark hair over the skin stays.
     const donor = donorAt[Math.floor(i/width)], share = patch[i]*(filled ? 1 : smooth(light[i], .22*lightOf(donor), .5*lightOf(donor))), few = .06;
-    const grain = inside[i] > .02 ? clamp(light[i]*inside[i]/Math.max(.004, around[i]), .80, 1.22) : 1, form = 1-(filled ? .08 : .30)*smooth(deep[i], .45, 1);
+    // The filled strip includes bright specks from the blue rim. Keep dark flyaways, but limit those highlights.
+    const grain = inside[i] > .02 ? clamp(light[i]*inside[i]/Math.max(.004, around[i]), .80, filled ? 1.05 : 1.22) : 1, form = 1-(filled ? .08 : .30)*smooth(deep[i], .45, 1);
     const skin = [0, 1, 2].map(k => (wide[k][i]+few*near[k][donor])/(known[i]+few)), plain = .3*skin[0]+.55*skin[1]+.15*skin[2];
     for (let k = 0; k < 3; k++) data[4*i+k] = 255*clamp(mix(colour[k][i], mix(skin[k], plain, grey)*form*grain, share)+half[k]*glow[i]*grain);
   }
@@ -115,19 +116,45 @@ function freeSkin(pen, left, scale, { area, beside, grey = 0, cold:[least, most]
  */
 const necks = {
   hana:{ area:[[262,352],[270,372],[281,384],[292,398],[304,408],[317,418],[345,434],[374,447],[403,456],[432,462],[464,463],[462,500],[466,546],[480,580],[300,580],[286,556],[262,504],[269,470],[273,440],[270,400]],
-    jaw:[[264,350],[276,370],[292,390],[317,415],[345,432],[374,445],[403,454],[432,461],[460,461]], tint:[1.02,.985,1.13], front:457 },
+    jaw:[[264,350],[276,370],[292,390],[317,415],[345,432],[374,445],[403,454],[432,461],[460,461]], tint:[1.01,1,1.11], front:457 },
 };
+// A hard diagonal of sunlight was painted just below Sophia's chin. Diffuse it within the neck, keeping the
+// chin and the collar out of the average. Let some of that light reach the original beauty mark in deep shade.
+function diffuseNeckLight(pen, left, scale) {
+  const x = Math.round(left+372*scale), y = Math.round(463*scale);
+  const width = Math.round(82*scale), height = Math.round(58*scale);
+  const picture = pen.getImageData(x, y, width, height), { data } = picture;
+  const weights = new Float32Array(width*height);
+  for (let i = 0; i < weights.length; i++) {
+    const u = (i%width+.5)/scale, v = (Math.floor(i/width)+.5)/scale;
+    const light = smooth(u, 18, 43)*(1-smooth(u, 72, 82))*(1-smooth(v, 16, 58));
+    const mark = 1-smooth(Math.hypot(u-14.7, v-19.9), 1.3, 3);
+    weights[i] = .85*light+.46*mark;
+  }
+  for (let channel = 0; channel < 3; channel++) {
+    const values = Float32Array.from(weights, (_, i) => data[4*i+channel]);
+    const diffuse = blurred(values, width, height, Math.round(10*scale));
+    for (let i = 0; i < weights.length; i++) data[4*i+channel] = mix(values[i], diffuse[i], weights[i]);
+  }
+  pen.putImageData(picture, x, y);
+}
+
 function shadeNeck(pen, left, scale, { area, jaw, tint, front }) {
   const xs = area.map(([x]) => x), ys = area.map(([, y]) => y), x = Math.min(...xs)-margin, y = Math.min(...ys)-margin;
   const width = Math.round((Math.max(...xs)+margin-x)*scale), height = Math.round((Math.max(...ys)+margin-y)*scale), picture = pen.getImageData(Math.round(left+x*scale), Math.round(y*scale), width, height), { data } = picture;
-  const mask = maskOf(area, x, y, width, height, scale, 3);
+  const mask = maskOf(area, x, y, width, height, scale, 8);
+  // The outline is constant down each column. Continue the last horizontal segment beyond the chin.
+  const outline = Array.from({ length:width }, (_, column) => {
+    const u = x+column/scale, next = jaw.findIndex(([at]) => at > u);
+    const k = next < 0 ? jaw.length-1 : Math.max(1, next);
+    const [a, b] = jaw[k-1], [c, d] = jaw[k], slope = (d-b)/(c-a);
+    return { at:b+(u-a)*slope, cosine:1/Math.hypot(1, slope), round:.28*smooth(u, front-43, front) };
+  });
   for (let i = 0; i < mask.length; i++) {
     if (mask[i] < .004) continue;
-    const u = x+i%width/scale, v = y+Math.floor(i/width)/scale, k = clamp(jaw.findIndex(([at]) => at > u), 1, jaw.length-1), [[a, b], [c, d]] = [jaw[k-1], jaw[k]], slope = (d-b)/(c-a);
+    const { at, cosine, round } = outline[i%width], v = y+Math.floor(i/width)/scale;
     // Close under the jaw it is dark, and the shade runs out softly down the neck. It is warm, for the skin shines through.
-    const below = Math.max(0, v-b-(u-a)*slope)/Math.hypot(1, slope), shade = .22*Math.exp(-((below/13)**2))+.30*Math.exp(-((below/44)**2));
-    // The neck is round and turns away at its front edge.
-    const round = .34*smooth(u, front-34, front);
+    const below = Math.max(0, v-at)*cosine, shade = .10*Math.exp(-((below/17)**2))+.25*Math.exp(-((below/47)**2));
     // Only skin takes the tint, not the collar.
     const skin = smooth(data[4*i]-data[4*i+2], 14, 50);
     for (let k = 0; k < 3; k++) data[4*i+k] *= mix(1, mix(1, tint[k], skin)*(1-shade*[.86, 1, 1][k])*(1-round), mask[i]);
@@ -208,6 +235,7 @@ export function *retouch(picture, names) {
   for (const [column, name] of names.entries()) {
     const left = column*canvas.height;
     for (const rim of rims[name] ?? []) { freeSkin(pen, left, scale, rim); yield; }
+    if (name === 'hana') { diffuseNeckLight(pen, left, scale); yield; }
     if (necks[name]) { shadeNeck(pen, left, scale, necks[name]); yield; }
     if (name !== 'captain') continue;
     heal(pen, left, scale, crease); heal(pen, left, scale, secondCrease); yield;

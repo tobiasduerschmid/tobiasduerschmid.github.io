@@ -13,6 +13,31 @@ import { changeReadout } from '../change-readout.mjs';
 import { mountChangeInstrument } from '../change-instrument.mjs';
 import { withReview } from '../decision-record.mjs';
 import { renderCard, renderPlan } from './new-instrument-views.mjs';
+import { acts as boardActs, onPhase as boardOnPhase, stage as boardStage, niOf } from './new-instrument-board-play.mjs';
+import { NEW_INSTRUMENT_SIGNALS, finished as boardFinished, revealedSignals, signalsAtRest } from './new-instrument-board-signals.mjs';
+import { fixedChain, understandState } from './new-instrument-board-understand.mjs';
+import { requirementsState } from './new-instrument-board-requirements.mjs';
+import { TASKS, lineOf } from './new-instrument-board-script.mjs';
+import { shownPosition } from '../board-navigation.mjs';
+import { newInstrumentBoard } from './new-instrument-board.mjs';
+
+/**
+ * The board (board-model.mjs, `entry.board`): no run of the Studio's (the replay is the game's own, judge), the
+ * pipeline drawn by the board itself, the phases' acts, the ship's signals. A student in Design who skipped
+ * Requirements reads the crew's values as a note.
+ */
+const board = Object.freeze({
+  design: () => fixedChain(), prepare: design => design, read: () => ({}),
+  strip: false, deck: 'paged', stage: boardStage, acts: boardActs, onPhase: boardOnPhase,
+  signals: Object.freeze({ list: NEW_INSTRUMENT_SIGNALS, revealed: revealedSignals, atRest: signalsAtRest, at: () => ({}), airflow: () => 1, finished: boardFinished }),
+  phaseNote: state => {
+    const phase = shownPosition(newInstrumentBoard, state).phase;
+    // From Sophia's hand-over to the fix the task stays in view, over Kite's words (the walk's "I know this" included).
+    const understood = understandState(niOf(state).understand);
+    if (phase === 'understand' && understood.handedOver && !understood.fixShown) return TASKS.findCause;
+    return phase === 'design' && !requirementsState(niOf(state).requirements).read ? lineOf('note-skipped').text : null;
+  },
+});
 
 /** Every design that can reach Guard: a named option that meets the card, with the style its control reads. */
 function guardedDesigns() {
@@ -39,8 +64,27 @@ function verification(products) {
   });
 }
 
+/**
+ * The ship log's entry for the exercise finished on the board: the pipeline's Studio model with the student's decision
+ * record as its review, the record's lines as Kite's checks, and its evidence as the simulation's results.
+ */
+async function boardLogEntry(products, { quotes, notes }) {
+  const [{ designResult }, { draftRecord }, { designStart }, { endingState }] = await Promise.all([import('./new-instrument-board-goals.mjs'),
+    import('./new-instrument-board-ending.mjs'), import('./new-instrument-board-play.mjs'), import('./new-instrument-board-ending.mjs')]);
+  const ni = niOf(products.board);
+  const start = designStart(products.board);
+  const drafted = draftRecord(designResult(ni.design, { start }), { start });
+  const lines = drafted.lines.map(item => item.text);
+  const decisions = lines.filter(text => text.startsWith('Decision'));
+  const record = { decision: decisions.join(' '), mechanism: lines.find(text => text.startsWith('Scenario')) ?? '', cost: endingState(ni.ending).saved ?? '',
+    alternatives: lines.filter(text => !text.startsWith('Decision')), revisitIf: [], fields: {} };
+  const trace = lines.filter(text => text.startsWith('Evidence') || text.startsWith('Cost'));
+  return { design: withReview(startingDesign(), { exercise: newInstrument, record, quotes, notes, measurements: trace }), verification: lines, trace };
+}
+
 /** The ship log's entry for a finished exercise: the design with its review, Kite's checks and the counts. */
 function logEntry(products, { quotes = [], notes = '' } = {}) {
+  if (products.board?.ni?.ending?.some(event => event.kind === 'record')) return boardLogEntry(products, { quotes, notes });
   const { model } = products.design;
   const trace = newInstrument.stimuli.map(({ id }) => changeReadout(measure(model, { stimulusId: id })).sentence);
   return {
@@ -69,4 +113,5 @@ export const entry = Object.freeze({
   // The student's ledger (design section 23), loaded only by the tests and the walk script.
   loadLedger: () => import('./new-instrument-ledger.mjs').then(module => module.ledger),
   views: Object.freeze({ card: renderCard, plan: renderPlan }),
+  board,
 });

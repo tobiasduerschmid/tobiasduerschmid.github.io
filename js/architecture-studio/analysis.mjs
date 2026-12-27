@@ -3495,9 +3495,27 @@ function attachmentRefusal(roleName, role3, endpoint, port2, order) {
   const wanted = !order.declared ? `carrying ${role3.event}` : required5 === "output" ? `carrying ${role3.event} or one of its subtypes` : `accepting ${role3.event} or one of its supertypes`;
   return `${roleName} requires a component ${required5} ${wanted}. ${endpoint} is an ${port2.direction} carrying ${port2.event}. Choose a matching port for this attachment.`;
 }
+function ownBuffer(value, role3, hasReceiverBuffer, field2, report) {
+  if (value === void 0) return void 0;
+  if (role3.direction !== "output" || !hasReceiverBuffer) {
+    report(field2, "Give a buffer of its own only to a receiving attachment of a connector type with a receiver buffer.");
+    return void 0;
+  }
+  const { capacity, whenFull } = row3(value) ? value : {};
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 1e5) {
+    report(`${field2}.capacity`, "Write the capacity as a whole number from 1 to 100000.");
+    return void 0;
+  }
+  if (!["block", "drop-newest", "drop-oldest"].includes(whenFull)) {
+    report(`${field2}.whenFull`, "Choose block, drop-newest or drop-oldest.");
+    return void 0;
+  }
+  return { capacity, whenFull };
+}
 function readAttachments(value, type, members2, connector2, order, report) {
   const roles = new Map(type.roles.map((role3) => [role3.id, role3]));
-  const subscribes = elementPipeline(connectorElements(type)).distribute.to === "matching";
+  const pipeline = elementPipeline(connectorElements(type));
+  const subscribes = pipeline.distribute.to === "matching";
   const attachments = [];
   const endpoints = /* @__PURE__ */ new Set();
   for (const [binding2, field2] of records2(value, connector2.path, report, 128)) {
@@ -3524,6 +3542,7 @@ function readAttachments(value, type, members2, connector2, order, report) {
     if (match !== void 0 && (!subscribes || role3.direction !== "output" || !id2(match))) {
       report(`${field2}.match`, "Match one topic identifier on a subscriber attachment, or omit the match.");
     }
+    const buffer = ownBuffer(binding2.buffer, role3, Boolean(pipeline.receiver), `${field2}.buffer`, report);
     attachments.push({
       role: role3.id,
       endpoint,
@@ -3532,6 +3551,7 @@ function readAttachments(value, type, members2, connector2, order, report) {
       event: role3.event,
       ...role3.phase && { phase: role3.phase },
       ...typeof match === "string" && { match },
+      ...buffer && { buffer },
       path: field2
     });
   }
@@ -6490,7 +6510,8 @@ var MountedConnector = class {
   bufferedLanes(released2) {
     const receiverBuffer = this.pipeline.receiver;
     return this.receivers.map((receiver2) => {
-      const buffer = this.receiverBuffer(receiver2, this.policy(receiverBuffer, true, receiver2.endpoint), released2);
+      const own = receiver2.buffer ? { ...receiverBuffer, ...receiver2.buffer } : receiverBuffer;
+      const buffer = this.receiverBuffer(receiver2, this.policy(own, true, receiver2.endpoint), released2);
       return { receiver: receiver2, ready: () => buffer.hasRoom(), offer: (offer) => buffer.offer(offer) };
     });
   }
@@ -7751,6 +7772,41 @@ var DepthRecorder = class {
         };
       })
     };
+  }
+};
+
+// js/architecture-studio/flow-recorder.ts
+var FLOW_DEFAULT_MAX_ITEMS = 3e3;
+var FlowRecorder = class {
+  constructor(request) {
+    this.request = request;
+    this.window = request.windowMs;
+    this.most = request.maxItems ?? FLOW_DEFAULT_MAX_ITEMS;
+  }
+  items = [];
+  services = [];
+  window;
+  most;
+  truncated = false;
+  room() {
+    if (this.items.length + this.services.length < this.most) return true;
+    this.truncated = true;
+    return false;
+  }
+  /** A hand-off sent on `connection` at `sent`. */
+  item(connection, sent) {
+    const sentMs = milliseconds2(sent);
+    if (sentMs < this.window && this.room()) this.items.push({ connection, sentMs });
+  }
+  /** An item admitted at `instance` at `admitted`, served from `started` to `ended`. */
+  service(instance, admitted, started, ended) {
+    const admittedMs = milliseconds2(admitted);
+    if (admittedMs < this.window && this.room()) {
+      this.services.push({ instance, admittedMs, startMs: milliseconds2(started), endMs: milliseconds2(ended) });
+    }
+  }
+  result() {
+    return { windowMs: this.window, items: this.items, services: this.services, truncated: this.truncated };
   }
 };
 
@@ -9081,6 +9137,7 @@ var SimulationRun = class {
     job.phase = "emitting";
     job.execution = ticks(outcome2.durationMs);
     this.windowed(instance, invocation2)?.execution.add(milliseconds2(job.execution));
+    this.options.flow?.service(instance.definition.id, job.admittedAt, job.startedAt, this.now);
     this.record("Service finishes", job.address, "Processor lane released", invocation2);
     if (outcome2.nextState !== void 0) {
       instance.state = outcome2.nextState;
@@ -9392,6 +9449,7 @@ var SimulationRun = class {
   /** A queued hand-off: the delay is transfer latency, and the sender has already moved on. */
   offer(link2, invocation2) {
     this.record("Offer", link2.to, "Queued handoff sent", invocation2);
+    this.options.flow?.item(link2.id, this.now);
     this.transfer(link2.from, link2.to, invocation2, link2.delayMs, () => this.admit(link2.to, invocation2));
   }
   /** A blocking call: its settlement returns over the same delay as the request, and a failed callee fails the caller. */
@@ -9414,6 +9472,7 @@ var SimulationRun = class {
       else settleBack();
     };
     this.record("Offer", link2.to, "Blocking call sent", invocation2);
+    this.options.flow?.item(link2.id, this.now);
     this.transfer(
       link2.from,
       link2.to,
@@ -9444,6 +9503,7 @@ var SimulationRun = class {
     const { link: link2 } = controller.bindings.find((binding2) => binding2.link.to === selected.id);
     const sent = { ...invocation2, definition: link2.id };
     this.record("Dispatched", link2.to, `Connection ${link2.id}`, sent);
+    this.options.flow?.item(link2.id, sentAt);
     const settle = definition.onSettle?.length ? this.routeSettlement(controller, link2.to, invocation2) : void 0;
     const deliver = () => this.admit(link2.to, sent, settle);
     this.transfer(link2.from, link2.to, sent, implicit ? 0 : link2.delayMs, deliver, { immediate: implicit, sentAt });
@@ -9472,7 +9532,7 @@ function unreachableOutputs(model, summaries, reachable) {
   }
   return unreachable;
 }
-function simulate(model, elaborated, namedConnectors, network, origins, { queueDepth = false } = {}) {
+function simulate(model, elaborated, namedConnectors, network, origins, { queueDepth = false, flow: flow2 } = {}) {
   const { model: executable, controllers } = elaborated;
   const topology = compile(executable);
   const reachable = compileReachability(executable, namedConnectors, network);
@@ -9492,6 +9552,7 @@ function simulate(model, elaborated, namedConnectors, network, origins, { queueD
     ticks(experiment2.observationStartMs ?? 0),
     ticks(experiment2.observationEndMs ?? experiment2.horizonMs)
   ) : void 0;
+  const flowRecorder = flow2 ? new FlowRecorder({ ...flow2, windowMs: Math.min(flow2.windowMs, experiment2.horizonMs) }) : void 0;
   for (let replication = 0; replication < experiment2.replications; replication += 1) {
     const run = new SimulationRun(executable, topology, {
       replication,
@@ -9503,7 +9564,8 @@ function simulate(model, elaborated, namedConnectors, network, origins, { queueD
       watchPlans: plans,
       network: transport,
       eventLimit: MAX_EVENTS - processedEvents,
-      ...replication === 0 && depth && { depth }
+      ...replication === 0 && depth && { depth },
+      ...replication === 0 && flowRecorder && { flow: flowRecorder }
     });
     run.run();
     networkSamples.push(run.networkSamples());
@@ -9532,6 +9594,7 @@ function simulate(model, elaborated, namedConnectors, network, origins, { queueD
     processedEvents,
     executionSequences: executions.result(),
     ...depth && { queueDepth: depth.result() },
+    ...flowRecorder && { flow: flowRecorder.result() },
     ...linkOutages.length > 0 && { linkOutages },
     ...timeline && { availabilityTimeline: timeline },
     ...unreachable.length > 0 && { unreachableOutputs: unreachable }

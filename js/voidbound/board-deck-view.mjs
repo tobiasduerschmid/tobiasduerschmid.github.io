@@ -6,12 +6,13 @@
  * Hidden pages are `hidden`. On a taller window every instrument shows and there are no keys. The page that shows is
  * not saved.
  *
- * mountDeck(bench, { signal, onName(kind | null)? }) → { add(kind, element, { name, words(), state()? }), remove(kind), turn(event),
+ * mountDeck(bench, { signal, onName(kind | null)?, paged? }) → { add(kind, element, { name, words(), state()? }), remove(kind), turn(event),
  *   follow(line), name(lines), refresh(), paged() }
  * - `add`: an instrument's page (an element already on the deck), its key's name and its words now, and, where the
  *   words can stay the same while the instrument changes (another run on the strip), its `state()`; the first time a
  *   kind is added it is shown (board-deck.mjs `appear`).
  * - `turn(event)`: an event of board-deck.mjs turnPage; `follow(line)` turns to the instrument a line names (`deck`).
+ * - `paged`: the deck is paged on any window that is not a phone, not only on a short one.
  * - `name(lines)`: the lines Kite shows now; while one names the air strip, the bench says so (`data-named="air"`),
  *   and on a window that shows every instrument the strip takes the deck's full width (voidbound-board.css), so a
  *   tick is wide enough to read; `onName` hears the instrument named, or null.
@@ -21,13 +22,14 @@
 import { element, button } from './board-dom.mjs';
 import { PAGED, deckPages, hasKeys, markChanged, turnPage } from './board-deck.mjs';
 
-export function mountDeck(bench, { signal, onName = () => {} } = {}) {
+export function mountDeck(bench, { signal, onName = () => {}, paged: always = false } = {}) {
   const keys = element('div', '', 'board-deck-keys');
   keys.setAttribute('role', 'group');
   keys.setAttribute('aria-label', 'Instruments');
   keys.hidden = true;
   bench.prepend(keys);
-  const media = matchMedia(PAGED);
+  // `paged: true` (an exercise whose deck holds long instruments): pages at every height a deck shows at all.
+  const media = matchMedia(always ? '(width > 40em) and (height >= 30em)' : PAGED);
   const pages = new Map();
   const met = new Set();
   const keyOf = new Map();

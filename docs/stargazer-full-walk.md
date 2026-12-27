@@ -40,7 +40,7 @@ Plays as its own walk describes. Nothing new found.
 - Check-ins, interview, card, Diagnose and the change count all lead on. The table question ("Which change tells them apart?") now appears under the table and the record waits for it. **Fixed** (shared: `table.question`; content: the plan's question added to `new-instrument.mjs`, walked in its ledger).
 - **Two of Mara's quotes could not be pinned and the interview could not open at all** in the game: Sophia's and Mara's pinned quotes did not quote their replies word for word, and the interview refuses that. **Fixed** in `new-instrument-interview.mjs` (and the same in exercise 5's `bm-link`), with a test that opens every exercise's interview.
 - **Open:** the tasks "check that no module skips a layer" and "compare … with the design without the heat stream" count as done as soon as a passing design is built, so Kite's lines about the module rules check and Compare versions appear only to a student who builds the failing design. Both wait for mission mode to tell when the student used those parts.
-- Contradiction found later: at Last Light, "Rail B took the optical camera with it, and Mara fitted the pods' camera in its place", though the optical camera is on the survey buoy and Mara said it was wearing out. It also named "its input filter" for every design, because the sentence read its first argument as the design's id. **Fixed** in `new-instrument.mjs`: "The buoy's optical camera wore out, as Mara said it would…", naming the adapter for the shared repository.
+- Contradiction found later: at Last Light, "Rail B took the optical camera with it, and Mara fitted the pods' camera in its place", though the optical camera is on the survey probe and Mara said it was wearing out. It also named "its input filter" for every design, because the sentence read its first argument as the design's id. **Fixed** in `new-instrument.mjs`: "The probe's optical camera wore out, as Mara said it would…", naming the adapter for the shared repository.
 
 ## Exercise 3, Keep Watching the Star
 
@@ -71,7 +71,7 @@ Plays as its own walk describes. Nothing new found.
 
 | What | Where | Resolution |
 |---|---|---|
-| How the optical camera was replaced | Exercise 2 (buoy camera, wearing out) and its called-in sentence (rail B took it) | Fixed in exercise 2's content |
+| How the optical camera was replaced | Exercise 2 (probe camera, wearing out) and its called-in sentence (rail B took it) | Fixed in exercise 2's content |
 | What the student's record said about a longer stall | Exercise 3's called-in sentence | Fixed: read from the record |
 | The bridge display: new in exercise 3 and "the next job" again in 4 | Exercises 3 and 4 | Fixed in Last Light's table note |
 | "Plate" as a mirror and as a label | Exercises 2 and 3 | Open, listed for the author |

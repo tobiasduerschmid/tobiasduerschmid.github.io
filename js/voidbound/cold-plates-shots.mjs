@@ -105,13 +105,16 @@ function atTheWindow(time, since, places) {
   const closer = soft(time, since-4, since+13), stands = (place, side) => standing({ ...place, size:place.size*(1+.035*closer) }, side);
   return { room:'window', hers:stands(places.hers, 'left'), his:stands(places.his, 'right'), leans:.012*closer, over:[880, 330] };
 }
+// Move the focus in the pause. Keep the last consonant in view and
+// arrive as the next mouth opens, even on the two short replies.
+const reply = (time, from, to) => soft(time, ends(from)-.08, line(to).begins+.10);
 /** The two at the window, she nearer to us. Whoever speaks is sharp, the other one is not. */
 function theDoubt(stage, time) {
   // The camera glides to the left past them, evenly from cut to cut. At first he is alone, and she is only a soft shape at the edge. She is nearer to us,
   // so she comes in faster than he goes aside, and the window behind them hardly moves.
   const way = (time-doubt)/(plot-doubt), glides = .584*(1-way), hers = [-.216-glides, .142, 1/1200], his = [.510-glides, .037, 1/960];
   if (!behind(stage, time, 'doubt later', 60+time-doubt, { cameFrom:'doubt', way })) return false;
-  const she = soft(time, line(14).begins-.8, line(14).begins+.5)*(1-soft(time, line(15).begins-.55, line(15).begins));
+  const she = reply(time,13,14)*(1-reply(time,14,15));
   head(stage, time, 14, 'left', 1, hers, windowLight(time), 1-she);
   head(stage, time, 13, 'right', 0, his, windowLight(time), she);
   return true;
@@ -145,8 +148,8 @@ const apart = time => { const { hers, his } = views.window(time); return his.map
 // When the camera goes on to the next view. She has said her last word before she leaves the picture.
 const goesOn = [['her', 'both', 204.2, 205.9], ['both', 'him', 208.4, 210.1], ['him', 'window', together-1, together+1]];
 /** How sharp she is, 0 to 1; the rest of it is his. The lens goes to whoever speaks, and at last to her, who only listens. */
-const onHer = time => 1-soft(time, 205.0, 205.8)+soft(time, line(32).begins-.55, line(32).begins+.25)-soft(time, 209.1, 209.65)
-  +Math.max(soft(time, line(43).begins-.8, line(43).begins+.5)-soft(time, line(44).begins-.80, line(44).begins-.30), soft(time, 219.8, 220.7));
+const onHer = time => 1-reply(time,30,31)+reply(time,31,32)-reply(time,32,33)
+  +Math.max(soft(time, line(43).begins-.8, line(43).begins+.1)-soft(time, line(44).begins-.80, line(44).begins-.30), soft(time, 219.98, 220.7));
 function fatherAndDaughter(stage, time) {
   const [from, to, begins, arrives] = goesOn.find(([,,, arrives]) => time < arrives) ?? goesOn.at(-1), way = soft(time, begins, arrives), a = views[from](time), b = views[to](time);
   if (!behind(stage, time, b.room, 60+time-together, { cameFrom:a.room, way })) return false;

@@ -217,7 +217,7 @@ function rescue(board, report) {
     });
     return { ...item, enabled: () => plan[key] === on };
   });
-  board.append(element('p', 'Supply air to the cabins and docking collar. Send coordinates to the pods and save the route from the buoy. Which extras fit in ten ticks?'),
+  board.append(element('p', 'Supply air to the cabins and docking collar. Send coordinates to the pods and save the route from the survey probe. Which extras fit in ten ticks?'),
     row(...switches.map(item => item.control)), screen);
   function render() {
     switches.forEach(item => item.set(item.enabled()));

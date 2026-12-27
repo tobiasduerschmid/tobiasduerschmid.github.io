@@ -192,7 +192,7 @@
 
   /* ---------------------------------------------------------------- Lamps: a lens in a gold ring */
   [data-look="ship"] .ship-signal-lamp { display: none; }
-  [data-look="ship"] .ship-signal:not([data-signal="fans"])::before {
+  [data-look="ship"] .ship-signal:not([data-signal="fans"], [data-gauge])::before {
     content: "";
     flex: none;
     inline-size: .95em;
@@ -207,12 +207,19 @@
   [data-look="ship"] .ship-signal[data-tone="ok"] { --lens: var(--ship-sky); --lens-deep: var(--ship-sky-deep); --lens-glow: rgb(var(--ship-sky-glow) / .65); }
   [data-look="ship"] .ship-signal[data-tone="warn"] { --lens: var(--ship-gold); --lens-deep: var(--ship-gold-deep); --lens-glow: rgb(var(--ship-gold-glow) / .7); }
   [data-look="ship"] .ship-signal[data-tone="off"] { --lens: var(--ship-steel-deep); --lens-deep: var(--ship-joint); }
-  [data-look="ship"] .ship-signal[data-tone="off"]:not([data-signal="fans"])::before { box-shadow: 0 0 0 2px var(--ship-steel-light), 0 0 0 3px #ff9c8a; }
+  [data-look="ship"] .ship-signal-meter-frame { stroke: var(--ship-gold); }
+  [data-look="ship"] .ship-signal-meter-fill { fill: var(--ship-sky); }
+  [data-look="ship"] .ship-signal[data-tone="warn"] .ship-signal-meter-fill { fill: var(--ship-gold); }
+  [data-look="ship"] .ship-signal[data-tone="off"]:not([data-signal="fans"], [data-gauge])::before { box-shadow: 0 0 0 2px var(--ship-steel-light), 0 0 0 3px #ff9c8a; }
 
   /* ---------------------------------------------------------------- What the plain board paints brown */
   [data-look="ship"] .board-pin-tag { border-color: var(--ship-gold); background: var(--ship-ink); color: var(--ship-text); }
   [data-look="ship"] .board-stage-tag--picked { border-color: var(--ship-sky); }
   #exercise-room.is-board[data-look="ship"] .board-pick-part[aria-pressed="true"] { border-color: var(--ship-gold); background: var(--ship-key-pressed); color: var(--ship-text); }
+  /* A report line pressed on the deck (exercise 2's prediction) keeps its pressed look under the keys' rule above. */
+  #exercise-room.is-board[data-look="ship"] .ni-report-key[aria-pressed="true"] { border-color: var(--ship-gold); background: var(--ship-key-pressed); box-shadow: inset 0 -.2em 0 var(--ship-gold); }
+  /* A field's hint reads at 4.5:1 or more on the console's dark fields (the decision record, "Your own question"). */
+  #exercise-room.is-board[data-look="ship"] :is(textarea, input)::placeholder { color: #a4b8cb; opacity: 1; }
   [data-look="ship"] :is(.board-limit, .board-remark, .board-sort-card) { border-color: var(--ship-gold); }
 
   /* ---------------------------------------------------------------- The airflow gauge */

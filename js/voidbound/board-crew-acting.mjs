@@ -1,6 +1,6 @@
 /**
  * How the crew acts its lines on the board (design section 39): a feeling, its strength and where the eyes and the head
- * go, for every line of dead-air-board-script.mjs by its id, so a line that is reworded keeps its row. The rows follow
+ * go, for every line of dead-air-board-script.mjs and new-instrument-board-script.mjs by its id, so a line that is reworded keeps its row. The rows follow
  * the direction in words that each carries (`feeling`), which also names the mood of the line's facial solve.
  *
  * - `mood`: a feeling of the face engine (js/face-engine/emotions.mjs) and its level, there from the first word on;
@@ -27,6 +27,7 @@
 import { articulation } from './articulation.mjs';
 import { direction, followLooks, subtext } from './acting.mjs';
 import { marks, pose, toward } from './poses.mjs';
+import { actorKey } from './crew-cast.mjs';
 import { withinPainting } from './portrait-range.mjs';
 import { performances } from './speech-cues.mjs';
 import { createEmotionTrack, emotions } from '../face-engine/emotions.mjs';
@@ -103,6 +104,97 @@ export const ACTING = Object.freeze({
   // Malik: reports what the log says
   's2-malik-1': { feeling: 'sober, steady, helpful', mood: ['concern', .26], looks: [student] },
   's2-malik-2': { feeling: 'factual, concerned', mood: ['concern', .3], looks: [log, ['late', student]] },
+
+  // ---------------------------------------------------------------- Exercise 2, A New Instrument Before Dawn
+  // Every crew line of new-instrument-board-script.mjs by its id, from the script's moods and the directions for the
+  // face layer (tmp/stargazer-exercise-2/crew-acting-directions.md). No conversation is open while a replay plays in
+  // exercise 2 (Kite says what a replay showed in his own column), so exercise 2 adds no rows to REACTIONS.
+  // Sophia, exercise 2 (new-instrument-board-script.mjs; tmp/stargazer-exercise-2/crew-acting-directions.md)
+  // Sophia's opening (round 7): glad to see the student, a smile on the greeting and every thanks, lit up when she
+  // speaks of the heat camera, eyes on the student when she asks for help; serious, never cold, about the twelve.
+  'u-open-1': { feeling: 'glad to see the student; a warm smile on the thanks', mood: [warm, .5], cues: [change('thank', warm, 1, { attack: .5 })], looks: [student] },
+  'u-open-1b': { feeling: 'lit up by the heat camera, then gently asking', mood: [warm, .45], cues: [change('waited', 'interest', .8), change('read', warm, .6)], looks: [student] },
+  'u-open-2': { feeling: 'warm, showing the report', mood: [warm, .3], looks: [student] },
+  'u-open-3': { feeling: 'warm, counting along', mood: [warm, .35], cues: [nod('five')], looks: [student] },
+  'u-open-3b': { feeling: 'warm, showing', mood: [warm, .35], cues: [nod('line')], looks: [student] },
+  'u-line-5': { feeling: 'glad they found it; serious about the twelve, never cold', mood: [warm, .3], cues: [nod('yes'), change('never', 'concern', .55)], looks: [student] },
+  'u-line-7-first': { feeling: 'impressed and warm, then pointing up the list', mood: [warm, .45], cues: [change('further', warm, .8)], looks: [student] },
+  'u-line-7-after': { feeling: 'impressed, a little uneasy', mood: [warm, .35], cues: [change('wrong', 'concern', .5)], looks: [student] },
+  'u-line-8': { feeling: 'gentle', mood: [warm, .3], looks: [student] },
+  'u-line-other': { feeling: 'kind, patient', mood: [warm, .4], looks: [student] },
+  'u-close-1': { feeling: 'caring, earnest, eyes on the student', mood: ['concern', .35], cues: [change('believe', warm, .5)], looks: [student] },
+  'u-close-2': { feeling: 'asking for help, warm', mood: [warm, .45], cues: [nod('help')], looks: [student] },
+  'u-close-3': { feeling: 'warm, handing over to Kite', mood: [warm, .5], looks: [student] },
+  'u-a-before': { feeling: 'puzzled, honest', mood: [puzzled, .45], looks: [student] },
+  'u-sophia-fixed': { feeling: 'relieved, warm; a real smile on the thanks', mood: [relieved, .6], cues: [change('thank', warm, .9, { attack: .6 })], end: 'hold', looks: [student] },
+  's-open-1': { feeling: 'glad, lit up by the heat camera', mood: [warm, .5], cues: [change('heat', 'interest', .8)], looks: [student] },
+  's-a-see-1': { feeling: 'focused, hands shaping it', mood: ['interest', .3], looks: [student] },
+  's-a-see-2': { feeling: 'focused, hands shaping it', mood: ['interest', .3], looks: [student] },
+  'sc-p-again': { feeling: 'warm, glad to help', mood: [warm, .45], looks: [student] },
+  'sc-p-meas-ok': { feeling: 'pleased', mood: [warm, .35], looks: [student] },
+  'sc-p-meas-every': { feeling: 'gentle', mood: [warm, .25], looks: [student] },
+  'sc-p-time-ok': { feeling: 'pleased', mood: [warm, .35], looks: [student] },
+  'sc-p-time-dawn': { feeling: 'kind, firm', mood: ['concern', .2], looks: [student] },
+  's-a-when-1': { feeling: 'animated', mood: ['interest', .65], looks: [student] },
+  's-a-every-1': { feeling: 'thoughtful', mood: ['concern', .2], looks: [student] },
+  's-close': { feeling: 'warm, a smile on the thanks, hopeful', mood: [warm, .5], cues: [change('thank', warm, 1, { attack: .5 })], looks: [student] },
+  'sc-c-stim-ok': { feeling: 'pleased', mood: [warm, .35], looks: [student] },
+  'sc-read-ok': { feeling: 'satisfied; brows lift on the question', mood: [relieved, .4], cues: [change('mara', { brow: .55, inner: .3, squint: -.15 }, .8)], looks: [student] },
+  'd-sophia-heat': { feeling: 'hushed, holding back; eyes to the readings, then back', mood: ['tension', .4], looks: [diagram, ['i', student]] },
+  'd-g3-sophia': { feeling: 'lit up, brows up', mood: ['interest', .9], cues: [change('whether', { brow: .6, squint: -.3 }, .8)], looks: [student] },
+  'd-sophia-laser': { feeling: 'hushed, holding back; eyes to the readings, then back', mood: ['tension', .4], looks: [diagram, ['a', student]] },
+  's-drift': { feeling: 'disappointed, then steady; down a moment, then back', mood: ['regret', .45], end: 'hold', looks: [down, ['these', student]] },
+  'x-clock-sophia': { feeling: 'disappointed, then steady; down a moment, then back', mood: ['regret', .45], end: 'hold', looks: [down, ['i\'d', student]] },
+  // Mara, exercise 2 (new-instrument-board-script.mjs; tmp/stargazer-exercise-2/crew-acting-directions.md)
+  'm-open-1': { feeling: 'busy, matter-of-fact, kind', mood: ['resolve', .25], looks: [student] },
+  'm-open-2': { feeling: 'busy, matter-of-fact, kind', mood: ['resolve', .25], looks: [student] },
+  'm-a-format-1': { feeling: 'firm, not unfriendly; a small nod at the end', mood: ['resolve', .4], cues: [nod('there')], looks: [student] },
+  'm-a-format-2': { feeling: 'firm, not unfriendly; a small nod at the end', mood: ['resolve', .4], cues: [nod('discussion')], looks: [student] },
+  'm-a-data-1': { feeling: 'precise', mood: ['resolve', .3], looks: [student] },
+  'm-a-data-2': { feeling: 'precise', mood: ['resolve', .3], looks: [student] },
+  'm-a-time-1': { feeling: 'planning out loud; a glance at the board, back at the end', mood: ['strain', .3], looks: [diagram, ['rewire', student]] },
+  'm-a-time-2': { feeling: 'planning out loud; a glance at the board, back at the end', mood: ['strain', .3], looks: [diagram, ['anything', student]] },
+  'm-a-after-1': { feeling: 'looking forward', mood: ['interest', .3], looks: [student] },
+  'm-a-after-2': { feeling: 'looking forward', mood: ['interest', .3], looks: [student] },
+  'm-a-where-1': { feeling: 'looking forward', mood: ['interest', .3], looks: [student] },
+  'm-close': { feeling: 'fair, half a smile', mood: [wry, .4], looks: [student] },
+  // Her talk opened again for what a scenario still needs (play-through 5, item 1).
+  'sc-m-again': { feeling: 'busy, kind', mood: [warm, .3], looks: [student] },
+  'sc-c-stim-camera': { feeling: 'looking forward, plain; a glance at the board on "record"', mood: ['interest', .3], looks: [student, ['record', diagram]] },
+  'sc-c-meas-ok': { feeling: 'firm, not unfriendly; a small nod at the end', mood: ['resolve', .4], cues: [nod('watching')], looks: [student] },
+  'sc-read-ok-mara': { feeling: 'firm, not unfriendly; a small nod at the end', mood: ['resolve', .4], cues: [nod('it')], looks: [student] },
+  'd-built-red-mara': { feeling: 'even, not reproachful', mood: ['resolve', .3], looks: [student] },
+  'd-g3-mara-1': { feeling: 'excited, practical', mood: ['interest', .7], cues: [change('one', { brow: .55, squint: -.25 }, .7)], looks: [student] },
+  'd-g3-mara-2': { feeling: 'excited, practical', mood: ['interest', .7], cues: [change('its', { brow: .55, squint: -.25 }, .7)], looks: [student] },
+  'e2-1': { feeling: 'thinking aloud; a glance at the board while working it out, back at the end', mood: ['interest', .25], looks: [diagram, ['the', student]] },
+  'e2-2': { feeling: 'thinking aloud; brows lift on the question', mood: ['interest', .25], cues: [change('when', { brow: .55, inner: .3, squint: -.15 }, .8)], looks: [student] },
+  'e2-r-right': { feeling: 'thinking aloud; a glance at the board while working it out, back at the end; brows lift on the question', mood: ['interest', .25], cues: [change('which', { brow: .5, inner: .25 }, .8)], looks: [diagram, ['the', student]] },
+  'e2-p-battery': { feeling: 'glad', mood: [warm, .45], looks: [student] },
+  'e2-p-panels': { feeling: 'kind, correcting', mood: ['interest', .2], looks: [student] },
+  'e2-p-after': { feeling: 'rueful', mood: [wry, .35], looks: [student] },
+  'e2-r-once': { feeling: 'looking forward', mood: ['interest', .3], looks: [student] },
+  'e2-r-never': { feeling: 'even, not reproachful', mood: ['resolve', .3], looks: [student] },
+  'x3-2-a': { feeling: 'even; brows lift on the question', mood: ['resolve', .3], cues: [change('with', { brow: .55, inner: .3, squint: -.15 }, .8)], looks: [student] },
+  'x3-2-r-general': { feeling: 'even, not reproachful', mood: ['resolve', .3], looks: [student] },
+  'x3-2-r-copies': { feeling: 'even, not reproachful', mood: ['resolve', .3], looks: [student] },
+  'x3-2-r-nothing': { feeling: 'even, not reproachful', mood: ['resolve', .3], looks: [student] },
+  'x3-2-r-every': { feeling: 'even, not reproachful', mood: ['resolve', .3], looks: [student] },
+  // Malik, exercise 2 (new-instrument-board-script.mjs; tmp/stargazer-exercise-2/crew-acting-directions.md)
+  'k-malik-0': { feeling: 'steady, protective of his buoy', mood: ['concern', .3], looks: [student] },
+  'k-malik-2': { feeling: 'steady, protective of his buoy', mood: ['concern', .3], looks: [student] },
+  'k-malik-call': { feeling: 'steady, wary; brows lift on the question', mood: ['concern', .45], cues: [change('what', { brow: .55, inner: .3, squint: -.15 }, .8)], looks: [student] },
+  'k-malik-ok-b': { feeling: 'relieved, grateful', mood: [relieved, .4], cues: [nod('free')], looks: [student] },
+  'k-malik-ok': { feeling: 'steady, protective of his buoy', mood: ['concern', .3], looks: [student] },
+  'x3-1-a': { feeling: 'concerned, practical', mood: ['concern', .4], looks: [student] },
+  'x3-1-b': { feeling: 'concerned; brows lift on the question', mood: ['concern', .4], cues: [change('what', { brow: .55, inner: .3, squint: -.15 }, .8)], looks: [student] },
+  'x3-1-r-right': { feeling: 'agreeing; a slow nod at the start', mood: ['resolve', .3], cues: [nod('that\'s', { slow: true })], looks: [student] },
+  'x3-1-r-job': { feeling: 'agreeing; a slow nod at the start', mood: ['resolve', .3], cues: [nod('that\'s', { slow: true })], looks: [student] },
+  'x3-1-r-half': { feeling: 'concerned, practical', mood: ['concern', .4], looks: [student] },
+  // Captain, exercise 2 (new-instrument-board-script.mjs; tmp/stargazer-exercise-2/crew-acting-directions.md)
+  'x-clock-captain': { feeling: 'calm, decided', mood: ['resolve', .45], looks: [student] },
+  'rec-captain': { feeling: 'warm, brief; a real smile on the thanks', mood: [warm, .55], cues: [change('thank', warm, 1, { attack: .6 })], end: 'hold', looks: [student] },
+  'rec-captain-late': { feeling: 'warm, brief; content with what came at dawn', mood: [warm, .5], cues: [change('thank', warm, .9, { attack: .6 })], end: 'hold', looks: [student] },
+  'rec-captain-patch-late': { feeling: 'warm, brief; both cameras in, the patch a small thing for later', mood: [warm, .55], cues: [change('thank', warm, 1, { attack: .6 })], end: 'hold', looks: [student] },
 });
 
 const CALM = { feeling: 'calm', mood: ['resolve', .08], looks: [student] };
@@ -174,7 +266,9 @@ export function createCrewActing(voice) {
     feelingSince = ms;
   }
 
-  function act(face, ms, person) {
+  // Sophia is 'sophia' to the interviews and the board, 'hana' to her fitted head and its marks (crew-cast.mjs).
+  function act(face, ms, who) {
+    const person = actorKey(who);
     const seconds = Math.min(.075, Math.max(0, (ms - (last ?? ms)) / 1000));
     last = ms;
     const line = voice.line();
@@ -238,7 +332,8 @@ export function createCrewActing(voice) {
     },
     hear() { heard += 1; },
     watch(ms, from = faceNow()) { watching = from + ms; },
-    still(person) {
+    still(who) {
+      const person = actorKey(who);
       const line = voice.line();
       const rest = { ...direction(null), ...subtext(null), ...articulation(null, 0, 0), blink: 0, breath: 0,
         ...marks[person].lens, follow: marks[person].lens.gazeY };
@@ -246,7 +341,8 @@ export function createCrewActing(voice) {
       const { mood: [emotion, level] } = actingOf(line.id);
       return createEmotionTrack({ mood: [onFace(emotion), level] })(1, rest);
     },
-    react(event, person, ms = faceNow()) {
+    react(event, who, ms = faceNow()) {
+      const person = actorKey(who);
       const reaction = REACTIONS[event]?.[person];
       if (!reaction || speaking()) return Promise.resolve(false);
       feeling = createEmotionTrack({ cues: [{ at: 0, ...reaction, emotion: onFace(reaction.emotion), ...REACTION }] });

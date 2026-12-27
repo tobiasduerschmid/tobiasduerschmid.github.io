@@ -35,7 +35,10 @@ function overlap(a, b) {
  *   the frame and clear of the `avoid` boxes (client px; the tour's own panel); only when none of these fits does it
  *   overlap the ring, inside its top.
  */
-export function placeHighlight({ target, frame, label, clips = [], avoid = [], gap = 4, space = 6 }) {
+export function placeHighlight({ target: drawn, frame, label, clips = [], avoid = [], gap = 4, space = 6 }) {
+  // A line drawn level or upright (a straight pipe) has no height or no width: it is ringed as a line of 1 px.
+  const target = { ...drawn, width: Math.max(drawn.width, 1), height: Math.max(drawn.height, 1),
+    left: drawn.left - Math.max(0, 1 - drawn.width) / 2, top: drawn.top - Math.max(0, 1 - drawn.height) / 2 };
   const shown = clips.reduce((part, clip) => part && overlap(part, clip), target);
   if (!shown) return { ring: null, label: null };
   const ring = {

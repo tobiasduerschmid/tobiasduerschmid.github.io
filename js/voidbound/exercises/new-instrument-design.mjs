@@ -1,4 +1,4 @@
-// A New Instrument Before Dawn's architecture: the analysis that turns the survey buoy's camera frames into
+// A New Instrument Before Dawn's architecture: the analysis that turns the survey probe's camera frames into
 // Sophia's optical report, the named designs the exercise recognises, and Kite's patch. The words, steps and table
 // live in new-instrument.mjs; counting what a change touches lives in measure-change.mjs.
 //

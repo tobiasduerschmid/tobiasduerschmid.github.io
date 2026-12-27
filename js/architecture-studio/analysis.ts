@@ -1,3 +1,4 @@
+import type { FlowRequest } from './flow-recorder.ts';
 import type { AnalysisOptions, AnalysisResult, ArchitectureModel, ModelIssue } from './contracts.ts';
 import { AssemblyModelError } from './assembly.ts';
 import type { AssemblyExpansion } from './assembly.ts';
@@ -277,7 +278,7 @@ export function planTactic(model: ArchitectureModel, request: TacticRequest) {
 
 /** Run a fault, workload, and timing experiment on a version 1 architecture. */
 export function analyzeArchitecture(model: ArchitectureModel, options: AnalysisOptions = {},
-  measure: { queueDepth?: boolean } = {}): AnalysisResult {
+  measure: { queueDepth?: boolean; flow?: FlowRequest } = {}): AnalysisResult {
   const experiment = { ...model?.experiment, ...options };
   const snapshot = { ...model, experiment };
   const expansion = requireModel(snapshot, true);
@@ -303,7 +304,7 @@ function restoreObservationAddresses(result: AnalysisResult, authored: Architect
 }
 
 function runExecutable(executable: ArchitectureModel, namedConnectors: readonly ResolvedConnector[], network: PhysicalNetwork,
-  origins?: AssemblyExpansion['sourceMap']['instances'], measure: { queueDepth?: boolean } = {}): AnalysisResult {
+  origins?: AssemblyExpansion['sourceMap']['instances'], measure: { queueDepth?: boolean; flow?: FlowRequest } = {}): AnalysisResult {
   const compiled = elaborateRouting(executable);
   const result = simulate(executable, compiled, namedConnectors, network, origins, measure);
   return { ...result, exact: { ...result.exact, services: analyzeServiceLaws(executable, namedConnectors, network) } };

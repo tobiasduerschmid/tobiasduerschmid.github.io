@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
-const { before, after, test } = require('node:test');
+const { after, test } = require('node:test');
 const { chromium } = require('playwright');
 const { chromiumLaunchOptions } = require('../chromium-launch-options');
 
@@ -115,31 +115,43 @@ let server;
 let browser;
 let origin;
 
-before(async () => {
-  server = http.createServer((request, response) => {
-    const url = new URL(request.url, 'http://localhost');
-    if (url.pathname === '/') {
-      response.writeHead(200, { 'content-type': 'text/html' });
-      response.end('<!doctype html><html lang="en"><head><link rel="stylesheet" href="/css/voidbound.css">'
-        + '<link rel="stylesheet" href="/css/voidbound-console.css"></head><body><main id="host"></main></body></html>');
-      return;
-    }
-    const file = path.join(REPO_ROOT, path.normalize(url.pathname));
-    if (!file.startsWith(REPO_ROOT) || !fs.existsSync(file)) { response.writeHead(404); response.end(); return; }
-    response.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
-    response.end(fs.readFileSync(file));
-  });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch({ ...chromiumLaunchOptions(), args: ['--mute-audio'] });
-});
+/**
+ * The page server and Chromium, started by the first test that opens a page, not before every run: a run filtered
+ * to the tests above (--test-name-pattern) then starts neither and exits.
+ */
+let started = null;
+function start() {
+  started ??= (async () => {
+    server = http.createServer((request, response) => {
+      const url = new URL(request.url, 'http://localhost');
+      if (url.pathname === '/') {
+        response.writeHead(200, { 'content-type': 'text/html' });
+        response.end('<!doctype html><html lang="en"><head><link rel="stylesheet" href="/css/voidbound.css">'
+          + '<link rel="stylesheet" href="/css/voidbound-console.css"></head><body><main id="host"></main></body></html>');
+        return;
+      }
+      const file = path.join(REPO_ROOT, path.normalize(url.pathname));
+      if (!file.startsWith(REPO_ROOT) || !fs.existsSync(file)) { response.writeHead(404); response.end(); return; }
+      response.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
+      response.end(fs.readFileSync(file));
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    origin = `http://127.0.0.1:${server.address().port}`;
+    browser = await chromium.launch({ ...chromiumLaunchOptions(), args: ['--mute-audio'] });
+  })();
+  return started;
+}
 
 after(async () => {
+  if (!started) return;
+  await started.catch(() => {});
   await browser?.close();
+  server?.closeAllConnections();
   await new Promise(resolve => server?.close(resolve));
 });
 
 async function openPage({ reducedMotion = 'no-preference' } = {}) {
+  await start();
   const page = await browser.newPage({ reducedMotion });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));

@@ -23,23 +23,23 @@ async function bridge(page) {
   await button(page, 'Skip intro').click();
 }
 
-// Dead Air is played as places, where the crew answer in the place's own talks (place-talk.mjs). The crew interview
-// frame serves exercises 2 to 5, so these checks of it start at exercise 2, A New Instrument Before Dawn, with Dead Air
-// finished and its check-ins answered, and open its crew interviews from the Listen step of the exercise room.
+// Dead Air and A New Instrument Before Dawn are played on boards, where the crew answer in the board's own talks. The
+// crew interview frame serves exercises 3 to 5, so these checks of it start at exercise 3, Keep Watching the Star, with
+// the first two finished and their check-ins answered, and open its crew interviews from the Listen step of the room.
 const nextRoom = page => page.locator('#exercise-room');
-const BACK_TO_ROOM = /Back to A New Instrument Before Dawn/;
+const BACK_TO_ROOM = /Back to Keep Watching the Star/;
 
-async function answeredExercise2Voyage() {
+async function answeredExercise3Voyage() {
   const { answerCheckIn, dueCheckIns } = await import('../js/voidbound/check-ins.mjs');
-  let voyage = await finishedVoyage('dead-air');
+  let voyage = await finishedVoyage('new-instrument');
   for (const { lesson, check } of dueCheckIns(voyage, voyage.current)) {
     voyage = answerCheckIn(voyage, lesson, voyage.current, check.choices.findIndex(choice => choice.correct));
   }
   return voyage;
 }
 
-async function bridgeAtExercise2(page) {
-  await seedVoyage(page, await answeredExercise2Voyage());
+async function bridgeAtExercise3(page) {
+  await seedVoyage(page, await answeredExercise3Voyage());
   await bridge(page);
 }
 
@@ -101,7 +101,7 @@ test('the game is called Stargazer and no old name appears anywhere a player can
 
 test('an unavailable interview leaves the player an exit and can reconnect', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await bridgeAtExercise2(page);
+  await bridgeAtExercise3(page);
   const frame = '**/games/stargazer/interview/';
   await page.route(frame, route => route.fulfill({ status: 503, body: 'Unavailable' }));
   await openCrewInterviews(page);
@@ -114,7 +114,7 @@ test('an unavailable interview leaves the player an exit and can reconnect', asy
   await expect(button(page, 'Retry interview')).toBeVisible();
   await page.unroute(frame);
   await button(page, 'Retry interview').click();
-  await expect(button(crewFrame(page), /What do you want to find out/)).toBeVisible();
+  await expect(button(crewFrame(page), /What does guidance need from the light/)).toBeVisible();
 });
 
 test('the bridge guide opens Dead Air on its board, and the way back leads to the bridge', async ({ page }) => {
@@ -139,7 +139,7 @@ async function openCrewOverlay(page, viewport) {
   await page.setViewportSize(viewport);
   // Use the ship's still backdrop so the layout contract also runs without WebGL.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await bridgeAtExercise2(page);
+  await bridgeAtExercise3(page);
   await openCrewInterviews(page);
   // These checks are about reading the conversation silently, so choose that as a student would.
   // Below 41em the sound controls sit behind their own disclosure.
@@ -149,15 +149,15 @@ async function openCrewOverlay(page, viewport) {
   return crew;
 }
 
-async function readSophiaAnswer(room) {
+async function readFirstAnswer(room) {
   const reply = room.getByRole('region', { name: 'Stakeholder reply' });
-  await button(room, /What do you want to find out/).click();
-  await expect(reply.locator('[aria-live="polite"]').filter({ hasText: /When the plates close/ })).toBeVisible();
+  await button(room, /What does guidance need from the light/).click();
+  await expect(reply.locator('[aria-live="polite"]').filter({ hasText: /If the reading I steer by/ })).toBeVisible();
   await button(reply, 'Previous caption').click();
-  await expect(reply.locator('[aria-live="polite"]').filter({ hasText: /What do you want to find out/ })).toBeVisible();
+  await expect(reply.locator('[aria-live="polite"]').filter({ hasText: /What does guidance need from the light/ })).toBeVisible();
   await button(reply, 'Next caption').click();
   // The live caption is visible. The full transcript also contains these words off screen.
-  return reply.locator('[aria-live="polite"]').filter({ hasText: /When the plates close/ });
+  return reply.locator('[aria-live="polite"]').filter({ hasText: /If the reading I steer by/ });
 }
 
 for (const theme of ['default', 'dark']) {
@@ -173,7 +173,7 @@ for (const theme of ['default', 'dark']) {
       return Math.max(x, y, viewport.width - x - width, viewport.height - y - height);
     }, { message: 'The ship artwork must reach all four viewport edges' }).toBeLessThanOrEqual(1);
 
-    const question = button(room, /What do you want to find out/);
+    const question = button(room, /What does guidance need from the light/);
     const voice = reply.getByRole('combobox', { name: 'Your voice' });
     for (const control of [question, voice, button(reply, 'Play dialogue'), reply.getByRole('combobox', { name: 'Playback speed' })]) {
       await expect(control).toBeInViewport({ ratio: 0.99 });
@@ -182,7 +182,7 @@ for (const theme of ['default', 'dark']) {
       await expect.poll(async () => luminance((await paletteOf(control)).background),
         { message: `${control} stays dark over the scene` }).toBeLessThan(0.2);
     }
-    await expect(await readSophiaAnswer(room)).toBeInViewport({ ratio: 0.99 });
+    await expect(await readFirstAnswer(room)).toBeInViewport({ ratio: 0.99 });
     await checkpoint(page, `Full-screen crew reply in the ${theme} site theme`);
   });
 }
@@ -193,7 +193,7 @@ for (const theme of ['default', 'dark']) {
 
 test('audio settings keep music and voice levels separate across the intro, bridge and interviews', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await seedVoyage(page, await answeredExercise2Voyage());
+  await seedVoyage(page, await answeredExercise3Voyage());
   await page.goto('/games/stargazer/');
   const settings = page.getByRole('dialog', { name: 'Audio settings' });
   const music = settings.getByRole('slider', { name: 'Music volume' });
@@ -258,7 +258,7 @@ test('players without Web Audio can rebalance live dialogue without interrupting
 });
 
 test('crew voices are opt-in and can be stopped during a conversation', async ({ page }) => {
-  await bridgeAtExercise2(page);
+  await bridgeAtExercise3(page);
   const sound = button(page, 'Automatic crew voices');
   await expect(sound).toHaveAttribute('aria-pressed', 'false');
   await button(page, 'Play voice').click();

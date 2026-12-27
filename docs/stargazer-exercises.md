@@ -198,7 +198,7 @@ Direct calls with a queue of its own for each consumer also keep guidance fresh.
 - Rank competing scenarios and choose what is served worse.
 - Defend a decision that leaves one stakeholder worse off.
 
-**Problem.** Rail B has failed. One processor has ten ticks before the buoy is hidden. The pods report their position, and four things depend on it: crew air (2 ticks), pod air at the docking collar (2, due at 4, and docking must know it happened), the voice channel (1 sampled or 3 full, due at 7) and the charts (2 sampled or 4 full, due at 10). In full that is eleven ticks.
+**Problem.** Rail B has failed. One processor has ten ticks before the probe is hidden. The pods report their position, and four things depend on it: crew air (2 ticks), pod air at the docking collar (2, due at 4, and docking must know it happened), the voice channel (1 sampled or 3 full, due at 7) and the charts (2 sampled or 4 full, due at 10). In full that is eleven ticks.
 
 At the start the three earlier decisions are called in, each in one sentence with the student's own numbers: what the air did when rail B failed, what replacing the optical instrument touched, and whether guidance stayed fresh through a second stall.
 

@@ -3,6 +3,7 @@
 const { test, expect } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options.js');
+const { finishedDeadAirVoyage } = require('./helpers/stargazer-voyages.js');
 
 test.use({ launchOptions: graphicsLaunchOptions() });
 
@@ -135,3 +136,61 @@ test('“Show me the log” is asked too, beside Kite’s keys, before Malik rea
   expect(read.from).toBeGreaterThanOrEqual(asked.to);
   await expect(kite(page).getByText('You: Show me the log.')).toHaveCount(0);
 });
+
+// Exercise 2's talks speak the student's question the same way: in the chosen voice, before the crew member answers.
+for (const [voice, preference] of [['female', 'drama3-female6'], ['male', 'drama3-male-a']]) {
+  test(`exercise 2: a question in a talk is said in the student’s ${voice} voice, and the answer comes after it`, async ({ page, baseURL }) => {
+    test.setTimeout(90000);
+    await page.context().addCookies([{ name: PREFERENCE, value: preference, url: baseURL }]);
+    const voyage = structuredClone(await finishedDeadAirVoyage());
+    voyage.current = 'new-instrument';
+    await page.addInitScript(saved => { if (!localStorage.getItem('stargazer-voyage')) localStorage.setItem('stargazer-voyage', saved); }, JSON.stringify(voyage));
+    await page.goto('/games/stargazer/?mission=new-instrument&phase=requirements');
+    await button(page, 'Skip intro').click().catch(() => {});
+    await button(page, 'Continue').click().catch(() => {});
+    await button(kite(page), 'Talk to Mara').click({ timeout: 30000 });
+    const question = button(talk(page), 'Is the heat camera the same kind as the optical one?');
+    for (let turn = 0; turn < 6 && !(await question.count()); turn++) await button(talk(page), 'Go on').click();
+    const before = (await clips(page)).length;
+    await question.click();
+    await expect.poll(async () => (await clips(page)).length, { timeout: 15000 }).toBeGreaterThanOrEqual(before + 2);
+    const [asked, answered] = (await heard(page)).slice(before);
+    expect(asked.clip).toBe(`ask-${voice}-new-instrument-m-q-format`);
+    expect(answered.clip).toMatch(/^crew-/);
+    expect(answered.from).toBeGreaterThanOrEqual(asked.to ?? Infinity);
+  });
+}
+
+/**
+ * The question keys of a talk keep the height of all their lines: no two keys overlap, and each key's words lie inside
+ * its own box; the list scrolls inside the panel instead.
+ */
+async function expectKeysWhole(page, label) {
+  const keys = await talk(page).locator('.board-crew-reply').evaluateAll(nodes => nodes.map(node => {
+    const box = node.getBoundingClientRect();
+    return { top: box.top, bottom: box.bottom, left: box.left, right: box.right, inside: node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1, text: node.textContent };
+  }));
+  expect(keys.length, label).toBeGreaterThan(1);
+  for (const key of keys) expect(key.inside, `${label}: “${key.text}” inside its box`).toBe(true);
+  for (let i = 1; i < keys.length; i++) expect(keys[i].top, `${label}: “${keys[i].text}” below “${keys[i - 1].text}”`).toBeGreaterThanOrEqual(keys[i - 1].bottom - 0.5);
+}
+
+for (const [width, height] of [[1360, 860], [1280, 720]]) {
+  test(`a talk’s question keys keep their whole height at ${width} by ${height}, in exercise 1 and in exercise 2`, async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width, height });
+    await openMara(page);
+    await button(talk(page), 'And the second?').click();
+    await expect(button(talk(page), 'What would you build?')).toBeVisible({ timeout: 20000 });
+    await expectKeysWhole(page, 'exercise 1, Mara');
+    const voyage = structuredClone(await finishedDeadAirVoyage());
+    voyage.current = 'new-instrument';
+    await page.evaluate(saved => localStorage.setItem('stargazer-voyage', saved), JSON.stringify(voyage));
+    await page.goto('/games/stargazer/?mission=new-instrument&phase=requirements');
+    await button(page, 'Skip intro').click().catch(() => {});
+    await button(page, 'Continue').click().catch(() => {});
+    await button(kite(page), 'Talk to Sophia').click({ timeout: 30000 });
+    for (let turn = 0; turn < 6 && (await talk(page).locator('.board-crew-reply').count()) < 3; turn++) await button(talk(page), 'Go on').click();
+    await expectKeysWhole(page, 'exercise 2, Sophia');
+  });
+}

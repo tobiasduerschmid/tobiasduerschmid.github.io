@@ -1,6 +1,7 @@
 /*
- * Kite's concept pictures for Stargazer exercise 1, Dead Air: nine short
- * animations on the SE Book's narration stage (the drafting-room blueprint),
+ * Kite's concept pictures for Stargazer: nine short animations for exercise 1,
+ * Dead Air, and five for exercise 2, A New Instrument Before Dawn, on the SE
+ * Book's narration stage (the drafting-room blueprint),
  * drawn with the shared kits and nothing copied from them: WallKit, UmlKit,
  * ArchKit and ScenarioKit. The stage page (games/stargazer/concepts.html,
  * js/video-narration/stargazer-concepts-page.js) hands the pictures over as
@@ -477,6 +478,253 @@
       });
     }
 
+
+    // ----------------------------------------------------------------
+    // Exercise 2. The telescope's chain: pipes and filters on the buoy
+    // ----------------------------------------------------------------
+
+    /**
+     * A C&C frame over the whole picture, or over one band of it, with its key at the bottom. The exercise names the
+     * parts filter, port and pipe; the key says which of them are the view's components and connectors, so its name
+     * is explained where it stands (play-through 4, item 15).
+     */
+    function cncFrame(parent, { y = 8, h = 516, title, at }) {
+      return uml.frame(parent, { x: 8, y, w: 944, h, view: 'cnc', fullName: true, title, key: [['component', 'filter, a component'], ['port', 'port'], ['flow', 'pipe, a connector']], keyAt: 'bottom', at });
+    }
+    /** A filter in a row: a component with its input port on the left and its output on the right. */
+    function filterBox(parent, { x, y, w, h, name, stereotype, lines, inputs = 1, output = 'right', states, at }) {
+      const ports = [
+        ...(inputs === 1 ? [{ side: 'left' }] : inputs === 2 ? [{ side: 'left', along: 0.3 }, { side: 'left', along: 0.7 }] : []),
+        ...(output ? [{ side: output }] : []),
+      ];
+      return uml.component(parent, { x, y, w, h, name, stereotype, lines, ports, states, at });
+    }
+    /** A pipe from one box's output to the next one's input, straight across. */
+    const pipe = (parent, from, to, at, along) => uml.connector(parent, { from: uml.portFace(from.box, 'right'), to: uml.portFace(to.box, 'left', along), at });
+    /** A token along a path of points: gone when it arrives, or held there until `until` (for good with `stay`). */
+    const item = (parent, { path, at, duration, kind, stay = false, until, size = 26 }) => arch.token(parent, { path, at, duration, until: stay ? undefined : until ?? at + duration + 0.02, kind, size });
+
+    function drawFilterPipe(a, picture, t) {
+      const drawn = t('chain');
+      cncFrame(a, { title: 'the telescope’s chain', at: drawn });
+      const w = 188;
+      const h = 112;
+      const row1 = 60;
+      const row2 = 300;
+      const boxes = [
+        // The chain as the student has it once Understand is done: the names and order its stage shows, Drop damaged
+        // first, and no format letter (play-through 4, item 5).
+        { name: 'Optical camera', stereotype: 'source', lines: ['frames'], x: 28, y: row1, inputs: 0 },
+        { name: 'Drop damaged', stereotype: 'filter', lines: ['bad frames out'], x: 260, y: row1 },
+        { name: 'Calibrate', stereotype: 'filter', lines: ['camera’s glow off'], x: 492, y: row1 },
+        { name: 'Measure', stereotype: 'filter', lines: ['frame to number'], x: 724, y: row1, output: 'bottom' },
+        { name: 'Detect dims', stereotype: 'filter', lines: ['numbers to dims'], x: 260, y: row2 },
+        { name: 'Count bursts', stereotype: 'filter', lines: ['dims to bursts'], x: 492, y: row2 },
+        { name: 'Report', stereotype: 'sink', lines: ['a line per burst'], x: 724, y: row2, output: null },
+      ].map((box, i) => filterBox(a, { ...box, w, h, at: drawn + 0.2 + i * 0.4,
+        states: box.output === null ? [{ at: t('flow') + 5.4, state: 'lit' }] : undefined }));
+      const [camera, drop, calibrate, measure, detect, count, report] = boxes;
+      [[camera, drop], [drop, calibrate], [calibrate, measure]].forEach(([from, to], i) => pipe(a, from, to, drawn + 0.5 + i * 0.4));
+      // Measure A's numbers go down and round to Detect dims, under the first row.
+      const downStart = uml.portFace(measure.box, 'bottom');
+      const downEnd = uml.portFace(detect.box, 'left');
+      const turn = [[downStart[0], 236], [200, 236], [200, downEnd[1]]];
+      const numbers = uml.connector(a, { points: [downStart, ...turn, downEnd], at: drawn + 1.7 });
+      pipe(a, detect, count, drawn + 2.2);
+      pipe(a, count, report, drawn + 2.6);
+
+      // Items flow: four frames, one after another, in order; each becomes a number at Measure.
+      const flow = t('flow');
+      const out = (box) => uml.portFace(box.box, 'right');
+      const into = (box, along) => uml.portFace(box.box, 'left', along);
+      for (let n = 0; n < 4; n += 1) {
+        const start = flow + 0.2 + n * 0.6;
+        item(a, { path: [out(camera), into(drop)], at: start, duration: 0.45, kind: 'frame' });
+        item(a, { path: [out(drop), into(calibrate)], at: start + 0.5, duration: 0.45, kind: 'frame' });
+        item(a, { path: [out(calibrate), into(measure)], at: start + 1, duration: 0.45, kind: 'frame' });
+        item(a, { path: [downStart, ...turn, downEnd], at: start + 1.5, duration: 0.9, kind: 'sample', size: 20 });
+      }
+      // The last number completes a dim; the dim completes a burst, which the Report writes down.
+      const dimAt = flow + 0.2 + 3 * 0.6 + 2.45;
+      item(a, { path: [out(detect), into(count)], at: dimAt, duration: 0.45, kind: 'dim', size: 24 });
+      item(a, { path: [out(count), into(report)], at: dimAt + 0.55, duration: 0.45, kind: 'burst', size: 28 });
+      tie(uml.label(a, { x: 160, y: 366, text: 'numbers', stereotype: false, at: flow + 1.6 }), numbers);
+    }
+
+    // ----------------------------------------------------------------
+    // Exercise 2. The order of filters: Drop damaged first, or Calibrate first
+    // ----------------------------------------------------------------
+
+    function drawFilterOrder(a, { facts }, t) {
+      const lanes = [
+        { y: 8, title: 'Drop damaged first', order: ['Drop damaged', 'Calibrate', 'Measure'], at: t('right'), kept: false },
+        { y: 274, title: 'Calibrate first', order: ['Calibrate', 'Drop damaged', 'Measure'], at: t('wrong'), kept: true },
+      ];
+      for (const lane of lanes) {
+        const top = lane.y;
+        cncFrame(a, { y: top, h: 250, title: lane.title, at: lane.at });
+        const boxes = lane.order.map((name, i) => filterBox(a, { x: 40 + i * 300, y: top + 56, w: 230, h: 72, name, at: lane.at + 0.2 + i * 0.25 }));
+        boxes.slice(1).forEach((box, i) => pipe(a, boxes[i], box, lane.at + 0.5 + i * 0.25));
+        const y = top + 92;
+        const left = (box) => uml.portFace(box.box, 'left');
+        const right = (box) => uml.portFace(box.box, 'right');
+        const go = lane.at + 1.3;
+        // Items travel the pipes, never across a box's name: each leg ends at a port and the next starts at the next one.
+        item(a, { path: [[22, y], left(boxes[0])], at: go, duration: 0.6, kind: 'damaged', size: 30 });
+        if (!lane.kept) {
+          // Drop damaged finds the failed checksum and throws the frame out, below itself.
+          const below = boxes[0].box.y + boxes[0].box.h;
+          const out = [boxes[0].box.x + boxes[0].box.w / 2, top + 186];
+          const thrown = item(a, { path: [[out[0], below + 16], out], at: go + 0.7, duration: 0.5, kind: 'damaged', size: 30, stay: true });
+          arch.cross(a, { x: out[0], y: out[1], size: 40, at: go + 1.3 });
+          tie(arch.tag(a, { x: out[0] + 28, y: top + 166, text: 'Thrown out', tone: 'red', at: go + 1.4, how: 'fade' }), thrown);
+        } else {
+          // Calibrate writes the frame out anew: the damage mark is gone, and Drop damaged lets it through.
+          item(a, { path: [right(boxes[0]), left(boxes[1])], at: go + 0.7, duration: 0.5, kind: 'frame', size: 30 });
+          item(a, { path: [right(boxes[1]), left(boxes[2])], at: go + 1.3, duration: 0.5, kind: 'frame', size: 30 });
+          item(a, { path: [right(boxes[2]), [912, y]], at: go + 1.9, duration: 0.4, kind: 'frame', size: 30, stay: true });
+          tie(arch.tag(a, { x: boxes[1].box.x, y: top + 142, text: 'Checksum passes', tone: 'red', at: go + 1.4, how: 'fade' }), boxes[1]);
+        }
+        const value = lane.kept ? facts.counted : facts.burst;
+        tie(arch.readout(a, {
+          x: 640, y: top + 142, w: 280, label: 'Burst of eleven', iconName: 'hash', at: t('count') + (lane.kept ? 0.6 : 0.1),
+          values: [{ at: t('count') + (lane.kept ? 0.6 : 0.1), text: `Counted ${value}`, state: lane.kept ? 'bad' : 'good' }],
+        }), boxes[2]);
+      }
+    }
+
+    // ----------------------------------------------------------------
+    // Exercise 2. Two streams meet at Match, and the wait for late data
+    // ----------------------------------------------------------------
+
+    function drawMatchWait(a, { facts }, t) {
+      const drawn = t('meet');
+      cncFrame(a, { title: 'where two streams meet', at: drawn });
+      const dims = filterBox(a, { x: 40, y: 80, w: 230, h: 80, name: 'Detect dims', at: drawn + 0.1 });
+      const heat = filterBox(a, { x: 40, y: 360, w: 230, h: 80, name: 'Measure the plate', at: drawn + 0.2 });
+      const match = filterBox(a, { x: 420, y: 180, w: 220, h: 140, name: 'Match', lines: [`waits up to ${facts.windowMs} ms`], inputs: 2, at: drawn + 0.3 });
+      const counting = [
+        { at: drawn, state: 'busy', sub: 'Counting' },
+        { at: t('late') + 0.9, state: 'idle', sub: 'Waiting' }, { at: t('late') + 1.9, state: 'busy', sub: 'Counting' },
+        { at: t('window') + 0.7, state: 'idle', sub: 'Waiting' }, { at: t('window') + 2.5, state: 'busy', sub: 'Counting' },
+      ];
+      const count = filterBox(a, { x: 704, y: 210, w: 230, h: 80, name: 'Count bursts', states: counting, at: drawn + 0.4 });
+      const dimPath = [uml.portFace(dims.box, 'right'), [330, 120], [330, 222], uml.portFace(match.box, 'left', 0.3)];
+      const heatPath = [uml.portFace(heat.box, 'right'), [300, 400], [300, 278], uml.portFace(match.box, 'left', 0.7)];
+      const dimPipe = uml.connector(a, { points: dimPath, at: drawn + 0.5 });
+      const heatPipe = uml.connector(a, { points: heatPath, at: drawn + 0.6 });
+      pipe(a, match, count, drawn + 0.7);
+      // Each stream's name just before the port it enters, where its arrowhead is.
+      tie(uml.label(a, { x: 346, y: 186, text: 'dims', stereotype: false, at: drawn + 0.6 }), dimPipe);
+      tie(uml.label(a, { x: 310, y: 242, text: 'heat', stereotype: false, at: drawn + 0.7 }), heatPipe);
+      const outPath = [uml.portFace(match.box, 'right'), uml.portFace(count.box, 'left')];
+
+      // Together: both arrive, one item goes on.
+      const meet = drawn + 1;
+      item(a, { path: dimPath, at: meet, duration: 0.9, kind: 'dim', size: 24 });
+      item(a, { path: heatPath, at: meet, duration: 0.9, kind: 'sample', size: 20 });
+      item(a, { path: outPath, at: meet + 1, duration: 0.5, kind: 'dim', size: 24 });
+      // Late: the dim waits at Match's port while the wait counts up, 100 ms each 0.3 s.
+      const step = 0.3;
+      const late = t('late');
+      item(a, { path: dimPath, at: late, duration: 0.9, kind: 'dim', size: 24, until: late + 1 + (facts.lateMs / 100) * step });
+      item(a, { path: heatPath, at: late + 0.9 + (facts.lateMs / 100) * step - 0.9, duration: 0.9, kind: 'sample', size: 20 });
+      item(a, { path: outPath, at: late + 1 + (facts.lateMs / 100) * step, duration: 0.5, kind: 'dim', size: 24 });
+      // A stall: the dim waits its whole window, then goes on alone.
+      const stall = t('window');
+      const whole = (facts.windowMs / 100) * step;
+      item(a, { path: dimPath, at: stall, duration: 0.6, kind: 'dim', size: 24, until: stall + 0.6 + whole });
+      item(a, { path: outPath, at: stall + 0.6 + whole, duration: 0.5, kind: 'dim', size: 24 });
+      tie(arch.tag(a, { x: 80, y: 456, text: 'Heat line stalls', tone: 'red', at: stall + 0.2, how: 'fade' }), heat);
+      const waits = [{ at: drawn, text: '0 ms' }];
+      for (let ms = 100; ms <= facts.lateMs; ms += 100) waits.push({ at: late + 0.9 + (ms / 100) * step, text: `${ms} ms`, state: 'warn' });
+      waits.push({ at: late + 1 + (facts.lateMs / 100) * step, text: `${facts.lateMs} ms, paired`, state: 'good' });
+      waits.push({ at: stall + 0.6, text: '0 ms' });
+      for (let ms = 100; ms <= facts.windowMs; ms += 100) waits.push({ at: stall + 0.6 + (ms / 100) * step, text: `${ms} ms`, state: 'warn' });
+      waits.push({ at: stall + 0.65 + whole, text: `${facts.windowMs} ms, no heat`, state: 'bad' });
+      tie(arch.readout(a, { x: 420, y: 334, w: 240, label: 'Match waits', iconName: 'timer', values: waits, at: drawn + 0.8 }), match);
+    }
+
+    // ----------------------------------------------------------------
+    // Exercise 2. Copies or general filters, and what the next instrument costs
+    // ----------------------------------------------------------------
+
+    function drawCopiesGeneral(a, { facts }, t) {
+      const lanes = [
+        { y: 8, title: 'by copies', at: t('copies'), facts: facts.copies, boxes: [
+          { name: 'Ranging laser', stereotype: 'source', w: 180 }, { name: 'Calibrate C', w: 214, written: true }, { name: 'Measure C', w: 214, written: true }, { name: 'Match', w: 130, inputs: 2 },
+        ] },
+        { y: 274, title: 'general filters', at: t('general'), facts: facts.general, boxes: [
+          { name: 'Ranging laser', stereotype: 'source', w: 178 }, { name: 'Unpack C', w: 182, written: true }, { name: 'Calibrate', w: 160 }, { name: 'Measure', w: 148 }, { name: 'Match', w: 110, inputs: 2 },
+        ] },
+      ];
+      const next = t('next');
+      for (const lane of lanes) {
+        const top = lane.y;
+        cncFrame(a, { y: top, h: 250, title: lane.title, at: lane.at });
+        let x = 24;
+        const drawn = lane.boxes.map((box, i) => {
+          const states = box.stereotype ? undefined : box.name === 'Match' ? undefined
+            : box.written ? [{ at: next + 0.2, state: 'new', sub: 'Written new' }] : [{ at: next + 0.2, state: 'same', sub: 'Reused' }];
+          const node = filterBox(a, { x, y: top + 50, w: box.w, h: 104, name: box.name, stereotype: box.stereotype, inputs: box.stereotype ? 0 : box.inputs ?? 1, output: box.name === 'Match' ? null : 'right', states, at: lane.at + 0.2 + i * 0.3 });
+          x += box.w + 34;
+          return node;
+        });
+        // The laser's branch takes Match's second input, with one bend; its first is the counted stream, which this
+        // picture leaves out.
+        drawn.slice(1).forEach((box, i) => {
+          if (i + 2 < drawn.length) { pipe(a, drawn[i], box, lane.at + 0.4 + i * 0.3); return; }
+          const from = uml.portFace(drawn[i].box, 'right');
+          const to = uml.portFace(box.box, 'left', 0.7);
+          const bend = (from[0] + to[0]) / 2;
+          uml.connector(a, { points: [from, [bend, from[1]], [bend, to[1]], to], at: lane.at + 0.4 + i * 0.3 });
+        });
+        tie(arch.readout(a, {
+          // Narrow enough to end left of the frame's key, which stands at the bottom right.
+          x: 24, y: top + 168, w: 296, label: 'Kite’s minutes', iconName: 'timer', at: next + 0.6,
+          values: [{ at: next + 0.6, text: `${lane.facts.minutes} min`, }],
+        }), drawn[1]);
+      }
+    }
+
+    // ----------------------------------------------------------------
+    // Exercise 2. Where a filter runs: what a processor can carry
+    // ----------------------------------------------------------------
+
+    function drawRunsOn(a, { facts }, t) {
+      const scale = 560 / 100;
+      const x0 = 300;
+      const rows = { p1: 96, p2: 316 };
+      const loaded = t('load');
+      rowName(a, 24, rows.p1 + 10, 'Processor 1', loaded);
+      rowName(a, 24, rows.p2 + 10, 'Processor 2, the spare', loaded);
+      const laserShare = facts.before.p1 - facts.after.p1;
+      const segment = (text, x, w, className, at) => {
+        const node = wall.staged(a, `sgc-load ${className}`, x, rows.p1, text);
+        node.style.width = `${Math.round(w)}px`;
+        return wall.show(node, at, undefined, 'fade');
+      };
+      const rest = segment('Optical and heat', x0, facts.after.p1 * scale, 'sgc-load--rest', loaded + 0.3);
+      const laser = segment('Laser', x0 + facts.after.p1 * scale + 8, laserShare * scale - 8, 'sgc-load--laser', loaded + 0.8);
+      const full = marker(a, { x: x0 + 100 * scale, y: rows.p1 - 12, h: 80, at: loaded + 1.4 });
+      tie(arch.tag(a, { x: x0 + 100 * scale - 150, y: 50, text: 'Its whole time', at: loaded + 1.5, how: 'fade' }), full);
+      const move = t('move');
+      tie(arch.readout(a, {
+        x: x0, y: rows.p1 + 72, w: 220, label: 'Busy', iconName: 'chip', at: loaded + 1.2,
+        values: [{ at: loaded + 1.2, text: `${facts.before.p1} %`, state: 'bad' }, { at: move + 1.5, text: `${facts.after.p1} %`, state: 'good' }],
+      }), rest);
+      const fills = [1, 2, 3, 4, 5, 6].map((count, i) => ({ at: t('queue') + 0.3 + i * 0.5, count }));
+      // The queue empties as the laser's filters leave; it goes before they cross where it stands.
+      tie(arch.queue(a, { x: x0 + 236, y: rows.p1 + 72, slots: 6, label: 'Waiting in pipes', fills, at: t('queue'), until: move + 0.15 }), rest);
+      // The laser's filters go to Malik's spare.
+      laser.classList.add('sgc-moving');
+      tween(laser, [{ translate: '0px 0px' }, { translate: `${-Math.round(facts.after.p1 * scale + 8)}px ${rows.p2 - rows.p1}px` }], move + 0.2, 1.2, EASE.inOut);
+      tie(arch.readout(a, {
+        x: x0, y: rows.p2 + 72, w: 220, label: 'Busy', iconName: 'chip', at: loaded + 1.2,
+        values: [{ at: loaded + 1.2, text: '0 %' }, { at: move + 1.5, text: `${facts.after.p2} %`, state: 'good' }],
+      }), laser);
+    }
+
     const DRAWINGS = {
       scenario: drawScenario,
       views: drawViews,
@@ -487,6 +735,11 @@
       'trade-off': drawTradeOff,
       'decision-record': drawDecisionRecord,
       'as-built': drawAsBuilt,
+      'filter-pipe': drawFilterPipe,
+      'filter-order': drawFilterOrder,
+      'match-wait': drawMatchWait,
+      'copies-general': drawCopiesGeneral,
+      'runs-on': drawRunsOn,
     };
 
     for (const picture of pictures) {
