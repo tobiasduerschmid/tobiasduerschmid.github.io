@@ -149,7 +149,9 @@ console.log(seen.size, 'static modules checked')
 NODE
 ```
 
-Run the game suites under both names, including Kite’s voice and the shared Studio layout and pipeline tests. Some Node tests launch Chromium themselves. For browser tests, [stargazer-voyages.js](../tests/helpers/stargazer-voyages.js) builds saves at different missions. The audio route in [stargazer-audio.js](../tests/helpers/stargazer-audio.js) disables caching for the test context so a seek reaches the local server.
+Run the game suites under both names, including Kite’s voice and the shared Studio layout and pipeline tests. Some Node tests launch Chromium themselves. For browser tests, [stargazer-voyages.js](../tests/helpers/stargazer-voyages.js) builds saves at different missions.
+
+For a film that stalls on a second seek, check the response to the browser’s `Range` and `If-Range` headers. WEBrick 1.9.2 can send an empty 304 response when the recording matches. During local Jekyll serving, [stargazer_audio_ranges.rb](../_plugins/stargazer_audio_ranges.rb) keeps the requested bytes for a match (206) and sends the full recording for a stale validator (200). It applies only to MP3 and M4A files under `/assets/voidbound/`. Restart a running Jekyll server after changing the plugin. [The range tests](../tests/stargazer-audio-ranges.spec.js) check the returned bytes and ordinary cache revalidation.
 
 ```sh
 node --test --test-concurrency=1 scripts/tests/stargazer*.test.js scripts/tests/voidbound*.test.js \

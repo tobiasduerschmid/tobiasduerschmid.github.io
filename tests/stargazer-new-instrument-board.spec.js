@@ -1315,9 +1315,10 @@ test('every line on screen with a speaker is spoken, whole, through the whole ex
   // A crew member whose face is still connecting has not spoken yet: the student waits for them too.
   const quiet = () => page.waitForFunction(() => !window.__speaking?.() && !document.querySelector('.board-crew[data-speaking]:not([hidden]), .board-kite[data-saying]'), null, { timeout: 90000, polling: 200 });
   const proto = Object.getPrototypeOf(page.locator('body'));
-  const { click, focus } = proto;
-  proto.click = async function (...args) { await quiet(); return click.apply(this, args); };
-  proto.focus = async function (...args) { await quiet(); return focus.apply(this, args); };
+  const actions = { click: proto.click, focus: proto.focus, press: proto.press };
+  for (const [name, action] of Object.entries(actions)) {
+    proto[name] = async function (...args) { await quiet(); return action.apply(this, args); };
+  }
   try {
     await openBoard(page, { motion: 'no-preference' });
     await playUnderstand(page);
@@ -1326,8 +1327,7 @@ test('every line on screen with a speaker is spoken, whole, through the whole ex
     await playReview(page);
     await quiet();
   } finally {
-    proto.click = click;
-    proto.focus = focus;
+    Object.assign(proto, actions);
   }
   const log = await page.evaluate(() => window.__voice);
   const { kiteClip, kiteVoiced } = await import('../js/voidbound/kite-clips.mjs');

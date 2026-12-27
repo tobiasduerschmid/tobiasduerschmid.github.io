@@ -43,4 +43,4 @@ Preserve exercise and film content, accessible controls, save version 2 and vers
 ### Task 5 — Handoff
 
 - [x] Document execution paths, invariants, extension points and verification commands in the [Stargazer architecture guide](../../stargazer-architecture.md). Check the import graph.
-- [ ] Obtain independent review, rerun the complete Stargazer suites and address reproducible failures without weakening the checks.
+- [x] Obtain independent review, rerun the complete Stargazer suites and address reproducible failures without weakening the checks.

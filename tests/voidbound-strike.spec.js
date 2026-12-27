@@ -1,7 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
 const { installAreaFlashScreen, flashesAllowed } = require('./helpers/area-flash');
-const { serveStargazerAudio } = require('./helpers/stargazer-audio');
 
 // The two turns of the opening that a light has to tell: the rock that hits the
 // ship, and the core of the coding agent that comes on and speaks. Read from
@@ -10,7 +9,6 @@ test.use({ launchOptions: graphicsLaunchOptions() });
 
 const width = 960, height = 540;
 
-test.beforeEach(serveStargazerAudio);
 test.beforeEach(async ({ page }) => {
   await page.goto('/games/stargazer/');
   test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')),

@@ -1,5 +1,4 @@
 const { test, expect } = require('@playwright/test');
-const { serveStargazerAudio } = require('./helpers/stargazer-audio');
 const { filmPlayer } = require('./helpers/stargazer-film');
 const { auditInteractiveState } = require('./a11y-helpers');
 const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
@@ -7,7 +6,6 @@ const { installAreaFlashScreen, flashesAllowed } = require('./helpers/area-flash
 
 // The opening. It plays in the player of the story films, which has its tests in stargazer-story-film.spec.js. Here are those of what the opening brings along: its
 // words, the answer that is heard over the picture before, its music that hands over to the theme of the bridge, its counting star, and where it leads.
-test.beforeEach(serveStargazerAudio);
 test.describe.configure({ timeout: 120000 });
 // Only Chromium knows these options.
 test.use({ launchOptions: [async ({ browserName, launchOptions }, use) => use(browserName === 'chromium' ? graphicsLaunchOptions() : launchOptions), { scope: 'worker' }], viewport: { width: 1280, height: 720 } });
