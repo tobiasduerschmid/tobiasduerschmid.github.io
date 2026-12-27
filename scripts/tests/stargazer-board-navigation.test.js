@@ -170,7 +170,7 @@ test('after the change the recommendation needs both designs measured again, aga
     assert.equal(phaseThree(history).offers.recommend, readiness === 'active', readiness);
   }
   history.events.push({ kind: 'recommended', choice: 'passive' });
-  assert.match(debrief(history).record.lines.find(line => /^Evidence/.test(line.text)).text, /over 8 scenarios/);
+  assert.match(debrief(history).record.lines.find(line => /^Evidence/.test(line.text)).text, /\b8 scenarios\b/);
 });
 
 test('scenarios that test the same thing cost nothing: the runs stand, and they become the student’s own', async () => {

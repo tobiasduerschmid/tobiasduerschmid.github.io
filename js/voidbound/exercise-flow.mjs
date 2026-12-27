@@ -27,7 +27,8 @@ import { loadVoyage, saveVoyage, clearVoyage, emptyVoyage, ensureProducts } from
 import { firstTries, nowLine } from './exercise-loop.mjs';
 import { countShowAgain, countShowMe, recordReveal } from './scaffold.mjs';
 import { answerCheckIn as answered, pendingCheckIns } from './check-ins.mjs';
-import { markSeen, pendingCalledIn } from './called-in.mjs';
+import { appendEntries } from './quality-sheet.mjs';
+import { markSeen, pendingCalledIn, refreshedSheet } from './called-in.mjs';
 import { guideDebrief, guideOf, settingOf, withSetting } from './guide.mjs';
 import { boardNowLine } from './board-navigation.mjs';
 
@@ -123,7 +124,11 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
       : createInterview(registration.content.missionIndex, {
         scenario: registration.scenario(baseScenario(registration.content.missionIndex)), saved: voyage.interviews[id] ?? undefined,
       });
-    return (await loadEntry(id)).logEntry(ensureProducts(voyage, id), { quotes: interviewEvidence(own), notes: own.notes });
+    const loaded = await loadEntry(id);
+    const log = loaded.logEntry(ensureProducts(voyage, id), { quotes: interviewEvidence(own), notes: own.notes });
+    // The boards finish outside the shared Decide form. Their records supply the measurements for the sheet.
+    voyage.sheet = appendEntries(refreshedSheet(voyage, loaded), log.sheetEntries ?? []);
+    return log;
   }
 
   async function complete() {
@@ -131,8 +136,9 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
       voyage.finished.push(content.id);
       voyage.checkIns.push(...content.checkInsOnFinish.map(checkIn => ({ ...checkIn, from: content.id, answers: [] })));
     }
+    const log = await entry();
     save();
-    finish(await entry());
+    finish(log);
   }
 
   async function loadWorkspace() {

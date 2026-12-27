@@ -16,6 +16,11 @@ import { withReview } from '../decision-record.mjs';
 
 const ms = value => value.toLocaleString('en-US') + ' ms';
 const PASSING = ['publish-subscribe', 'dispatcher-queues'];
+// The sheet once printed these default capacities even for connections edited in Studio.
+const legacyLabels = {
+  'publish-subscribe': 'Publish–subscribe, each consumer with its own queue of 64',
+  'dispatcher-queues': 'The dispatcher with a queue of 64 for each consumer',
+};
 
 /** Each consumer's connection as the plan marks it: whether the sender waits, what it holds, what a full one does. */
 function marksOf(design) {
@@ -25,6 +30,21 @@ function marksOf(design) {
     if (feed.kind === 'message-queue') return [consumer, { waits: 'no', holds: feed.capacity, whenFull: feed.whenFull === 'block' ? 'wait' : feed.whenFull }];
     return [consumer, null];
   }));
+}
+
+/** Read both capacities and overflow policies from the same connections the instrument measures. */
+function describeOption(option, model) {
+  if (!PASSING.includes(option.id)) return option;
+  const { archive, guidance } = marksOf(model);
+  const kind = option.id === 'publish-subscribe' ? 'Publish–subscribe' : 'Dispatcher';
+  const policy = mark => ({
+    wait: 'the sender waits', 'drop-newest': 'the new reading is dropped', 'drop-oldest': 'the oldest reading is dropped',
+  })[mark.whenFull];
+  const label = `${kind} with ${archive.holds} archive places and ${guidance.holds} guidance places`;
+  const full = archive.whenFull === guidance.whenFull
+    ? `When either queue fills, ${policy(archive)}.`
+    : `When the archive queue fills, ${policy(archive)}. When the guidance queue fills, ${policy(guidance)}.`;
+  return { label, legacyLabel: legacyLabels[option.id], decision: `Use ${label} in separate queues. ${full}` };
 }
 
 /** What the design says each coach control is: the claimed style, and whether the Studio's style check passes it. */
@@ -57,13 +77,23 @@ function guardWords(design) {
 /** The ship log's entry: the reviewed design, each Guard check run in order, and the instrument's sentences. */
 function logEntry(products, { quotes = [], notes = '' } = {}) {
   const { model } = products.design;
+  if (!model) {
+    const option = keepWatching.options.find(item => item.id === keepWatching.calledIn[0].referenceOptionId);
+    const reference = options.find(item => item.id === option.id).build(startingDesign());
+    const record = { ...products.decide.record, decision: 'Reference design · ' + describeOption(option, reference).label,
+      alternatives: [], revisitIf: [], mechanism: 'The original connections are missing from this save.' };
+    return { design: withReview(reference, { exercise: keepWatching, record, quotes, notes }), verification: [], trace: [] };
+  }
+  // Earlier records drafted the default sizes even when a student edited them in Studio.
+  const option = keepWatching.options.find(item => item.id === recognise(model).optionId);
+  const record = { alternatives: [], revisitIf: [], ...products.decide.record, decision: describeOption(option, model).decision };
   const labels = new Map(keepWatching.guard.checks(guardWords(model)).map(check => [check.id, check.label]));
   const verification = products.guard.checks.map(({ checkId, passed }) => labels.get(checkId) + ': ' +
     (passed ? 'passed' : 'failed') + (checkId === 'stall' && passed ? ' after Kite’s repair' : ' on Kite’s patch'));
   const trace = keepWatching.stimuli.filter(stimulus => !stimulus.further)
     .map(({ id }) => streamReadout(measure(model, { stimulusId: id }), model).sentence);
   return {
-    design: withReview(model, { exercise: keepWatching, record: products.decide.record, quotes, notes, measurements: trace }),
+    design: withReview(model, { exercise: keepWatching, record, quotes, notes, measurements: trace }),
     verification,
     trace,
   };
@@ -71,6 +101,7 @@ function logEntry(products, { quotes = [], notes = '' } = {}) {
 
 export const entry = Object.freeze({
   content: keepWatching,
+  describeOption,
   scenario: keepWatchingScenario,
   design: Object.freeze({
     startingDesign, options, recognise, normalize, guardedDesigns, marksOf, controlValues,

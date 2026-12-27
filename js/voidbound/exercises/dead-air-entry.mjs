@@ -20,6 +20,7 @@ import { mountPatchReview } from '../panels/patch-review.mjs';
 import { qualityTable, sheetEntriesFor } from '../quality-table.mjs';
 import { useMeasuring } from './dead-air-places.mjs';
 import { boardRuns } from './dead-air-board-runs.mjs';
+import { airConsequence } from './dead-air-board-consequence.mjs';
 import { acts as boardActs, onPhase as boardOnPhase } from './dead-air-board-play.mjs';
 import { DEAD_AIR_SIGNALS, airflowAt, revealedSignals, signalsAt, signalsAtRest } from './dead-air-board-signals.mjs';
 import { phaseThree } from './dead-air-board-phases.mjs';
@@ -102,7 +103,7 @@ export const entry = Object.freeze({
   logEntry: (products, { quotes = [], notes = '' } = {}) => deadAirLogEntry({ products, quotes, notes }),
   // The board (board-model.mjs): the as-found design the Studio opens, a run's stimulus and what a run measured;
   // phases 2 and 3's acts and what opens with a phase (dead-air-board-play.mjs).
-  board: Object.freeze({ ...boardRuns, acts: boardActs, onPhase: boardOnPhase, signals, bays,
+  board: Object.freeze({ ...boardRuns, consequence: airConsequence, acts: boardActs, onPhase: boardOnPhase, signals, bays,
     phaseNote: state => phaseNote(deadAir.board, state) }),
   // The student's ledger (design section 23), loaded only by the tests and the walk script: the board's, in beat order.
   // The five places' ledger (dead-air-ledger.mjs) is kept, unused, with the places.

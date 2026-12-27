@@ -120,7 +120,9 @@ function contentProblems(entry, say) {
   // 9. Record, 26. record fields
   const record = c.record ?? {};
   if (!isText(record.title) || !isText(record.mechanism)) say('record must have a title and a mechanism.');
-  if (record.cost && (!isText(record.cost.label) || !isText(record.cost.placeholder) || !isText(record.cost.askForNumber))) say('record.cost must have a label, a placeholder and askForNumber.');
+  if (record.cost && (!isText(record.cost.label) || !isText(record.cost.placeholder) || (record.cost.askForNumber !== undefined && !isText(record.cost.askForNumber)))) {
+    say('record.cost needs a label, a placeholder and text for any number prompt.');
+  }
   if (record.evidence && (!isText(record.evidence.prompt) || !isText(record.evidence.right) || !isFunction(record.evidence.wrong))) say('record.evidence must have a prompt, right and wrong(label).');
   if (record.evidence && (c.stimuli ?? []).some(stimulus => stimulus.cannotFail) && !isText(record.evidence.cannotFail)) {
     say('record.evidence.cannotFail must say why a run every design passes could not have proved the decision wrong.');
@@ -207,7 +209,8 @@ function contentProblems(entry, say) {
 
 function guardProblems(c, say) {
   const g = c.guard ?? {};
-  for (const field of ['checkQuestion', 'chooseAnother', 'repairLabel', 'diffUnavailable']) if (!isText(g[field])) say(`guard.${field} must be text.`);
+  if (!isText(isFunction(g.checkQuestion) ? g.checkQuestion() : g.checkQuestion)) say('guard.checkQuestion must supply a question.');
+  for (const field of ['chooseAnother', 'repairLabel', 'diffUnavailable']) if (!isText(g[field])) say(`guard.${field} must be text.`);
   for (const field of ['patchText', 'checks', 'weakPassed', 'rightFailed', 'correction', 'missedStimulus', 'repairPassed']) {
     if (!isFunction(g[field])) say(`guard.${field} must be a function of the Guard words.`);
   }
@@ -216,8 +219,10 @@ function guardProblems(c, say) {
   if (checks.filter(check => check.right).length !== 1) say('guard.checks must have exactly one right check.');
   for (const check of checks) {
     if (!isText(check.id) || !isText(check.label)) say('every Guard check must have an id and a label.');
+    if (!g.brokenLine && !isText(check.prediction)) say(`Guard check ${check.id} must predict a result.`);
     if (!isFunction(check.run) && !isText(check.stimulusId) && !isList(check.stimulusIds)) say(`Guard check ${check.id} must run a stimulus, stimuli, or run(design, entry, controls).`);
   }
+  if (!g.brokenLine) return;
   const lines = [...RECORD_LINE_IDS, ...(c.record?.cost ? ['costs'] : []), ...(c.record?.evidence ? ['evidence'] : []),
     ...(c.record?.revisitLegend ? ['revisit'] : []), ...(c.record?.fields ?? []).map(field => field.id)];
   const feedback = g.brokenLine?.feedback ?? {};

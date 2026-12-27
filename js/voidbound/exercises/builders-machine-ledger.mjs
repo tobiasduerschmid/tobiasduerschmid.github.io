@@ -12,7 +12,7 @@ import { entry } from './builders-machine-entry.mjs';
 import { probeReadout, PROBE_LEGEND, SHELL_ASSUMPTIONS, TRACE_ASSUMPTIONS } from '../probe-readout.mjs';
 import { cards as handbookCards } from '../handbook-cards.mjs';
 import { interviewLabels } from '../exercise-flow.mjs';
-import { qualityTable } from '../quality-table.mjs';
+import { measuredResults, qualityTable } from '../quality-table.mjs';
 import { draftRecord, recordLines } from '../decision-record.mjs';
 import { emptyProducts } from '../voyage-save.mjs';
 
@@ -43,12 +43,13 @@ export const vocabulary = [
   { id: 'rule', pattern: /\brule\b/i, by: 'diagnose-intro' },
   { id: 'peer-to-peer', pattern: /\bpeer-to-peer\b/i, by: 'between-q' },
   { id: 'central', pattern: /\bcentral\b/i, by: 'between-q' },
+  { id: 'fault-isolation', pattern: /\bfault isolation\b/i, by: 'isolation-fb' },
   { id: 'authority', pattern: /\bauthority\b/i, by: 'design-intro' },
   { id: 'delegated', pattern: /\bdelegat\w*/i, by: 'design-intro' },
   { id: 'version', pattern: /\bversions?\b|\bplan [67]\b/i, by: 'design-intro' },
   { id: 'fixed-trace', pattern: /\bfixed trace\b/i, by: 'design-intro' },
-  { id: 'expiry', pattern: /\bexpir(y|es|ed)\b/i, by: 'coach-tasks' },
-  { id: 'changeability', pattern: /\bchangeability\b/i, by: 'decide-table' },
+  { id: 'expiry', pattern: /\bexpir(y|es|ed)\b/i, by: 'design-intro' },
+  { id: 'changeability', pattern: /\bchangeability\b/i, by: 'record-fixed' },
   { id: 'safe-default', pattern: /\bsafe default\b/i, by: 'record-saved' },
 ];
 
@@ -57,19 +58,20 @@ export const facts = [
   { id: 'probes-20ms', kind: 'told', by: 'a-probes', text: 'All twelve shutters must open within 20 ms of the dim.' },
   { id: 'time-can-change', kind: 'told', by: 'a-change', text: 'Sophia may learn at the last moment that the dim comes early.' },
   { id: 'link-drops', kind: 'told', by: 'a-link', text: 'The link takes 100 ms each way, drops for all or one probe as the edge passes, and a relay can hold a message for minutes.' },
-  { id: 'clocks-10ms', kind: 'told', by: 'a-clocks', text: 'Each probe has its own clock; they agree within 10 ms.' },
+  { id: 'clocks-10ms', kind: 'told', by: 'a-clocks', text: 'Each probe’s clock is within 10 ms of the ship’s clock.' },
   { id: 'wrong-moment-worse', kind: 'told', by: 'a-worry', text: 'A shutter open at the wrong moment is worse than a missed dim; when in doubt, it stays closed.' },
   { id: 'card-written', kind: 'done', by: 'card-write', text: 'The student wrote every part of the scenario card.' },
   { id: 'shell-structure', kind: 'told', by: 'diagnose-intro', text: 'Eight plates in two rings; each plate senses, decides by the same rule and turns its own mirrors, and tells the next plate in its ring.' },
   { id: 'ring-a-kept-turning', kind: 'seen', by: 'shell-run', text: 'With ring B’s power cut, ring A turned 40 of 40 and ring B 20 of 40.' },
   { id: 'two-designs', kind: 'told', by: 'design-intro', text: 'Central control sends each command live; delegated control sends each probe a plan ahead.' },
+  { id: 'repeated-plan', kind: 'told', by: 'design-intro', text: 'A plan repeats until it expires or the probe replaces it. Plan 6 used an earlier forecast.' },
   { id: 'plan', kind: 'done', by: 'plan-q', text: 'The student committed a plan in their own words.' },
   { id: 'central-misses', kind: 'seen', by: 'design-run', text: 'With the link down, central control opened no shutter.' },
   { id: 'design-passes', kind: 'seen', by: 'design-run', text: 'Delegated control with a version and an expiry time passed all three tests.' },
-  { id: 'own-row', kind: 'seen', by: 'decide-table', text: 'The table shows the student’s row beside the other designs.' },
+  { id: 'own-row', kind: 'seen', by: 'decide-table', text: 'Only the three measured results for the student’s design are visible.' },
+  { id: 'own-explanation', kind: 'done', by: 'record-free', text: 'The student explains the two eleven-opening outcomes before seeing the comparison.' },
   { id: 'record-decision', kind: 'seen', by: 'record-fixed', text: 'The record’s decision gives every plan an expiry time.' },
-  { id: 'patch-no-expiry', kind: 'seen', by: 'guard-patch', text: 'Kite sent the plans without an expiry time.' },
-  { id: 'line-named', kind: 'done', by: 'broken-q', text: 'The student named the decision as the broken line.' },
+  { id: 'patch-no-expiry', kind: 'seen', by: 'guard-patch', text: 'Kite kept the version and removed the expiry time.' },
 ];
 
 /** What the student finds out at moment `by`; a line before it that says it gives it away. */
@@ -78,7 +80,7 @@ export const findings = [
   { id: 'shared-rule', by: 'blocker-q', pattern: /\b(one|a) (mistake|flaw)\b[^.]*\brule\b|\bshared way to (fail|be wrong)\b/i },
   { id: 'link-kills-central', by: 'design-run', pattern: /\bcommands? cannot cross the link\b|\bstay closed and the dim is missed\b/i },
   { id: 'delegated-passes', by: 'design-run', pattern: /\b12 of 12 open within\b/i },
-  { id: 'no-expiry-acts', by: 'check-results', pattern: /\bon a plan that had been replaced\b/i },
+  { id: 'no-expiry-acts', by: 'check-results', pattern: /\bon a plan that had been replaced\b|\b299 ms\b/i },
 ];
 
 const turn = (scenario, id) => scenario.stakeholders.flatMap(person => person.turns).find(item => item.id === id);
@@ -142,8 +144,8 @@ export const moments = [
   { id: 'between-fb', where: 'Diagnose', text: () => feedbackTexts(question('between')) },
   { id: 'inside-q', where: 'Diagnose', question: true, needs: ['shell-structure', 'loop-roles'], text: src => [...choiceTexts(question('inside')), src.nowLines.diagnose[3]] },
   { id: 'inside-fb', where: 'Diagnose', text: () => feedbackTexts(question('inside')) },
-  { id: 'tactic-q', where: 'Diagnose', question: true, needs: ['ring-a-kept-turning', 'shared-rail'], text: src => [...choiceTexts(question('tactic')), src.nowLines.diagnose[4]] },
-  { id: 'tactic-fb', where: 'Diagnose', text: () => feedbackTexts(question('tactic')) },
+  { id: 'isolation-q', where: 'Diagnose', question: true, needs: ['ring-a-kept-turning', 'shell-structure'], text: src => [...choiceTexts(question('isolation')), src.nowLines.diagnose[4]] },
+  { id: 'isolation-fb', where: 'Diagnose', text: () => feedbackTexts(question('isolation')) },
   { id: 'blocker-q', where: 'Diagnose', question: true, needs: ['shell-structure', 'shared-rail'], text: src => [...choiceTexts(question('blocker')), src.nowLines.diagnose[5]] },
   { id: 'blocker-fb', where: 'Diagnose', text: () => feedbackTexts(question('blocker')) },
   { id: 'diagnose-named', where: 'Diagnose, the card that arrives', text: src => ['What you watched has a name: Peer-to-peer.', ...cardText(src.card('peer-to-peer'))] },
@@ -174,14 +176,15 @@ export const moments = [
 
   // ------------------------------------------------ Decide
   { id: 'decide-plan', where: 'Decide', text: src => ['Your plan in Design: ' + content.design.plan.sentence(src.plan)] },
-  { id: 'decide-table', where: 'Decide, quality impact table', text: src => [content.words.decideIntro, ...src.tableWords, ...content.table.notes] },
+  { id: 'decide-table', where: 'Decide, your results', text: src => [content.words.decideIntro, content.record.comparison.caption, ...src.ownRow, ...content.table.notes] },
   {
-    id: 'record-fixed', where: 'Decide, decision record',
-    text: src => [content.steps[3].next().text, content.record.title, ...src.recordWords, ...content.options.filter(option => option.decision).map(option => option.decision)],
+    id: 'record-free', where: 'Decide, decision record', question: true, needs: ['own-row', 'design-passes', 'wrong-moment-worse', 'time-can-change'],
+    text: () => [content.steps[3].next().text, content.record.title, content.record.fields[0].label, content.record.fields[0].placeholder,
+      ...content.record.fields[0].problems(''), content.record.comparison.label],
   },
   {
-    id: 'record-free', where: 'Decide, decision record', question: true, needs: ['own-row', 'design-passes'],
-    text: () => [content.record.fields[0].label, content.record.fields[0].placeholder, ...content.record.fields[0].problems(''), ...content.record.fields[0].problems('Too short.')],
+    id: 'record-fixed', where: 'Decide, compare and revise', needs: ['own-explanation'],
+    text: src => [...src.tableWords, content.record.comparison.title, ...content.record.comparison.feedback, content.record.comparison.details, ...src.recordWords],
   },
   {
     id: 'record-saved', where: 'Decide, the cards that arrive',
@@ -191,13 +194,12 @@ export const moments = [
   // ------------------------------------------------ Guard
   { id: 'guard-patch', where: 'Guard, Kite', speaker: 'kite', text: src => [src.guard.patch] },
   { id: 'guard-compare', where: 'Guard, beside Kite’s patch', text: () => ['Compare Kite’s patch to your design', content.guard.diffUnavailable] },
-  { id: 'broken-q', where: 'Guard', question: true, needs: ['record-decision', 'patch-no-expiry'], text: src => [content.guard.brokenLine.prompt, ...src.recordWords, src.nowLines.guard[0]] },
-  { id: 'broken-fb', where: 'Guard', text: () => Object.values(content.guard.brokenLine.feedback) },
-  // Dead Air's recorded line, said again in the same words.
-  { id: 'guard-check-q', where: 'Guard, Kite', speaker: 'kite', recorded: true, text: () => [content.guard.checkQuestion] },
-  { id: 'checks', where: 'Guard', question: true, needs: ['line-named', 'link-drops'], text: src => [...src.guard.checks, src.nowLines.guard[1]] },
+  { id: 'guard-check-q', where: 'Guard, Kite', speaker: 'kite', text: () => [content.guard.checkQuestion()] },
+  { id: 'checks', where: 'Guard', question: true, needs: ['record-decision', 'patch-no-expiry', 'link-drops', 'repeated-plan'], text: src => [...src.guard.checks, src.nowLines.guard[0]] },
+  { id: 'weak-check', where: 'Guard, choose again', text: src => src.guard.weak },
   { id: 'check-results', where: 'Guard', text: src => [...src.guard.results, ...readoutWords(src.guard.missed)] },
-  { id: 'guard-correction', where: 'Guard, Kite', speaker: 'kite', text: src => [src.nowLines.guard[2], src.guard.correction] },
+  { id: 'revisit-table', where: 'Decide, if reopened after the cutoff test', text: src => src.guard.newRow },
+  { id: 'guard-correction', where: 'Guard, Kite', speaker: 'kite', text: src => [src.nowLines.guard[1], src.guard.correction] },
   { id: 'finished', where: 'Exercise room', text: () => [content.finished.text] },
 
   // ------------------------------------------------ The debrief asks this exercise's own check
@@ -219,9 +221,9 @@ export const offScreen = [
 /** The one thing each step carries (section 23, rule 7). */
 export const worthFindingOut = {
   listen: 'The student can write a measurable card unaided, and the crew’s card shows what a test of it would count: 20 ms, and never at another moment.',
-  diagnose: 'A machine with no centre keeps ring A turning 40 of 40 while ring B is dark, and the one rule every plate runs is the one way all of them could fail at once.',
+  diagnose: 'Ring A made its own 40 turns while each B plate missed 20. That shows fault isolation. Judging service needs a target for the whole shell.',
   design: 'Who holds the authority decides what a cut link does: central control opens no shutter, a plan the probes already hold opens all twelve.',
-  decide: 'Delegation costs the last-moment change: once a probe is cut off, nobody can change or cancel its plan.',
+  decide: 'Eleven openings fail the availability test but can pass the safety test. Sophia loses the ability to change an isolated probe’s plan.',
   guard: 'Authority without an expiry outlives its plan: the link and late-command tests pass Kite’s patch, and only cutting one probe off catches it.',
 };
 
@@ -231,6 +233,10 @@ export function sources() {
   const build = id => entry.design.options.find(option => option.id === id).build();
   const readout = (id, stimulusId) => probeReadout(entry.measuring.measure(build(id), { stimulusId }));
   const table = qualityTable(entry, optionId);
+  const tableWords = data => [...data.columns.flatMap(column => [column.quality, column.scenario]),
+    ...data.rows.flatMap(row => [row.label, ...row.cells.map(cell => cell.value)])];
+  const checked = qualityTable(entry, optionId, { guard: { checks: [{ checkId: 'cut-off', passed: false }] } });
+  const noExpiry = checked.rows.find(row => row.optionId === 'delegated-no-expiry');
   const record = { ...draftRecord(content, table, optionId), fields: { free: 'The student’s own words.' } };
   const design = build(optionId);
   const words = entry.guardWords(design);
@@ -267,7 +273,7 @@ export function sources() {
         diagnosed(diagnoseStep, () => {}),
         diagnosed(diagnoseStep, products => { products.diagnose.prediction = { choice: 'keeps-turning', correct: true, tries: 1 }; }),
         diagnosed(diagnoseStep, products => { products.diagnose.prediction = { correct: true }; products.diagnose.ranBroken = true; }),
-        ...['inside', 'tactic', 'blocker'].map((id, index, ids) => diagnosed(diagnoseStep, products => {
+        ...['inside', 'isolation', 'blocker'].map((id, index, ids) => diagnosed(diagnoseStep, products => {
           products.diagnose.prediction = { correct: true };
           products.diagnose.ranBroken = true;
           for (const done of ['between', ...ids.slice(0, index)]) products.diagnose.questions[done] = { correct: true };
@@ -283,16 +289,18 @@ export function sources() {
       ],
       guard: [
         diagnosed(guardStep, () => {}),
-        diagnosed(guardStep, products => { products.guard.brokenLine = { correct: true }; }),
-        diagnosed(guardStep, products => { products.guard.brokenLine = { correct: true }; products.guard.checks = [{ checkId: 'cut-off', passed: false }]; }),
+        diagnosed(guardStep, products => { products.guard.checks = [{ checkId: 'cut-off', passed: false }]; }),
       ],
     },
-    tableWords: [...table.columns.flatMap(column => [column.quality, column.scenario]), ...table.rows.flatMap(row => [row.label, ...row.cells.map(cell => cell.value)])],
+    ownRow: tableWords(measuredResults(table)),
+    tableWords: tableWords(table),
     recordWords: recordLines(record, content).map(line => line.label + ': ' + line.text),
     guard: {
       patch: guard.patchText(words),
-      checks: [guard.checkQuestion, ...checks.map(check => check.label)],
-      results: [guard.weakPassed(words), guard.chooseAnother, guard.rightFailed(words), guard.repairLabel, guard.repairPassed(words)],
+      checks: checks.flatMap(check => [check.label, check.prediction]),
+      weak: [...checks.filter(check => !check.right).map(check => guard.weakPassed(words, check)), guard.chooseAnother],
+      results: [guard.rightFailed(words), guard.repairLabel, guard.repairPassed(words)],
+      newRow: [noExpiry.label, ...noExpiry.cells.map(cell => cell.value)],
       missed: probeReadout(entry.measuring.measure(entry.design.kitePatch(design).design, { stimulusId: guard.missedStimulus(words) })),
       correction: guard.correction(words),
     },

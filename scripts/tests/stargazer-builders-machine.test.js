@@ -20,7 +20,7 @@ test('last count’s plan, repeated without an expiry, would open 300 ms after t
   // −1 140 000 + 1 140 300 = +300: the dim v6 predicted, before Sophia's revision moved it to 0.
   assert.equal(TRACE.previous.opensAtMs + TRACE.previous.repeatsEveryMs, 300);
   assert.equal(TRACE.offsetsMs.length, 12);
-  assert.ok(TRACE.offsetsMs.every(offset => Math.abs(offset) <= 10), 'Mara: the clocks agree within ten milliseconds');
+  assert.ok(TRACE.offsetsMs.every(offset => Math.abs(offset) <= 10), 'Mara: each clock is within ten milliseconds of the ship');
 });
 
 test('the link failing 250 ms before the dim: central opens none, delegated opens all twelve within 10 ms', async () => {
@@ -51,7 +51,21 @@ test('last count’s command arriving 500 ms early fires every shutter unless co
   }
 });
 
-test('a probe cut off before plan 7 reaches it rests with an expiry, and opens at +300 ms without one', async () => {
+test('the ship hears an opening 100 ms later, or has no report during a disconnection', async () => {
+  const { traceRun } = await trace();
+  const { probeReadout } = await load('probe-readout.mjs');
+  // Ship time = opening by the probe’s clock minus its offset. The report spends another 100 ms on the link.
+  const live = traceRun(centralVersioned, 'late-command');
+  assert.ok(live.outcomes.every(item => item.atMs === 0 && item.reportAtMs === 100));
+  assert.deepEqual(probeReadout(live).table.rows[0].slice(2), ['0 ms', '+100 ms']);
+  const local = traceRun(delegated, 'late-command');
+  assert.deepEqual([local.outcomes[11].reportAtMs, local.outcomes[0].reportAtMs], [90, 109]);
+  assert.equal(traceRun(central, 'late-command').outcomes[0].reportAtMs, -400, 'a shutter opened at −500 ms');
+  assert.ok(traceRun(delegated, 'link-fails').outcomes.every(item => item.reportAtMs === null));
+  assert.equal(traceRun(kitesPatch, 'cut-off-probe').outcomes[6].reportAtMs, null, 'a late opening can go unreported');
+});
+
+test('a probe cut off before plan 7 reaches it rests with an expiry, and opens at ship time +299 ms without one', async () => {
   const { traceRun } = await trace();
   const resting = traceRun(delegated, 'cut-off-probe');
   assert.deepEqual([resting.onTime, resting.wrongMoment, resting.restingAndSaidWhy], [11, 0, [7]]);
@@ -168,7 +182,57 @@ test('a plan without expiry acts on a superseded plan: the weak checks pass Kite
   assert.ok(checks.every(check => passes(delegated, check)), 'the student’s design passes every check');
   const words = entry.guardWords(delegated);
   assert.deepEqual(words, { probe: 7, atMs: 299 });
-  assert.equal(entry.content.guard.rightFailed(words), 'Failed on the fixed trace: probe 7 opened 299 ms after the dim, on a plan that had been replaced.');
+  const feedback = entry.content.guard.rightFailed(words);
+  assert.match(feedback, /probe 7 opened 299 ms after the dim/);
+  assert.match(feedback, /version can order only plans the probe has seen/i);
+});
+
+test('the shell diagnosis distinguishes independent work from covering lost work, with varied answer positions', async () => {
+  const { diagnose } = (await entryOf()).content;
+  const questions = [diagnose.prediction, ...diagnose.questions];
+  const positions = questions.map(question => question.choices.findIndex(choice => choice.correct));
+  assert.equal(new Set(positions).size, 3);
+  const isolation = diagnose.questions.find(question => question.id === 'isolation');
+  const right = isolation.choices.find(choice => choice.correct);
+  assert.match(right.label, /A kept doing its own work.*required output/);
+  assert.match(right.feedback, /40 of 40.*20 of 40.*fault isolation.*redundancy/);
+});
+
+test('the first comparison shows just the three measurements from the chosen design', async () => {
+  const entry = await entryOf();
+  const { qualityTable, measuredResults } = await load('quality-table.mjs');
+  const table = measuredResults(qualityTable(entry, 'delegated'));
+  assert.deepEqual(table.rows.map(row => row.optionId), ['delegated']);
+  assert.deepEqual(table.columns.map(column => column.evidence), ['measured', 'measured', 'measured']);
+  assert.deepEqual(table.rows[0].cells.map(cell => cell.value),
+    ['12 of 12 open on time', 'No shutter acts on it', 'Probe 7 stays closed and reports why later; 11 others on time']);
+});
+
+test('the comparison and record reserve an unseen cutoff for Guard, then show it once tested', async () => {
+  const entry = await entryOf();
+  const { qualityTable } = await load('quality-table.mjs');
+  const { draftRecord } = await load('decision-record.mjs');
+  const { guard } = entry.content;
+  const products = { design: { runs: [{ optionId: 'delegated-no-expiry', stimulusId: 'late-command' }] }, guard: { checks: [] } };
+  const comparison = () => qualityTable(entry, 'delegated', products);
+  const alternatives = () => draftRecord(entry.content, comparison(), 'delegated').alternatives.join(' ');
+  const prompt = () => guard.checkQuestion(products);
+  const checks = () => guard.checks(entry.content.sampleWords, products);
+  const questions = () => [prompt(), ...checks().map(check => check.prediction)];
+  const weak = checks().filter(check => !check.right).map(check => guard.weakPassed(entry.content.sampleWords, check));
+  assert.ok(weak[0] !== weak[1]);
+  assert.doesNotMatch([...questions(), ...weak, alternatives()].join(' '), /299 ms/);
+  assert.ok(!comparison().rows.some(row => row.optionId === 'delegated-no-expiry'));
+  assert.match(prompt(), /what do you expect/);
+  products.guard.checks.push({ checkId: 'link', passed: true });
+  assert.doesNotMatch(alternatives(), /299 ms/);
+  products.guard.checks.push({ checkId: 'cut-off', passed: false });
+  assert.match(alternatives(), /299 ms/);
+  products.guard.checks = [];
+  products.design.runs.push({ optionId: 'delegated-no-expiry', stimulusId: 'cut-off-probe' });
+  assert.match(alternatives(), /299 ms/);
+  assert.match(prompt(), /Why couldn’t its version/);
+  assert.match(checks().find(check => check.right).prediction, /no newer version/);
 });
 
 // ---------------------------------------------------------------- What is on screen
@@ -237,8 +301,7 @@ async function everyText() {
     ...readouts.flatMap(readout => [readout.sentence, ...readout.assumes, readout.caption, readout.table.caption]),
     ...scenario.stakeholders.flatMap(person => [person.intro, ...person.turns.flatMap(turn => [turn.label, turn.reply])]),
   ];
-  // The note that lists what the exercise never claims names each claim in order to deny it.
-  return texts.filter(text => !text.startsWith('What this exercise never claims'));
+  return texts;
 }
 
 test('no text claims what the exercise never claims', async () => {
@@ -248,7 +311,9 @@ test('no text claims what the exercise never claims', async () => {
     assert.deepEqual(texts.filter(text => pattern.test(text)), [], claim);
   }
   const entry = await entryOf();
-  assert.ok(entry.content.table.notes.some(note => note.startsWith('What this exercise never claims')), 'Decide says what it never claims');
+  const comparison = entry.content.record.comparison.feedback.join(' ');
+  assert.match(comparison, /without a report the crew cannot confirm/i);
+  assert.match(comparison, /these three tests/i);
 });
 
 test('each never-claimed pattern catches the claim it names', () => {

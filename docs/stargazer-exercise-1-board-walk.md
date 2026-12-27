@@ -1,4 +1,20 @@
-# Exercise 1 on the board, phase 1: a newcomer's walk (2026-12-22)
+# Exercise 1 on the board, a newcomer's walk
+
+## Current ending and later replay
+
+This is a simulated student walk. The earlier dated notes below describe previous versions. The current fan coast is 16 ticks.
+
+1. **Compare my two runs.** I have seen the warm spare take up to 16 ticks at 4 W. Both deciding took 2 ticks at 6 W. The fans coast for 16 ticks, the captain wants 4 and Mara has 5 W. I expect to weigh the fastest response against the power available.
+2. **Choose a reason.** I recommend both deciding. When I claim that it stays within Mara’s budget, the prompt points me back to the two targets. I can open a worked example about choosing the brightness of a lamp for an eight-hour shift. I can also change my design before sending my recommendation.
+3. **Accept a price.** With both deciding, Mara can move the limit to 6 W by borrowing a watt from the jump charger. With a warm spare, the crew keeps the original budget and accepts a wait right at the limit. I choose a benefit and a cost, check the resulting sentence and send it. Both designs have a case. The crew answers only after I send mine.
+4. **Apply the idea to a shop.** I know the watchdog must survive to wake the spare. I predict that West takes over. The reminder takes me back to the primary and watchdog on rail A. I notice that the shop’s promotion program runs in East and try again.
+5. **Apply the idea to a server.** I know what a timeout measures and that a message can arrive late. I think the server crashed. The reminder asks what silence at two seconds can prove when the server sometimes pauses for three. I can try again, open the full explanations or go to the record.
+6. **Check the decision record.** A single power failure can stop several programs, exactly as in the jump. My reason is filled in. I can save without typing, compare it with the model sentence, revise it and finish. The ship log keeps the revised reason, recommendation and scenario limits.
+7. **Revisit the design before docking.** Rail B goes down at tick 10. If I chose both deciding, the controller on rail A keeps sending commands. If I put the primary on B and the warm spare and watchdog on A, the watchdog wakes the spare. With a 5-tick timeout the wait in that incident is 10 ticks. I can distinguish that incident from the worst wait across my full set of drills.
+
+**Reading the needles.** Kite’s `crit-try-2` explains what each needle shows. The simulator tests one fault timing on a calm ship and eight after a jump. In both cases the board reports the longest wait it measured for that scenario.
+
+## Phase 1, original walk (2026-12-22)
 
 Played on the board as built for design section 25, phase 1 "Understand", as a student who has never seen the game, any architecture vocabulary or Architecture Studio, and knows only what the opening and the bridge said: the ship made it to another star, then the cabin air stopped moving, and 24 people breathe reserve air. Played twice with Kite's guide at full: at 1360 by 860 with the pointer, and at 375 px by keyboard only (Tab and Enter). Each beat lists what I think is going on, what I expect next, whether I could tell where to act, and any word I had not met. The last part lists what the walk changed.
 

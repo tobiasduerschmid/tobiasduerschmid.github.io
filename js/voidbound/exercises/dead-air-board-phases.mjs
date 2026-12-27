@@ -72,11 +72,11 @@ const MOVED_LIMITS = Object.freeze(HARD_LIMITS.map(limit => (limit.id === 'power
 
 export { script };
 
-// The debrief's segments in the order Kite plays them, each advanced by the student (section 24: learner-paced).
+// Preserve the saved indices of the debrief. New visits begin at the first transfer question. The optional review
+// starts at index zero, each segment advanced by the student (section 24: learner-paced).
 // A group's ids share a segment; its lines are paged at 40 words. The single point of failure first, then the scenario's
 // four stops, the tactic (the book defines a tactic through a scenario), independence and the rest (wording file,
-// section 12). Passive and active redundancy is said from the side the student recommended. The two questions away
-// from the ship close it.
+// section 12). Passive and active redundancy is said from the side the student recommended.
 const DEBRIEF_ORDER = ['single-point-of-failure', 'scenario', 'scenario-parts', 'scenario-measure', 'scenario-unsaid', 'tactics',
   ['independence', 'independence-watchdog', 'independence-software'],
   ['passive-active', 'active-passive', 'redundancy-numbers'], ['sensitivity-short', 'sensitivity-short-argued'],
@@ -726,6 +726,17 @@ function measuredValues(state) {
   };
 }
 
+/** Use exactly the two qualifying runs the crew will answer. Matching each reason to the choice builds a draft. */
+export function recommendation(history, choice) {
+  const { readings, example, gain, cost } = script.phase3.recommendation;
+  const values = { ...measuredValues(phaseThree(history)), limit: currentCriterion(history).limitTicks,
+    wish: CAPTAIN_WISH_TICKS, powerLimit: POWER_LIMIT_W };
+  const steps = [gain, cost].map(({ ask, hint, active, passive }) => ({
+    ask, hint, options: [active, passive].map(item => ({ ...say(item, values), correct: item === (choice === 'active' ? active : passive) })),
+  }));
+  return { design: CHOICE_WORDS[choice], readings: readings.map(item => say(item, values)), example, steps };
+}
+
 /**
  * The run that stands for the finished design: the both-deciding run that met his wish, or the last warm spare that
  * passed with the jump's condition, as recommended. A game saved before the recommendation was on the main path, and
@@ -890,9 +901,8 @@ const railName = host => (host === 'RailA' ? 'rail A' : host === 'RailB' ? 'rail
 
 /**
  * The debrief from the student's runs: which concepts they used, in Kite's order, each named after it was used, with
- * their own numbers, and the design they recommended; what was only argued is said to be argued. Then two questions
- * away from the ship, the captain's last line and the decision record's draft with the one sentence left for the
- * student.
+ * their own numbers, and the design they recommended. Start with two questions away from the ship. The student
+ * can read the full explanations or go straight to the captain's last line and their decision record.
  */
 export function debrief(history) {
   const state = phaseThree(history);
@@ -919,12 +929,12 @@ export function debrief(history) {
   const segments = DEBRIEF_ORDER.map(entry => [entry].flat().filter(id => used.has(id)))
     .filter(ids => ids.length)
     .map(ids => ({ concepts: ids, lines: ids.flatMap(id => said3(forChoice(script.phase3.debrief[id]) ?? transfers[id].ask, { ...values, ...(per[id] ?? {}) })),
-      ...(transfers[ids[0]] && { question: { id: ids[0], choices: transfers[ids[0]].choices } }) }))
+      ...(transfers[ids[0]] && { question: { id: ids[0], choices: transfers[ids[0]].choices, retry: transfers[ids[0]].retry } }) }))
     .flatMap(pages);
   // The scenario's later stops belong to the scenario's concept.
   const concepts = [...new Set(segments.flatMap(segment => segment.concepts))].filter(id => !SCENARIO_STOPS.slice(1).includes(id));
   return {
-    concepts, segments, lines: segments.flatMap(segment => segment.lines), choice,
+    concepts, segments, firstQuestion: segments.findIndex(segment => segment.question), lines: segments.flatMap(segment => segment.lines), choice,
     ending: script.phase3.ending, record: draftRecord(history, final, choice, measured),
     numbers: { ...values, lastNightTicks: 24 },
   };
@@ -982,7 +992,7 @@ function draftRecord(history, final, choice, measured) {
     filled(record.sharedProgram, {}),
     filled(record.decideAgain, {}),
   ];
-  return { lines, blank: record.blank, model: numbers ? fill(script.phase3.modelSentence[choice], numbers) : null, check: script.phase3.selfCheck };
+  return { lines, powerW: final.record.powerW, longestWait: final.record.judged.worst.ticks, blank: record.blank, model: numbers ? fill(script.phase3.modelSentence[choice], numbers) : null, check: script.phase3.selfCheck };
 }
 
 // ---------------------------------------------------------------- The readable script
@@ -1032,19 +1042,24 @@ export function scriptMarkdown() {
   }
   out.push('### The recommendation', '', '*Once both numbers exist: a warm spare that passed with the jump’s condition, and both deciding within four ticks*', '',
     md(phase3.steps['how-ready'].bring), '');
+  const { readings, example, gain, cost } = phase3.recommendation;
+  out.push('*Choose a design, then match its gain and cost to these readings. A worked example is available.*', '',
+    ...readings.map(md), md(example), '');
+  for (const step of [gain, cost]) out.push(md(step.ask), md(step.passive), md(step.active), md(step.hint), '');
   for (const [choice, items] of Object.entries(phase3.steps['how-ready'].answers)) out.push(`*The student recommends: ${choice}*`, '', ...items.map(md), '');
   out.push('### Predictions, before the first run of each step', '', ...Object.values(phase3.predict).map(md), '');
-  out.push('## Ending', '', '### The debrief, one segment at a time, each concept only if the student used it', '');
+  out.push('## Ending', '', '### Two questions away from the ship (choices in a random order, not graded)', '');
+  for (const [id, question] of Object.entries(phase3.transfer)) {
+    out.push(`*${id}*`, '', ...question.ask.map(md), ...question.choices.flatMap(item => [`- *The student answers${item.correct ? ' (right)' : ''}:* “${item.ask.text}”`, '  ' + md(item.feedback)]),
+      '*Reminder after a miss*', md(question.retry), '');
+  }
+  out.push('### Optional review, one segment at a time, each concept only if the student used it', '');
   for (const [concept, items] of Object.entries(phase3.debrief)) out.push(`*${concept}*`, '', ...items.map(md), '');
   out.push('*When the student recommended both deciding: said in place of the line named*', '',
     ...Object.entries(phase3.debriefActive.instead).map(([id, item]) => `${md(item)} (in place of ${id})`), '',
     `*Not said when the student recommended both deciding:* ${phase3.debriefActive.omit.join(', ')}`, '');
-  out.push('### Two questions away from the ship (choices in a random order, not graded)', '');
-  for (const [id, question] of Object.entries(phase3.transfer)) {
-    out.push(`*${id}*`, '', ...question.ask.map(md), ...question.choices.flatMap(item => [`- *The student answers${item.correct ? ' (right)' : ''}:* “${item.ask.text}”`, '  ' + md(item.feedback)]), '');
-  }
   out.push('### The captain and the record', '', ...phase3.ending.map(md), '', ...Object.values(phase3.record).filter(item => item.text).map(md),
-    `- **Student:** (${phase3.record.blank.label}; the field’s hint reads “${phase3.record.blank.prompt}”)`, '',
+    `- **Student:** Review “${phase3.record.blank.label}” and save or revise the prepared reason.`, '',
     '*“Given up”, by the design chosen*', '', ...Object.entries(phase3.givenUp).map(([choice, text]) => `- ${choice}: ${text}`), '',
     '*After saving: the model sentence beside the student’s, and three questions*', '', ...Object.entries(phase3.modelSentence).map(([choice, text]) => `- ${choice}: ${text}`),
     ...phase3.selfCheck.questions.map(text => `- ${text}`), '');

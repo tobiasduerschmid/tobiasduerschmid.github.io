@@ -216,12 +216,31 @@ test('the quality impact table measures freshness and completeness and counts th
   assert.equal(entry.content.table.columns[2].predict.correct('dispatcher-queues'), 'one');
   const row = id => table.rows.find(item => item.optionId === id).cells.map(cell => cell.value);
   assert.deepEqual(table.columns.map(column => column.evidence), ['measured', 'measured', 'counted']);
-  assert.deepEqual(row('as-found'), ['No: readings up to 2.0 s old', 'Yes, worst reading 2.0 s late', '1 existing component edited']);
-  assert.deepEqual(row('publish-subscribe'), ['Yes', 'Yes, worst reading 2.0 s late', 'No existing component edited']);
-  assert.deepEqual(row('dispatcher-queues'), ['Yes', 'Yes, worst reading 2.0 s late', '1 existing component edited']);
+  assert.deepEqual(row('as-found'), ['No, oldest reading 2010 ms, gap at most 2025 ms.', 'Yes, longest wait 2.0 s', '1 existing component edited']);
+  assert.deepEqual(row('publish-subscribe'), ['Yes, oldest reading 10 ms, gap at most 50 ms.', 'Yes, longest wait 2.0 s', 'No existing component edited']);
+  assert.deepEqual(row('dispatcher-queues'), ['Yes, oldest reading 10 ms, gap at most 50 ms.', 'Yes, longest wait 2.0 s', '1 existing component edited']);
   // Kite's waiting broker is Guard's patch, not a row: showing it in Decide would give away what Guard finds.
   assert.deepEqual(table.rows.map(item => item.optionId), ['as-found', 'reordered', 'publish-subscribe', 'dispatcher-queues']);
   assert.deepEqual(table.rows.filter(item => item.meetsCard).map(item => item.optionId), ['publish-subscribe', 'dispatcher-queues']);
+});
+
+test('the decision and sheet use the two queue sizes the student tested and the record explains overflow', async () => {
+  const { entry } = await load('exercises/keep-watching-entry.mjs');
+  const { qualityTable, sheetEntriesFor } = await load('quality-table.mjs');
+  const { draftRecord } = await load('decision-record.mjs');
+  const { withQueues } = await designs;
+  for (const [overflow, expected] of [['block', /sender waits/], ['drop', /new reading is dropped/]]) {
+    const model = withQueues(null, { archive: 40, guidance: 16, overflow });
+    const table = qualityTable(entry, 'dispatcher-queues', {
+      design: { model }, decide: { predictions: { 'third-consumer': { choice: 'one', correct: true } } },
+    });
+    const record = draftRecord(entry.content, table, 'dispatcher-queues');
+    assert.match(record.decision, /40 archive places and 16 guidance places/);
+    assert.match(record.decision, expected);
+    const sheet = sheetEntriesFor(table);
+    assert.equal(sheet.length, 3);
+    for (const row of sheet) assert.match(row.decision, /40 archive places and 16 guidance places/);
+  }
 });
 
 // ---------------------------------------------------------------- E3.5 Readout
@@ -335,19 +354,19 @@ test('the ship log names each check run and the instrument’s sentences', async
     'Replay the stall and read guidance’s worst age: passed after Kite’s repair',
   ]);
   assert.equal(log.trace.length, 2);
-  assert.equal(log.design.review.decisions[0].choice, entry.content.options[2].decision);
+  assert.match(log.design.review.decisions[0].choice, /Publish–subscribe.*64 archive places and 64 guidance places/);
 });
 
 test('the called-in four-second stall says what the student’s design lost', async () => {
   const entry = await kwEntry();
   const [item] = entry.content.calledIn;
   const m = entry.measuring.measure(entry.design.options[2].build(entry.design.startingDesign()), { stimulusId: item.stimulusId });
-  const lost = 'The archive stalled for four seconds. Guidance stayed fresh, and the archive’s queue of 64 overflowed: 16 readings were lost. ';
+  const lost = 'The archive stalled for four seconds. Guidance stayed fresh, and the archive’s queue of 64 overflowed. 16 readings were lost. ';
   // The last sentence follows what the student's own record said would reverse the decision.
   const named = { decide: { record: { revisitIf: ['long-stall'] } } };
   const other = { decide: { record: { revisitIf: ['faster-readings'] } } };
   assert.equal(item.sentence(m, null, named), lost + 'Your record named a longer stall as a condition to revisit.');
-  assert.equal(item.sentence(m, null, other), lost + 'Your record did not name a longer stall, and it has come due.');
+  assert.equal(item.sentence(m, null, other), lost + 'Your record did not name a longer stall. Would you add it now?');
   assert.deepEqual(item.entry(m), { quality: 'Completeness', scenario: 'A four-second stall', value: '16 readings lost', evidence: 'comes due' });
 });
 

@@ -5,7 +5,7 @@
 // writes a "comes due" sheet entry and changes nothing that passed.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { finishedDeadAirVoyage } = require('../../tests/helpers/stargazer-voyages.js');
+const { beforeDocking, finishedDeadAirVoyage } = require('../../tests/helpers/stargazer-voyages.js');
 
 const load = file => import('../../js/voidbound/' + file);
 
@@ -213,4 +213,72 @@ test('every decision called in at Last Light names its exercise and the studentâ
   const items = calledInAt(voyage, 4, await loadEntries());
   assert.deepEqual(items.map(item => item.entry.exercise), ['Dead Air', 'A New Instrument Before Dawn', 'Keep Watching the Star']);
   for (const item of items) assert.match(item.entry.decision, /\S/, item.id);
+});
+
+test('the camera, rail and archive consequences come from the same saved designs as the log', async () => {
+  const { calledInAt, markSeen } = await load('called-in.mjs');
+  const { loadEntries } = await load('exercise-registry.mjs');
+  const entries = await loadEntries();
+  const voyage = await beforeDocking();
+  const [air, camera, archive] = calledInAt(voyage, 4, entries);
+  assert.match(air.sentence, /active controller.*rail A kept sending/i);
+  assert.match(air.readout.sentence, /Rail B/);
+  assert.equal(air.entry.value, '2 ticks');
+  assert.match(camera.entry.value, /three new optical filters.*31 minutes/);
+  assert.match(camera.prediction.choices.find(choice => choice.correct).label, /three.*leave Report alone/);
+  assert.match(archive.sentence, /queue of 40.*39 readings were lost/);
+  assert.match(archive.entry.decision, /40 archive.*16 guidance/);
+  const log = name => entries.find(entry => entry.content.id === name).logEntry(voyage.products[name]);
+  const cameraLog = log('new-instrument');
+  assert.match(cameraLog.trace.join(' '), /69.*70.*31/);
+  assert.equal(cameraLog.sheetEntries[0].value, '69 of 70 minutes');
+  assert.equal(cameraLog.sheetEntries[0].decision, camera.entry.decision);
+  assert.match(log('keep-watching').design.review.decisions[0].choice, /40 archive.*16 guidance/);
+  const read = markSeen(voyage, 'last-light', camera);
+  assert.deepEqual(markSeen(read, 'last-light', camera).sheet.map(row => row.value), [camera.entry.value]);
+});
+
+test('a restored sheet corrects the old one-module camera report without showing unseen results', async () => {
+  const { refreshedSheet } = await load('called-in.mjs');
+  const { loadEntry } = await load('exercise-registry.mjs');
+  const entry = await loadEntry('new-instrument');
+  const voyage = await beforeDocking();
+  const original = { exercise: entry.content.title, scenario: 'Replacing the optical camera', value: '1 module' };
+  voyage.sheet = [{ ...original, evidence: 'counted' }, { ...original, evidence: 'comes due' }];
+  assert.deepEqual(refreshedSheet(voyage, entry), voyage.sheet);
+  voyage.calledIn['last-light'] = { seen: ['new-instrument:0'] };
+  const [prior, due] = refreshedSheet(voyage, entry);
+  assert.equal(prior.value, '1 module');
+  assert.match(due.value, /three new optical filters.*31 minutes/);
+});
+
+test('restoring a default queue label preserves measurements and other decisions on the sheet', async () => {
+  const { refreshedSheet } = await load('called-in.mjs');
+  const { loadEntry } = await load('exercise-registry.mjs');
+  const entry = await loadEntry('keep-watching');
+  const voyage = await beforeDocking();
+  const original = { exercise: entry.content.title, optionId: 'dispatcher-queues', evidence: 'measured',
+    decision: 'The dispatcher with a queue of 64 for each consumer', value: 'Yes, longest wait 2.0 s' };
+  const previous = { ...original, decision: 'Dispatcher with 80 archive places and 16 guidance places' };
+  voyage.sheet = [original, previous];
+  const [current, other] = refreshedSheet(voyage, entry);
+  assert.match(current.decision, /40 archive.*16 guidance/);
+  assert.equal(current.value, original.value);
+  assert.deepEqual(other, previous);
+});
+
+test('older voyages without the original controls identify a reference design in the report and sheet', async () => {
+  const { calledInAt } = await load('called-in.mjs');
+  const { loadEntries } = await load('exercise-registry.mjs');
+  const voyage = await beforeDocking();
+  delete voyage.products['dead-air'].board.design.choices;
+  delete voyage.products['new-instrument'].board.ni.ending;
+  voyage.products['keep-watching'].design.model = null;
+  const items = calledInAt(voyage, 4, await loadEntries());
+  assert.equal(items.length, 3);
+  for (const item of items) {
+    assert.match(item.sentence, /Reference design/);
+    assert.match(item.entry.decision, /Reference design/);
+    assert.doesNotMatch(item.sentence, /your (design|record|warm spare)/i);
+  }
 });

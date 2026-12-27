@@ -10,7 +10,7 @@ const { test, expect } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { paletteOf, contrast } = require('./print-helpers');
 const { tellPlan, openThing, openedPanel, finishedDeadAirVoyage, finishedDeadAirVoyageV1, seedVoyage } = require('./helpers/stargazer');
-const { finishedVoyage } = require('./helpers/stargazer-voyages');
+const { beforeDocking, finishedVoyage } = require('./helpers/stargazer-voyages');
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const checkpoint = (page, label) => a11yCheckpoint(page, label, { feature: 'voidbound' });
@@ -356,4 +356,45 @@ test.skip('Show the whole Studio shows everything, and turning it off hides what
   await openConsole(page);
   await expect(studioOf(page).getByRole('button', { name: /^Menu/ })).toHaveCount(0);
   await expect(button(studioOf(page), 'Run simulation')).toHaveCount(0);
+});
+
+test('the camera prediction gives a hint before revealing the saved decision and survives reload', async ({ page }) => {
+  await seedVoyage(page, await beforeDocking());
+  await openGame(page);
+  await button(page, 'Continue').click();
+  const panel = room(page).getByRole('region', { name: 'Earlier decisions called in' });
+  const camera = panel.getByRole('article', { name: /optical camera/ });
+  const result = camera.getByText(/31 minutes for three new optical filters/);
+  await expect(panel.getByText(/active controller.*rail A kept sending/)).toBeVisible();
+  await expect(panel.getByText(/queue of 40.*39 readings were lost/)).toBeVisible();
+  await expect(result).toBeHidden();
+  await checkpoint(page, 'Before predicting the camera change');
+  await camera.getByRole('button', { name: /three new optical filters and change Report/ }).press('Enter');
+  await expect(camera.getByRole('status')).toContainText(/does Report still open/);
+  await expect(result).toBeHidden();
+  await camera.getByRole('button', { name: /three new optical filters and leave Report alone/ }).press('Enter');
+  await expect(result).toBeVisible();
+  await expect(camera.getByRole('status')).toBeFocused();
+  await checkpoint(page, 'Camera change explained');
+  await page.reload();
+  await expect(result).toBeVisible();
+  await expect(camera.getByRole('button')).toHaveCount(0);
+  await button(room(page), 'Quality sheet').click();
+  const sheet = page.getByRole('dialog', { name: /quality sheet/i });
+  await expect(sheet.getByRole('cell', { name: '69 of 70 minutes' })).toHaveCount(1);
+  await expect(sheet.getByRole('cell', { name: /three new optical filters, 31 minutes/ })).toHaveCount(1);
+});
+
+test('the final debrief offers a fresh display test before the worked example', async ({ page }) => {
+  await seedVoyage(page, await finishedVoyage('builders-machine'));
+  await openGame(page);
+  await button(page, 'Ship log').click();
+  const prompt = page.getByText(/A warehouse scanner/);
+  await expect(prompt).toBeVisible();
+  const answer = page.getByText(/Time each scan from capture/);
+  await expect(answer).toBeHidden();
+  await page.getByText('Compare your reasoning', { exact: true }).press('Enter');
+  await expect(answer).toBeVisible();
+  await expect(answer).toContainText(/200 ms.*waits for the log/);
+  await checkpoint(page, 'Transfer task in the voyage debrief');
 });

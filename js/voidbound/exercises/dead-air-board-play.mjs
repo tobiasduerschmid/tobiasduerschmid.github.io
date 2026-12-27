@@ -28,8 +28,9 @@ import {
   ASSUMPTIONS, CAPTAIN_WISH_TICKS, CONDITIONS, FAILURES, HARD_LIMITS, POINTABLE, captainsReading, currentCriterion, debrief, finishedChoices,
   hintFor, judgeOnShip, limitsFor, linesAfter, migratedHistory, offersHint, phaseThree, pointedAt, predictionChoices, recogniseDesign,
   revealsReadiness, runFirst, runRecord, contrastModel, script, scriptLines, selfCheck, talkClosing, ideaRun, inPages,
-  crewHistory, criterionChangeCost, criterionOwner, criterionSigned, measuredSinceChange, SCENARIO_STOPS,
+  crewHistory, criterionChangeCost, criterionOwner, criterionSigned, measuredSinceChange, recommendation, SCENARIO_STOPS,
 } from './dead-air-board-phases.mjs';
+import { showRecommendation } from './dead-air-board-recommendation.mjs';
 import { asFound, boardDesign, deploymentLayout, RAILS, RESERVE } from './dead-air-board-design.mjs';
 import { COAST_TICKS, CRITERION_DRILLS } from './dead-air-board-measure.mjs';
 import { boardRuns } from './dead-air-board-runs.mjs';
@@ -1151,8 +1152,8 @@ function designAct(area, stop, beat, finish, ctx) {
     if (act.kind === 'add-condition' && phaseThree(history()).offers.addCondition) items.push(go('Add “just after a jump”', () => event({ kind: 'condition-added' })));
     // The recommendation, once both numbers exist; it stays offered under every edit until it is made.
     if (act.kind === 'recommend' || act.recommend) {
-      items.push(go('Recommend the warm spare', () => event({ kind: 'recommended', choice: 'passive' }), act.kind === 'recommend' ? 'action' : ''),
-        go('Recommend both deciding', () => event({ kind: 'recommended', choice: 'active' }), act.kind === 'recommend' ? 'action' : ''));
+      items.push(go('Recommend the warm spare', () => explain('passive'), act.kind === 'recommend' ? 'action' : ''),
+        go('Recommend both deciding', () => explain('active'), act.kind === 'recommend' ? 'action' : ''));
     }
     // Finish, only after the recommendation: the finished design is the one recommended, whatever is on the board.
     if (act.kind === 'finish' || act.finish) items.push(go('Finish', async () => { await restoreFinal(); startDebrief(); }, act.kind === 'finish' ? 'action' : ''));
@@ -1161,6 +1162,27 @@ function designAct(area, stop, beat, finish, ctx) {
     // Adding the condition is one press and comes first: like a prediction, it stands alone.
     controls.hidden = act.kind === 'add-condition' && items.length > 0;
     card.update();
+  }
+
+  // Both runs remain visible while the student weighs the benefit and the cost. No typing or repeated entry.
+  function explain(choice) {
+    const prompt = recommendation(history(), choice);
+    const from = document.activeElement;
+    controls.hidden = acts.hidden = true;
+    const restore = () => { controls.hidden = acts.hidden = false; };
+    const { heading } = ctx.cover.show({
+      title: `Recommend ${prompt.design}`, back: 'Change my choice',
+      onBack() { restore(); from?.focus(); },
+      render(body) {
+        showRecommendation(body, prompt, sentence => {
+          ctx.cover.hide({ focus: false });
+          restore();
+          changeDesign(ctx, current => ({ ...current, sentence, saved: false }));
+          event({ kind: 'recommended', choice });
+        });
+      },
+    });
+    heading.focus();
   }
 
   function event(item) {
@@ -1535,13 +1557,13 @@ function designAct(area, stop, beat, finish, ctx) {
   // ---------------------------------------------------------------- Ending: debrief, record, finished
   let registeredPicture = () => null;
   /** The debrief from its stop `at` (saved: the stop the student was at, or the record after the last stop). */
-  async function startDebrief({ silent = false, at = 0 } = {}) {
+  async function startDebrief({ silent = false, at } = {}) {
     // Kite's pictures are the guide's (guide-view.mjs, loaded with the page's sound), so they load only here.
     ({ registeredPicture } = await import('../guide-view.mjs'));
     const ending = debrief(history());
     controls.replaceChildren();
     hintBox.replaceChildren();
-    showSegment(ending, Math.min(at, ending.segments.length), { silent });
+    showSegment(ending, Math.min(at ?? ending.firstQuestion, ending.segments.length), { silent });
   }
   /**
    * The scenario's picture: the table the student built and ran, as it stands on the deck; at the scenario's later
@@ -1560,7 +1582,10 @@ function designAct(area, stop, beat, finish, ctx) {
     picture = null;
     changeDesign(ctx, current => ({ ...current, debrief: index }));
     const segment = ending.segments[index];
-    if (!segment) return showRecord(ending, { silent });
+    if (!segment) {
+      ctx.cover.hide({ focus: false });
+      return showRecord(ending, { silent });
+    }
     said.replaceChildren(...segment.lines.map(item => element('p', item.text, 'board-play-line')));
     // Each stop links to the SE Book's section on what it named (section 12).
     const book = debriefBook(segment.concepts[0]);
@@ -1576,8 +1601,17 @@ function designAct(area, stop, beat, finish, ctx) {
     // Each concept's picture on the stage, at stage size; Kite's words stay in his column.
     const shown = debriefPicture(segment.concepts[0]);
     const registered = shown === CRITERION_PICTURE ? scenarioPicture(segment.concepts[0]) : shown ? registeredPicture(shown) : null;
-    const onward = [button(index + 1 < ending.segments.length ? 'Next' : 'On to the record', () => showSegment(ending, index + 1), 'action'),
-      button('I know this', () => showSegment(ending, index + 1), '')];
+    // The two questions are the short route. A student can revisit the concepts and pictures at their own pace.
+    const to = (label, at, kind = '') => button(label, () => showSegment(ending, at), kind);
+    const next = index + 1;
+    const end = ending.segments.length;
+    const hasNext = next < end && next !== ending.firstQuestion;
+    const onward = [hasNext ? to('Next', next, 'action') : to('On to the record', end, 'action')];
+    if (segment.question) onward.push(to('Review all explanations', 0));
+    else {
+      onward.push(to('Back to the questions', ending.firstQuestion));
+      if (hasNext) onward.push(to('On to the record', end));
+    }
     const showPicture = () => ctx.cover.show({ title: 'What you did, in architecture’s words', onBack: pictureClosed, render: body => {
         const figure = element('figure', '', 'kite-guide-picture board-stage-picture');
         const stage = element('div', '', 'kite-guide-picture-stage');
@@ -1596,6 +1630,11 @@ function designAct(area, stop, beat, finish, ctx) {
     if (registered) showPicture();
     else ctx.cover.hide({ focus: false });
     acts.replaceChildren(...(segment.question ? [questionOf(segment.question)] : []), ...onward);
+    if (!silent) {
+      const first = said.firstElementChild;
+      first.tabIndex = -1;
+      first.focus();
+    }
   }
   /**
    * A question away from the ship: its three answers in a random order, each with Kite's feedback, announced. Nothing
@@ -1613,7 +1652,7 @@ function designAct(area, stop, beat, finish, ctx) {
       const key = button(choice.ask.text, () => {
         changeDesign(ctx, current => ({ ...current, answers: { ...current.answers, [question.id]: [...(current.answers?.[question.id] ?? []), index] } }));
         for (const other of group.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === key));
-        feedback.textContent = choice.feedback.text;
+        feedback.textContent = choice.correct ? choice.feedback.text : `${choice.feedback.text} ${question.retry.text}`;
         ctx.kite?.say([choice.feedback.text]);
       }, 'board-question-choice');
       key.setAttribute('aria-pressed', 'false');
@@ -1645,16 +1684,19 @@ function designAct(area, stop, beat, finish, ctx) {
       field.rows = 2;
       field.placeholder = ending.record.blank.prompt;
       field.value = designOf(ctx).sentence ?? '';
+      const reminder = element('p', 'Your recommendation is filled in. Keep it or edit it before saving.', 'board-play-line');
       fieldLabel.htmlFor = field.id;
       // What the student typed is kept as a draft in the board's saved state.
       field.addEventListener('input', () => changeDesign(ctx, current => ({ ...current, sentence: field.value })));
       const problem = element('p', '', 'board-act-note');
       problem.setAttribute('role', 'status');
       problem.id = 'board-record-problem';
-      field.setAttribute('aria-describedby', problem.id);
+      reminder.id = 'board-record-reminder';
+      field.setAttribute('aria-describedby', field.value ? `${reminder.id} ${problem.id}` : problem.id);
       field.addEventListener('input', () => field.removeAttribute('aria-invalid'));
       const save = element('button', 'Save the record', 'action');
       save.type = 'submit';
+      if (field.value) form.append(reminder);
       form.append(fieldLabel, field, problem, save);
       // Once saved: the student's sentence beside a model one and three questions to check it against. Not graded.
       const compare = () => {
@@ -1675,9 +1717,15 @@ function designAct(area, stop, beat, finish, ctx) {
           finish();
           ctx.finish();
         }, 'action');
-        box.append(title, saved, pair, element('p', ending.record.check.title, 'board-record-check-title'), check, done);
+        const revise = button('Revise my sentence', () => {
+          changeDesign(ctx, current => ({ ...current, saved: false }));
+          box.replaceWith(form);
+          field.focus();
+        });
+        box.append(title, saved, pair, element('p', ending.record.check.title, 'board-record-check-title'), check, revise, done);
         form.replaceWith(box);
-        done.focus();
+        title.tabIndex = -1;
+        title.focus();
       };
       form.addEventListener('submit', submitted => {
         submitted.preventDefault();
@@ -1688,6 +1736,7 @@ function designAct(area, stop, beat, finish, ctx) {
           return;
         }
         changeDesign(ctx, current => ({ ...current, sentence: field.value.trim(), saved: true }));
+        problem.textContent = '';
         compare();
       });
       record.append(draft, form);

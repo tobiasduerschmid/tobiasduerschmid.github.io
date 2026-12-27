@@ -83,7 +83,7 @@ Phase 1’s stops are the beats of `js/voidbound/exercises/dead-air-board.mjs`; 
 - **Kite:** Third, what we measure: how long the error lasts. The error is the wrong state inside: the fans get no commands. Bracket that gap. [The jump’s run is on the air strip. The student drags a bracket from one command to the next point that matters to them.]
 - **Kite:** Last, the limit: how many ticks may the fans go without a command? Press the last square in which the air still moves. [The student marks a tick on the strip; the sentence shows the limit in ticks.]
 - **Kite:** Now try your scenarios on the ship as it was.
-- **Kite:** A fault can strike at any moment, so each run tries many moments and counts the longest wait. [The student presses “Try them on the ship as it was”. Each cell of the table fills with its needle: the longest wait over the moments its fault was tried at.]
+- **Kite:** A fault can strike at different times. The board reports the longest wait it measured for each scenario. [The student presses “Try them on the ship as it was”. Each needle shows the longest wait measured in that scenario.]
 
 *When the student selects a part the drill cannot break by itself*
 
@@ -387,6 +387,23 @@ Phase 1’s stops are the beats of `js/voidbound/exercises/dead-air-board.mjs`; 
 
 - **Kite:** You have both numbers. Which design do you recommend? Your reason goes into the decision record, for the next engineer. [Two choices: “Recommend the warm spare” and “Recommend both deciding”.]
 
+*Choose a design, then match its gain and cost to these readings. A worked example is available.*
+
+- **Record:** Warm spare · longest wait {passiveTicks} ticks · {passiveWatts} W
+- **Record:** Both deciding · longest wait {activeTicks} ticks · {activeWatts} W
+- **Record:** The fans coast for {limit} ticks. The captain wants {wish} ticks or less. Mara has {powerLimit} W.
+- **Record:** A lamp lasts 5 hours on bright and 9 on dim. Our shift lasts 8 hours. We choose dim to cover the shift and accept less light.
+
+- **Record:** What does your choice gain for the crew?
+- **Student:** We stay within Mara’s budget at {passiveWatts} W instead of {activeWatts} W.
+- **Student:** We meet the captain’s wish at {activeTicks} ticks instead of {passiveTicks}.
+- **Record:** Compare your design’s wait with the captain’s wish and its power with Mara’s budget. Which target does it meet?
+
+- **Record:** What price can the crew accept for that gain?
+- **Student:** We accept {passiveTicks} ticks instead of {activeTicks} because the fans can coast for {limit} ticks.
+- **Student:** We accept slower charging because Mara can take the watt above {powerLimit} W from the jump charger.
+- **Record:** The other design pays that price. Check which design draws power from the jump charger and which makes the fans coast longer.
+
 *The student recommends: passive*
 
 - **Captain:** {passiveTicks} ticks, and Mara keeps her watts. I asked for four, but not at the price of her budget. Agreed.
@@ -405,7 +422,34 @@ Phase 1’s stops are the beats of `js/voidbound/exercises/dead-air-board.mjs`; 
 
 ## Ending
 
-### The debrief, one segment at a time, each concept only if the student used it
+### Two questions away from the ship (choices in a random order, not graded)
+
+*transfer-1*
+
+- **Kite:** A shop’s database runs in data centre East, with a standby in West. The program that promotes the standby runs in East.
+- **Kite:** East loses power. What do customers see?
+- *The student answers (right):* “The shop stays down.”
+  - **Kite:** Right. The standby has power, but whoever wakes it shared the fault, as your watchdog did.
+- *The student answers:* “The standby takes over within seconds.”
+  - **Kite:** It has power, but the program that promotes it ran in East and went dark with it.
+- *The student answers:* “Half of the orders are lost.”
+  - **Kite:** Nothing serves at all: the standby is never promoted, because its promoter ran in East.
+*Reminder after a miss*
+- **Record:** During the jump, rail A powered the primary and the watchdog. Losing that rail stopped both. Which site powers the program that wakes the standby? Try again.
+
+*transfer-2*
+
+- **Kite:** A load balancer drops a server after 2 seconds without an answer. Once an hour the server pauses for 3 seconds. What happens each hour?
+- *The student answers (right):* “The server is dropped although nothing failed.”
+  - **Kite:** Right. The timeout is shorter than a pause that is normal here, like a watchdog during a stall.
+- *The student answers:* “Nothing: 3 seconds is too short to matter.”
+  - **Kite:** The balancer waits only 2 seconds, so a 3-second pause looks like a dead server to it.
+- *The student answers:* “The server crashes.”
+  - **Kite:** The server is fine. The balancer mistakes its pause for a crash and drops it.
+*Reminder after a miss*
+- **Record:** A stopped controller sends no more heartbeats. A late heartbeat still arrives. At 2 seconds both look silent. Which case fits the 3-second pause? Try again.
+
+### Optional review, one segment at a time, each concept only if the student used it
 
 *single-point-of-failure*
 
@@ -498,33 +542,10 @@ Phase 1’s stops are the beats of `js/voidbound/exercises/dead-air-board.mjs`; 
 
 *Not said when the student recommended both deciding:* d-sensitivity-chosen, d-sensitivity-chosen-argued
 
-### Two questions away from the ship (choices in a random order, not graded)
-
-*transfer-1*
-
-- **Kite:** A shop’s database runs in data centre East, with a standby in West. The program that promotes the standby runs in East.
-- **Kite:** East loses power. What do customers see?
-- *The student answers (right):* “The shop stays down.”
-  - **Kite:** Right. The standby has power, but whoever wakes it shared the fault, as your watchdog did.
-- *The student answers:* “The standby takes over within seconds.”
-  - **Kite:** It has power, but the program that promotes it ran in East and went dark with it.
-- *The student answers:* “Half of the orders are lost.”
-  - **Kite:** Nothing serves at all: the standby is never promoted, because its promoter ran in East.
-
-*transfer-2*
-
-- **Kite:** A load balancer drops a server after 2 seconds without an answer. Once an hour the server pauses for 3 seconds. What happens each hour?
-- *The student answers (right):* “The server is dropped although nothing failed.”
-  - **Kite:** Right. The timeout is shorter than a pause that is normal here, like a watchdog during a stall.
-- *The student answers:* “Nothing: 3 seconds is too short to matter.”
-  - **Kite:** The balancer waits only 2 seconds, so a 3-second pause looks like a dead server to it.
-- *The student answers:* “The server crashes.”
-  - **Kite:** The server is fine. The balancer mistakes its pause for a crash and drops it.
-
 ### The captain and the record
 
 - **Captain:** Next jump, I’ll sleep in my own cabin. Thank you, architect.
-- **Kite:** I drafted the decision record from your runs. The last sentence is yours: what this design gives up, and why the crew can accept it. [The decision record opens with its draft and one empty field.]
+- **Kite:** I drafted the decision record from your runs. The last sentence is yours: what this design gives up, and why the crew can accept it. [The record opens with the student’s reason already filled in. The student can edit it.]
 
 - **Record:** Issue: in the jump, rail A’s loss stopped the primary, its warm spare and the watchdog, and the air stopped.
 - **Record:** Decision: the primary on the {primaryRail} computer; the warm spare and the watchdog on the {spareRail} computer; a heartbeat timeout of {timeout} ticks.
@@ -532,17 +553,17 @@ Phase 1’s stops are the beats of `js/voidbound/exercises/dead-air-board.mjs`; 
 - **Record:** Scenarios ({count}, one per condition and fault): {conditions}, when {failures}, the fans shall never go more than {limit} ticks without a command.
 - **Record:** The crew’s scenarios ({count}, one per condition and fault): {conditions}, when {failures}, the fans shall never go more than {limit} ticks without a command.
 - **Record:** Assumption: the reserve computer has power; no design keeps the fans going without it.
-- **Record:** Assumption: one part fails at a time; no drill takes down two parts together.
+- **Record:** Each drill cuts power to one computer or stops one program. Every program on a computer loses power with it. After a jump, messages can also arrive late.
 - **Record:** Technical constraints (Mara’s pins): at most 5 W on the rail computers, measured {watts} W; nothing more on the reserve computer.
 - **Record:** Technical constraints (Mara’s pins): her pin on the rail computers moved from 5 W to 6 W for the air loop, measured {watts} W; nothing more on the reserve computer.
-- **Record:** Evidence: over {count} scenarios, each tried at many moments, the longest wait was {worst} ticks.
+- **Record:** Evidence: across {count} scenarios and the timings tested, the longest wait was {worst} ticks.
 - **Record:** Risk: no margin. The longest wait, {worst} ticks, equals the limit.
 - **Record:** Chosen: {choice}. Given up: {givenUp}.
 - **Record:** The captain asked for 4 ticks or less; we recommended {choice}.
 - **Record:** Not covered by a scenario: the air sensor, the fan drive, the reserve computer or a data cable failing.
 - **Record:** Risk: both controllers run the same program, so one bug could stop both.
 - **Record:** Decide again if: the rails’ power budget changes, or a stall lasts longer than 4 ticks.
-- **Student:** (What we gave up; the field’s hint reads “What this design gives up, and why the crew can accept it”)
+- **Student:** Review “What we gave up” and save or revise the prepared reason.
 
 *“Given up”, by the design chosen*
 
@@ -554,5 +575,5 @@ Phase 1’s stops are the beats of `js/voidbound/exercises/dead-air-board.mjs`; 
 - passive: We kept the warm spare: {passiveTicks} ticks is within our limit of {limit}, and both deciding’s {activeTicks} ticks would have cost {activeWatts} W, over Mara’s 5 W, and slower jumps.
 - active: We gave up {moreWatts} W and some speed on every jump for a wait of {activeTicks} ticks instead of {passiveTicks}: it meets the captain’s four, and Mara moved her pin to {activeWatts} W.
 - Does yours name what was given up?
-- Does it give a number?
+- Does it use a result from each run?
 - Does it give a reason the crew can accept?

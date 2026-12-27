@@ -20,6 +20,11 @@ function section(part, title, table) {
 }
 const U = 'Understand', R = 'Requirements', D = 'Design', E = 'After the goals';
 
+// Preserve original captions with their recording identifiers, outside the active script and voice templates.
+export const RETIRED_LINES = Object.freeze({
+  'x-g2-copy-1': 'You took my idea: {designMinutes} minutes, and nothing that works is touched.',
+});
+
 const ALL = [
   // ================================================================ Understand: the burst of twelve
   section(U, 'Sophia shows the report', {
@@ -220,7 +225,7 @@ const ALL = [
     'd-g1-1': ['Kite', 'First goal, what Sophia asked for: beside each count, how warm a plate is while it’s closed, and whether that’s warmer than just before.'],
     'd-g1-1-back': ['Kite', 'First goal, what Sophia asked for: her heat beside each count, as it stands on the Facts page.'],
     'd-g1-primes': ['Kite', 'And the whole count still has to give the primes.'],
-    'd-g1-2': ['Kite', 'So every dim needs the heat camera’s numbers from the same moment. How the two cameras’ data meet is yours to design.'],
+    'd-g1-2': ['Kite', 'Sophia needs heat for at least nine in ten dims. How long can we wait and still get each report to her on time?'],
     'd-open-2': ['Kite', 'Press Filters on the diagram’s bar. Choose one, then press the pipe or the box it should follow.'],
     // The list of filters, first opened; the first filter placed; the first replay.
     'd-palette-1': ['Kite', 'There are two ways to give the heat camera what the optical one has.'],
@@ -252,7 +257,6 @@ const ALL = [
   section(D, 'Goal 2: both scenarios hold', {
     'x-g1-done': ['Kite', 'Every line has its heat, and the whole count still gives the primes. Goal one.'],
     'd-g2-1': ['Kite', 'Second goal: all three scenarios hold. The table shows my estimate for one more instrument.'],
-    'x-g2-copy-1': ['Kite', 'You took my idea: {designMinutes} minutes, and nothing that works is touched.'],
     'x-g2-copy-2': ['Kite', 'One more instrument by copies: {nextEstimate} minutes more, with {leftAfter} left.'],
     'x-g2-general': ['Kite', 'The next instrument needs its Unpack and some wiring: {nextEstimate} minutes, with {leftAfter} left.'],
     'x-g2-store': ['Kite', 'With the store, the next instrument needs its Unpack and a pipe into the store: {nextEstimate} minutes, with {leftAfter} left.'],
@@ -604,17 +608,17 @@ export const SCENARIOS = Object.freeze({
       // `asks`: the question whose answer the part's cards rest on (play-through 5, item 1).
       stimulus: { name: 'Source and stimulus', asks: 'm-q-after', cards: [
         // What Mara said is coming once heat works: one more instrument, in its own format (play-through 4, item 7).
-        { id: 'next-instrument', text: 'Mara gets one more instrument working, in its own format', ok: true, line: 'sc-c-stim-ok' },
         { id: 'new-camera', text: 'Mara replaces the optical camera with the newer model', line: 'sc-c-stim-camera' },
+        { id: 'next-instrument', text: 'Mara gets one more instrument working, in its own format', ok: true, line: 'sc-c-stim-ok' },
         { id: 'damaged-frame', text: 'a frame arrives damaged', line: 'sc-c-stim-fault' },
       ] },
       environment: { name: 'Environment', given: 'tonight, once the heat camera is built' },
       artifact: { name: 'Artifact', given: 'the chain from the cameras to the report' },
       response: { name: 'Response', given: 'Kite writes and tests the change, and the whole count still gives the primes' },
       measure: { name: 'Response measure', asks: 'm-q-time', cards: [
-        { id: 'minutes', text: 'within what Kite has left of his 70 minutes before dawn', ok: true, line: 'sc-c-meas-ok' },
         { id: 'boxes', text: 'with as few boxes changed as possible', line: 'sc-c-meas-boxes' },
         { id: 'speed', text: 'with a frame through the chain in under a millisecond', line: 'sc-c-meas-speed' },
+        { id: 'minutes', text: 'within what Kite has left of his 70 minutes before dawn', ok: true, line: 'sc-c-meas-ok' },
       ] },
     },
   },
@@ -630,15 +634,15 @@ export const SCENARIOS = Object.freeze({
             { id: 'whole', text: 'a replay of the whole count', line: 'sc-p-env-whole' },
           ] },
           measure: { name: 'Response measure', asks: 's-q-every', cards: [
-            { id: 'nine-in-ten', text: 'give at least nine in ten of the dims a heat reading', ok: true, line: 'sc-p-meas-ok' },
             { id: 'every-dim', text: 'give every dim a heat reading', line: 'sc-p-meas-every' },
             { id: 'in-time', text: 'give each dim its heat reading within 0.3 s', line: 'sc-p-meas-lag' },
+            { id: 'nine-in-ten', text: 'give at least nine in ten of the dims a heat reading', ok: true, line: 'sc-p-meas-ok' },
           ] },
         } },
       { id: 'no-heat', when: 'no heat comes', sentence: 'When no heat comes, on a replay of the whole count, the chain shall {measure}.',
         parts: { measure: { name: 'Response measure', asks: 's-q-when', cards: [
-          { id: 'next-burst', text: 'put every line in the report before the next burst ends', ok: true, line: 'sc-p-time-ok' },
           { id: 'by-dawn', text: 'put every line in the report by dawn', line: 'sc-p-time-dawn' },
+          { id: 'next-burst', text: 'put every line in the report before the next burst ends', ok: true, line: 'sc-p-time-ok' },
           { id: 'tenth', text: 'put every line in the report within a tenth of a second', line: 'sc-p-time-fast' },
         ] } } },
     ],

@@ -443,10 +443,23 @@ function exerciseDebrief(heading, id) {
     list.append(...plans.map(plan => element('li', plan)));
     parts.push(heading(plans.length > 1 ? 'Your plans, in the order you committed them' : 'Your plan'), list);
   }
-  parts.push(heading('Right at the first try'),
+  if (firstTries.asked) parts.push(heading('Right at the first try'),
     element('p', `${firstTries.right} of the ${firstTries.asked} questions you answered. This count is for you, not a grade.`));
   if (guide.length) parts.push(heading('How you used Kite’s guide'), ...guide.map(line => element('p', line)));
   return parts;
+}
+
+// A short transfer problem. Students can compare their reasoning aloud without another written submission.
+function scannerDebrief() {
+  const part = element('section');
+  const sample = element('details');
+  sample.append(element('summary', 'Compare your reasoning'),
+    element('p', 'Time each scan from capture until the display shows it. Check the longest wait during the pause against 200 ms. A scan can reach the log eventually while the display waits for the log to reply.'),
+    element('p', 'Try one change. The log now has its own queue. If that queue fills and the sender must wait, where could a scan get stuck?'));
+  part.append(element('h3', 'Two minutes on a new case'),
+    element('p', 'A warehouse scanner sends each scan to a live display and an audit log. The display must update within 200 ms. The log must keep every scan. The log pauses for two seconds.'),
+    element('p', 'The developer says, “All scans were saved, so we passed.” Before opening the example, say what you would measure and how the display could still fail. Trace one scan if you get stuck.'), sample);
+  return part;
 }
 
 // In the debrief every check of the voyage comes back once more, right or wrong (design section 12).
@@ -464,7 +477,7 @@ function debriefCheckIns() {
 function showLog() {
   stopVoice();
   const log = logEntries();
-  if (!currentMission()) log.prepend(debriefCheckIns());
+  if (!currentMission()) log.prepend(scannerDebrief(), debriefCheckIns());
   const actions = element('div', '', 'actions');
   actions.append(button('Back to bridge', closePanel, 'action'));
   log.append(actions);

@@ -139,42 +139,66 @@ const options = [
 ];
 
 // The plan before anything reacts: what Kite's buffer buys (last-light-views.mjs builds it). Calculated, not run.
-const bufferFirst = [{ id: '2', label: '2 frames' }, { id: '4', label: '4 frames' }, { id: '8', label: '8 frames', right: true }];
-const bufferTwice = [{ id: 'twice', label: 'Twice as long', right: true }, { id: 'docking', label: 'As long as docking needs' }];
 const plan = {
   kind: 'predict-buffer',
   title: 'Your plan',
-  intro: 'Kite suggests a buffer for the charts, so that the voice channel and the charts can both run in full: whatever the charts cannot finish in a frame waits in the buffer until later. Before anything runs, predict what the buffer buys.',
+  intro: 'Kite wants to run every job in full for all 20 docking frames. In each 10-tick frame, both air jobs and voice take the first 7 ticks. The charts need 4 ticks for each new position, due by tick 10. A buffer holds 8 ticks of unfinished chart work. A position is lost only when its unfinished work no longer fits.',
   questions: [
-    { id: 'first', legend: 'A buffer holds two frames of charts: 8 ticks of chart work. How many frames does it last before it is full?', choices: bufferFirst },
-    { id: 'twice', legend: 'And a buffer twice as large?', choices: bufferTwice },
+    {
+      id: 'late', legend: 'In which frame do the charts first miss their deadline?',
+      choices: [{ id: '8', label: 'Frame 8' }, { id: '1', label: 'Frame 1', right: true }, { id: '9', label: 'Frame 9' }],
+    },
+    {
+      id: 'loss', legend: 'When is the first position lost?',
+      choices: [{ id: '1', label: 'In frame 1' }, { id: '8', label: 'In frame 8' }, { id: '9', label: 'In frame 9', right: true }],
+    },
+    {
+      id: 'double', legend: 'What changes if the buffer holds 16 ticks?',
+      choices: [
+        { id: 'both', label: 'The first late chart and the first loss both move to frame 17' },
+        { id: 'loss', label: 'Only the first loss moves to frame 17', right: true },
+        { id: 'none', label: 'Every position now fits for all of docking' },
+      ],
+    },
   ],
   commitLabel: 'Commit my prediction',
   reviseLabel: 'Revise my prediction',
-  missing: 'Answer both questions, then commit.',
-  committed: 'Prediction committed. Kite’s calculation is below, and the frame instrument runs every change you make.',
+  missing: 'Predict the first late chart, the first loss and the effect of doubling the buffer.',
+  committed: 'Prediction committed. Compare your answers with the calculation, then try a schedule.',
   result: {
     title: 'What the buffer buys, calculated',
     lines: [
-      'Calculated, not simulated: with crew air, pod air and the voice channel in full, the charts get 3 of their 4 ticks in each frame, so one tick piles up per frame.',
-      `A buffer of two frames, 8 ticks, is full after ${bufferLastsFrames(2)} frames, and at frame ${lostAt(2)} a position is lost. One twice as large is full after ${bufferLastsFrames(4)} frames, and at frame ${lostAt(4)} a position is lost.`,
-      `Docking takes ${DOCKING_FRAMES} frames, and nobody is told when a position is lost.`,
+      'The first chart is late in frame 1. Only 3 of its 4 ticks fit before the deadline. Each frame adds one tick of unfinished work.',
+      `The buffer is full after ${bufferLastsFrames(2)} frames. The first position is lost in frame ${lostAt(2)}. With twice the space it fills after ${bufferLastsFrames(4)} frames and first loses a position in frame ${lostAt(4)}.`,
+      `Both buffers lose positions before docking ends in frame ${DOCKING_FRAMES}. Neither tells Sophia what she missed.`,
     ],
     feedback: {
-      first: {
-        2: 'Two frames is what the buffer holds, not how long it lasts: it fills by one tick a frame, so its 8 ticks last 8 frames.',
-        4: 'The charts fall behind by one tick a frame, not two: 8 ticks of room last 8 frames.',
-        8: 'Right: one tick a frame fills 8 ticks in 8 frames.',
+      late: {
+        1: 'Right. The processor has only three ticks left in the very first frame.',
+        8: 'Where did the fourth chart tick go in frame 1? Even an empty buffer cannot finish it by tick 10.',
+        9: 'The buffer can save a late position. The deadline still passes while it waits.',
       },
-      twice: {
-        twice: `Right: ${bufferLastsFrames(4)} frames instead of ${bufferLastsFrames(2)}. Docking that runs ${DOCKING_FRAMES} frames still loses the charts, and nobody is told.`,
-        docking: 'A buffer fills whenever work arrives faster than it leaves. Doubling it doubles the time, not the rate.',
+      loss: {
+        1: 'The first unfinished tick fits in the buffer. Sophia can still get that position later.',
+        8: 'The eighth tick fits exactly. The next unfinished tick has nowhere to go.',
+        9: 'Right. Frame 8 uses the last place. Frame 9 needs another.',
+      },
+      double: {
+        both: 'More storage gives the processor the same three chart ticks per frame. The first deadline still fails.',
+        loss: 'Right. Extra space postpones a loss. It adds no processing time.',
+        none: 'The larger buffer holds 16 ticks, but 20 frames add 20 unfinished ticks.',
       },
     },
   },
-  /** The prediction as one line, as the coach, Decide and the ship log show it. */
-  sentence: ({ first, twice }) => 'A buffer of two frames lasts ' + bufferFirst.find(item => item.id === first).label +
-    ', and one twice as large lasts ' + bufferTwice.find(item => item.id === twice).label.toLowerCase() + '.',
+  sentence(prediction) {
+    // Completed voyages may still hold the original two predictions about fill time.
+    if (prediction.first) {
+      const larger = prediction.twice === 'twice' ? 'twice as long' : 'as long as docking needs';
+      return `A buffer of two frames lasts ${prediction.first} frames, and one twice as large lasts ${larger}.`;
+    }
+    const effect = plan.questions[2].choices.find(choice => choice.id === prediction.double);
+    return `First late chart in frame ${prediction.late}, first loss in frame ${prediction.loss}. ${effect.label}.`;
+  },
   saysWhy: () => false,
 };
 const latestPlan = products => products.design.plans?.at(-1) ?? null;
@@ -316,14 +340,9 @@ const crewNames = /\b(Malik|Sophia|captain|Minho|Mara)\b/i;
 const record = {
   title: 'Decision record',
   mechanism: 'What blocked the cards: the tracker called each job in turn and waited for each reply, so pod air’s report reached the processor last. Your design publishes the position, so the reports wait at the processor together and its scheduling takes the air jobs first, while docking still calls pod air for its answer.',
-  cost: {
-    label: 'The cost you accept, with a number from your row of the table',
-    placeholder: 'What your plan gives up against the other plans that meet the cards',
-    askForNumber: 'Which number in your row of the table shows this cost? Add it, or save again to keep your words.',
-  },
   fields: [{
-    id: 'who-pays', label: 'Who is served worse, and did they agree?', lineLabel: 'Who pays',
-    placeholder: 'The crew member who gets less, and whether they agreed',
+    id: 'who-pays', label: 'Use one result to explain what you gave up, who gets less and whether they agreed.', lineLabel: 'Trade-off and consent',
+    placeholder: 'A short explanation of the result and what it costs the crew',
     problems(value) {
       if (!value.trim()) return ['Name who is served worse, and whether they agreed.'];
       return crewNames.test(value) ? [] : ['Name the crew member who gets less: Malik, Sophia, or both.'];
@@ -347,28 +366,15 @@ const guard = {
   unrecorded: true,
   patchText: ({ podAir }) => 'I made pod air a subscriber like the others, so docking no longer waits for its reply. ' +
     `I replayed the docking frame and pod air still finished at tick ${podAir}.`,
-  checkQuestion: 'Which check should I run before the pods reach the collar?',
-  brokenLine: {
-    prompt: 'Which line of your decision record does Kite’s patch break?',
-    correct: 'decision',
-    feedback: {
-      scenario: 'The driver still asks that docking knows pod air acted. The patch changes the design underneath it.',
-      decision: 'Your decision has docking call pod air and wait for its reply. The patch makes pod air a subscriber, so no reply comes back.',
-      mechanism: 'That line is what you found in Diagnose about the design as found, and it is still true. The patch undoes a different part of your decision.',
-      alternatives: 'The alternatives are still the other plans that meet the cards. The patch changes your own design.',
-      costs: 'The cost you accepted is unchanged: pod air still finishes at tick 4. What the patch breaks is how docking learns it.',
-      revisit: 'That line names what would make you reverse the decision, and none of it happened. Kite changed the design, not the ship.',
-      'who-pays': 'Who gets less is unchanged: the same jobs run sampled. The patch takes away docking’s answer instead.',
-    },
-  },
-  // The two weak checks are about time and change; only the style check asks whether docking still calls pod air.
+  checkQuestion: 'Which check could expose a problem before the pods reach the collar? Pick a test and its prediction.',
   checks: () => [
-    { id: 'frame', label: 'Replay the docking frame and read pod air’s finish tick', stimulusId: 'frame', right: false },
-    { id: 'display', label: 'Add the bridge display and count what it edits', run: (design, entry) => entry.counts.bridgeDisplayEdits(design).length === 0, right: false },
-    { id: 'style', label: 'Run the style check on the claim that docking calls pod air', run: (design, entry) => entry.counts.dockingKnows(design), right: true },
+    { id: 'frame', label: 'Replay the docking frame and read pod air’s finish tick', prediction: 'I expect the hatch to be safe if pod air finishes by tick 4.', stimulusId: 'frame', right: false },
+    { id: 'display', label: 'Add the bridge display and count what it edits', prediction: 'I expect docking to need a change for the new subscriber.', run: (design, entry) => entry.counts.bridgeDisplayEdits(design).length === 0, right: false },
+    { id: 'style', label: 'Check how docking confirms that pod air acted', prediction: 'I expect no reply before the hatch opens.', run: (design, entry) => entry.counts.dockingKnows(design), right: true },
   ],
-  weakPassed: ({ podAir }) => 'Passed. This check never asks whether docking hears from pod air. ' +
-    `Here is the frame again: pod air acted at tick ${podAir}, and docking was never told.`,
+  weakPassed: ({ podAir }, check) => check?.id === 'display'
+    ? 'Passed. Adding a display changed no existing component. Which promise did that test? What must docking know before opening the hatch?'
+    : `Passed. Pod air finished at tick ${podAir}. Which promise did you test? Can docking tell that the work finished?`,
   missedStimulus: () => 'frame',
   chooseAnother: 'Choose another check.',
   rightFailed: () => 'Failed: docking no longer calls pod air, so nothing tells it that pod air acted.',
@@ -420,15 +426,14 @@ const steps = [
   {
     id: 'decide', label: 'Decide',
     done: ({ design: chosen, decide }) => decide.record !== null && decide.record.optionId === chosen.optionId && decide.sheetWritten === true,
-    next: () => ({ text: 'write the cost you accept and who pays, and complete your decision record', where: 'Decide' }),
+    next: () => ({ text: 'explain the trade-off in one short decision record', where: 'Decide' }),
   },
   {
     id: 'guard', label: 'Guard',
-    done: ({ guard: g }) => answeredRight(g.brokenLine) && g.checks.some(check => check.checkId === 'style' && check.passed),
+    done: ({ guard: g }) => g.checks.some(check => check.checkId === 'style' && check.passed),
     next({ guard: g }) {
-      if (!answeredRight(g.brokenLine)) return { text: 'read Kite’s patch and name the line of your record it breaks', where: 'Guard' };
       if (g.checks.some(check => check.checkId === 'style' && !check.passed)) return { text: 'ask Kite to repair the patch', where: 'Guard' };
-      return { text: 'choose the check that catches Kite’s patch', where: 'Guard' };
+      return { text: 'choose a check for Kite’s patch and predict its result', where: 'Guard' };
     },
   },
 ];
@@ -445,7 +450,7 @@ const words = {
     'who is served first, and what runs sampled. The coach beside the Studio lists what to do.',
   studioGuide: 'The Studio’s own guide at the lower left, which counts “Step … of 8”, is not part of this exercise. You can ignore it.',
   stimulusGroupLabel: 'Frame to run',
-  decideIntro: 'Your plan and the others, measured against the cards. Read your own row, then write what your plan costs and who pays.',
+  decideIntro: 'Compare the plans that meet the cards. Which result matters most to the crew member who gets less?',
 };
 
 const stimuli = [
@@ -457,7 +462,7 @@ export const lastLight = {
   id: 'last-light', number: 4, title: 'Last Light', objective: 'Dock both survey pods', style: ['implicit-invocation', 'call-return'],
   missionIndex: 3, words,
   card, diagnose, stimuli, design, options, record, revisit, guard, steps, tables,
-  questions: [['card', 'ranking'], ['diagnose', 'prediction'], ['diagnose', 'questions', 'blocker'], ['design', 'why'], ['guard', 'brokenLine']],
+  questions: [['card', 'ranking'], ['diagnose', 'prediction'], ['diagnose', 'questions', 'blocker'], ['design', 'why']],
   studio: { startView: 'deployment-diagram' },
   sampleWords: { podAir: 4 },
   console: {

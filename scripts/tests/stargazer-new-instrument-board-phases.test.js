@@ -188,7 +188,9 @@ test('Design: goal 1 met opens goal 2 with the same replay; copies within the ch
   const { designLinesAfter, designState } = await ex('goals');
   const met = [...HEAT_COPIES, { kind: 'replay' }];
   // The same replay's goal-two reaction follows at once: no "Read the table" (round 3).
-  assert.deepEqual(designLinesAfter(met).flatMap(block => block.lines.map(line => line.id)), ['x-g1-done', 'd-g2-1', 'x-g2-copy-1', 'x-g2-copy-2', 'x-heat-nodrop', 'd-build-ask']);
+  const reply = designLinesAfter(met);
+  assert.equal(lastAct(reply).kind, 'build');
+  assert.deepEqual(ids(reply), ['x-g1-done', 'd-g2-1', 'x-g2-copy-2', 'x-heat-nodrop', 'd-build-ask']);
   const replayed = met;
   const state = designState(replayed);
   assert.equal(state.goal, 2);
@@ -599,14 +601,15 @@ test('The review: the student decides whether Kite’s patch stays, and the new 
   assert.ok(ids2(false).includes('rec-patch-out') && !ids2(false).includes('rec-risk-patch'));
 });
 
-test('The record: a sentence too short is asked for again; a saved one may be edited until Finish', async () => {
+test('The record asks again on blank input and accepts a concise, editable trade-off', async () => {
   const { endingLinesAfter, endingState } = await ex('ending');
   const { designResult } = await ex('goals');
   const { fixedChain } = await ex('understand');
   const result = designResult(FINISHED);
-  assert.deepEqual(ids(endingLinesAfter([{ kind: 'record', sentence: 'ok' }], result, { start: fixedChain() })), ['rec-short']);
-  assert.equal(endingState([{ kind: 'record', sentence: 'ok' }]).saved, null);
-  const first = 'We gave up calibrated laser distances so that Malik keeps his spare processor.';
+  assert.deepEqual(ids(endingLinesAfter([{ kind: 'record', sentence: '  ' }], result, { start: fixedChain() })), ['rec-short']);
+  assert.equal(endingState([{ kind: 'record', sentence: '' }]).saved, null);
+  const first = 'Skipping calibration frees Malik’s spare.';
+  assert.equal(endingState([{ kind: 'record', sentence: first }]).saved, first);
   const second = 'We gave up the exposure time: the report breaks less quietly when the camera changes.';
   assert.equal(endingState([{ kind: 'record', sentence: first }, { kind: 'record', sentence: second }]).saved, second);
   assert.equal(endingState([{ kind: 'record', sentence: first }, { kind: 'finish' }, { kind: 'record', sentence: second }]).saved, first);

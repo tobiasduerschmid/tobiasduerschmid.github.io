@@ -99,7 +99,7 @@ async function finishedVoyage(lastId, designs = {}) {
       record: { ...draftRecord(content, table, optionId), cost: 'Its cost, from row 1.',
         fields: Object.fromEntries((content.record.fields ?? []).map(field => [field.id, 'Written by the student.'])) },
     };
-    products.guard = { brokenLine: { choice: content.guard.brokenLine.correct, correct: true, tries: 1 },
+    products.guard = { brokenLine: content.guard.brokenLine ? { choice: content.guard.brokenLine.correct, correct: true, tries: 1 } : null,
       checks: [{ checkId: right.id, passed: false }, { checkId: right.id, passed: true }], done: true };
     voyage.sheet.push(...sheetEntriesFor(table));
     voyage.checkIns.push(...content.checkInsOnFinish.map(checkIn => ({ ...checkIn, from: id, answers: [] })));
@@ -109,4 +109,21 @@ async function finishedVoyage(lastId, designs = {}) {
   return voyage;
 }
 
-module.exports = { finishedDeadAirVoyage, finishedDeadAirVoyageV1, finishedVoyage };
+// The first two missions now save a board. This cross-mission fixture deliberately chooses different
+// designs from the reference ones and a non-default pair of queues, using the actual camera board events.
+async function beforeDocking() {
+  const { emptyProducts } = await import('../../js/voidbound/voyage-save.mjs');
+  const { PATHS } = await import('../../js/voidbound/exercises/new-instrument-board-ledger.mjs');
+  const { withQueues } = await import('../../js/voidbound/exercises/keep-watching-design.mjs');
+  const voyage = await finishedVoyage('keep-watching', { 'keep-watching': 'dispatcher-queues' });
+  const choices = { primary: 'RailA', spare: 'RailB', watchdog: 'RailB', readiness: 'active', timeoutTicks: 5 };
+  voyage.products['dead-air'] = { ...emptyProducts(), board: { design: { finished: true, choices } } };
+  const ni = { review: true };
+  for (const { phase, event } of PATHS['store-copies']) if (event) (ni[phase] ??= []).push(event);
+  voyage.products['new-instrument'] = { ...emptyProducts(), board: { ni } };
+  voyage.products['keep-watching'].design.model = withQueues(null, { archive: 40, guidance: 16 });
+  voyage.sheet = [];
+  return voyage;
+}
+
+module.exports = { finishedDeadAirVoyage, finishedDeadAirVoyageV1, finishedVoyage, beforeDocking };

@@ -220,7 +220,7 @@ export const offScreen = [
   ...content.checks.flatMap(check => [check.prompt, ...check.choices.flatMap(item => [item.label, item.feedback])]).map(text => ({
     text, why: 'A check-in asked before exercise 3, walked in that exercise’s ledger.',
   })),
-  ...[content.calledIn[0].sentence('pipeline-heat'), content.calledIn[0].sentence({}), content.calledIn[0].entry().scenario].map(text => ({
+  ...[content.calledIn[0].sentence('pipeline-heat'), content.calledIn[0].sentence({}), content.calledIn[0].entry().scenario, content.calledIn[0].referenceSentence].map(text => ({
     text, why: 'Called in at the start of Last Light (shared plan S9), walked in that exercise’s ledger.',
   })),
   { text: content.calledIn[0].label, why: 'Called in at the start of Last Light (shared plan S9), walked in that exercise’s ledger.' },

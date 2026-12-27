@@ -492,6 +492,8 @@ const words = {
 const railBWait = measurement => measurement.longestSilenceTicks + ' ticks';
 const calledIn = [{
   at: 4, stimulusId: 'rail-b', label: 'Rail B failed for real',
+    referenceOptionId: 'passive-redundancy',
+    referenceSentence: 'Rail B took the warm spare down. The primary on rail A kept sending fan commands.',
   sentence(measurement, model, products) {
     const wait = measurement.longestSilenceTicks;
     if (products.design.optionId === 'active-redundancy') {

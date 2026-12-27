@@ -60,7 +60,7 @@ test('the probe instrument says the trace is not a simulation, in its sentence, 
   await harness.getByText('Every row in words').click();
   const table = harness.getByRole('table', { name: /on the fixed trace/ });
   await expect(table.getByRole('row')).toHaveCount(13);
-  await expect(table.getByRole('row', { name: /Probe 12 Open on time −10 ms No, the link is down/ })).toBeVisible();
+  await expect(table.getByRole('row', { name: /Probe 12 Open on time −10 ms No report while the link is down/ })).toBeVisible();
   // The cells say their outcome in a letter and a word, not by colour alone.
   await expect(harness.locator('.probe-cell').first()).toContainText('O');
   await harness.getByText('What this assumes').click();
@@ -70,6 +70,9 @@ test('the probe instrument says the trace is not a simulation, in its sentence, 
   await showProbes(page, 'central', 'link-fails');
   await expect(harness.getByRole('status')).toHaveText(/all twelve shutters stay closed and the dim is missed/);
   await expect(table.getByRole('row', { name: /Probe 1 Closed: no command arrived Stays closed/ })).toBeVisible();
+  await showProbes(page, 'central-versioned', 'late-command');
+  await expect(table.getByRole('columnheader', { name: 'Report reaches ship' })).toBeVisible();
+  await expect(table.getByRole('row', { name: 'Probe 1 Open on time 0 ms +100 ms' })).toBeVisible();
 });
 
 test('the probe instrument meets WCAG 2.2 AA in both site themes, and prints dark on light', async ({ page }) => {
@@ -100,7 +103,7 @@ test('the student writes the scenario card by keyboard, checks each part, then c
   await expect(compare).toBeHidden();
   const parts = {
     Stimulus: 'The link to the probes drops just before a dim.',
-    Artifact: 'The probes’ shutters',
+    Artifact: 'Shutters',
     Response: 'All twelve shutters open at the dim.',
     'Response measure': 'Every shutter opens within twenty of the dim, never at another moment.',
     Quality: 'Availability',
@@ -140,19 +143,19 @@ test('Continue on an unwritten card names the first empty part and focuses it', 
   expect(missing.focused).toMatch(/-stimulus$/);
 });
 
-test('the plan is committed only with which design and why, in the student’s own words', async ({ page }) => {
+test('the plan prompts on blank input and accepts a brief design rationale', async ({ page }) => {
   const harness = await openHarness(page);
   await mountView(page, 'plan');
   const area = harness.getByLabel('Your plan, in one line: which design, and why');
   await expect(area).toHaveAttribute('placeholder', 'The design you will build first, and the reason for it');
-  await area.fill('Delegated.');
+  await area.fill(' ');
   await harness.getByRole('button', { name: 'Commit my plan' }).click();
-  await expect(harness.getByRole('status')).toHaveText('Write which design you will build, and why, in at least five words.');
+  await expect(harness.getByRole('status')).toHaveText('Name your design and give one reason for it.');
   await expect(area).toBeFocused();
   expect(await page.evaluate(() => window.plans)).toEqual([]);
-  await area.fill('Delegated, because the probes would already hold the plan.');
+  await area.fill('Delegate for offline operation.');
   await harness.getByRole('button', { name: 'Commit my plan' }).click();
-  expect(await page.evaluate(() => window.plans)).toEqual([{ text: 'Delegated, because the probes would already hold the plan.' }]);
+  expect(await page.evaluate(() => window.plans)).toEqual([{ text: 'Delegate for offline operation.' }]);
   await auditInteractiveState(page, 'free plan', { include: '#' + HARNESS });
 });
 
@@ -179,10 +182,12 @@ test.describe('played from the bridge', () => {
     await press(page, button(page, 'Compare with the crew’s card'));
     await press(page, button(page, 'Continue'));
     await choose(page, room(page).getByRole('radio', { name: 'Ring A keeps turning its mirrors, as before.' }));
-    await press(page, room(page).getByRole('button', { name: /^(Run|Cut)/ }).first());
-    for (const name of [/^Peer-to-peer: equal parts/, /^Process control: a sensor/, /^Redundancy: many parts/, /^A flaw in the rule/]) {
-      await choose(page, room(page).getByRole('radio', { name }));
-    }
+    await press(page, button(page, 'Cut ring B’s power'));
+    await choose(page, room(page).getByRole('radio', { name: /^Peer-to-peer: equal parts/ }));
+    await choose(page, room(page).getByRole('radio', { name: /^Process control: a sensor/ }));
+    await choose(page, room(page).getByRole('radio', { name: /^A kept doing its own work/ }));
+    await expect(room(page).getByText(/That is fault isolation/)).toBeVisible();
+    await choose(page, room(page).getByRole('radio', { name: /^A flaw in the rule/ }));
     await press(page, button(page, 'Continue'));
   }
 
@@ -194,21 +199,57 @@ test.describe('played from the bridge', () => {
     if (/Delegated/.test(String(authority))) await choose(page, simple.getByRole('group', { name: /expiry/ }).getByRole('radio', { name: expiry }));
   }
 
-  test('the whole of The Builders’ Machine by keyboard, without a coach', async ({ page }) => {
+  async function throughDecide(page, { tryWithoutExpiry = false } = {}) {
     await throughDiagnose(page);
     await coach(page).getByRole('textbox').fill('Delegated, because a plan the probes already hold does not need the link.');
     await press(page, button(page, 'Commit my plan', coach(page)));
+    if (tryWithoutExpiry) {
+      await build(page, /^Delegated/, { expiry: 'No' });
+      await press(page, room(page).getByRole('button', { name: /Cut probe 7/ }));
+      await expect(instrumentLine(page)).toContainText('opens 299 ms after the dim');
+    }
     await build(page, /^Delegated/);
     for (const test of [/Cut the link/, /Deliver last/, /Cut probe 7/]) await press(page, room(page).getByRole('button', { name: test }));
     await choose(page, coach(page).getByRole('radio', { name: /^Each probe already holds the plan/ }));
     await press(page, button(page, 'Continue'));
     const record = room(page).getByRole('form', { name: 'Decision record' });
-    await expect(record).toContainText('Central: live commands: does not meet the card');
-    await record.getByRole('textbox').first().fill('The cause: a live command cannot cross a link that is down. Delegated with an expiry opened 12 of 12 on time, measured on the fixed trace. The cost is that Sophia cannot move the time once a probe is cut off, and I would reverse it if the link never dropped near a dim.');
+    const table = room(page).getByRole('table', { name: 'Your three tests on the fixed trace' });
+    await expect(table.getByRole('row')).toHaveCount(2);
+    await expect(table.getByRole('cell')).toHaveCount(3);
+    await expect(record).not.toContainText('Mechanism');
+    if (!tryWithoutExpiry) await auditInteractiveState(page, 'independent probe decision', { include: '#exercise-room [data-step-body]' });
+    const answer = record.getByRole('textbox', { name: /^In one test, eleven openings would fail/ });
+    const compare = button(page, 'Compare my reasoning', record);
+    await press(page, compare);
+    await expect(answer).toBeFocused();
+    const first = 'With the plan, all 12 must open. Without an update, 11 safely suffice.';
+    await answer.fill(first);
+    await press(page, compare);
+    await expect(record.getByRole('heading', { name: 'Compare your reasoning, then revise or save' })).toBeFocused();
+    await press(page, record.getByText('Read the drafted decision and alternatives'));
+    await expect(record.getByText(/^Central: live commands: does not meet the card/)).toBeVisible();
+    await expect(record).toContainText('Sophia cannot change the time');
+    await expect(answer).toHaveValue(first);
+    if (!tryWithoutExpiry) await auditInteractiveState(page, 'probe comparison and revision', { include: '#exercise-room [data-step-body]' });
+    if (tryWithoutExpiry) await expect(record).toContainText('299 ms after the dim');
+    else await expect(room(page).locator('[data-step-body]')).not.toContainText('299 ms');
+    const revision = first + ' Sophia cannot retime isolated probes. Reconsider central control if commands always arrive in time.';
+    await answer.fill(revision);
     await press(page, button(page, 'Save decision record', record));
     await press(page, button(page, 'Continue'));
-    await choose(page, room(page).getByRole('radio', { name: /^Decision:/ }));
-    await press(page, button(page, 'Cut one probe off before the new plan reaches it, and run to the dim'));
+    if (!tryWithoutExpiry) {
+      await press(page, room(page).getByRole('button', { name: /^Decide / }));
+      await expect(answer).toHaveValue(revision);
+      await expect(button(page, 'Save decision record', record)).toBeVisible();
+      await press(page, button(page, 'Continue'));
+    }
+  }
+
+  test('the whole of The Builders’ Machine by keyboard, without a coach', async ({ page }) => {
+    await throughDecide(page, { tryWithoutExpiry: true });
+    await expect(room(page).getByText(/Why couldn’t its version tell it/)).toBeVisible();
+    await press(page, room(page).getByRole('button', { name: /^Cut one probe off.*no newer version/ }));
+    await expect(room(page).getByText(/A version can order only plans the probe has seen/)).toBeVisible();
     await press(page, button(page, 'Ask Kite to repair'));
     await press(page, button(page, 'Continue'));
     await expect(page.locator('#mission-number')).toHaveText('Voyage complete');
@@ -233,22 +274,16 @@ test.describe('played from the bridge', () => {
   });
 
   test('Guard: the link and late-command checks pass Kite’s patch, and cutting one probe off fails it', async ({ page }) => {
-    await throughDiagnose(page);
-    await coach(page).getByRole('textbox').fill('Delegated, because a plan the probes already hold does not need the link.');
-    await press(page, button(page, 'Commit my plan', coach(page)));
-    await build(page, /^Delegated/);
-    for (const test of [/Cut the link/, /Deliver last/, /Cut probe 7/]) await press(page, room(page).getByRole('button', { name: test }));
-    await choose(page, coach(page).getByRole('radio', { name: /^Each probe already holds the plan/ }));
-    await press(page, button(page, 'Continue'));
-    const record = room(page).getByRole('form', { name: 'Decision record' });
-    await record.getByRole('textbox').first().fill('The cause: a live command cannot cross a link that is down. Delegated with an expiry opened 12 of 12 on time, measured on the fixed trace. The cost is that Sophia cannot move the time once a probe is cut off, and I would reverse it if the link never dropped near a dim.');
-    await press(page, button(page, 'Save decision record', record));
-    await press(page, button(page, 'Continue'));
-    await choose(page, room(page).getByRole('radio', { name: /^Decision:/ }));
-    await press(page, button(page, 'Cut the link 250 ms before the dim'));
-    await expect(room(page).getByText(/^Passed on the fixed trace\./)).toBeVisible();
-    await press(page, button(page, 'Deliver last count’s command 500 ms before the dim'));
-    await press(page, button(page, 'Cut one probe off before the new plan reaches it, and run to the dim'));
+    await throughDecide(page);
+    await expect(room(page).getByText(/^Which check would expose a problem/)).toBeVisible();
+    await expect(room(page).getByRole('radio', { name: /^Decision:/ })).toHaveCount(0);
+    await press(page, room(page).getByRole('button', { name: /^Cut the link.*I expect/ }));
+    await expect(room(page).getByText(/All twelve held plan 7 before the link failed/)).toBeVisible();
+    await press(page, room(page).getByRole('button', { name: /^Deliver last count.*I expect/ }));
+    await expect(room(page).getByText(/can reject a late copy of plan 6/)).toBeVisible();
+    await expect(room(page).getByRole('region', { name: 'Probe instrument for the check' })).toBeHidden();
+    await expect(room(page).locator('[data-step-body]')).not.toContainText('299 ms');
+    await press(page, room(page).getByRole('button', { name: /^Cut one probe off.*old forecast time/ }));
     await expect(room(page).getByText(/^Failed on the fixed trace: probe 7 opened 299 ms after the dim/)).toBeVisible();
   });
 });

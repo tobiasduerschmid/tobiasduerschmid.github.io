@@ -111,12 +111,28 @@ async function measureBothDeciding(page) {
   await expect(button(kite(page), 'Recommend the warm spare')).toBeVisible();
 }
 
+/** Match a benefit and a cost to the two runs before the crew give their answer. */
+async function sendRecommendation(page, choice) {
+  await press(page, button(kite(page), choice === 'active' ? 'Recommend both deciding' : 'Recommend the warm spare'));
+  const cover = page.locator('.board-cover');
+  const readings = cover.getByRole('list', { name: 'Your two runs and the crew’s limits' });
+  await expect(readings).toContainText('Warm spare · longest wait 16 ticks · 4 W');
+  await expect(readings).toContainText('Both deciding · longest wait 2 ticks · 6 W');
+  await expect(cover).not.toContainText('Given up:');
+  const benefit = cover.getByRole('group', { name: 'What does your choice gain for the crew?' });
+  await press(page, benefit.getByRole('button', { name: choice === 'active' ? /meet the captain/ : /stay within Mara/ }));
+  const cost = cover.getByRole('group', { name: 'What price can the crew accept for that gain?' });
+  await press(page, cost.getByRole('button', { name: choice === 'active' ? /slower charging/ : /fans can coast/ }));
+  await press(page, button(cover, 'Send recommendation'));
+}
+
 /** The recommendation, the crew's answer, and Finish. */
 async function recommendAndFinish(page, choice) {
-  await press(page, button(kite(page), choice === 'active' ? 'Recommend both deciding' : 'Recommend the warm spare'));
+  await sendRecommendation(page, choice);
   await press(page, button(kite(page), 'Go on'));
   await expect(said(page)).toContainText('That’s the job');
   await press(page, button(kite(page), 'Finish'));
+  await expect(said(page)).toContainText('A shop’s database');
 }
 
 /** Whether a box lies wholly inside the window. */
@@ -130,19 +146,8 @@ async function expectInWindow(page, locator, what) {
   expect(box.y + box.height, what).toBeLessThanOrEqual(height + 1);
 }
 
-/**
- * The debrief from its first stop to the record: Next at every stop; at each question away from the ship the first
- * answer, whose feedback is announced (nothing is graded).
- */
+/** From the second question or any review picture the record is one action away. */
 async function debriefToRecord(page) {
-  for (let segment = 0; segment < 20 && await button(kite(page), 'Next').count(); segment++) {
-    const answers = kite(page).getByRole('group', { name: 'Your answer' });
-    if (await answers.count()) {
-      await press(page, answers.getByRole('button').first());
-      await expect(kite(page).locator('.board-question-feedback')).not.toBeEmpty();
-    }
-    await press(page, button(kite(page), 'Next'));
-  }
   await press(page, button(kite(page), 'On to the record'));
 }
 
@@ -153,4 +158,4 @@ async function signOff(page) {
   await press(page, button(kite(page), 'On to the design'));
 }
 
-module.exports = { button, kite, press, openBoard, crew, strip, said, sortCards, answerHeard, talk, move, dial, readiness, prediction, runCriterion, toWish, measureBothDeciding, recommendAndFinish, expectInWindow, debriefToRecord, signOff };
+module.exports = { button, kite, press, openBoard, crew, strip, said, sortCards, answerHeard, talk, move, dial, readiness, prediction, runCriterion, toWish, measureBothDeciding, sendRecommendation, recommendAndFinish, expectInWindow, debriefToRecord, signOff };

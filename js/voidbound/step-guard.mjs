@@ -1,8 +1,7 @@
 /**
- * Guard: Kite builds the student's decision with one change (`entry.design.kitePatch`). The student names the line
- * of their decision record the patch breaks, then chooses a check. A weak check passes and the instrument replays
- * the stimulus it missed; the right check fails, and Kite repairs the patch. Every check run is kept as
- * `{ checkId, passed }`, so more than one try stays visible.
+ * Guard: Kite builds the student's decision with one change (`entry.design.kitePatch`). Students choose a
+ * test and a prediction. Weak tests leave the critical run hidden until a student challenges the right promise.
+ * The earlier guided version of Guard also asks the student to name a line in the decision record.
  *
  * Every text comes from `content.guard`, built from one `words` object, `entry.guardWords(design, controls)`. A check
  * runs `check.run(design, entry, controls) → boolean` when it has one, and otherwise measures its `stimulusId`, or
@@ -70,7 +69,7 @@ export function renderGuard(container, ctx) {
   const record = state().decide.record;
   const patch = entry.design.kitePatch(design, controls);
   const words = entry.guardWords(design, controls);
-  const checks = guard.checks(words);
+  const checks = guard.checks(words, state());
   const rightCheck = checks.find(check => check.right);
   const id = 'guard-' + ++formCount;
 
@@ -78,7 +77,7 @@ export function renderGuard(container, ctx) {
   const compare = comparison('Compare Kite’s patch to your design', design, patch.design, guard.diffUnavailable);
 
   const lines = recordLines(record, exercise);
-  const brokenLine = choiceQuestion({
+  const brokenLine = guard.brokenLine && choiceQuestion({
     name: id + '-line', prompt: guard.brokenLine.prompt,
     choices: lines.map(line => ({
       id: line.id, label: `${line.label}: ${line.text}`,
@@ -92,10 +91,12 @@ export function renderGuard(container, ctx) {
   checkGroup.setAttribute('role', 'group');
   checkGroup.setAttribute('aria-labelledby', id + '-checks');
   // Kite's question stands directly above the checks that answer it.
-  const checkTitle = kiteMessage(guard.checkQuestion, kiteVoiced(guard.checkQuestion));
+  const question = typeof guard.checkQuestion === 'function' ? guard.checkQuestion(state()) : guard.checkQuestion;
+  const checkTitle = kiteMessage(question, kiteVoiced(question));
   checkTitle.querySelector('p').id = id + '-checks';
   const checkButtons = checks.map(check => {
-    const control = button(check.label, () => choose(check));
+    const label = check.prediction ? check.label + '. ' + check.prediction : check.label;
+    const control = button(label, () => choose(check));
     control.dataset.checkId = check.id;
     control.setAttribute('aria-pressed', 'false');
     return control;
@@ -110,7 +111,10 @@ export function renderGuard(container, ctx) {
   const repair = button(guard.repairLabel, repairPatch, 'action');
   const correction = element('div', '', 'guard-correction');
 
-  container.append(kite, compare, brokenLine.element, checkTitle, checkGroup, outcome, instrumentArea, repair, correction);
+  const promise = element('p', 'From your decision record — ' + record.decision);
+  container.append(kite, compare);
+  if (brokenLine) container.append(brokenLine.element);
+  container.append(checkTitle, checkGroup, outcome, promise, instrumentArea, repair, correction);
 
   const replayOn = (model, stimulusId) =>
     instrument.replay(entry.instrument.readout(entry.measuring.measure(model, { stimulusId, ...controls }), model));
@@ -120,8 +124,9 @@ export function renderGuard(container, ctx) {
   function describe({ checkId, passed }) {
     if (checkId === rightCheck.id && passed) return;
     if (passed) {
-      outcome.replaceChildren(element('p', guard.weakPassed(words)), element('p', guard.chooseAnother));
+      outcome.replaceChildren(element('p', guard.weakPassed(words, checks.find(check => check.id === checkId))), element('p', guard.chooseAnother));
       outcome.dataset.passed = 'true';
+      if (!brokenLine) return;
     } else {
       outcome.replaceChildren(element('p', guard.rightFailed(words)));
       outcome.dataset.passed = 'false';
@@ -131,7 +136,6 @@ export function renderGuard(container, ctx) {
 
   function choose(check) {
     const passed = runCheck(entry, check, patch.design, controls);
-    for (const control of checkButtons) control.setAttribute('aria-pressed', String(control.dataset.checkId === check.id));
     ctx.change(all => { all.guard.checks = [...all.guard.checks, { checkId: check.id, passed }]; });
     describe({ checkId: check.id, passed });
   }
@@ -143,18 +147,26 @@ export function renderGuard(container, ctx) {
       all.guard.done = passed;
     });
     replayOn(design, missed);
+    if (passed) {
+      correction.tabIndex = -1;
+      correction.focus();
+    }
   }
 
   function update() {
     const saved = state().guard;
-    const named = saved.brokenLine?.correct === true;
+    const named = !brokenLine || saved.brokenLine?.correct === true;
     const runs = saved.checks;
     const repaired = runs.some(run => run.checkId === rightCheck.id && run.passed);
     const caught = runs.some(run => run.checkId === rightCheck.id && !run.passed);
     checkTitle.hidden = checkGroup.hidden = !named;
-    for (const control of checkButtons) control.disabled = repaired;
+    for (const control of checkButtons) {
+      control.disabled = repaired;
+      control.setAttribute('aria-pressed', String(control.dataset.checkId === runs.at(-1)?.checkId));
+    }
     outcome.hidden = !named || !runs.length;
-    instrumentArea.hidden = !runs.length;
+    promise.hidden = Boolean(brokenLine) || !caught;
+    instrumentArea.hidden = brokenLine ? !runs.length : !caught || (runs.at(-1)?.passed && !repaired);
     repair.hidden = !caught || repaired;
     correction.hidden = !repaired;
     if (repaired && !correction.childElementCount) {

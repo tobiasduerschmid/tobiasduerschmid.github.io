@@ -263,9 +263,13 @@ test('the ranking puts both air cards first, in either order, and leaves the voi
 test('the plan’s calculated result quotes the buffer arithmetic', async () => {
   const { content } = await lastLightEntry();
   const text = content.design.plan.result.lines.join(' ');
-  assert.match(text, /full after 8 frames, and at frame 9 a position is lost/);
-  assert.match(text, /full after 16 frames, and at frame 17 a position is lost/);
-  assert.match(content.design.plan.result.feedback.twice.twice, /16 frames instead of 8/);
+  assert.match(text, /first chart is late in frame 1/);
+  assert.match(text, /full after 8 frames.*lost in frame 9/);
+  assert.match(text, /fills after 16 frames.*loses a position in frame 17/);
+  const { plan } = content.design;
+  const correct = Object.fromEntries(plan.questions.map(question => [question.id, question.choices.find(choice => choice.right).id]));
+  assert.match(plan.sentence(correct), /late chart in frame 1, first loss in frame 9.*Only the first loss moves to frame 17/);
+  assert.match(plan.sentence({ first: '8', twice: 'twice' }), /8 frames.*twice as long/, 'previous predictions survive a reload');
 });
 
 test('the quality impact table marks three plans as meeting the cards, and the frame table shows when each job finished', async () => {

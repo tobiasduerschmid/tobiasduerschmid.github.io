@@ -151,19 +151,21 @@ test('the crew’s cards wait for a quote, move by keyboard, and open Sophia’s
   expect(await axeViolations(page, '#view-under-test')).toEqual([]);
 });
 
-test('the buffer plan commits only both predictions, then shows what the buffer buys', async ({ page }) => {
+test('the buffer plan distinguishes a missed deadline from the first lost position', async ({ page }) => {
   const view = await mountView(page, 'plan');
-  await view.getByRole('radio', { name: '8 frames' }).check();
-  await view.getByRole('button', { name: 'Commit my prediction' }).click();
-  await expect(view.getByText('Answer both questions, then commit.')).toBeVisible();
-  await view.getByRole('radio', { name: 'As long as docking needs' }).check();
-  await view.getByRole('button', { name: 'Commit my prediction' }).click();
-  const result = page.locator('.buffer-result');
+  await view.getByRole('radio', { name: 'Frame 8', exact: true }).check();
+  const commit = view.getByRole('button', { name: 'Commit my prediction' });
+  await commit.click();
+  await expect(view.getByRole('status')).toContainText('Predict the first late chart');
+  await view.getByRole('radio', { name: 'In frame 8', exact: true }).check();
+  await view.getByRole('radio', { name: /both move to frame 17/ }).check();
+  await commit.click();
+  const result = page.getByRole('region', { name: /What the buffer buys/ });
   await expect(result).toBeFocused();
-  await expect(result).toContainText('One twice as large is full after 16 frames, and at frame 17 a position is lost.');
-  await expect(result).toContainText('Doubling it doubles the time, not the rate.');
-  await expect(result).toContainText('Right: one tick a frame fills 8 ticks in 8 frames.');
-  expect(await page.evaluate(() => window.lastLightProducts.design.plans)).toEqual([{ first: '8', twice: 'docking' }]);
+  await expect(result).toContainText('Where did the fourth chart tick go in frame 1?');
+  await expect(result).toContainText('The eighth tick fits exactly.');
+  await expect(result).toContainText(/lost in frame 9.*loses a position in frame 17/);
+  await expect(result).toContainText('The first deadline still fails.');
   expect(await axeViolations(page, '#view-under-test')).toEqual([]);
   expect(await axeViolations(page, '.buffer-result')).toEqual([]);
 });
@@ -190,25 +192,26 @@ test.describe('in the game', () => {
     await press(page, room(page).getByRole('button', { name: /^Run/ }).first());
     await choose(page, room(page).getByRole('radio', { name: /^The tracker calls each job in turn/ }));
     await press(page, button('Continue'));
-    await choose(page, coach.getByRole('radio', { name: '8 frames' }));
-    await choose(page, coach.getByRole('radio', { name: 'Twice as long' }));
+    await choose(page, coach.getByRole('radio', { name: 'Frame 1', exact: true }));
+    await choose(page, coach.getByRole('radio', { name: 'In frame 9', exact: true }));
+    await choose(page, coach.getByRole('radio', { name: /Only the first loss moves to frame 17/ }));
     await press(page, button('Commit my prediction', coach));
-    await expect(page.locator('.buffer-result')).toContainText('One twice as large is full after 16 frames');
+    await expect(room(page).getByRole('region', { name: /What the buffer buys/ })).toContainText('first chart is late in frame 1');
     await choose(page, coach.getByRole('radio', { name: 'Earliest deadline first' }));
     await choose(page, coach.getByRole('radio', { name: /docking calls pod air$/ }).last());
     await choose(page, coach.getByRole('group', { name: 'The charts run' }).getByRole('radio', { name: /Sampled/ }));
     await choose(page, coach.getByRole('radio', { name: /^Every report now waits at the processor together/ }));
     await press(page, button('Continue'));
     const record = room(page).getByRole('form', { name: 'Decision record' });
-    const fields = record.getByRole('textbox');
-    await fields.nth(0).fill('Pod air finishes at tick 4, due 4: no slack, and the charts run sampled.');
-    await fields.nth(1).fill('Sophia: her charts run sampled. She asked to be told, and the record tells her.');
+    await record.getByRole('textbox', { name: /who gets less/ })
+      .fill('Pod air finishes at tick 4. Sophia agreed to sampled charts if she is told which positions lost detail.');
     await choose(page, record.getByRole('checkbox', { name: 'Sophia needs every position charted in full' }));
     await press(page, button('Save decision record', record));
     await press(page, button('Continue'));
-    await choose(page, room(page).getByRole('radio', { name: /^Decision:/ }));
-    await press(page, button('Replay the docking frame and read pod air’s finish tick'));
-    await press(page, button('Run the style check on the claim that docking calls pod air'));
+    await press(page, room(page).getByRole('button', { name: /^Replay the docking frame and read/ }));
+    await expect(room(page).getByText(/Can docking tell that the work finished/)).toBeVisible();
+    await expect(room(page).getByText(/From your decision record/)).toBeHidden();
+    await press(page, room(page).getByRole('button', { name: /I expect no reply before the hatch opens/ }));
     await expect(room(page).getByText(/^Failed: docking no longer calls pod air/)).toBeVisible();
     await press(page, button('Ask Kite to repair'));
     await press(page, button('Continue'));
