@@ -1,10 +1,12 @@
 // The story clip after exercise 2, by its own address: a film that the browser draws live to its recording
 // (js/voidbound/story-film.mjs) and that leads straight into exercise 3.
 const { test, expect } = require('@playwright/test');
+const { serveStargazerAudio } = require('./helpers/stargazer-audio');
 const { finishedVoyage } = require('./helpers/stargazer-voyages');
 const { auditInteractiveState } = require('./a11y-helpers');
 const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
 
+test.beforeEach(serveStargazerAudio);
 test.describe.configure({ timeout: 90000 });
 // Only Chromium knows these options.
 test.use({ launchOptions: [async ({ browserName, launchOptions }, use) => use(browserName === 'chromium' ? graphicsLaunchOptions() : launchOptions), { scope: 'worker' }] });

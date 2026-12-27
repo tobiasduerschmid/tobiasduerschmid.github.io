@@ -2,11 +2,13 @@
 // if it was made or loaded during a press, or within a second after another sound has ended. Chromium has no such rule
 // (one press opens the whole page), so the page gets it here, as measured in WebKit with "audio needs a user action" on.
 const { test, expect } = require('@playwright/test');
+const { serveStargazerAudio } = require('./helpers/stargazer-audio');
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 
 test.use({ launchOptions: { args: ['--mute-audio'] } });
 
+test.beforeEach(serveStargazerAudio);
 test.beforeEach(({ page }) => page.addInitScript(() => {
   const free = new WeakSet();
   // Safari lets a press count for five seconds. Playwright's own scripts count as presses in Chromium, so
