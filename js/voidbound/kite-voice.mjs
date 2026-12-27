@@ -148,6 +148,10 @@ export function createKiteVoice({ on, quiet }) {
       hold(lines);
       return;
     }
+    play(lines);
+  }
+
+  function play(lines) {
     // Every clip of the line starts loading now, so none waits for the network when its turn comes.
     queue = lines.map((text, index) => {
       if (!index) return text;
@@ -159,17 +163,16 @@ export function createKiteVoice({ on, quiet }) {
     next();
   }
 
-  const silence = () => {
-    const held = audio ? null : waiting;
-    stop();
-    hold(held);
-  };
+  // A held reply keeps its turn and its silent() listeners across speakers and into playback.
+  const silence = () => { if (!waiting) stop(); };
   // A crew line that ends lets through what waited behind it, unless something else still keeps him quiet.
   function resume() {
     const lines = waiting;
     if (!lines || quiet()) return;
+    turns.begin();
+    if (!on()) return stop();
     hold(null);
-    say(lines);
+    play(lines);
   }
   voiceStarts.addEventListener('start', silence);
   voiceStarts.addEventListener('end', resume);

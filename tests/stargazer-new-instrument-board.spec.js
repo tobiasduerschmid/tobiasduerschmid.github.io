@@ -106,6 +106,8 @@ async function addOnStage(page, filter, target) {
   await add.click();
   if (target instanceof RegExp) await pressPipe(page, target);
   else await pressBox(page, target);
+  // A changed palette replaces the Studio. Its frame stays hidden until the new diagram is drawn.
+  await expect(stage(page).owner()).toBeVisible({ timeout: 30000 });
 }
 /**
  * The diagram is the most readable thing on the board: every card's name, as rendered inside the Studio's frame, is at

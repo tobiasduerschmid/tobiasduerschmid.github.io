@@ -7,9 +7,19 @@ const { test } = require('node:test');
 const turns = import('../../js/voidbound/kite-turns.mjs');
 const reply = import('../../js/voidbound/board-kite-reply.mjs');
 
-test('Kite stays busy while the student is still saying the wrong answer', async t => {
+function installVoiceBrowser(t) {
+  let playing;
+  class Audio extends EventTarget {
+    ownerDocument = { defaultView: window };
+    paused = true;
+    async play() { this.paused = false; playing = this; }
+    pause() { this.paused = true; }
+  }
   // The voice checks for a prior press at import, when the score also subscribes to page events.
-  const browser = { navigator: { userActivation: { hasBeenActive: true } }, document: new EventTarget(), window: new EventTarget() };
+  const browser = {
+    navigator: { userActivation: { hasBeenActive: true } },
+    document: new EventTarget(), window: new EventTarget(), Audio,
+  };
   for (const [name, value] of Object.entries(browser)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { configurable: true, value });
@@ -18,18 +28,76 @@ test('Kite stays busy while the student is still saying the wrong answer', async
       else delete globalThis[name];
     });
   }
+  return () => playing.dispatchEvent(new Event('ended'));
+}
+
+async function heldReply(t, on = () => true) {
+  let voice;
+  t.after(() => voice?.dispose());
+  const finishClip = installVoiceBrowser(t);
   const { createKiteVoice } = await import('../../js/voidbound/kite-voice.mjs?after-press');
+  const { voiceStarts } = await import('../../js/voidbound/sound.mjs');
   const { lineOf } = await import('../../js/voidbound/exercises/new-instrument-board-script.mjs');
-  const voice = createKiteVoice({ on: () => true, quiet: () => true });
-  try {
-    voice.say(lineOf('u-cal-repaired').text);
-    assert.equal(voice.speaking(), false, 'Kite lets the student finish');
-    assert.equal(voice.saying(), true, 'his reply still has to be heard');
-    voice.stop();
-    assert.equal(voice.saying(), false, 'stopping releases the held reply');
-  } finally {
-    voice.dispose();
-  }
+  let quiet = true;
+  voice = createKiteVoice({ on, quiet: () => quiet });
+  voice.say(lineOf('u-cal-repaired').text);
+  return {
+    voice, voiceStarts, finishClip,
+    giveKiteTheFloor() { quiet = false; voiceStarts.dispatchEvent(new Event('end')); },
+  };
+}
+
+test('Kite stays busy while the student is still saying the wrong answer', async t => {
+  const { voice, giveKiteTheFloor } = await heldReply(t);
+  assert.equal(voice.speaking(), false, 'Kite lets the student finish');
+  assert.equal(voice.saying(), true, 'his reply still has to be heard');
+  const silent = voice.silent();
+  voice.stop();
+  assert.equal(voice.saying(), false, 'stopping releases the held reply');
+  await silent;
+  giveKiteTheFloor();
+  assert.equal(voice.saying(), false, 'the stopped reply never resumes');
+});
+
+test('the crew wait for Kite’s held reply to finish even after he starts speaking', async t => {
+  const { voice, giveKiteTheFloor, finishClip } = await heldReply(t);
+  const silent = voice.silent();
+  giveKiteTheFloor();
+  assert.equal(voice.speaking(), true);
+  assert.equal(await Promise.race([silent, 'waiting']), 'waiting', 'the crew would cut off the reply');
+  finishClip();
+  await silent;
+  assert.equal(voice.saying(), false);
+});
+
+test('another speaker taking a turn keeps Kite’s reply and its listeners waiting', async t => {
+  const { voice, voiceStarts, giveKiteTheFloor, finishClip } = await heldReply(t);
+  const silent = voice.silent();
+  voiceStarts.dispatchEvent(new Event('start'));
+  assert.equal(await Promise.race([silent, 'waiting']), 'waiting', 'another speaker cannot finish Kite’s turn');
+  giveKiteTheFloor();
+  assert.equal(voice.speaking(), true);
+  finishClip();
+  await silent;
+});
+
+test('turning Kite off before his turn lets the crew continue without playing his reply', async t => {
+  let on = true;
+  const { voice, giveKiteTheFloor } = await heldReply(t, () => on);
+  const silent = voice.silent();
+  on = false;
+  giveKiteTheFloor();
+  assert.equal(voice.saying(), false);
+  await silent;
+});
+
+test('only a press since Kite started his held reply counts as an interruption', async t => {
+  const { voice, giveKiteTheFloor } = await heldReply(t);
+  document.dispatchEvent(new Event('pointerdown'));
+  giveKiteTheFloor();
+  assert.equal(voice.interrupted(), false, 'the earlier press belongs to the previous speaker');
+  document.dispatchEvent(new Event('pointerdown'));
+  assert.equal(voice.interrupted(), true, 'a new answer can now replace the reply');
 });
 
 test('lines handed over while Kite speaks, with no press since, are said after his; after a press they replace his', async () => {
