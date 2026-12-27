@@ -233,3 +233,51 @@ test('a phase ends a custom action exactly once, even when the stop also closes'
   assert.equal(releases, 1);
   assert.deepEqual(ctx.state().done, []);
 });
+
+/** Mount the real Criteria act with a delayed Studio connection and a strip that exposes its active instrument. */
+async function criteriaVisit(t, kind) {
+  const { acts } = await load('exercises/dead-air-board-play');
+  const { createActRenderer } = await load('board-acts');
+  const { ctx, lifetime } = phase();
+  const connection = deferred();
+  const previous = globalThis.document;
+  globalThis.document = { createElement: () => ({ setAttribute() {} }) };
+  t.after(() => {
+    lifetime.abort();
+    if (previous) globalThis.document = previous;
+    else delete globalThis.document;
+  });
+  ctx.entry = { board: { acts } };
+  ctx.gauges = { mount: () => ({ update() {} }) };
+  ctx.studio.run = () => connection.promise;
+  let instrument = null;
+  ctx.strip.setLayout = () => {};
+  ctx.strip.measure = task => {
+    instrument = task.mode;
+    return () => { instrument = null; };
+  };
+  const render = createActRenderer(ctx, { signal: lifetime.signal });
+  const leave = render({ append() {} }, { act: { kind } }, beat, () => {}, { revisited: false });
+  async function connect() {
+    connection.resolve(jump);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  return { leave, connect, shown: ctx.strip.facts, instrument: () => instrument };
+}
+
+for (const kind of ['bracket', 'mark']) {
+  test(`Back before Studio connects keeps the ${kind} task off the preceding stop`, async t => {
+    const visit = await criteriaVisit(t, kind);
+    visit.leave();
+    await visit.connect();
+    assert.deepEqual([visit.shown(), visit.instrument()], [null, null]);
+  });
+
+  test(`the current ${kind} task activates on connection and releases its instrument on Back`, async t => {
+    const visit = await criteriaVisit(t, kind);
+    await visit.connect();
+    assert.deepEqual([visit.shown(), visit.instrument()], [jump, kind]);
+    visit.leave();
+    assert.equal(visit.instrument(), null);
+  });
+}

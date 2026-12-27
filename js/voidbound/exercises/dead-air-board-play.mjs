@@ -745,9 +745,10 @@ function failuresAct(area, stop, beat, finish, ctx, { revisited = false } = {}) 
 }
 
 /** The jump's run on the strip: the jump as phase 1 ran it, at the deck's full width for measuring on it. */
-async function lastNight(ctx) {
+async function lastNight(ctx, signal) {
   ctx.strip.setLayout('measure');
-  const facts = ctx.state().runs['rail-a'] ?? await ctx.studio.run('rail-a');
+  const facts = ctx.state().runs['rail-a'] ?? await ctx.studio.run('rail-a', signal);
+  if (signal?.aborted) return;
   // The air alone: the parts that lost power were phase 1's question. The strip takes presses while it replays:
   // the first one ends the replay (board-air.mjs).
   if (ctx.lastNightShown !== facts || ctx.strip.facts() !== facts) {
@@ -761,20 +762,21 @@ async function lastNight(ctx) {
 }
 
 /** The jump's strip with the student's bracket and limit on it, once they are set: to read again, not to set. */
-function measuredAgain(area, ctx) {
+function measuredAgain(area, ctx, signal) {
   useCard(ctx);
   area.append(element('p', NOTES.changeAtLastStop, 'board-act-note'));
-  lastNight(ctx);
+  void lastNight(ctx, signal);
 }
 
-function bracketAct(area, stop, beat, finish, ctx, { revisited = false } = {}) {
-  if (revisited) return measuredAgain(area, ctx);
+function bracketAct(area, stop, beat, finish, ctx, { revisited = false, signal } = {}) {
+  if (revisited) return measuredAgain(area, ctx, signal);
   useCard(ctx);
   const note = element('p', '', 'board-act-note');
   note.setAttribute('role', 'status');
   area.append(element('p', 'By keyboard: the strip’s tick control, arrow keys to move, Enter to bracket.', 'board-act-hint'), note);
   let stopMeasuring = () => {};
-  lastNight(ctx).then(facts => {
+  lastNight(ctx, signal).then(facts => {
+    if (signal?.aborted) return;
     stopMeasuring = ctx.strip.measure({
       mode: 'bracket', label: 'The jump’s strip: choose a tick', startTick: 0,
       onPick({ from, to }) {
@@ -791,14 +793,15 @@ function bracketAct(area, stop, beat, finish, ctx, { revisited = false } = {}) {
   return () => stopMeasuring();
 }
 
-function markAct(area, stop, beat, finish, ctx, { revisited = false } = {}) {
-  if (revisited) return measuredAgain(area, ctx);
+function markAct(area, stop, beat, finish, ctx, { revisited = false, signal } = {}) {
+  if (revisited) return measuredAgain(area, ctx, signal);
   useCard(ctx);
   const note = element('p', '', 'board-act-note');
   note.setAttribute('role', 'status');
   area.append(note);
   let stopMeasuring = () => {};
-  lastNight(ctx).then(() => {
+  lastNight(ctx, signal).then(() => {
+    if (signal?.aborted) return;
     const from = critOf(ctx).bracket?.from ?? 9;
     stopMeasuring = startMark(ctx, from, note, () => finish());
   });
@@ -840,7 +843,7 @@ function showTried(ctx, card) {
   else card.clear();
 }
 
-function tryAct(area, stop, beat, finish, ctx, { revisited = false } = {}) {
+function tryAct(area, stop, beat, finish, ctx, { revisited = false, signal } = {}) {
   const parts = shared(ctx);
   const card = useCard(ctx);
   const said = element('div', '', 'board-play-lines');
@@ -852,7 +855,7 @@ function tryAct(area, stop, beat, finish, ctx, { revisited = false } = {}) {
   area.append(said, controls, note);
   let list = null;
   let stopMark = () => {};
-  lastNight(ctx);
+  void lastNight(ctx, signal);
   // A criterion tried before a reload shows its needles again, as Kite's words about them stay.
   showTried(ctx, card);
 
@@ -940,7 +943,7 @@ function tryAct(area, stop, beat, finish, ctx, { revisited = false } = {}) {
     changeCrit(ctx, crit => ({ ...crit, criterion: crit.signed, mark: (crit.bracket?.from ?? 9) + crit.signed.limitTicks, revising: false, verdict: 'catches', captain: 'covers' }));
     said.replaceChildren();
     note.textContent = '';
-    lastNight(ctx);
+    void lastNight(ctx, signal);
     showTried(ctx, card);
     render();
     controls.querySelector('button')?.focus();
@@ -970,7 +973,8 @@ function tryAct(area, stop, beat, finish, ctx, { revisited = false } = {}) {
       const remark = button('Mark the limit again', async () => {
         parts.talk.end();
         note.textContent = markTodo(ctx);
-        await lastNight(ctx);
+        await lastNight(ctx, signal);
+        if (signal?.aborted) return;
         stopMark = startMark(ctx, crit.bracket?.from ?? 9, note, () => { changed(); render(); });
         ctx.strip.cursor.focus();
         showInColumn(area, { news: note });
