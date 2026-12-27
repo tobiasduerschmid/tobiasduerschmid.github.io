@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { serveStargazerAudio } = require('./helpers/stargazer-audio');
+const { filmPlayer } = require('./helpers/stargazer-film');
 const { auditInteractiveState } = require('./a11y-helpers');
 const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
 const { installAreaFlashScreen, flashesAllowed } = require('./helpers/area-flash');
@@ -12,19 +13,17 @@ test.describe.configure({ timeout: 120000 });
 test.use({ launchOptions: [async ({ browserName, launchOptions }, use) => use(browserName === 'chromium' ? graphicsLaunchOptions() : launchOptions), { scope: 'worker' }], viewport: { width: 1280, height: 720 } });
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
-const film = page => page.getByRole('dialog', { name: 'Stargazer', exact: true });
+const { film, recording, playsFrom, expectHeldPicture } = filmPlayer('Stargazer');
 const caption = page => film(page).locator('[data-film-caption]');
 const mission = page => page.getByRole('heading', { name: 'Dead Air', exact: true });
 const record = page => page.evaluate(async () => {
   const { opening, openingReel, themeBegins } = await import('/js/voidbound/opening-film.mjs');
   return { ...opening, themeBegins, cuts:openingReel.cuts.map(({ shot, scene, from, voice }) => ({ id:shot.id, scene, from, voice })) };
 });
-const recording = (page, name) => film(page).locator(`[data-film-${name}]`).evaluate(({ currentTime, paused, playbackRate }) => ({ at:currentTime, paused, rate:playbackRate }));
 const seek = (page, seconds) => film(page).getByRole('slider', { name: 'Time in the intro' }).evaluate((control, to) => {
   control.value = to;
   control.dispatchEvent(new Event('input', { bubbles: true }));
 }, seconds);
-const playsFrom = (page, seconds) => expect.poll(async () => (await recording(page, 'sound')).at, { timeout: 40000 }).toBeGreaterThan(seconds);
 
 let errors;
 test.beforeEach(async ({ page }) => {
@@ -160,18 +159,13 @@ test('with less flicker the star counts in shallow waves that do not flash', asy
 
 test('without motion each scene shows one picture, and the text tells everything', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await play(page, 70);
-  // Without the upper and lower edge, where the controls fade out.
-  const { x, y, width, height } = await film(page).locator('.film-picture').boundingBox();
-  const picture = () => page.screenshot({ clip: { x, y: y+height*.2, width, height: height*.5 } });
-  // It is drawn a moment after the sound has begun.
-  await expect(film(page).locator('.film-picture canvas').first()).toBeVisible();
-  await page.waitForTimeout(700);
-  const before = await picture();
-  await page.waitForTimeout(1500); // The voices go on, and nothing else may move.
-  expect((await picture()).equals(before)).toBe(true);
+  const from = 88; // After the last crew introduction in One last sunrise.
+  await play(page, from);
+  await playsFrom(page, from+.9);
+  const { scenes, lines } = await record(page);
+  await expectHeldPicture(page, scenes, from);
   await button(page, 'Read the scene').press('Enter');
-  const text = page.getByRole('region', { name: 'The scene in words' }), { scenes, lines } = await record(page);
+  const text = page.getByRole('region', { name: 'The scene in words' });
   expect(scenes).toHaveLength(10);
   for (const { title, picture } of scenes) {
     await expect(text.getByRole('heading', { name: new RegExp(title) })).toHaveCount(1);

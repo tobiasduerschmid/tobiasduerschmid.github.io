@@ -249,10 +249,11 @@ test('headlines stay as sharp while they move as when they rest', async ({ page 
     };
   });
   // The camera leaves "A star that counts", and later finds the desk under
-  // "WHO IS COUNTING?".
+  // "WHO IS COUNTING?". After retiming, check each crop against the
+  // letters so it excludes rules, photographs and bare corkboard.
   for (const [headline, rest, moving] of [
-    ['A star that counts', [3.5, [.31, .24, .68, .31]], [1.1, [.23, .08, .75, .17]]],
-    ['WHO IS COUNTING?', [5.8, [.24, .33, .74, .43]], [7.1, [.24, .23, .74, .34]]],
+    ['A star that counts', [3.5, [.29, .235, .70, .285]], [1.1, [.22, .13, .77, .21]]],
+    ['WHO IS COUNTING?', [5.8, [.20, .26, .79, .36]], [7.1, [.26, .04, .74, .125]]],
   ]) {
     const [still, moved] = [await smearOf(page, ...rest), await smearOf(page, ...moving)];
     expect(moved, `${headline}: ${still} at rest`).toBeLessThan(1.5 * still);

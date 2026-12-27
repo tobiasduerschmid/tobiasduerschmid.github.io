@@ -10,7 +10,8 @@ test.use({ launchOptions: graphicsLaunchOptions() });
 const width = 960, height = 540;
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/games/stargazer/');
+  // The test drives its own camera. Leave the opening's shader warmup idle.
+  await page.goto('/games/stargazer/?screen=bridge');
   test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')),
     'The still player shows no moving passage.');
   await page.evaluate(async ({ width, height }) => {
@@ -113,7 +114,9 @@ test('the walls stream past, and the near ones pass faster than the far ones', a
         const before = gray();
         await draw(count(n)+.1);
         const after = gray();
-        far.push(outward(before, after, 100));
+        // The tunnel can pinch locally at the vanishing point. Follow the
+        // far wall across three rings spaced one patch width apart.
+        for (const radius of [100, 136, 172]) far.push(outward(before, after, radius));
         near.push(outward(before, after, 330));
       }
       const mean = list => list.reduce((x, y) => x+y)/list.length;
@@ -164,12 +167,18 @@ test('the passage never grows darker again while the pilot counts', async ({ pag
 });
 
 test('no dark outline is drawn around the ship', async ({ page }) => {
-  const longest = await page.evaluate(async ({ width }) => {
+  const longest = await page.evaluate(async ({ width, height }) => {
     const { draw, gray, count } = window.film;
     const runs = [];
     for (const n of [2, 4, 6, 9]) {
-      await draw(count(n));
-      const picture = gray();
+      // A gap between clouds moves past the hull. An outline stays on
+      // the hull across the five frames centred on this count.
+      const picture = new Float32Array(width*height);
+      const frames = [-2, -1, 0, 1, 2];
+      for (const frame of frames) {
+        await draw(count(n)+frame/30);
+        gray().forEach((value, i) => { picture[i] += value/frames.length; });
+      }
       const at = (x, y) => picture[Math.round(y)*width+Math.round(x)];
       // Walk out from the ship in all directions and note each narrow dark
       // gap between brighter neighbours. Gaps between clouds are short. An
@@ -193,7 +202,7 @@ test('no dark outline is drawn around the ship', async ({ page }) => {
       runs.push(best/directions);
     }
     return runs;
-  }, { width });
+  }, { width, height });
   for (const run of longest) expect(run, 'part of a full turn').toBeLessThan(.2);
 });
 

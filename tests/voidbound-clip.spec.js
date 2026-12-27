@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { serveStargazerAudio } = require('./helpers/stargazer-audio');
+const { filmPlayer } = require('./helpers/stargazer-film');
 const { finishedDeadAirVoyage } = require('./helpers/stargazer-voyages');
 const { auditInteractiveState } = require('./a11y-helpers');
 const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
@@ -14,7 +15,7 @@ test.use({ launchOptions: [async ({ browserName, launchOptions }, use) => use(br
 
 const CLIP = '/games/stargazer/?clip=dead-air';
 const button = (page, name) => page.getByRole('button', { name, exact: true });
-const film = page => page.getByRole('dialog', { name: 'Eyes on the star', exact: true });
+const { film, recording, playsFrom, expectHeldPicture } = filmPlayer('Eyes on the star');
 const caption = page => film(page).locator('[data-film-caption]');
 const place = page => Object.fromEntries(new URL(page.url()).searchParams);
 const nextExercise = page => page.getByRole('heading', { name: 'A New Instrument Before Dawn', exact: true });
@@ -23,12 +24,10 @@ const record = page => page.evaluate(async () => {
   const { length, scenes, lines } = (await import('/js/voidbound/dead-air-film.mjs')).deadAir;
   return { length, scenes, lines:lines.map(({ at, until, speaker, words }) => ({ at, until, words, by:speaker && (speaker.role === 'Captain' ? 'Captain' : speaker.name.split(' ')[0]) })) };
 });
-const recording = (page, name) => film(page).locator(`[data-film-${name}]`).evaluate(({ currentTime, paused, playbackRate }) => ({ at:currentTime, paused, rate:playbackRate }));
 const seek = (page, seconds) => film(page).getByRole('slider', { name: 'Time in the clip' }).evaluate((control, to) => {
   control.value = to;
   control.dispatchEvent(new Event('input', { bubbles: true }));
 }, seconds);
-const playsFrom = (page, seconds) => expect.poll(async () => (await recording(page, 'sound')).at, { timeout: 40000 }).toBeGreaterThan(seconds);
 
 let errors;
 test.beforeEach(async ({ page }) => {
@@ -208,12 +207,12 @@ for (const [what, files] of [['music', /\/music\/clip-1\.mp3/], ['effects', /\/c
 
 test('without motion each scene shows one picture, and the text tells everything', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await play(page, 30);
-  const picture = () => film(page).locator('.film-picture').screenshot(), before = await picture();
-  await page.waitForTimeout(1500);
-  expect((await picture()).equals(before)).toBe(true);
+  const from = 30;
+  await play(page, from);
+  const { scenes, lines } = await record(page);
+  await expectHeldPicture(page, scenes, from);
   await button(page, 'Read the scene').press('Enter');
-  const text = page.getByRole('region', { name: 'The scene in words' }), { scenes, lines } = await record(page);
+  const text = page.getByRole('region', { name: 'The scene in words' });
   for (const { title, picture } of scenes) {
     await expect(text.getByRole('heading', { name: new RegExp(title) })).toHaveCount(1);
     await expect(text).toContainText(picture);

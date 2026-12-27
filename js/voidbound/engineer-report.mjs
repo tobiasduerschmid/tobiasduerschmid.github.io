@@ -119,7 +119,7 @@ export function reportBody(seconds) {
 // The instruments are low in front of her. Much lower than this, her lids would
 // hide the irises, and she would look sleepy instead of alert.
 const captainOnTheLine = [.42,.17], breakerScreen = [-.8,.78];
-const otherBank = [.7,.76], testLog = [-.6,.82], airGauge = [-.8,.76];
+const otherBank = [.7,.76], testLog = [-.8,.82], airGauge = [-.8,.76];
 const looks = [
   [before,breakerScreen], [we-.27,captainOnTheLine], [backup-.35,otherBank], [no-.9,captainOnTheLine],
   // Her eyes drop while she refuses, then they come back to him.

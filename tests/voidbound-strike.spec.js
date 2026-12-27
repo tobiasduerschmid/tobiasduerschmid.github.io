@@ -144,13 +144,18 @@ test('the eye of the core is dark until it is called online and lit before it sp
 test('the eye is brighter while Kite speaks than between its words', async ({ page }) => {
   const { loud, quiet } = await page.evaluate(async () => {
     const { eye, starts } = window.film;
-    // How loud the recording is, read here from the recording itself.
-    const file = await (await fetch('/assets/voidbound/speech/kite.mp3')).arrayBuffer();
+    // Measure the voices the player actually uses. The picture takes time
+    // within Kite's shot, while the recording starts at the opening.
+    const { storyFilms } = await import('/js/voidbound/story-films.mjs');
+    const { openingReel } = await import('/js/voidbound/opening-film.mjs');
+    const { voice } = openingReel.cuts.find(({ shot }) => shot.id === 'kite');
+    const file = await (await fetch(storyFilms.opening.sound)).arrayBuffer();
     const sound = (await new OfflineAudioContext(1, 1, 16000).decodeAudioData(file)).getChannelData(0);
     const moments = [];
     for (let time = starts[2]+.1; time < starts[2]+4.2; time += .1) {
+      const at = voice+time;
       let sum = 0;
-      for (let i = Math.round((time-.12)*16000); i < Math.round(time*16000); i++) sum += sound[i]**2;
+      for (let i = Math.round((at-.12)*16000); i < Math.round(at*16000); i++) sum += sound[i]**2;
       moments.push({ level: Math.sqrt(sum/1920), light: await eye(time) });
     }
     moments.sort((a, b) => a.level-b.level);

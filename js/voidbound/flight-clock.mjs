@@ -69,7 +69,8 @@ export function flightClock(ctx, time) {
   ctx.font = 'bold 24px Menlo, monospace';
   ctx.letterSpacing = '2px';
   const step = ctx.measureText(label).width/12;
-  const shade = ctx.createRadialGradient(6*step,-1,4*step,6*step,-1,9*step);
+  // Keep the full shade behind the tops of the outermost letters.
+  const shade = ctx.createRadialGradient(6*step,-1,6.5*step,6*step,-1,9*step);
   shade.addColorStop(0,'#030919b3');
   shade.addColorStop(1,'#03091900');
   ctx.save();
