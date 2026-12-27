@@ -3,18 +3,18 @@
  * in a new context (check-ins.mjs). The crew member's framing is on-screen text until it is recorded; the check's
  * prompt is the legend of a radio group and its feedback a polite status. Any answer lets the student go on.
  *
- * renderCheckIns(container, { items, asker, framing, intro, onAnswer(lessonId, choiceIndex) }) → { element }
+ * renderCheckIns(container, { items, asker, framing, intro, headingLevel, onAnswer(lessonId, choiceIndex) }) → { element }
  */
 import { element } from './console.mjs';
 import { choiceQuestion } from './choice-question.mjs';
 
 let panelCount = 0;
 
-export function renderCheckIns(container, { items, asker, framing = {}, intro, onAnswer }) {
+export function renderCheckIns(container, { items, asker, framing = {}, intro, headingLevel = 4, onAnswer }) {
   const id = 'check-in-' + ++panelCount;
   const panel = element('section', '', 'check-in');
   panel.setAttribute('aria-labelledby', id);
-  const heading = element('h4', 'Check-in');
+  const heading = element('h' + headingLevel, 'Check-in');
   heading.id = id;
   panel.append(heading);
   if (intro) panel.append(element('p', intro));

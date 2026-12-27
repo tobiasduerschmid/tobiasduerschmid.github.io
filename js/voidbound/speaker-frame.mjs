@@ -40,7 +40,7 @@ export function speakerFrame(width, height, { floor = 1, limit = 1 } = {}, cut) 
   // feathered texture visible against the sky makes it look suspended.
   const room = height*floor;
   const upright = width <= height;
-  const size = upright ? Math.min(.588*width,.67*room,limit*width)
+  const size = upright ? Math.min(.58*width,.67*room,limit*width)
     : Math.min(.3*width,.612*height,.744*room,limit*width);
   const eye = cut?.listening ? rollCallEyes[cut.person] : undefined;
   const drop = (rollCallEyes.engineer-(eye ?? rollCallEyes.engineer))/724;

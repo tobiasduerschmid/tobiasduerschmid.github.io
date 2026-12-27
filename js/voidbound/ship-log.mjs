@@ -174,7 +174,7 @@ export function createShipLog({ flow, library, log }) {
     const part = element('div', '', 'debrief-check-ins');
     if (!items.length) return part;
     renderCheckIns(part, {
-      items, intro: 'Every check of the voyage once more, whether you answered it right before or not.',
+      items, headingLevel: 3, intro: 'Every check of the voyage once more, whether you answered it right before or not.',
       onAnswer: (lesson, index) => flow.answerCheckIn(lesson, DEBRIEF, index),
     });
     return part;

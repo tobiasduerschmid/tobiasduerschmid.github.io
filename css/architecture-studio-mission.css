@@ -783,7 +783,13 @@ html.studio-mission-frame :is(.skip-link, .studio-skip-link) { display: none !im
 .architecture-studio .studio-stage-bus .studio-diagram-node-header { writing-mode: vertical-rl; transform: rotate(180deg); }
 .architecture-studio .studio-stage-bus .studio-diagram-node-label { font-weight: 700; }
 @media print {
-  .architecture-studio .studio-stage-cell.is-held { background: #1d4f91; border-color: #1d4f91; }
+  /* Keep the tray readable through the global print resets, including a saved dark theme. */
+  .architecture-studio .studio-stage-cells .studio-stage-cell { border-color: var(--studio-border) !important; }
+  .architecture-studio .studio-stage-cells .studio-stage-cell.is-held {
+    background: var(--studio-accent) !important;
+    border-color: var(--studio-accent) !important;
+  }
+  .architecture-studio .studio-stage-cells .studio-stage-cell.is-lost { border-color: var(--studio-error) !important; }
 }
 
 /* A connector stage's run state (pipeline-run-state.mjs). Each tone has its sign and its words on the card, so colour is

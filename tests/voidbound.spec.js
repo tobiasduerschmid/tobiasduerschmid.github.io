@@ -593,6 +593,7 @@ test('the voyage ends after The Builders’ Machine, with Last Light’s ending 
   await expect(page.getByRole('heading', { name: 'Another Blue World' })).toBeVisible();
   await button(page, 'Debrief').click();
   const log = page.getByRole('dialog', { name: 'Voyage debrief' });
+  await expect(log.getByRole('heading', { level: 3, name: 'Check-in', exact: true })).toBeVisible();
   await log.locator('summary').filter({ hasText: /^Dead Air$/ }).click();
   await expect(log.getByText(/^Run the controllers on different rails/).first()).toBeVisible();
   await expect(log.getByRole('table', { name: 'What each decision did to each quality' })).toContainText('8 ticks');
