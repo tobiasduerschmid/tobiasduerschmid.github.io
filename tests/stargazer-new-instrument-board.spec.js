@@ -113,20 +113,40 @@ async function addOnStage(page, filter, target) {
  * phases' tabs. The floor is the larger of a fixed size and exercise 1's card names at the same window.
  */
 const floors = new WeakMap();
-const cardNamesPx = frame => frame.locator('body').evaluate(root => [...root.querySelectorAll('[data-diagram-select-node^="instance:"], [data-diagram-select-node^="fold:"]')]
-  .map(label => {
-    const card = label.closest('.studio-diagram-node') ?? label;
-    return { name: label.textContent.trim(), px: parseFloat(getComputedStyle(label).fontSize) * card.getBoundingClientRect().height / (card.offsetHeight || 1) };
-  }).filter(item => item.px));
 const studioFrame = page => page.frames().find(frame => /architecture-studio/.test(frame.url()));
-async function expectStageReadable(page, label) {
-  // Build it can replace the Studio. Resolve the current frame on each sample while its cards mount and refit.
-  const floor = floors.get(page);
+// The board can refit after 250 ms and the Studio fits in two animation frames. A card must keep its name and
+// rendered size through both. Sample from the board so Sophia's report can still cover the loaded Studio.
+async function settledCardNamesPx(frame, label) {
   let names;
   await expect.poll(async () => {
-    names = await cardNamesPx(stage(page));
-    return names.length && Math.min(...names.map(item => item.px));
-  }, { message: `${label}: smallest visible card name` }).toBeGreaterThanOrEqual(floor);
+    names = await frame.owner().evaluate(async iframe => {
+      const studio = iframe.contentDocument;
+      const loaded = () => iframe.isConnected && iframe.contentDocument === studio && !iframe.classList.contains('is-loading');
+      if (!studio || !loaded()) return [];
+      const measure = () => [...studio.querySelectorAll('[data-diagram-select-node^="instance:"], [data-diagram-select-node^="fold:"]')]
+        .map(label => {
+          const card = label.closest('.studio-diagram-node') ?? label;
+          return { name: label.textContent.trim(), px: parseFloat(getComputedStyle(label).fontSize) * card.getBoundingClientRect().height / (card.offsetHeight || 1) };
+        }).filter(item => item.px);
+      const cards = measure();
+      if (!cards.length) return [];
+      const signature = JSON.stringify(cards);
+      const refitAt = performance.now() + 250;
+      let framesAfterRefit = 0;
+      while (framesAfterRefit < 2) {
+        await new Promise(requestAnimationFrame);
+        if (!loaded() || JSON.stringify(measure()) !== signature) return [];
+        if (performance.now() >= refitAt) framesAfterRefit++;
+      }
+      return cards;
+    });
+    return names.length;
+  }, { message: `${label}: loaded Studio with stable card names and sizes` }).toBeGreaterThan(0);
+  return names;
+}
+async function expectStageReadable(page, label) {
+  const names = await settledCardNamesPx(stage(page), label);
+  const floor = floors.get(page);
   // A picture of each checked state, for a review by eye, when a folder is named.
   if (process.env.STARGAZER_PICTURES) {
     const { width, height } = page.viewportSize();
@@ -153,9 +173,9 @@ async function exerciseOneNamesPx(browser, viewport) {
   await page.goto('/games/stargazer/');
   await button(page, 'Skip intro').click();
   await button(page, 'Continue').click();
-  await page.frameLocator('.board-studio iframe').locator('[data-diagram-select-node="instance:sensor"]').waitFor({ timeout: 30000 });
-  await page.waitForTimeout(1000);
-  const names = await cardNamesPx(studioFrame(page));
+  const frame = page.frameLocator('.board-studio iframe');
+  await frame.locator('[data-diagram-select-node="instance:sensor"]').waitFor({ timeout: 30000 });
+  const names = await settledCardNamesPx(frame, 'Exercise 1');
   await page.close();
   return Math.min(...names.map(item => item.px));
 }
