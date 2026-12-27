@@ -88,21 +88,82 @@ test('replacing a stage before its first refresh discards the old drawing work',
   assert.deepEqual(events, ['disposed', 'disposed', 'refresh', 'pipeline']);
 });
 
-async function embedded(t, state = { done: [] }) {
+async function embedded(t, state = { done: [] }, requested) {
   const { createBoardStage } = await import('../../js/voidbound/board-stage.mjs');
   const { boardRuns } = await import('../../js/voidbound/exercises/dead-air-board-runs.mjs');
   const { deadAirBoard } = await import('../../js/voidbound/exercises/dead-air-board.mjs');
   const { root, phase, frames, narrow } = testScreen(t);
+  const places = [];
   const stage = createBoardStage(root, {
-    board: deadAirBoard, exercise: boardRuns, signal: phase.signal, names: id => id, onPlace() {},
-    state: () => state,
+    board: deadAirBoard, exercise: boardRuns, signal: phase.signal, names: id => id,
+    state: () => state, requested, onPlace: place => places.push(place),
   });
   const selected = [];
   stage.studio.on('select', event => selected.push(event.target.id));
   stage.start({});
-  const handle = { snapshot: () => ({ model: boardRuns.design() }), openView() {}, highlight() {} };
-  return { stage, frames, handle, narrow, selected };
+  const { mission } = frames.at(-1).studioExercise;
+  const shown = new Set(mission.show.views);
+  let visible = mission.show.views[0];
+  const handle = {
+    snapshot: () => ({ model: boardRuns.design() }), highlight() {},
+    shown: () => ({ views: [...shown] }),
+    reveal(step) {
+      for (const view of mission.steps[step].show.views) shown.add(view);
+    },
+    openView(view) {
+      if (!shown.has(view)) return false;
+      visible = view;
+      return true;
+    },
+  };
+  for (const step of mission.revealed) handle.reveal(step);
+  return { stage, frames, handle, narrow, selected, places, visible: () => visible };
 }
+
+for (const requested of [undefined, 'topology']) {
+  const source = requested ? 'from an Architecture link' : 'from the saved stop';
+  test(`Next ${source} while Studio loads opens the newly earned Availability diagram`, async t => {
+    const { stopsOf } = await import('../../js/voidbound/board-navigation.mjs');
+    const { deadAirBoard } = await import('../../js/voidbound/exercises/dead-air-board.mjs');
+    const stops = stopsOf(deadAirBoard, 'understand').map(stop => stop.key);
+    const state = { done: stops.slice(0, stops.indexOf('watch/normal-seen')) };
+    const { stage, frames, handle, visible, places } = await embedded(t, state, requested);
+    state.done.push('watch/normal-seen');
+    stage.update();
+    frames.at(-1).studioExercise.connect(handle);
+    assert.equal(visible(), 'availability');
+    assert.equal(places.at(-1).view, 'availability');
+  });
+}
+
+test('initializing the design on a pasted link keeps the requested view for that stop', async t => {
+  const state = { done: [], place: { phase: 'design', stops: {} } };
+  const { stage, frames, handle, visible } = await embedded(t, state, 'topology');
+  state.design = { choices: null };
+  stage.update();
+  frames.at(-1).studioExercise.connect(handle);
+  assert.equal(visible(), 'topology');
+});
+
+test('an Architecture link expires on moving to the next Availability stop before connection', async t => {
+  const { stopsOf } = await import('../../js/voidbound/board-navigation.mjs');
+  const { deadAirBoard } = await import('../../js/voidbound/exercises/dead-air-board.mjs');
+  const stops = stopsOf(deadAirBoard, 'understand').map(stop => stop.key);
+  const state = { done: stops.slice(0, stops.indexOf('survive/spares')) };
+  const { stage, frames, handle, visible } = await embedded(t, state, 'topology');
+  state.done.push('survive/spares');
+  stage.update();
+  frames.at(-1).studioExercise.connect(handle);
+  assert.equal(visible(), 'availability');
+});
+
+test('a refused view never replaces the open view in the address', async t => {
+  const { stage, frames, handle, places } = await embedded(t);
+  frames.at(-1).studioExercise.connect(handle);
+  stage.studio.show('unknown');
+  stage.reportPlace();
+  assert.equal(places.at(-1).view, 'topology');
+});
 
 test('Studio readiness follows a relock during loading', async t => {
   const { stage, frames, handle } = await embedded(t);
@@ -135,6 +196,33 @@ test('after a relock only selections from the live frame reach the exercise', as
   previous.event({ kind: 'select', target: { id: 'old' } });
   current.studioExercise.event({ kind: 'select', target: { id: 'live' } });
   assert.deepEqual(selected, ['live']);
+});
+
+test('only a live Studio host can connect, edit, report results or signal a fault', async t => {
+  const { mountExerciseStudio } = await import('../../js/voidbound/exercise-studio.mjs');
+  const { boardRuns } = await import('../../js/voidbound/exercises/dead-air-board-runs.mjs');
+  const { root, frames } = testScreen(t);
+  const heard = [];
+  const mount = () => mountExerciseStudio(root, {
+    design: boardRuns.design(), onConnect: api => heard.push(api.name),
+    onApplied: model => heard.push(model.name),
+    onReport: (_, result) => { heard.push(result); return null; },
+    onFault: message => heard.push(message),
+  });
+  const previous = mount();
+  const retired = frames.at(-1).studioExercise;
+  previous.dispose();
+  const live = mount();
+  t.after(() => live.dispose());
+  function send(host, name) {
+    host.connect({ name: name + ' connected' });
+    host.update({ model: { ...boardRuns.design(), name: name + ' edited' } });
+    host.report(boardRuns.design(), name + ' report');
+    host.fault(name + ' fault');
+  }
+  send(frames.at(-1).studioExercise, 'live');
+  send(retired, 'old');
+  assert.deepEqual(heard, ['live connected', 'live edited', 'live report', 'live fault']);
 });
 
 test('activating a diagram view keeps keyboard focus on its key', async t => {

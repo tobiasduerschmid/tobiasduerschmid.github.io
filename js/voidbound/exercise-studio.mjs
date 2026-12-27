@@ -59,6 +59,10 @@ export function mountExerciseStudio(container, { design, onApplied, onReport, mi
     results.prepend(verdict);
   }
 
+  // A relock can reuse the container while an old frame still holds its host callbacks.
+  const whileMounted = callback => (...args) => {
+    if (frame.studioExercise !== undefined) return callback(...args);
+  };
 
   frame.inert = true;
   frame.classList.add('exercise-studio-frame', 'is-loading');
@@ -67,17 +71,15 @@ export function mountExerciseStudio(container, { design, onApplied, onReport, mi
   frame.studioExercise = {
     dark: true,
     project: projectOf(design),
-    update,
-    report,
+    update: whileMounted(update),
+    report: whileMounted(report),
     ...(mission ? { mission } : {}),
     // A mission the Studio cannot read: it says why, and the caller hears it (else it would wait for a connect).
-    fault: message => onFault?.(message),
-    event(detail) {
-      // A relock reuses the container. A retired frame must never send selections to its replacement.
-      if (frame.studioExercise === undefined) return;
+    fault: whileMounted(message => onFault?.(message)),
+    event: whileMounted(detail => {
       container.dispatchEvent(new CustomEvent('studio-event', { bubbles: true, detail }));
-    },
-    connect(api) {
+    }),
+    connect: whileMounted(api => {
       clearTimeout(timer);
       controller = api;
       const drawn = onConnect?.(api);
@@ -91,7 +93,7 @@ export function mountExerciseStudio(container, { design, onApplied, onReport, mi
         loading.remove();
         frame.classList.remove('is-loading');
       });
-    },
+    }),
   };
   container.replaceChildren(loading, frame);
 

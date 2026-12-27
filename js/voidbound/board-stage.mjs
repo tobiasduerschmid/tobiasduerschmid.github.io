@@ -157,8 +157,10 @@ export function createBoardStage(root, { board, exercise, state, names, requeste
   function openView(view) {
     if (!api) return;
     const focused = document.activeElement;
+    // The student can advance while the frame is still loading its original mission.
+    reveal(view);
+    if (api.openView(view) === false) return;
     followed = view;
-    api.openView(view);
     openNow = view;
     renderViews();
     reportPlace();
@@ -260,7 +262,6 @@ export function createBoardStage(root, { board, exercise, state, names, requeste
   const controls = {
     show(view) {
       views.choose(null);
-      if (api && board.studio.mission.steps?.[view]) api.reveal(view);
       openView(view);
       followed = null;
     },
@@ -302,10 +303,7 @@ export function createBoardStage(root, { board, exercise, state, names, requeste
     },
     update() {
       const view = views.current();
-      if (api && view !== followed) {
-        reveal(view);
-        openView(view);
-      }
+      if (view !== followed) openView(view);
       refresh();
     },
   };
