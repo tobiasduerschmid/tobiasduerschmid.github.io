@@ -47,6 +47,20 @@ test('two stops share the jump but only the completed guess reveals the lost par
   assert.equal(evidenceAtStop(board, backTo('read/explain')).options.parts, true);
 });
 
+test('reloading an interrupted guess shows the jump without revealing the lost parts until the replay completes', async () => {
+  const { evidenceOnReturn } = await load('board-evidence');
+  const { stopsOf } = await load('board-navigation');
+  const { deadAirBoard } = await load('exercises/dead-air-board');
+  const keys = stopsOf(deadAirBoard, 'understand').map(item => item.key);
+  const done = keys.slice(0, keys.indexOf('where/pick'));
+  const interrupted = { done, runs: { 'rail-a': jump }, picked: ['primary'], expectation: 'committed' };
+  const restored = evidenceOnReturn(deadAirBoard, interrupted);
+  assert.deepEqual(restored.facts, jump);
+  assert.equal(restored.options.parts, false);
+  const completed = { ...interrupted, done: [...done, 'where/pick'] };
+  assert.equal(evidenceOnReturn(deadAirBoard, completed).options.parts, true);
+});
+
 test('a completed stop with missing facts falls back to the last available earlier run', async () => {
   const { evidenceAtStop } = await load('board-evidence');
   const result = evidenceAtStop(board, { ...backTo('read/pick'), runs: { normal } });

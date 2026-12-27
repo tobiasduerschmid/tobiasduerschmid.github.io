@@ -28,9 +28,10 @@ export function evidenceOnReturn(board, state) {
   if (!last) return null;
   const { phase } = shownPosition(board, state);
   if (phase !== 'criteria' && (phase !== 'understand' || state.place)) return null;
-  const stops = board.beats.flatMap(beat => beat.stops);
-  const replay = stops.find(stop => stop.act?.kind === 'pick');
-  const duty = phase === 'understand' && stops.some(stop => stop.act?.stimulus === last && stop.act.duty);
-  const parts = Boolean(state.expectation) && replay?.act.stimulus === last;
+  const stops = board.phases.flatMap(({ id }) => stopsOf(board, id));
+  const duty = phase === 'understand' && stops.some(({ stop }) => stop.act?.stimulus === last && stop.act.duty);
+  // The guess is saved before its replay. An interrupted replay has not earned the lost-part rows yet.
+  const parts = Boolean(state.expectation) && stops.some(({ stop, key }) =>
+    stop.act?.kind === 'pick' && stop.act.stimulus === last && state.done.includes(key));
   return { facts: state.runs[last], options: { title: board.stimuli[last]?.label ?? last, parts, duty } };
 }
