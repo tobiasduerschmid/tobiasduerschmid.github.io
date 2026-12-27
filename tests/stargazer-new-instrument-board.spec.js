@@ -113,21 +113,25 @@ async function addOnStage(page, filter, target) {
  * phases' tabs. The floor is the larger of a fixed size and exercise 1's card names at the same window.
  */
 const floors = new WeakMap();
-const cardNamesPx = frame => frame.evaluate(() => [...document.querySelectorAll('[data-diagram-select-node^="instance:"], [data-diagram-select-node^="fold:"]')]
+const cardNamesPx = frame => frame.locator('body').evaluate(root => [...root.querySelectorAll('[data-diagram-select-node^="instance:"], [data-diagram-select-node^="fold:"]')]
   .map(label => {
     const card = label.closest('.studio-diagram-node') ?? label;
     return { name: label.textContent.trim(), px: parseFloat(getComputedStyle(label).fontSize) * card.getBoundingClientRect().height / (card.offsetHeight || 1) };
   }).filter(item => item.px));
 const studioFrame = page => page.frames().find(frame => /architecture-studio/.test(frame.url()));
 async function expectStageReadable(page, label) {
-  await page.waitForTimeout(700); // the stage refits a quarter second after it settles
+  // Build it can replace the Studio. Resolve the current frame on each sample while its cards mount and refit.
+  const floor = floors.get(page);
+  let names;
+  await expect.poll(async () => {
+    names = await cardNamesPx(stage(page));
+    return names.length && Math.min(...names.map(item => item.px));
+  }, { message: `${label}: smallest visible card name` }).toBeGreaterThanOrEqual(floor);
   // A picture of each checked state, for a review by eye, when a folder is named.
   if (process.env.STARGAZER_PICTURES) {
     const { width, height } = page.viewportSize();
     await page.screenshot({ path: `${process.env.STARGAZER_PICTURES}/r5-${width}x${height}-${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png` });
   }
-  const names = await cardNamesPx(studioFrame(page));
-  const floor = floors.get(page);
   expect(names.length, label).toBeGreaterThan(0);
   for (const { name, px } of names) expect(px, `${label}: ${name}`).toBeGreaterThanOrEqual(floor);
   const share = await page.evaluate(() => {

@@ -141,7 +141,7 @@ test('the Ship library explains the emergency exit on request and returns to the
   await button('Ship library').click();
   await button('Ask the ship’s library').click();
   const library = page.getByRole('dialog', { name: 'Ship library' });
-  const lesson = library.getByRole('heading', { name: /Fault isolation/ });
+  const lesson = library.getByRole('heading', { name: 'Design tradeoffs', exact: true });
   await expect(lesson).toBeVisible();
   await button('How did we survive the jump?').click();
   await expect(library.getByRole('heading', { name: 'Flight recorder' })).toBeVisible();
@@ -152,4 +152,5 @@ test('the Ship library explains the emergency exit on request and returns to the
   await expect(library).toContainText(/main antenna.*power line.*short-range antenna/i);
   await button('Back to lesson').click();
   await expect(lesson).toBeVisible();
+  await expect(library.getByText(/whose goal matters, what alternative you tested and what each choice costs/)).toBeVisible();
 });
