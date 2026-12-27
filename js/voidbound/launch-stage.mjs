@@ -1,9 +1,9 @@
 import { grains, inkTexture, leafTexture } from './buoy-finish.mjs';
 import { meshwork, stride } from './buoy-mesh.mjs';
 import { launchSet, nozzles } from './buoy-parts.mjs';
-import { buoyAt, cameraWords, deckNear, deckShift, farFromDeck, findings } from './buoy-motion.mjs';
+import { buoyAt, cameraWords, deckNear, deckShift, farFromDeck, findings, lidShuts } from './buoy-motion.mjs';
 import { joined } from './buoy-chase.mjs';
-import { inShot, phrase } from './clip-clock.mjs';
+import { clipCues, inShot, phrase } from './clip-clock.mjs';
 import { launchFragment, launchVertex } from './launch-shader.mjs';
 import { aim } from './orbit-view.mjs';
 import { lightRecords } from './rescue-effects.mjs';
@@ -26,7 +26,10 @@ const holds = (words, t) => Math.max(...words.map(at => clamp((t-at+.12)/.4)*Mat
  * from 0 to 1: she says what it will find, and it shows that. The last answer stays.
  */
 export const answers = (scene, seconds) => {
-  if (scene !== 'hangar') return [0, 0, 0];
+  // The camera goes on without a cut as she is launched, so it still stays there, until the lid is over it.
+  const left = scene === 'launch' ? clamp(1-seconds/lidShuts[1]) : scene === 'hangar' ? 1 : 0;
+  if (!left) return [0, 0, 0];
+  if (scene === 'launch') return answers('hangar', inShot('two-cameras', clipCues['buoy-away'].start)+seconds).map(v => left*v);
   // Both wake on the strongest accent of the music, just as she has said “two cameras”.
   const since = seconds-wake, both = 1.3*clamp(.5+since/.12)*Math.exp(-Math.max(0, since)/.8);
   return [both+swell(cameraWords.optical-.2, cameraWords.optical+2.6, seconds), both+swell(cameraWords.heat-.1, cameraWords.heat+3.4, seconds)+holds(findings.warm, seconds), Math.max(holds(findings.cold, seconds), clamp((seconds-findings.cold[1]+.12)/.4))];

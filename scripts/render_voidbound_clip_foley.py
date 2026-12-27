@@ -37,7 +37,7 @@ from render_voidbound_foley import RATE, ROOT, air, ease, edges, impact, oscilla
 LOUD = {
     'fan': -24, 'breaker': -24, 'hull': -45, 'lamp': -42, 'holo': -38, 'static': -45,
     'plates': -42, 'shut': -31, 'opens': -36, 'deck': -46, 'lens': -45, 'servo': -40, 'latch': -30, 'arm': -36,
-    'stop': -35, 'release': -32, 'wings': -38, 'ignition': -23, 'engine': -42, 'grit': -50, 'shadow': -33,
+    'stop': -35, 'release': -32, 'wings': -31.5, 'ignition': -23, 'engine': -16.5, 'grit': -50, 'shadow': -35,
 }
 
 
@@ -213,11 +213,13 @@ def launch(track, edit):
     track.lay('arm', start, endless(sound('arm'), len(t), .6, .55 + .5 * speed), gain=edges(t, .10, .10) * (.25 + .75 * speed), pan=-.15)
     track.lay('stop', stop - .05, dull(sound('door'), 600), pan=-.1)
     track.lay('release', edit['free'] - .02, sound('release'))
-    # Six thin leaves. They unfold while the music holds its breath.
-    opens, spread = edit['unfolds']
-    leaves = dull(sound('wings'), 5200, 1)
-    t = time(min(len(leaves) / RATE, edit['burns'] - opens - .55))
-    track.lay('wings', opens + .5, leaves[:len(t)], gain=edges(t, .5, .5))
+    # The wings unfold while the music holds its breath, felt through her frame: a slow gear turns, heavy hinges creak, and joint after
+    # joint falls home with a soft thud. The last one locks half a second before her engine lights.
+    opens = edit['unfolds'][0]
+    t = time(edit['burns'] - .45 - opens)
+    gear = dull(endless(motor, len(t), .5, .50 + .12 * np.sin(np.pi * t / t[-1])), 1100)
+    track.lay('wings', opens, gear, -.5, gain=edges(t, .9, .5), measured=gear)
+    track.lay('wings', edit['burns'] - .5 - LAST_JOINT, sound('wings'))
     # Her engine, with the hit of the music and its light. Then she is too far away.
     blast = sound('ignition')
     t = time(len(blast) / RATE)
@@ -227,13 +229,18 @@ def launch(track, edit):
     place(track.mix, edit['burns'], edges(t, .006, .4) * np.exp(-t / .28) * oscillator(34 + 34 * np.exp(-t / .09)), -23)
 
 
+def engine(track, edit):
+    """As hard as she burns, from the blow that lights it to the last picture of her, and it comes up behind that blow. Twice as far from the camera it is six decibels softer."""
+    start, stop = edit['burns'], edit['cues']['before-dawn']['start']
+    burns, away = (held(edit[name], edit['perSecond'], start, stop, still) for name, still in (('thrust', .8), ('away', 2000)))
+    bed = endless(sound('engine'), len(burns))
+    track.lay('engine', start, bed, gain=edges(time(stop - start), 1.3, .35) * np.minimum(burns, 1.3) * away[0] / away, measured=bed[:2 * RATE])
+
+
 def rings(track, edit):
-    """With the probe: her engine as hard as she burns, the fine ice of the ring on her thin walls, and the dark that runs over it."""
+    """With the probe: the fine ice of the ring on her thin walls, and the dark that runs over it."""
     start, stop = edit['cues']['past-the-rings']['start'], edit['cues']['before-dawn']['start']
     t = time(stop - start)
-    engine = endless(sound('engine'), len(t))
-    thrust = held(edit['thrust'], edit['perSecond'], start, stop, .8)
-    track.lay('engine', start, engine, gain=edges(t, .9, .35) * thrust, measured=engine[:2 * RATE])
     # She opens the lid over her eyes again.
     u = time(2.5)
     track.lay('servo', start + 1, endless(sound('servo'), len(u), .5, np.full(len(u), .8)), -6, gain=edges(u, .3, .3))
@@ -241,9 +248,11 @@ def rings(track, edit):
     # There is none before she comes over the ring.
     track.lay('grit', start, grit, gain=ease((t - 3.4) / 3) * edges(t, .1, .3), measured=grit[:6 * RATE])
     [dark] = [begins for begins, _ in edit['dims'] if start < begins < stop]
-    shadow = sound('shadow')
-    u = time(len(shadow) / RATE)
-    track.lay('shadow', dark + 1.55 - SHADOW_SWELLS, shadow, gain=ease((u - SHADOW_SWELLS + 1.55) / .8) * ease((stop + .5 - dark - 1.55 + SHADOW_SWELLS - u) / .9))
+    # One hears it come long before it is there, and it takes its time to pass. It swells as the wave runs under her.
+    pace = .8
+    shadow, swells, passes = stretched(sound('shadow'), pace), SHADOW_SWELLS / pace, dark + 1
+    u = passes - swells + time(len(shadow) / RATE)[:len(shadow)]
+    track.lay('shadow', passes - swells, shadow, gain=ease((u - dark + 2.1) / 1.8) * (1 + .9 * ease((dark + .6 - u) / 1.5)) * ease((stop + 1.1 - u) / 1.6))
 
 
 def beat(track, edit):
@@ -278,8 +287,8 @@ def aside(track, edit):
     track.mix *= 10 ** (-2.5 * down / 20)[:, None]
 
 
-# Seconds into these recordings at which the lens clicks and the shadow is strongest.
-LENS_CLICKS, SHADOW_SWELLS = 1., 3.71
+# Seconds into these recordings at which the lens clicks, the shadow is strongest and the last joint of the wings locks.
+LENS_CLICKS, SHADOW_SWELLS, LAST_JOINT = 1., 3.71, 3.29
 
 
 def render():
@@ -293,6 +302,7 @@ def render():
     rumble(track, cues, cues['cues']['theories']['start'], cues['cues']['two-cameras']['start'], 1.2, .8)
     hangar(track, cues)
     launch(track, cues)
+    engine(track, cues)
     rings(track, cues)
     beat(track, cues)
     aside(track, cues)

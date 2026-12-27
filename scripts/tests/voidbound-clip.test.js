@@ -136,6 +136,22 @@ test('no light in the clip turns a face green', async () => {
   }
 });
 
+test('the camera goes from the lenses to the launch in one move, and nothing in the picture jumps', async () => {
+  const [{ orbitCamera }, { buoyAt }, { clipCues }, { timing }] = await Promise.all(['orbit-shots', 'buoy-motion', 'clip-clock', 'edit'].map(load));
+  assert.equal(timing('buoy-away').dissolve, 0, 'the same place would melt into itself');
+  const lasts = clipCues['buoy-away'].start-clipCues['two-cameras'].start, moment = (scene, seconds) => {
+    const { from, look, focal, star, clock } = orbitCamera(scene, seconds);
+    return { from, look, focal:[focal/100], star, sky:[clock], parts:Object.values(buoyAt(scene, seconds).parts).flatMap(({ origin }) => origin) };
+  };
+  const furthest = (a, b) => Object.fromEntries(Object.keys(a).map(key => [key, Math.max(...a[key].map((v, i) => Math.abs(v-b[key][i])))]));
+  for (const [what, off] of Object.entries(furthest(moment('hangar', lasts), moment('launch', 0)))) assert.ok(off < 1e-6, `${what} jumps by ${off}`);
+  // As fast after it as before it.
+  const step = .04, before = furthest(moment('hangar', lasts-step), moment('hangar', lasts)), after = furthest(moment('launch', 0), moment('launch', step));
+  assert.ok(before.from > .5, 'the camera moves already while Sophia ends');
+  near(after.from/before.from, 1, .1, 'the speed of the camera');
+  near(after.look/before.look, 1, .25, 'the speed of its turn');
+});
+
 test('the launch goes over into the flight past the ringed planet without a jump, and the camera flies there instead of zooming', async () => {
   const [{ orbitCamera }, { onBuoy, buoyAt }, { into, outOf }, { joined, ringedWay }] = await Promise.all(['orbit-shots', 'buoy-motion', 'frames', 'buoy-chase'].map(load));
   const inPicture = ({ look, focal }, way) => { const [x, y, z] = into(look, way); return [focal*x/z, focal*y/z]; };

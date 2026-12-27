@@ -35,7 +35,7 @@ const beats = {
   plates:          [290, 213,    0],
   theories:        [100, 1614,  600],
   'two-cameras':   [400, 616,  600],
-  'buoy-away':     [500, 7411,  300],
+  'buoy-away':     [500, 7411,    0],
   'past-the-rings': [1150, 1605,  400],
   'before-dawn':   [ 865, 3600,  800],
 };

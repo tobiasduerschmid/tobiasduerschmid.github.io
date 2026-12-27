@@ -52,6 +52,29 @@ const lonely = cameraMove([
   { at:0, from:[9208,-1326,-7183], to:[8522,-1181,-6470], focal:1700 },
   { at:6, from:[12313,-1773,-9605], to:[11627,-1628,-8892], focal:1700 },
 ]);
+// On the flight deck one camera runs through two scenes, on the clock of the second one. Past the portal to the buoy, to one of her
+// cameras, to the other and back until both are in the picture, with the note that Mara wrote inside the lid. When Sophia has said what they
+// will tell, it draws back and pans in one move, the lid falls, and the arm swings her out in front of the ringed planet. She turns to it, and
+// her engine lights. From there on see launchView.
+const parts = clipCues['buoy-away'].start-clipCues['two-cameras'].start;
+const onDeck = cameraMove([
+  ...[
+    { at:0, from:[-92,140,-268], to:[30,104,110] },
+    { at:3.1, from:[-88,84,-78], to:[2,72,86] },
+    { at:5.8, from:[-32,69,-14], to:[-4,50,58] },
+    { at:8, from:[-15,65,-8], to:[2,48,56] },
+    { at:10.3, from:[39,64,-6], to:[27,48,56] },
+    { at:13.7, from:[34,71,-42], to:[15,47,60] },
+    { at:16.7, from:[7,75,-62], to:[17,43,66] },
+    // Closer to both lenses again, slowly, while she says what they will tell.
+    { at:21.9, from:[8,65,-31], to:[14,50,60] },
+  ].map(mark => ({ ...mark, at:mark.at-parts })),
+  { at:1.3, from:[-46,102,-94], to:[8,70,78] },
+  { at:3.4, from:[-91,158,-98], to:[10,100,142] },
+  { at:6.9, from:[-80,180,-80], to:[-106,154,326] },
+  { at:9.5, from:[-66,186,-72], to:[-131,210,362], focal:1340 },
+  { at:11.4, from:[-57,188,-60], to:[-178.1,295.9,707.0], focal:1350 },
+]);
 const moves = {
   // Along her starboard side to the bow, while deck after deck gets light again.
   hull: cameraMove([
@@ -71,28 +94,6 @@ const moves = {
     { at:16, from:[-190,360,-760], to:[60,120,1200] },
     { at:22, from:[-720,320,-1750], to:[70,90,1000] },
     { at:32, from:[-2050,80,-3150], to:[190,130,1000], roll:-.03 },
-  ]),
-  // On the flight deck: past the portal to the buoy, to one of her cameras, to the other
-  // and back until both are in the picture, with the note that Mara wrote inside the lid.
-  hangar: cameraMove([
-    { at:0, from:[-92,140,-268], to:[30,104,110] },
-    { at:3.1, from:[-88,84,-78], to:[2,72,86] },
-    { at:5.8, from:[-32,69,-14], to:[-4,50,58] },
-    { at:8, from:[-15,65,-8], to:[2,48,56] },
-    { at:10.3, from:[39,64,-6], to:[27,48,56] },
-    { at:13.7, from:[34,71,-42], to:[15,47,60] },
-    { at:16.7, from:[7,75,-62], to:[17,43,66] },
-    // Closer to both lenses again, slowly, while she says what they will tell.
-    { at:22.8, from:[10,63,-23], to:[14,50,60] },
-  ]),
-  // The lid falls, and the arm swings her out in front of the ringed planet. She turns to
-  // it, and her engine lights. From there on see launchView.
-  launch: cameraMove([
-    { at:0, from:[-104,112,-128], to:[4,84,92] },
-    { at:3.2, from:[-90,160,-92], to:[10,98,140] },
-    { at:6.9, from:[-80,180,-80], to:[-106,154,326] },
-    { at:9.5, from:[-66,186,-72], to:[-131,210,362], focal:1340 },
-    { at:11.4, from:[-57,188,-60], to:[-178.1,295.9,707.0], focal:1350 },
   ]),
 };
 
@@ -119,7 +120,7 @@ function shaken(look, since) {
 }
 function launchView(seconds) {
   // Until the camera moves the planet is as far as from the bridge.
-  const clock = Math.max(seconds-joined, -5.4), way = onTheWay(clock), deck = moves.launch(seconds);
+  const clock = Math.max(seconds-joined, -5.4), way = onTheWay(clock), deck = onDeck(seconds);
   const share = ease(...setsOut, seconds), chase = chasing(clock);
   const look = within(way.skyward, chase.look), her = onBuoy('launch', seconds), off = outOf(look, placeOfHer(clock));
   const from = deck.from.map((v, i) => v+share*(her[i]-off[i]-v));
@@ -137,7 +138,7 @@ export function orbitCamera(scene, seconds) {
     // She stands at the origin of her own frame.
     return { ...view, buoy:{ focal, look, from:outOf(look, placeOfHer(seconds)).map(v => -v), star, free, away } };
   }
-  if (scene === 'launch') return { ...launchView(seconds), raised:0, star:wayToStar(0) };
-  const level = scene === 'hangar' ? 0 : raised;
-  return { ...(moves[scene] ?? moves.orbit)(seconds), waking:waking[scene]?.(seconds), raised:level, star:wayToStar(level) };
+  // The hangar is the same place on the same clock, only before the launch, so the world outside does not jump between the two.
+  if (scene === 'launch' || scene === 'hangar') return { ...launchView(scene === 'launch' ? seconds : seconds-parts), raised:0, star:wayToStar(0) };
+  return { ...(moves[scene] ?? moves.orbit)(seconds), waking:waking[scene]?.(seconds), raised, star:wayToStar(raised) };
 }

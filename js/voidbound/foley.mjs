@@ -89,7 +89,7 @@ export const countCaptions = {
 
 // The effects of the clip after the first exercise, which story-films.mjs plays. Written by scripts/render_voidbound_clip_foley.py. A new stem has a
 // new address, so that no browser plays an old one to a new picture.
-const clipRevision = '?mix=0dcf9efb4042bb46';
+const clipRevision = '?mix=f3d1b0c942e92f38';
 export const clipEffects = 'clip-1-foley.mp3'+clipRevision;
 // The times that the recordings of the films were put together for, as a fingerprint that the same scripts leave here. See scripts/voidbound-clip-times.mjs.
-export const mixedFor = { effects:'14b9df3cc92dab16', music:'6421f34e561b0bd8', voices:'9c9d94e4335ff698', openingVoices:'a039783044c88f72', openingEffects:'1d3bd9d1ad1e5ddc', passages:'e2c12cb83d147af0' };
+export const mixedFor = { effects:'5345b32b6e24df77', music:'6421f34e561b0bd8', voices:'9c9d94e4335ff698', openingVoices:'a039783044c88f72', openingEffects:'1d3bd9d1ad1e5ddc', passages:'e2c12cb83d147af0' };

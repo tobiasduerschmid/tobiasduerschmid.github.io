@@ -11,7 +11,8 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { runsOn } from '../js/voidbound/air-vent.mjs';
-import { buoyAt, launchBeats, lidShuts } from '../js/voidbound/buoy-motion.mjs';
+import { placeOfHer } from '../js/voidbound/buoy-chase.mjs';
+import { buoyAt, launchBeats, lidShuts, onBuoy } from '../js/voidbound/buoy-motion.mjs';
 import { closeFrom, closeTo } from '../js/voidbound/cathedral-telescope.mjs';
 import { blows, clipCues, clipEnd, joins, phrase, pieceBegins, strike } from '../js/voidbound/clip-clock.mjs';
 import { dimming } from '../js/voidbound/count.mjs';
@@ -27,7 +28,7 @@ import { openingPerformances } from '../js/voidbound/speech-cues.mjs';
 const clip = interludes['dead-air'];
 const word = (id, line, name) => clipCues[id].lines[line] + openingPerformances[id+'-'+line][1][name]/100;
 
-// What the sounds outside follow: every dim as [begins, deepest], how near the camera is to her hull, and how hard the probe burns, ten times a second.
+// What the sounds outside follow: every dim as [begins, deepest], how near the camera is to her hull, how hard the probe burns and how far it is away, ten times a second.
 const perSecond = 10;
 function ofThePicture() {
   const dims = [], times = Array.from({ length:Math.ceil(clipEnd*perSecond) }, (_, i) => i/perSecond), shotAt = time => clip.findLast(({ id }) => time >= clipCues[id].start);
@@ -50,9 +51,13 @@ function ofThePicture() {
     return Math.hypot(x, y, z-Math.max(-1150, Math.min(1250, z)));
   });
   const thrust = seen(['launch', 'rings'], (scene, seconds) => buoyAt(scene, seconds).thrust);
+  const away = seen(['launch', 'rings'], (scene, seconds) => {
+    const { from } = orbitCamera(scene, seconds);
+    return Math.hypot(...scene === 'rings' ? placeOfHer(seconds) : onBuoy(scene, seconds).map((v, i) => v-from[i]));
+  });
   const telescope = [closeFrom, closeTo].map(at => clipCues.plates.start+at);
   const speaks = clip.flatMap(({ id, lines }) => lines.map((_, i) => { const at = clipCues[id].lines[i]; return [at, at+parseInt(openingPerformances[id+'-'+i][0].split(' ').at(-1), 10)/100]; }));
-  return { dims, hull, thrust, speaks, perSecond, telescope, music:pieceBegins, unfolds:launchBeats.unfolds.map(at => clipCues['buoy-away'].start+at) };
+  return { dims, hull, thrust, away, speaks, perSecond, telescope, music:pieceBegins, unfolds:launchBeats.unfolds.map(at => clipCues['buoy-away'].start+at) };
 }
 
 function effects() {

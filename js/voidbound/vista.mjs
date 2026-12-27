@@ -205,7 +205,7 @@ const seesOrbit = scene => scenes[scene][0] === planetShader || outsideScenes.ha
 const showsStar = scene => outsideScenes.has(scene) || scene === 'bridge' || scene === 'console';
 // How much of the width of the picture the shell takes, at the most in the whole shot. The long
 // lens of its own shot is another one after the cut, for which `closeTo` stands while one is close by.
-const shellAcross = (scene, seconds, standpoint) => scene === 'launch' ? .37 : scene !== 'shell' ? .28
+const shellAcross = (scene, seconds, standpoint) => deckScenes.has(scene) ? .37 : scene !== 'shell' ? .28
   : 316/1260/1600*(standpoint?.focal ?? orbitCamera(scene, seconds < closeFrom ? seconds : Math.max(seconds, closeTo)).focal);
 const atmospheric = ['space', 'cyclone'];
 const materials = ['alloy', 'basalt', 'clouds'];

@@ -390,37 +390,57 @@ export function createStones(gl, compile, view, lasts) {
   return draw;
 }
 
-const dot = (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-
 // Boulders around the way of the camera. Each is a place, a size and four numbers of chance.
 function scatter(view, lasts) {
   let seed = 40961;
   const random = () => (seed = Math.imul(1664525, seed)+1013904223 >>> 0)/4294967296;
   const way = Array.from({ length:120 }, (_, i) => view(lasts*i/119));
   const stones = [];
+  // Forty thousand places are tried against each of these views, so they lie side by side as plain numbers: where the camera
+  // stands, where it looks to, and the way to the buoy as one long.
+  const wayParts = 9, views = new Float64Array(way.length*wayParts);
+  for (const [i, { from, look, buoy }] of way.entries()) {
+    const far = Math.hypot(...buoy.from);
+    views.set([...from, ...look.slice(6), ...buoy.from.map(v => v/far)], i*wayParts);
+  }
   /** How near the camera comes, or nothing if the stone would hit it or cross before the buoy. */
-  function nearestTo(at, size) {
-    let nearest = 1e9;
-    for (const { from, look, buoy } of way) {
-      const off = at.map((v, i) => v-from[i]), far = Math.hypot(...off);
-      nearest = Math.min(nearest, far);
-      if (far > .16) continue;
+  function nearestTo([x, y, z], size) {
+    let nearest = 1e18;
+    for (let i = 0; i < views.length; i += wayParts) {
+      const dx = x-views[i], dy = y-views[i+1], dz = z-views[i+2], square = dx*dx+dy*dy+dz*dz;
+      if (square < nearest) nearest = square;
+      if (square > .0256 || dx*views[i+3]+dy*views[i+4]+dz*views[i+5] <= 0) continue;
       // The buoy stands at the origin of her own frame.
-      const her = buoy.from, near = Math.hypot(...her);
-      if (dot(off, look.slice(6)) > 0 && -dot(off, her)/far/near > Math.cos(.13+size/far)) return;
+      const far = Math.sqrt(square);
+      if (-(dx*views[i+6]+dy*views[i+7]+dz*views[i+8])/far > Math.cos(.13+size/far)) return;
     }
+    nearest = Math.sqrt(nearest);
     return nearest < .012+2.6*size ? undefined : nearest;
   }
-  // Stones that grow into each other would look like lumps.
-  const large = [];
-  const crowded = (at, size) => large.some(([x, y, z, other]) => {
-    const apart = 2.1*(size+other);
-    return Math.abs(at[0]-x) < apart && Math.abs(at[2]-z) < apart && Math.hypot(at[0]-x, at[1]-y, at[2]-z) < apart;
-  });
+  // Stones that grow into each other would look like lumps. The large ones are kept by the square of the ring they lie in, so that only
+  // neighbours are compared.
+  const large = new Map(), square = .08, squareOf = v => Math.floor(v/square)+500;
+  function crowded(at, size) {
+    // As far as the largest of them, the moon and this one can be apart and still touch.
+    const reach = 2.1*(size+largest), last = squareOf(at[2]+reach);
+    for (let a = squareOf(at[0]-reach); a <= squareOf(at[0]+reach); a++) for (let b = squareOf(at[2]-reach); b <= last; b++) {
+      for (const [x, y, z, other] of large.get(1000*a+b) ?? []) {
+        const apart = 2.1*(size+other), dx = at[0]-x, dz = at[2]-z;
+        if (Math.abs(dx) < apart && Math.abs(dz) < apart && Math.hypot(dx, at[1]-y, dz) < apart) return true;
+      }
+    }
+    return false;
+  }
+  let largest = 0;
   function add(at, size, kind) {
     const nearest = nearestTo(at, size);
     if (nearest === undefined || size/nearest < .0011 || crowded(at, size)) return;
-    if (size > .0022) large.push([...at, size]);
+    if (size > .0022) {
+      const key = 1000*squareOf(at[0])+squareOf(at[2]);
+      if (!large.has(key)) large.set(key, []);
+      large.get(key).push([...at, size]);
+      largest = Math.max(largest, size);
+    }
     stones.push([...at, size, kind ?? random()*freshFrom/kinds, random(), random(), random()]);
   }
   add([moon.orbit*Math.cos(moon.bearing), 0, moon.orbit*Math.sin(moon.bearing)], moon.size, .30);
