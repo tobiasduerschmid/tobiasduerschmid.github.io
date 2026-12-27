@@ -17,7 +17,7 @@
  *     solve in `tracks` moves the mouth, and plays around the feeling with brows and lids (speech-track.mjs `inflection`).
  *   - `hear()`: the student said something, which the face listens to; its own lines it never does. `watch(ms)`: the
  *     eyes go to the diagram for that long, while nobody speaks.
- *   - `callComing()`, `answer()` → Promise: how a call begins. Until it is answered the face holds the pose it is painted in;
+ *   - `callComing(signal?)`, `answer()` → Promise: how a call begins. Until it is answered the face holds the pose it is painted in;
  *     then it turns to the student, the eyes first, and the promise settles once the look has landed.
  *   - `act`: the face as sampled, with the row's looks, the feeling of a line that is only read, and a reaction.
  *   - `still(person)`: the feeling of the line without any movement, for reduced motion.
@@ -248,6 +248,7 @@ export function createCrewActing(voice) {
   let watching = 0;
   // A call: 'coming', then the moment it was answered, then null.
   let call = null;
+  let cancelTurn;
 
   // The face is drawn in a frame of its own, whose clock started later than the page's: what happens to it is timed by
   // the last picture drawn, never by the page's clock.
@@ -325,10 +326,20 @@ export function createCrewActing(voice) {
       return ms => (stage.dataset.person ? act(sample(ms), ms, stage.dataset.person) : undefined);
     },
     act,
-    callComing() { call = 'coming'; },
+    callComing(signal) {
+      call = 'coming';
+      // A late portrait must not stay frozen in its painted pose once speech has started.
+      signal?.addEventListener('abort', () => {
+        call = null;
+        cancelTurn?.();
+      }, { once: true });
+    },
     answer(from = faceNow()) {
       call = from;
-      return new Promise(resolve => setTimeout(resolve, ANSWERED));
+      return new Promise(resolve => {
+        const timer = setTimeout(() => { cancelTurn = null; resolve(); }, ANSWERED);
+        cancelTurn = () => { clearTimeout(timer); cancelTurn = null; resolve(); };
+      });
     },
     hear() { heard += 1; },
     watch(ms, from = faceNow()) { watching = from + ms; },

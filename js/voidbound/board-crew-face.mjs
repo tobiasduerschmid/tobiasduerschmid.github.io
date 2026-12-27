@@ -8,8 +8,8 @@
  * mountCrewFace(container, { person: { id, name, scene }, services, content, voice, acts(line)?, calls? }) →
  *   { ready, react(event) → Promise, hear(), watch(ms), dispose() }
  * - `ready`: settles once the face that will speak is on screen and its facial solves are in (a solve that comes later
- *   counts from the next line on): the live face, or the still where no live one can be drawn; after a few seconds in any case, so a slow machine still gets the voice. Until then the container says
- *   `data-connecting`.
+ *   counts from the next line on). The voice waits at most 4.5 seconds including the greeting.
+ *   The container says `data-connecting` only until the portrait shows.
  * - `calls`: the face opens as a call does: in the pose it is painted in, then turning to the student; `ready` waits for it.
  * - `acts`: which of the lines said on the board are this face's own; the face of a conversation takes every one.
  * - `react`: one small movement about something that happened; `hear`: the student said something; `watch`: they look
@@ -66,14 +66,18 @@ const drawn = container => {
   const frame = container.querySelector('.place-talk-dock iframe');
   return Boolean(frame?.contentDocument?.querySelector('.crew-actor:not([hidden])'));
 };
-function whenDrawn(container, over, solved) {
-  const from = performance.now();
-  return new Promise(resolve => {
-    (function look() {
-      if (over() || (drawn(container) && solved()) || performance.now() - from > PATIENCE) resolve();
-      else setTimeout(look, 60);
-    })();
+// One deadline for the entire first line, whether it starts with a still or a live portrait.
+function firstLine() {
+  const waiting = new AbortController();
+  const release = () => waiting.abort();
+  const ready = new Promise(resolve => {
+    const deadline = setTimeout(release, PATIENCE);
+    waiting.signal.addEventListener('abort', () => {
+      clearTimeout(deadline);
+      resolve();
+    }, { once: true });
   });
+  return { ready, release, signal: waiting.signal };
 }
 
 const MISSIONS = [0, 1, 2, 3];
@@ -117,14 +121,46 @@ export function ownVoice(voice, acts) {
   };
 }
 
+/** Hold the voice for the live portrait, its first line's facial motion and the turn at the start of a call. */
+export function connectCrewFace(container, { acting, calls, reduced }) {
+  const line = firstLine();
+  let timer, solved;
+  const motion = new Promise(resolve => { solved = resolve; });
+  if (reduced) solved(); // No solve is requested when the portrait holds still.
+  const loading = solves => Promise.resolve(solves).then(solved, solved);
+  container.dataset.connecting = '';
+  const greets = calls && !reduced;
+  if (greets) acting.callComing(line.signal);
+  line.signal.addEventListener('abort', () => {
+    clearTimeout(timer);
+    delete container.dataset.connecting;
+  }, { once: true });
+  function show() {
+    if (!drawn(container)) {
+      timer = setTimeout(show, 60);
+      return;
+    }
+    container.dataset.live = '';
+    delete container.dataset.connecting;
+    // Let the painted pose and the turn play while the solves are still on their way.
+    if (greets) timer = setTimeout(() => Promise.all([motion, acting.answer()]).then(line.release), 300);
+    else motion.then(line.release);
+  }
+  show();
+  return { ready: line.ready, loading, dispose: line.release };
+}
+
+function connectStill(still) {
+  const line = firstLine();
+  still.decode().then(line.release, line.release);
+  return { ready: line.ready, dispose: line.release };
+}
+
 export function mountCrewFace(container, { person, services, content, voice, acts = () => true, calls = false }) {
   const heard = ownVoice(voice, acts);
   const acting = createCrewActing(heard);
   let talk = null;
   let over = false;
-  // Under reduced motion no solve is asked for: nothing moves.
-  let solved = document.documentElement.classList.contains('still');
-  const loading = solves => Promise.resolve(solves).catch(() => {}).then(() => { solved = true; });
   // Decoration: neither read nor focused, its own status lines included.
   container.inert = true;
   const still = document.createElement('img');
@@ -136,21 +172,11 @@ export function mountCrewFace(container, { person, services, content, voice, act
 
   const live = services?.session?.();
   const session = live && canDraw() ? sessionWith(live, person.id) : null;
-  let ready = Promise.race([still.decode().catch(() => {}), new Promise(resolve => { setTimeout(resolve, PATIENCE); })]);
+  const connection = session
+    ? connectCrewFace(container, { acting, calls, reduced: document.documentElement.classList.contains('still') })
+    : connectStill(still);
   if (session) {
-    container.dataset.connecting = '';
-    const greets = calls && !document.documentElement.classList.contains('still');
-    if (greets) acting.callComing();
-    ready = whenDrawn(container, () => over, () => solved).then(async () => {
-      const shows = !over && drawn(container);
-      if (shows) container.dataset.live = '';
-      delete container.dataset.connecting;
-      if (!greets) return;
-      // A moment in the painted pose while the picture comes up; a machine too slow for a face answers without it.
-      if (shows) await new Promise(resolve => setTimeout(resolve, 300));
-      const answered = acting.answer();
-      if (shows) await answered;
-    });
+    const { loading } = connection;
     import('./place-crew-talk.mjs').then(({ mountCrewTalk }) => {
       if (over) return;
       const ctx = { exercise: content, session, getState: services.getState, change: services.change, refresh: () => {}, talked: () => {} };
@@ -167,12 +193,13 @@ export function mountCrewFace(container, { person, services, content, voice, act
 
   return {
     person: person.id,
-    ready,
+    ready: connection.ready,
     react: event => acting.react(event, person.id),
     hear: acting.hear,
     watch: acting.watch,
     dispose() {
       over = true;
+      connection.dispose();
       delete container.dataset.connecting;
       delete container.dataset.live;
       stopListening();
