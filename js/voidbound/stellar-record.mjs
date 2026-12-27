@@ -3,6 +3,8 @@ import { firstRecord, secondRecord, lastNumber, restart } from './reaction-cues.
 
 // The drawing is measured in units. The first record is 1152 of them long.
 const unitsLong = 1152;
+// Left of this unit lies the arrow back to two, right of it the last prime.
+const arrowEnds = 140;
 // Where each record lies in the 1672 x 941 picture: the place of its upper
 // left corner, the size of a unit and how many units it is high. SHADE is
 // how much the picture darkens around the strokes, for a place with clouds.
@@ -63,7 +65,9 @@ function makeRecord(record, width) {
   // Sophia has now named the last prime. Her arrow goes back to the first
   // observed pair, without adding any unobserved dips to the trace.
   pen.strokeStyle=pen.fillStyle='blue';
-  pen.fillText('… '+lastPrime,201,231);
+  // Clear of the arrow, which is drawn later. The shader parts the two at arrowEnds.
+  pen.textAlign='left';
+  pen.fillText('… '+lastPrime,arrowEnds+7,231);
   pen.lineWidth=3.8;
   pen.stroke(new Path2D('M135 219 Q68 229 65 186 M54 201 L65 184 L78 198'));
   return canvas;
@@ -115,7 +119,7 @@ float drawn(vec2 p,float level,float ease) {
       notes=mark.g*smoothstep(stroke,stroke+.17,time-${group.end.toFixed(4)});
     }`;
   }).join('\n')}
-  notes+=mark.b*(p.x>.116 ? smoothstep(${lastNumber.toFixed(3)},${(lastNumber+.49).toFixed(3)},time)
+  notes+=mark.b*(p.x>${(arrowEnds/unitsLong).toFixed(6)} ? smoothstep(${lastNumber.toFixed(3)},${(lastNumber+.49).toFixed(3)},time)
     : smoothstep(${(restart-.12).toFixed(3)},${(restart+.26).toFixed(3)},time));
   return min(1.,line+notes);
 }

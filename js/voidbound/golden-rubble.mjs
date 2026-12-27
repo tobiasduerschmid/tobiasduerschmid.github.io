@@ -1,3 +1,4 @@
+import { asteroidGround, asteroidShape } from './asteroid.mjs';
 import { driftFragment, driftVertex } from './drift.mjs';
 
 // The wreckage of the jump in the window of clip 2: three heavy rocks and their dust, for debrisField of drift.mjs. The golden star
@@ -17,20 +18,40 @@ function dust() {
       speed:(near ? near.speed : 7)+3*random(), size:.8+2.4*random()**3 };
   });
 }
-export const rubble = [...dust(), ...heavy].sort((a, b) => a.size-b.size);
+export const rubble = Object.assign([...dust(), ...heavy].sort((a, b) => a.size-b.size), { finest:5 });
 
 const change = (text, from, to) => { if (text.split(from).length !== 2) throw new Error('The rocks have changed: '+from.slice(0, 50)); return text.replace(from, () => to); };
-/** Heavier shapes than the splinters of the game. */
+/** They tumble like the splinters of the game, but have the shape of the asteroid: a worn lump with old breaks and craters. */
 export const rubbleVertex = [
-  ['shape.y *= .50 + .34*hash(id+9.);', 'shape.y *= .78 + .22*hash(id+9.);'],
-  ['shape.x *= 1. + .44*hash(id+17.);', 'shape.x *= 1. + .22*hash(id+17.);'],
-  ['shape.z *= .61 + .45*hash(3.*id);', 'shape.z *= .80 + .25*hash(3.*id);'],
+  ['precision highp float;', 'precision highp float;\nprecision highp int;'],
+  ['out vec3 surface;', 'out vec3 surface;\nout vec3 way; // the place on the ball that the rock was made from\nflat out float number;\nflat out float pixel;\nflat out mat3 toEye;'],
+  ['// Split along two', asteroidShape+'\n// Split along two'],
+  ['void main() {', `vec3 turned(vec3 v, float id, float seed, float angle) { v.yz *= turn(id*.76); v.xy *= turn(seed*2.8); v.xz *= turn(id); return tumble(v,id,angle); }
+void main() {`],
+  ['  rock = fragmentShape(point,id);', `  number = 22000.+64.*id;
+  // So much of the ball one pixel covers in a picture 3456 wide.
+  pixel = clamp(.46/projected.z,.006,.5);
+  way = point;
+  rock = .92*point*rockSurface(point,number,0.,max(pixel,.03)).x;
+  float spin = time*speed*(seed < .5 ? -1. : 1.);
+  toEye = mat3(turned(vec3(1.,0.,0.),id,seed,spin),turned(vec3(0.,1.,0.),id,seed,spin),turned(vec3(0.,0.,1.),id,seed,spin));`],
 ].reduce((text, [from, to]) => change(text, from, to), driftVertex);
+const lit = driftFragment.indexOf('  vec3 sky = vec3(.22');
 export const rubbleShader = [
-  // The star stands a little behind them, so about a third of what we see of a rock is lit.
-  ['vec3(toSun,575.)', 'vec3(toSun,170.)'],
-  ['sky*(.043 + .41*frost) + vec3(.043,.032,.046)', 'sky*(.004 + .035*frost) + vec3(.005,.004,.005)'],
-  ['vec3(1.,.64,.34)*(lit*1.22 + .69*edge*contact + .28*wrap + glint*.54)*contact', 'vec3(1.,.70,.38)*(lit*1.35 + .55*edge*lit + glint*.45)*smoothstep(-.10,.25,dot(axis,key))'],
-  ['vec3(.33,.18,.112)*glare*glare', 'vec3(.05,.025,.010)*glare*glare'],
-  ['  radiance += vec3(.071,.061,.13)*smoothstep(5.,23.,eye.z);', '  radiance += vec3(.012,.006,.006)*smoothstep(5.,23.,eye.z);'],
-].reduce((text, [from, to]) => change(text, from, to), driftFragment);
+  ['precision highp float;', 'precision highp float;\nprecision highp int;\nin vec3 way;\nflat in float number;\nflat in float pixel;\nflat in mat3 toEye;'],
+  ['void main() {', `${asteroidShape}${asteroidGround}
+/** 1 where the light KEY reaches the place P of the rock, less where a ridge stands before it, STEP away. */
+float past(vec3 p, vec3 key, float step_) { vec3 q = p+key*step_; float r = length(q); return 1.-smoothstep(-.02,.05,rockSurface(q/r,number,0.,.05).x-r-.35*step_*step_); }
+void main() {`],
+].reduce((text, [from, to]) => change(text, from, to), driftFragment.slice(0, lit))+`  vec3 d = normalize(way), view = normalize(-eye);
+  vec4 relief, tone;
+  rockGround(d,number,0.,pixel,relief,tone);
+  vec3 n = normalize(toEye*relief.xyz);
+  // The star stands a little behind them, so about a third of what we see of a rock is lit. Bare rock and dust without air are lit evenly up to the edge.
+  vec3 key = normalize(vec3(toSun,170.));
+  float falls = max(0.,dot(n,key)), sees = max(.05,dot(n,view)), light = falls > 0. ? 1.7*falls/(falls+sees) : 0.;
+  if (light > 0. && pixel < .06) { vec3 p = rock/.92, from = key*toEye; light *= past(p,from,.07)*past(p,from,.17)*past(p,from,.34); }
+  // The planet lights them faintly from below, and the red gas of the sky from everywhere.
+  vec3 radiance = tone.rgb*(vec3(1.,.76,.47)*light*1.7+relief.w*(vec3(.010,.022,.040)*max(0.,dot(n,normalize(vec3(.13,-.97,-.31))))+vec3(.010,.006,.007)));
+  color = vec4(radiance*sunlight(),1.);
+}`;

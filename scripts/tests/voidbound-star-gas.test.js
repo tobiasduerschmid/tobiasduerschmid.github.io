@@ -32,3 +32,15 @@ test('the pictures of the star go to the program that asks for them, and leave n
   step.value.letGo();
   for (const one of units) assert.equal(bound.get(one), null);
 });
+
+test('time between two pictures on the screen does not count as time spent on the star', async () => {
+  const { paintStar } = await import('../../js/voidbound/star-gas.mjs');
+  const steps = async pause => {
+    const painting = paintStar(card().gl, 512, () => {}, (program, name) => `${program} ${name}`);
+    let taken = 1;
+    for (; !painting.next().done; taken++) if (pause) await new Promise(next => setTimeout(next, pause));
+    return taken;
+  };
+  const atOnce = await steps(0), withPictures = await steps(16);
+  assert.ok(withPictures < atOnce*1.5, `${withPictures} pictures long, although ${atOnce} steps are enough`);
+});

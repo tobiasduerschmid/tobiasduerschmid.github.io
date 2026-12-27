@@ -52,9 +52,9 @@ export const storyFilms = {
     coverShift: '-10%',
     sound: file('cold-plates-voices.m4a'),
     music: file('cold-plates-music.m4a'),
-    /** The burning star, the plates, the ship and the hum of the bridge. How loud they are beside the music can be set here: 1 is as they were recorded, 2 is 6 dB more. */
+    /** The burning star, the plates and the ship. How loud they are beside the music can be set here: 1 is as they were recorded, 2 is 6 dB more. */
     effects: file('cold-plates-effects.m4a'),
-    effectsLevel: 1,
+    effectsLevel: .77,
     /** The star can also dim gently, see gentle-light.mjs. */
     gentle: true,
     /** Draws the clip live into HOST with the game's CAMERA, see vista.mjs. */

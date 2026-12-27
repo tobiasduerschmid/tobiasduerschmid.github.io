@@ -194,11 +194,11 @@ function facetedSphere(level) {
   return new Float32Array(coordinates);
 }
 
-/** STONES are other rocks than those of the game, as `fragments` makes them, from the smallest to the largest. */
+/** STONES are other rocks than those of the game, as `fragments` makes them, from the smallest to the largest. Their FINEST says how often the triangles of the largest are divided. */
 export function debrisField(gl, pass, stones = rocks) {
   if (!pass) return () => {};
   const places = stones === rocks ? positions : placesFor(stones);
-  const layers = [facetedSphere(1), facetedSphere(2), facetedSphere(3)];
+  const layers = [facetedSphere(1), facetedSphere(2), facetedSphere(stones.finest ?? 3)];
   const ends = [3, 7, Infinity].map(size => stones.filter(rock => rock.size < size).length);
   const points = new Float32Array(layers.reduce((size,layer) => size+layer.length, 0));
   let offset = 0;

@@ -143,7 +143,7 @@ void main() {
 
 // What a rock shows at a place D of its ball: which way the ground faces there,
 // how open it lies to the sky, its colour, and whether a side broke off.
-const asteroidGround = `
+export const asteroidGround = `
 void rockGround(vec3 d, float rock, float fresh, float pixel, out vec4 relief, out vec4 tone) {
   float e = max(.004,.7*pixel);
   vec3 u = normalize(abs(d.y) < .9 ? cross(d,vec3(0.,1.,0.)) : cross(d,vec3(1.,0.,0.))), v = cross(d,u);

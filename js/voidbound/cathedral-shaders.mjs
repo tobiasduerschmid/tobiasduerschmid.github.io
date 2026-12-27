@@ -146,8 +146,8 @@ void main() {
       float bolt = length(rest)/max(.020,1.6*most*5.), head_ = exp(-pow(bolt,4.)), pits = smoothstep(.90,1.,n2(lies2*160.+mine.x*30.))*smoothstep(.55,.8,n2(lies2*9.+4.));
       worn = vec4(vec3(.034,.036,.052)*max(0.,tone)*(.5+opened)+vec3(1.2,.86,.42)*line_*(.05+.20*opened)*(.5+graze*4.)+vec3(.95,.52,.16)*head_*.32*(.25+opened),max(0.,-tone)*.42+.08*line_+.80*head_*smoothstep(1.4,.6,bolt)+.55*pits)*fine*mix(.40,1.,ajar);
     }
-    vec3 beside = abs(fract(bary*5.+.5)-.5)/(5.*w); float panel = exp(-pow(min(beside.x,min(beside.y,beside.z)),2.)*.8)*.30*near_*ajar, groove = exp(-pow((edge-3.2)/1.3,2.))*.75*near_*ajar, hem = exp(-edge*edge*.30)*ajar;
-    vec3 light = vec3(2.6,1.9,.95)*hem*mix(.05,.45,near_)*mix(.25,1.,opened)+vec3(.0035,.0050,.0120)*(.4+c)*ajar+gap.rgb+worn.rgb;
+    vec3 beside = abs(fract(bary*5.+.5)-.5)/(5.*w); float panel = exp(-pow(min(beside.x,min(beside.y,beside.z)),2.)*.8)*.30*near_*ajar, groove = exp(-pow((edge-5.)/1.5,2.))*.75*near_*ajar, hem = exp(-pow(edge-1.9*near_,2.)*mix(.30,.42,near_))*ajar; // on a near one the whole line lies inside the edge: half cut off it would flicker from one row of pixels to the next
+    vec3 light = vec3(2.6,1.9,.95)*hem*mix(.05,.37,near_)*mix(.25,1.,opened)+vec3(.0035,.0050,.0120)*(.4+c)*ajar+gap.rgb+worn.rgb;
     color = vec4(packed(light),max(max(max(panel,groove),max(gap.a,worn.a)),max(hem*.5*near_,.05*ajar)));
     // Before the fire of the star an edge is lost. So it can get a line of gold, about a pixel wide, and a dark groove just inside it.
     // It is a gleam, not a frame: the sides that look to the star have it, and those that cross its glow, and along each side it dies away.
@@ -263,8 +263,8 @@ void main() {
     float away = tracery(p,spring)*bay, thick = kind == 2 ? .00026 : .00015, wide = max(thick,.8*foot), much = min(1.,thick/wide*1.15)*smoothstep(.26,.07,foot/bay); if (kind == 2 && round_ < .078) much = 0.;
     gold_ = much*smoothstep(wide*1.35,wide*.65,away); float shade_ = much*smoothstep(wide*4.5,wide*1.2,away)*(1.-gold_);
     base = mix(base*(1.-.7*shade_),vec3(.80,.50,.20)*tone,gold_); polish = mix(polish*(1.-.6*shade_),1.05,gold_);
-    // The gold is a rounded wire that stands out a little: one flank catches the light and the other lies in the shade.
-    if (much > 0.) { vec3 px = dFdx(place), py = dFdy(place), rises = cross(py,f)*dFdx(away)+cross(f,px)*dFdy(away); float steep = dot(rises,rises); if (steep > 0.) { rises *= inversesqrt(steep)*sign(dot(px,cross(py,f))); f = normalize(f+rises*(1.1*gold_*clamp(away/wide,0.,1.)-.35*shade_)*smoothstep(.9,.35,foot/thick)); r = reflect(ray,f); d = dot(f,-up); } } shine = mix(shine,max(shine,.8),gold_);
+    // The gold is a rounded wire that stands out a little: one flank catches the light and the other lies in the shade. On its very crest four neighbouring pixels cannot tell which way it falls.
+    if (much > 0.) { vec3 px = dFdx(place), py = dFdy(place), rises = cross(py,f)*dFdx(away)+cross(f,px)*dFdy(away); float steep = dot(rises,rises); if (steep > 0.) { rises *= inversesqrt(steep)*sign(dot(px,cross(py,f))); f = normalize(f+rises*(1.1*gold_*clamp(away/wide,0.,1.)-.35*shade_)*smoothstep(.9,.35,foot/thick)*smoothstep(.7,1.7,away/foot)); r = reflect(ray,f); d = dot(f,-up); } } shine = mix(shine,max(shine,.8),gold_);
   }
   // Bronze, not wood: its own colour is quiet, and what one sees of it is mostly what it mirrors. Its edges are worn bright, never evenly.
   base = mix(vec3(dot(base,vec3(.35,.5,.15))),base,mix(1.,.80,large))*mix(1.,.80,large); float glint = kind > 0 ? smoothstep(.80,.97,abs(onBar.y))*smoothstep(.55,1.35,shine)*smoothstep(.0011,.0003,foot) : 0.;

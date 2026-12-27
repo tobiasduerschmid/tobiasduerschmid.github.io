@@ -98,8 +98,9 @@ const units = { heatMap:5, cellMap:7 };
 export function *paintStar(gl, size, use, at) {
   const empty = gl.createVertexArray(), frames = { heat:gl.createFramebuffer(), cells:gl.createFramebuffer() }, rows = 32;
   // Whoever asks for the next parts does so once for each picture on the screen. So there are as many of them in a step as fit into a few milliseconds.
+  // The time until the next picture is not ours: the clock begins again after each `yield`.
   let begun = performance.now();
-  const enough = () => { const now = performance.now(), full = now-begun > step; if (full) begun = now; return full; };
+  const enough = () => performance.now()-begun > step;
   const paint = (name, size, onto, uniform, from) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, frames[name]);
     onto();
@@ -119,10 +120,10 @@ export function *paintStar(gl, size, use, at) {
   function *paintCube(name, cube, size) {
     for (let i=0; i<6; i++) for (let from=0; from<size; from+=rows) {
       paint(name, size, () => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X+i, cube, 0), () => gl.uniform1i(at(name, 'side'), i), from);
-      if (enough()) yield;
+      if (enough()) { yield; begun = performance.now(); }
     }
     smaller(gl.TEXTURE_CUBE_MAP, cube);
-    if (enough()) yield;
+    if (enough()) { yield; begun = performance.now(); }
   }
   const smaller = (kind, image) => { gl.bindTexture(kind, image); gl.generateMipmap(kind); gl.bindTexture(kind, null); };
 
