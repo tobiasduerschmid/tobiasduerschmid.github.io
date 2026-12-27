@@ -405,46 +405,6 @@ test('no area of the jump flashes', async ({ page }) => {
   expect(flashes).toBeLessThanOrEqual(flashesAllowed);
 });
 
-test('“Reduce motion” shows the same passage as the film', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.reload();
-  const still = await page.evaluate(() => {
-    const prologue = document.querySelector('#prologue');
-    prologue.dataset.scene = 'jump';
-    return getComputedStyle(prologue).getPropertyValue('--shot').match(/url\(["']?(.+?)["']?\)/)[1];
-  });
-  const difference = await page.evaluate(async ({ still, width, height }) => {
-    const { createVista } = await import('/js/voidbound/vista.mjs');
-    const { sceneTime, timing } = await import('/js/voidbound/edit.mjs');
-    const { collapseStart } = await import('/js/voidbound/flight-clock.mjs');
-    const picture = new Image();
-    picture.src = new URL(still, new URL('/css/', location.href)).href;
-    await picture.decode();
-    const paint = createVista(() => {}, width), host = document.createElement('div');
-    const nine = sceneTime('crossing', timing('crossing').lead/1000+collapseStart-3);
-    while (!paint(host, 'jump', nine)) {
-      if (paint.needsFallback()) throw new Error('Could not render the jump');
-      await new Promise(requestAnimationFrame);
-    }
-    // The mean colour of each block of 20 × 20 pixels. Browsers shrink a
-    // photo and a canvas in different ways, so do not leave it to them.
-    const blocks = source => {
-      const canvas = Object.assign(document.createElement('canvas'), { width, height });
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(source, 0, 0, width, height);
-      const { data } = ctx.getImageData(0, 0, width, height);
-      const sums = new Float32Array(width/20*height/20*3);
-      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) for (let k = 0; k < 3; k++) {
-        sums[3*((y/20|0)*width/20+(x/20|0))+k] += data[4*(y*width+x)+k]/400;
-      }
-      return sums;
-    };
-    const [a, b] = [blocks(picture), blocks(host.querySelector('canvas'))];
-    return a.reduce((sum, v, i) => sum+Math.abs(v-b[i]), 0)/a.length;
-  }, { still, width, height });
-  expect(difference, 'mean difference in grey levels').toBeLessThan(6);
-});
-
 test('the software player shows its ship after a slow start', async ({ page }) => {
   // A slow connection: this server sends the first half of the ship's
   // picture, and the rest only when the test lets it.

@@ -1,19 +1,18 @@
 import { hangs, intoShell, leaning } from './cathedral-aims.mjs';
-import { paintCube } from './cathedral-heat.mjs';
-import { cellShader, fire, frameVertex, heatShader } from './cathedral-shaders.mjs';
 import { cornerSize, dot, girderLow, girderTop, mirrors, parts, plus, starSize, templates } from './cathedral-shape.mjs';
 import { createLedger } from './gl-ledger.mjs';
 import { floats } from './light-hall-places.mjs';
+import { livingFire, paintStar, starPrograms } from './star-gas.mjs';
 
 // The shell of the star in light-hall.mjs: the skeleton and the mirrors of cathedral.mjs, drawn in golden light. It is drawn half by half on a sheet of its own, with four samples in every pixel and with depth: first
 // the half behind the star, and later the one before it.
 
 const lies = `mat3(${hangs.flat().map(v => v.toFixed(6)).join(',')})`, radius = floats.shell.radius.toFixed(5), S = starSize.toFixed(6);
 /** The face of the star as in the real shell. The camera of the hall has the uniform `seconds` already. M is a way from the star in the hall. */
-export const hallFire = fire.replace('uniform float starGain, seconds,', 'uniform float starGain,')+`
+export const hallFire = livingFire.replace('uniform float starGain, seconds,', 'uniform float starGain,')+`
 const mat3 lying = ${lies};
 // As the film of the real shell shows it: from deep orange over gold to a warm white.
-vec3 starFace(vec3 m,float level,float fine) { vec3 c = fireAt(m*lying,level,log2(fine*finest.x/max(.10,level))); float h = max(c.r,1.15*c.g); return mix(c,h*mix(vec3(1.,.40,.055),vec3(1.,.80,.46),smoothstep(.7,7.,h)),.60*smoothstep(.25,1.2,h)); }
+vec3 starFace(vec3 m,float level,float fine) { vec3 c = fireAt(m*lying,level,log2(fine*heatFine/max(.10,level))); float h = max(c.r,1.15*c.g); return mix(c,h*mix(vec3(1.,.40,.055),vec3(1.,.80,.46),smoothstep(.7,7.,h)),.60*smoothstep(.25,1.2,h)); }
 `;
 const setting = `
 const mat3 lies = ${lies}; // from the shell into the hall
@@ -96,12 +95,12 @@ void main() {
   color = lit(light*powerOf(0.)*(1.+.5*swells),is);
 }`;
 /** The programs, for programs-ahead.mjs. CAMERA is that of light-hall-shaders.mjs. */
-export const shellPrograms = camera => ({ heat:[heatShader, frameVertex], cell:[cellShader, frameVertex], bone:[boneShader(camera), boneVertex(camera)], glass:[glassShader(camera), glassVertex(camera)] });
+export const shellPrograms = camera => ({ ...starPrograms, bone:[boneShader(camera), boneVertex(camera)], glass:[glassShader(camera), glassVertex(camera)] });
 
 const heatSize = 512;
 export function createHallShell(gl) {
   const kept = createLedger(gl), sheets = new Map();
-  let bones, glass, heat, cells;
+  let bones, glass, face;
   function lay(data, sizes, first, each, use = gl.STATIC_DRAW) {
     const buffer = gl.createBuffer(), stride = 4*sizes.reduce((a, b) => a+b); let o = 0;
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -111,9 +110,8 @@ export function createHallShell(gl) {
   }
   /** USE begins a program, and AT finds its uniforms. */
   function *prepare(use, at) {
-    function *gas(name, size, format) { const painting = paintCube(gl, size, format, () => use(name), () => at(name, 'side')); let step; while (!(step = kept.keep(() => painting.next())).done) yield; return step.value; }
-    heat = yield* gas('heat', heatSize, gl.RG8);
-    cells = yield* gas('cell', heatSize/2, gl.RGBA8);
+    const painting = paintStar(gl, heatSize, use, at);
+    for (let step; !(step = kept.keep(() => painting.next())).done || !(face = step.value);) yield;
     const made = yield* templates();
     kept.keep(() => {
       // The skeleton stands ready in two finenesses. The first is for the reflection in the floor, which is soft.
@@ -133,10 +131,10 @@ export function createHallShell(gl) {
       gl.bindVertexArray(null);
     });
   }
-  /** Hands the star's heat to the program in use. AT finds its uniforms. */
-  function giveHeat(at) {
-    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_CUBE_MAP, heat); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_CUBE_MAP, cells); gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1i(at('heatMap'), 5); gl.uniform1i(at('cellMap'), 7); gl.uniform2f(at('finest'), heatSize*2/Math.PI, 0); gl.uniform1f(at('starGain'), .74); gl.uniform1f(at('grain'), 1.1);
+  /** Hands the face of the star to the program in use. AT finds its uniforms. */
+  function giveStar(at) {
+    face.hand(at);
+    for (const [name, value] of [['starGain', .74], ['grain', 1.1], ['patches', 0], ['alive', 1]]) gl.uniform1f(at(name), value);
   }
   function sheetOf(width, height) {
     const key = `${width} ${height}`;
@@ -185,7 +183,7 @@ export function createHallShell(gl) {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, count, some.length);
     }
     begin('glass');
-    giveHeat(name => at('glass', name));
+    giveStar(name => at('glass', name));
     gl.uniform1f(at('glass', 'swing'), swing);
     gl.uniform1fv(at('glass', 'turns'), leans);
     gl.bindVertexArray(glass.vao);
@@ -204,5 +202,5 @@ export function createHallShell(gl) {
   }
   /** Gives the sheets back. The next picture makes them anew. */
   function forget() { for (const { made } of sheets.values()) made.release(); sheets.clear(); }
-  return { prepare, draw, giveHeat, forget, release() { forget(); kept.release(); } };
+  return { prepare, draw, giveStar, forget, release() { forget(); kept.release(); } };
 }

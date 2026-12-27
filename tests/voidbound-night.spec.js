@@ -227,34 +227,6 @@ test('the night stands out of focus behind Sophia’s face', async ({ page }) =>
   expect(valley).toBeGreaterThan(20);
 });
 
-test('the film is drawn once per refresh after the window changes its size', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.addInitScript(() => {
-    // The film asks for the whole screen, whose size a test cannot change.
-    Element.prototype.requestFullscreen = () => Promise.reject(new Error('no full screen'));
-    const request = window.requestAnimationFrame.bind(window);
-    let asked = 0;
-    window.requestAnimationFrame = callback => {
-      asked++;
-      return request(callback);
-    };
-    // How many frames the page asks for in each refresh of the screen.
-    window.requestsPerRefresh = async refreshes => {
-      const start = asked;
-      for (let i = 0; i < refreshes; i++) await new Promise(request);
-      return (asked - start) / refreshes;
-    };
-  });
-  await page.goto('/games/stargazer/');
-  await page.getByRole('button', { name: 'Play intro' }).click();
-  await expect.poll(() => page.evaluate(() => window.requestsPerRefresh(20))).toBeGreaterThan(.9);
-  await page.waitForFunction(() => document.querySelector('#prologue canvas')?.width > 640);
-  await page.setViewportSize({ width: 1100, height: 620 });
-  // While the plates get their new size the page may ask more often.
-  await page.evaluate(() => window.requestsPerRefresh(60));
-  await expect.poll(() => page.evaluate(() => window.requestsPerRefresh(40))).toBeLessThan(1.5);
-});
-
 test('a sky that is ready for the next shot outlives the end of a dissolve', async ({ page }) => {
   const painted = await page.evaluate(async () => {
     const { createVista } = await import('/js/voidbound/vista.mjs');

@@ -9,7 +9,7 @@ import { enterFullScreen, fullScreenControl, keepAboveFullScreen } from './full-
 import { gentle, setGentle } from './gentle-light.mjs';
 import { canBeHeld, createHeldPictures } from './held-pictures.mjs';
 import { lendCamera, motionControl, returnView } from './motion.mjs';
-import { makeWayForFilm, musicWanted } from './score.mjs';
+import { leadInTheme, makeWayForFilm, musicWanted, prepareTheme, underFilm } from './score.mjs';
 import { interviewVoices, soundEnabled, stopVoice } from './sound.mjs';
 
 // Milliseconds without a hand on the mouse or a key until the controls leave the picture alone.
@@ -44,20 +44,21 @@ const minutes = seconds => Math.floor(seconds/60) + ':' + String(Math.floor(seco
 
 /**
  * storyFilm() → play(film, { covered, then }). COVERED waits for a click on Play, which a page needs before it may make
- * a sound. THEN runs once the film is over or skipped, and brings up what follows. The last picture stays beneath it until
+ * a sound, and BEGAN hears of that click. THEN runs once the film is over or skipped, and brings up what follows. It is told whether the film RANOUT by itself, and may return what is
+ * to be done once the film is gone, such as placing the focus. The last picture stays beneath it until
  * the promise it returns has settled.
  */
 export function storyFilm() {
   const room = document.querySelector('#story-film');
   // A browser can hold a page from before the film together with today's scripts. Then the story goes on without it.
-  if (!room) return (_, { then }) => then();
+  if (!room) return async (_, { then }) => (await then({ ranOut:false }))?.();
   const [title, screen, spoken, score, effects, cover, stop, slider, clockFace, captions, trouble, text, transcript, caption, card, description] =
     ['title', 'picture', 'sound', 'music', 'effects', 'play', 'pause', 'time', 'clock', 'captions', 'trouble', 'text', 'transcript', 'caption', 'card', 'description'].map(name => room.querySelector('[data-film-' + name + ']'));
   const heard = createFilmClock(spoken), sound = createFilmSound(spoken, score, effects, () => halt());
   // PICTURES is what the student sees. LIVE draws them, unless they are saved ones.
   let film, pictures, live, choosing, opening, following, giveBack, told, said, named, quiet, loop, withMusic, renewed, untold;
   // Whether the student wants the film to go on, and since when it cannot because a picture is missing.
-  let wanted = false, late;
+  let wanted = false, late, begins, theme;
   // How the pictures of late have come, and since when they have come too slowly.
   let last, pace, slowSince, shownAt = -Infinity;
 
@@ -183,11 +184,23 @@ export function storyFilm() {
   }
   function halt() {
     wanted = false;
+    withoutTheme();
     sound.pause();
     rest();
     showState();
     nameTime(sound.time, sceneAt(film, sound.time));
     wake();
+  }
+  // Seconds before its turn that the theme of the bridge begins to load.
+  const loadsTheme = 40;
+  // It can already take over during the last words of a film. Whoever stops the film or goes back in it hears its own music again.
+  function withTheme(time) {
+    if (withMusic && time >= film.themeBegins-loadsTheme && !theme) prepareTheme();
+    if (withMusic && time >= film.themeBegins) theme ??= leadInTheme();
+  }
+  function withoutTheme() {
+    theme?.takeBack();
+    theme = undefined;
   }
   const toggle = () => wanted ? halt() : start();
 
@@ -209,6 +222,7 @@ export function storyFilm() {
     } else {
       late = undefined;
       sound.keepTogether();
+      withTheme(time);
       watchPace(stamp);
     }
     showTime(time);
@@ -264,7 +278,8 @@ export function storyFilm() {
       sound.unload();
       letGo();
       returnView();
-      giveBack();
+      if (!theme) giveBack();
+      theme = undefined;
       whenGone?.();
     }
   }
@@ -348,6 +363,7 @@ export function storyFilm() {
   }
 
   cover.onclick = () => {
+    begins?.();
     void enterFullScreen();
     start();
   };
@@ -355,7 +371,8 @@ export function storyFilm() {
   // As in other players. A finger on the picture asks for the controls instead.
   screen.onclick = () => { if (mouse && cover.hidden) toggle(); };
   text.onclick = () => read(transcript.hidden);
-  room.querySelector('[data-film-skip]').onclick = finish;
+  const skip = room.querySelector('[data-film-skip]');
+  skip.onclick = finish;
   spoken.onended = () => { if (wanted) finish(); };
   // The connection is slower than the sound. The picture waits with it, and the student reads why.
   let sayLate;
@@ -375,6 +392,7 @@ export function storyFilm() {
   slider.oninput = async () => {
     const time = Number(slider.value);
     sound.pause();
+    withoutTheme();
     sound.time = time;
     heard(performance.now());
     showTime(time);
@@ -435,13 +453,18 @@ export function storyFilm() {
   keepAboveFullScreen(room);
   document.addEventListener('visibilitychange', () => { if (document.hidden && film) halt(); });
 
-  return (next, { covered = false, then }) => {
+  return (next, { covered = false, began, then }) => {
     stopVoice();
     film = next;
+    begins = began;
+    const { called = 'clip' } = film;
+    cover.textContent = 'Play '+called;
+    skip.textContent = 'Skip '+called;
+    slider.setAttribute('aria-label', 'Time in the '+called);
     following = then;
     told = said = named = late = renewed = untold = undefined;
     withMusic = musicWanted();
-    giveBack = makeWayForFilm();
+    giveBack = film.music ? makeWayForFilm() : underFilm();
     title.textContent = film.title;
     // On an upright phone the title page shows a narrow piece of its picture. A film can say how far that lies beside the middle.
     room.style.setProperty('--cover-shift', film.coverShift ?? '0%');

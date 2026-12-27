@@ -140,7 +140,7 @@ test.skip('a keyboard walk through all five places making every decision, at 375
   const review = products.design.model.review.requirements.find(item => item.id === 'dead-air-brief');
   expect(review.markdown).toContain('Mara Chawla — The fans coast for ten ticks after their last command.');
   // The ship log has the exercise with its plan.
-  await press(page, button(page, 'Enter bridge'));
+  await press(page, button(page, 'Skip clip'));
   await press(page, page.getByRole('button', { name: 'Ship log' }));
   await expect(page.getByRole('dialog', { name: /Ship log/ })).toContainText('The second controller runs on rail B');
 });

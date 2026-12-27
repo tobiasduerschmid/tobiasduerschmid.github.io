@@ -1,7 +1,8 @@
 import { orbitAround } from './planet.mjs';
+import { lonelySky } from './lonely-sky.mjs';
 import { dishMount, instrumentDrive, hullFrame, keelPoint } from './wanderer-frame.mjs';
 import { sunlight as shipSunlight } from './ship-light.mjs';
-import { bridgeSun, sunlight } from './scene-sun.mjs';
+import { bridgeSun, lightLeft } from './scene-sun.mjs';
 
 // The ship on her first orbit, seen from outside. The sky, the planet and the star
 // are those of the bridge window, for a camera of orbit-camera.mjs.
@@ -29,8 +30,10 @@ uniform mat3 look;
 uniform vec3 from;
 uniform float focal;`;
 
-// AROUND is the text of orbitAround, HOMESTANDS the way to the Sun in this sky and HOMESHINES how brightly it shines.
-const seenOutside = (around, homeStands, homeShines = '') => `#version 300 es
+const literal = way => `vec3(${way.map(v => v.toFixed(5)).join(',')})`;
+// AROUND is the text of orbitAround, HOMESTANDS the way to the Sun in this sky and HOMESHINES how brightly it shines. BEHIND draws what else there is in the sky
+// behind the ship.
+const seenOutside = (around, homeStands, homeShines = '', behind = '') => `#version 300 es
 precision highp float;
 precision highp int;
 in vec2 uv;
@@ -48,6 +51,7 @@ uniform bool compact;
 uniform float count;
 ${camera}
 ${around}
+${behind}
 vec3 home(vec3 ray) {
   float pixel = frame.x/(resolution.x*focal), away = length(ray-${homeStands});
   if (away > .05) return vec3(0.);
@@ -56,11 +60,10 @@ vec3 home(vec3 ray) {
 }
 void main() {
   vec3 ray = look*normalize(vec3((uv-.5)*frame,focal)), rgb = outsideShip(ray,frame.x/(resolution.x*focal));
-  color = vec4(rgb+(1.-rgb)*${homeShines}home(ray),1.);
+${behind && '  rgb += (1.-rgb)*farBehind(ray);\n'}  color = vec4(rgb+(1.-rgb)*${homeShines}home(ray),1.);
 }`;
-const literal = way => `vec3(${way.map(v => v.toFixed(5)).join(',')})`;
 /** The sky, the planet below and the star behind its plates. */
-export const outsideShader = seenOutside(orbitAround,literal(homeWay));
+export const outsideShader = seenOutside(orbitAround,literal(homeWay),'',lonelySky(homeWay));
 /** The same for a camera that goes farther, with its own SKY. The Sun may stand elsewhere. See tellFarther. */
 export const outsideFarther = sky => seenOutside(`
 uniform vec3 homeStands;
@@ -226,7 +229,7 @@ const alongHer = ([x, y, z]) => unit([x+.34, y, z]);
  */
 export function aim(gl, { program, uniforms }, { from, look, focal, waking = 1e4, fallen = 0, thrust, star, left, darkTo = -1e4, sunlit = 1, lampsLook = 1 }) {
   const place = placeIn(gl, { program, uniforms }), underWay = thrust !== undefined;
-  gl.uniform1f(place('starlight'), sunlit*sunlight(fallen));
+  gl.uniform1f(place('starlight'), sunlit*lightLeft(fallen));
   gl.uniform1f(place('waking'), waking);
   gl.uniformMatrix3fv(place('look'), false, look);
   gl.uniform1f(place('focal'), focal);
@@ -234,7 +237,8 @@ export function aim(gl, { program, uniforms }, { from, look, focal, waking = 1e4
   gl.uniform3fv(place('from'), from);
   gl.uniform3fv(place('starStands'), underWay ? alongHer(star) : starFromOrbit);
   gl.uniform1f(place('thrust'), thrust ?? 0);
-  gl.uniform1f(place('seaShine'), underWay ? seaShine(left) : 1);
+  // The star lights the sea below, the air over it shines a little by itself.
+  gl.uniform1f(place('seaShine'), (underWay ? seaShine(left) : 1)*(.2+.8*lightLeft(fallen)));
   gl.uniform1f(place('darkTo'), darkTo);
   gl.uniform1f(place('lampsLook'), lampsLook);
 }

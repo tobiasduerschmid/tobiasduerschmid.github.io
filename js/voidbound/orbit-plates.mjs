@@ -57,8 +57,8 @@ export function orbitPlates(gl,compile,compact) {
       }
       return painted.advance(textures);
     },
-    /** The star in its shell with the mirrors as far shut as COUNT says, for a film in which it is WIDE pixels across. ATONCE see cathedral-sheet.mjs. */
-    exposeShell:(textures,count,wide,atOnce) => shell.expose(textures,count,sizeFor(wide),atOnce),
+    /** The star in its shell with the mirrors as far shut as COUNT says, for a film in which it is WIDE pixels across. ATONCE and SECONDS see cathedral-sheet.mjs. */
+    exposeShell:(textures,count,wide,atOnce,seconds) => shell.expose(textures,count,sizeFor(wide),atOnce,seconds),
     /** Gets it ready for the next shot, part by part. */
     shellAhead:(textures,wide) => shell.ahead(textures,sizeFor(wide)),
     release(textures) {

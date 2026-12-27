@@ -1,13 +1,12 @@
-import { activateMotion, motionControl, interviewView, returnView } from './motion.mjs';
+import { activateMotion, arriveFromFilm, motionControl, interviewView, returnView } from './motion.mjs';
 import { engineer, missions, stations, ending } from './voyage.mjs';
 import { showPanel, closePanel, showMenu, element, button } from './console.mjs';
-import { cinema } from './prologue.mjs';
 import { storyFilm } from './story-film.mjs';
-import { storyFilms } from './story-films.mjs';
-import { interludes, prologue, passages } from './narrative.mjs';
-import { musicControl, setUnderscore, interviewMusic } from './score.mjs';
+import { passageFilm, storyFilms } from './story-films.mjs';
+import { passages } from './narrative.mjs';
+import { chooseMusic, musicControl, musicWanted, playTheme, setUnderscore, interviewMusic } from './score.mjs';
 import { mountAudioSettings } from './audio-settings.mjs';
-import { connectSound, cueVoice, stopVoice, interviewVoices, soundEnabled } from './sound.mjs';
+import { connectSound, cueVoice, enableVoices, stopVoice, interviewVoices, soundEnabled } from './sound.mjs';
 import { openBridge } from './bridge-opening.mjs';
 import { mountLibrary } from './library.mjs';
 import { createExerciseFlow } from './exercise-flow.mjs';
@@ -129,20 +128,31 @@ function returnToBridge(_, __, announce = true) {
   title.focus();
 }
 
-// The passage after the exercise at `index`: the fans after Dead Air and the docking after Last Light, the one
+// The passage after the exercise at `index`: the docking after Last Light, the one
 // whose plan names what was kept in full. The old missions' passages after missions 2 and 3 tell of a coastline and a
 // launch the exercises no longer have, so nothing plays there. The reunion follows once the voyage is complete with
 // every recording.
 function storyAfter(index) {
-  if (index === 0) return interludes['dead-air'];
   const beat = deployed[index]?.plan ? ending(voyagePlan(), recovered.size).clip : null;
-  const shots = [passages[beat]].filter(Boolean);
-  if (!currentMission() && recovered.size === Object.keys(stations).length) shots.push(passages.reunion);
-  return shots;
+  const names = [beat].filter(name => Object.hasOwn(passages, name ?? ''));
+  if (!currentMission() && recovered.size === Object.keys(stations).length) names.push('reunion');
+  return names;
+}
+/** Plays these scenes one after the other. Then the bridge returns. */
+function screenPassages([name, ...rest]) {
+  playFilm(passageFilm(name), {
+    then() {
+      if (!rest.length) returnToBridge();
+      return () => rest.length ? screenPassages(rest) : title.focus();
+    },
+  });
 }
 
 // After the clip the window shows the probe arrive at the star, and then the next mission comes up.
-function arrive(_, ranOut) {
+function arrive(ranOut, begun) {
+  arriveFromFilm('before-dawn', true);
+  // Whoever opened the clip by its address has not heard the theme of the bridge yet.
+  if (begun) interviewMusic();
   showPlace(BRIDGE, { step: true });
   // Whoever speaks on the bridge waits until one sees them.
   returnToBridge(undefined, undefined, false);
@@ -152,11 +162,21 @@ function arrive(_, ranOut) {
 // A story film leads straight into the exercise after it, which comes up out of the film's last, dark picture. The
 // bridge stands behind both, for whoever goes back to it.
 function screenFilm(id, covered) {
+  let begun = !covered;
   playFilm(storyFilms[id], {
     covered,
-    async then() {
+    began() { begun = true; },
+    async then({ ranOut }) {
+      // After the first clip the window of the bridge shows the probe arrive at the star.
+      if (id === 'dead-air') {
+        arrive(ranOut, begun);
+        return () => title.focus();
+      }
       // Whoever has finished the whole voyage only came to see the film again.
-      if (!currentMission()) return returnToBridge();
+      if (!currentMission()) {
+        returnToBridge();
+        return () => title.focus();
+      }
       showPlace({ mission: flow.content().id }, { step: true });
       closePanel();
       startStage(false);
@@ -180,14 +200,12 @@ function finish(entry) {
   closePanel();
   // After a reload in the exercise, the student has not said yet whether to hear the film. Its cover asks.
   const unasked = interviewVoices() && !soundEnabled();
-  if (Object.hasOwn(storyFilms, id)) {
+  if (clipNamed(id)) {
     showPlace({ clip: id });
     return screenFilm(id, unasked);
   }
-  const shots = storyAfter(index);
-  const film = shots === interludes['dead-air'];
-  if (film) showPlace({ clip: 'dead-air' });
-  if (shots.length) screenStory(shots, film ? arrive : returnToBridge, film && unasked);
+  const names = storyAfter(index);
+  if (names.length) screenPassages(names);
   else returnToBridge();
 }
 
@@ -523,13 +541,29 @@ async function restoreFinished() {
   loadDesignTools();
   startStage();
 }
-const screenStory = cinema();
 const playFilm = storyFilm();
-const playIntro = () => screenStory(prologue, (heardBriefing, ranOut) => {
-  showPlace(BRIDGE, { step: true });
-  updateBridge(!heardBriefing);
-  title.focus({ preventScroll: true });
-  openBridge(ranOut);
+// The opening is a film as well, but no clip after an exercise.
+const clipNamed = name => name !== 'opening' && Object.hasOwn(storyFilms, name ?? '');
+let introHasMusic;
+const playIntro = () => playFilm(storyFilms.opening, {
+  covered: true,
+  // This click also allows the voices and the music of the bridge.
+  began() {
+    enableVoices(true);
+    introHasMusic = musicWanted();
+    chooseMusic();
+  },
+  then({ ranOut }) {
+    arriveFromFilm('your-watch');
+    showPlace(BRIDGE, { step: true });
+    // Whoever has seen the film to its end has just heard the order.
+    updateBridge(!ranOut);
+    openBridge(ranOut);
+    // Whoever skips the film before it has begun has not asked for any sound.
+    if (introHasMusic) playTheme();
+    introHasMusic = undefined;
+    return () => title.focus({ preventScroll: true });
+  },
 });
 function replayIntro() {
   closePanel();
@@ -541,16 +575,11 @@ async function begin(place) {
   const restored = restoreFinished();
   if (!place) return playIntro();
   await restored;
-  if (place.clip && Object.hasOwn(storyFilms, place.clip)) {
+  if (clipNamed(place.clip)) {
     flow.visitAfter(place.clip);
     return screenFilm(place.clip, true);
   }
-  if (place.clip) {
-    const shots = Object.hasOwn(interludes, place.clip) && interludes[place.clip];
-    if (!shots) return playIntro();
-    flow.visitAfter(place.clip);
-    return screenStory(shots, arrive, true);
-  }
+  if (place.clip) return playIntro();
   if (place.mission && !(currentMission() && place.mission === flow.content().id)) return playIntro();
   stopVoice();
   if (place.mission) await flow.openAt(place);
@@ -561,7 +590,7 @@ begin(placeOf(location.search));
 // Back from the bridge leads to the film before it, and Forward from there to the bridge again, which is the same as
 // skipping the film. The game is saved, so any other place can open as from a link.
 window.addEventListener('popstate', () => {
-  const film = document.querySelector('#prologue');
-  if (film.open && placeOf(location.search)?.screen === 'bridge') document.querySelector('#skip-intro').click();
+  const film = document.querySelector('#story-film');
+  if (film?.open && placeOf(location.search)?.screen === 'bridge') film.querySelector('[data-film-skip]').click();
   else location.reload();
 });

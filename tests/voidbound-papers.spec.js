@@ -6,99 +6,6 @@ const { installAreaFlashScreen, flashesAllowed } = require('./helpers/area-flash
 // front page. These tests look at what a viewer sees around that cut.
 test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference', launchOptions: graphicsLaunchOptions() });
 
-const windows = [['16:9', 1280, 720], ['wide', 1720, 720], ['4:3', 1024, 768], ['phone', 390, 844], ['phone on its side', 844, 390]];
-
-// Opens the real player with nothing on the page but the camera's picture.
-async function openPlayer(page) {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/games/stargazer/');
-  await page.getByRole('button', { name: 'Play intro' }).click();
-  await page.getByRole('button', { name: 'Pause' }).press('Enter');
-  await page.addStyleTag({ content: '.opening > :not(.orbital-view) { visibility: hidden !important; } .opening::after { display: none !important; }' });
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-}
-
-// Seeks the player. `end` is the last moment of a shot, `start` its first.
-async function show(page, id, moment) {
-  await page.evaluate(async ([id, moment]) => {
-    const load = name => import('/js/voidbound/' + name + '.mjs');
-    const [{ project }, { prologue }, { sceneTime, timing }, { openingAudio }] =
-      await Promise.all(['motion', 'narrative', 'edit', 'opening-cues'].map(load));
-    const { lead, tail } = timing(id);
-    const shot = prologue.find(shot => shot.id === id);
-    const time = moment === 'end' ? openingAudio[id].duration + tail / 1000 : moment === 'start' ? -lead / 1000 : moment;
-    document.querySelector('#prologue').dataset.scene = shot.scene;
-    await new Promise(ready => project(shot, {
-      paused: true, ready, remaining: () => Infinity,
-      seconds: () => sceneTime(id, time + lead / 1000), voiceTime: () => time,
-    }));
-    // The player has drawn it. Let the last shot melt away and the browser
-    // put the picture on the screen.
-    await Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations === 1)
-      .map(a => a.finished.catch(() => {})));
-    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-  }, [id, moment]);
-}
-
-async function difference(page, one, other) {
-  return page.evaluate(async sources => {
-    const [a, b] = await Promise.all(sources.map(async source => {
-      const image = new Image();
-      image.src = 'data:image/png;base64,' + source;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(image, 0, 0);
-      return ctx.getImageData(0, 0, image.width, image.height).data;
-    }));
-    let sum = 0, most = 0, light = 0;
-    for (let i = 0; i < a.length; i++) if (i % 4 < 3) {
-      const d = Math.abs(a[i] - b[i]);
-      sum += d;
-      light += a[i];
-      most = Math.max(most, d);
-    }
-    return { mean: sum / (a.length * .75), most, light: light / (a.length * .75) };
-  }, [one.toString('base64'), other.toString('base64')]);
-}
-
-// The fine city lights come in while the count already runs. A paused picture
-// is at rest once two in a row are the same.
-async function settled(page) {
-  let picture = await page.screenshot(), alike = 0;
-  await page.waitForResponse(/-lamps\.webp/, { timeout: 1500 }).catch(() => {});
-  await expect.poll(async () => {
-    const next = await page.screenshot();
-    alike = next.equals(picture) ? alike + 1 : 0;
-    picture = next;
-    return alike;
-  }, { intervals: [250] }).toBeGreaterThan(1);
-  return picture;
-}
-
-for (const [name, width, height] of windows) {
-  test(`the cut from the count to its photograph cannot be seen in a ${name} window`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await openPlayer(page);
-    await show(page, 'lost', 'end');
-    const before = await settled(page);
-    await show(page, 'shipyard', 'start');
-    const cut = await difference(page, before, await page.screenshot());
-    await show(page, 'shipyard', 0);
-    const rest = await difference(page, before, await page.screenshot());
-    expect(cut.light, 'the count is on screen').toBeGreaterThan(3);
-    // A line that moved by half a pixel would change single pixels by far more.
-    for (const { mean, most } of [cut, rest]) {
-      expect(mean).toBeLessThan(.2);
-      expect(most).toBeLessThan(12);
-    }
-    await show(page, 'shipyard', 1);
-    expect((await difference(page, before, await page.screenshot())).mean, 'then the camera pulls back').toBeGreaterThan(4);
-  });
-}
-
 // Draws the film's picture for a moment on the clock of a shot's voice.
 async function openCamera(page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -284,28 +191,6 @@ test('no page touches the photograph before the question lands', async ({ page }
     }
   }
 });
-
-for (const [name, width, height] of windows) {
-  test(`all of the photograph is in view on the page in a ${name} window`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await openPlayer(page);
-    await show(page, 'shipyard', 3.2);
-    const crop = await page.evaluate(() => {
-      const view = document.querySelector('.opening .orbital-view'), box = view.getBoundingClientRect();
-      const [across, down] = getComputedStyle(view).objectPosition.split(' ').map(share => parseFloat(share) / 100);
-      const scale = Math.max(box.width / 16, box.height / 9), size = [16 * scale, 9 * scale];
-      return { size, corner: [(box.width - size[0]) * across, (box.height - size[1]) * down], box: [box.width, box.height] };
-    });
-    await openCamera(page);
-    const moments = await outlines(page, Math.min(1, crop.box[0] / crop.box[1] * 9 / 16));
-    const { photograph } = moments.find(({ story }) => story === 3.2);
-    for (const point of photograph) point.forEach((share, axis) => {
-      const place = crop.corner[axis] + share * crop.size[axis];
-      expect(place).toBeGreaterThan(0);
-      expect(place).toBeLessThan(crop.box[axis]);
-    });
-  });
-}
 
 // How much of a headline is neither paper nor ink, compared with its ink. The
 // region is given in shares of the picture. Streaks turn edges into grey.

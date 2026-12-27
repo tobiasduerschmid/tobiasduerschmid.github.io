@@ -75,7 +75,7 @@ export const descriptions = {
   ],
   plates: [
     [opens('plates'), 'The star inside its shell, a great ball of dark girders and round arches. Rows upon rows of small plates fill it. They all shut together and open again.'],
-    [line('plates',1)+5.27, 'Close over the shell. A round window of metal rings passes below, with the blazing star behind it and great arches on all sides. The dark plates shut over the star and swing open again.'],
+    [line('plates',1)+5.27, 'The same star through the telescope of the ship, so large that it fills the picture. Row upon row of small dark plates in frames of girders. They all swing shut over the star, and open again.'],
   ],
   theories: [
     [opens('theories'), 'A flight over the ship towards the star. Slowly the view draws back, until she is small above the green planet.'],

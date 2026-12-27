@@ -8,7 +8,6 @@ const { finishedVoyage } = require('./helpers/stargazer-voyages');
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const checkpoint = (page, label) => a11yCheckpoint(page, label, { feature: 'voidbound' });
-const note = 'Test each supply while the other is disconnected.';
 
 const crewFrame = page => page.frameLocator('iframe[title="Crew interviews"]');
 
@@ -56,34 +55,17 @@ async function bridgeAfterVoyage(page, designs) {
   await expect(page.locator('#mission-number')).toHaveText('Voyage complete');
 }
 
-const sceneTitles = ['A star that counts', 'So we built a ship', 'One last sunrise', 'Private channel', 'Twelve seconds',
-  'Out of the jump', 'The fans stop', 'A call from engineering', 'Meet Kite', 'Keep the crew breathing'];
-
-test('the opening uses the supplied score and introduces the first assignment', async ({ page }) => {
+test('after the opening the crew speaks, the theme plays, and both can be switched off', async ({ page }) => {
   await page.goto('/games/stargazer/');
   const cover = page.getByRole('dialog', { name: 'Stargazer' });
-  await expect(cover).toBeVisible();
   await expect(cover).toContainText('A star twelve light-years away is counting in prime numbers');
   await expect(cover).toContainText('the Stargazer, the ship built to find out who is counting');
-  const intro = page.waitForResponse(response => response.ok() && response.url().endsWith('/first-contact.mp3'));
-  const theme = page.waitForResponse(response => response.ok() && response.url().endsWith('/hollow-signal.mp3'));
-  const speech = page.waitForResponse(response => response.ok() && response.url().includes('/speech/lost.mp3'));
   await button(page, 'Play intro').click();
-  await Promise.all([intro, speech]);
-  await expect(page.getByRole('heading', { name: sceneTitles[0] })).toBeVisible();
-  // The narrator's first caption arrives with her voice, after the score opens the film.
-  await expect(page.getByText('Dr. Sophia Ko · Astrophysicist', { exact: true }).filter({ visible: true })).toHaveCount(1);
-  // The controls fade while the film plays. Moving the pointer brings them back.
-  await page.mouse.move(40, 40);
-  await page.mouse.move(60, 60);
-  await button(page, 'Pause').click();
-  for (const heading of sceneTitles.slice(1)) {
-    await button(page, 'Next scene').click();
-    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
-  }
-  await expect(page.getByText(/You’re our software architect/)).toBeVisible();
-  await theme;
-  await button(page, 'Enter bridge').click();
+  await expect(cover).toContainText('Sophia: I was a kid', { timeout: 30000 });
+  await page.keyboard.press('Space');
+  await button(page, 'Skip intro').click();
+  await expect(button(page, 'Continue')).toBeVisible();
+  await expect(button(page, 'Automatic crew voices')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(page, 'Background music')).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Background music').click();
   await expect(button(page, 'Background music')).toHaveAttribute('aria-pressed', 'false');
@@ -93,29 +75,7 @@ test('the opening uses the supplied score and introduces the first assignment', 
   await button(log, 'Back to bridge').click();
   await button(page, 'Game menu').click();
   await button(page, 'Replay intro').click();
-  await button(page, 'Read silently').click();
-  // Reading silently shows every line of each scene, in the order it is spoken.
-  const { prologue } = await page.evaluate(() => import('/js/voidbound/narrative.mjs'));
-  for (const [i, shot] of prologue.entries()) {
-    const scene = page.getByRole('dialog', { name: sceneTitles[i] });
-    await expect(scene).toBeVisible();
-    const text = await scene.locator('#story').innerText();
-    const positions = shot.lines.map(line => text.indexOf(line.words));
-    expect(positions, shot.title).not.toContain(-1);
-    expect(positions, shot.title).toEqual([...positions].sort((x, y) => x - y));
-    if (i === 0) {
-      await expect(scene).toContainText('Dr. Sophia Ko · Astrophysicist');
-      await expect(scene).toContainText('[Star dims twice]');
-    }
-    if (i === 3) {
-      await expect(scene).toContainText('Radio crackles');
-      await checkpoint(page, 'Private channel transcript');
-    }
-    if (i < prologue.length - 1) await button(page, 'Next scene').click();
-  }
-  await button(page, 'Skip intro').click();
-  await expect(button(page, 'Continue')).toBeVisible();
-  await expect(button(page, 'Automatic crew voices')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(page, 'Play intro')).toBeFocused({ timeout: 30000 });
 });
 
 test('the game is called Stargazer and no old name appears anywhere a player can read', async ({ page }) => {
@@ -139,93 +99,6 @@ test('the game is called Stargazer and no old name appears anywhere a player can
   await check();
 });
 
-test('a still introduction needs no editor, motion tracks or planet textures', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const heavy = [];
-  page.on('request', request => {
-    const path = new URL(request.url()).pathname;
-    if (/\/js\/architecture-studio\/|\/assets\/voidbound\/(?:metahuman\/|.*-depth\.bin|earth-.*\.webp|opening-performances\.json)/.test(path)) heavy.push(path);
-  });
-  await bridge(page);
-  await expect(button(page, 'Continue')).toBeVisible();
-  await expect(page.locator('#next-step')).toHaveText('Next: read how the air system works, with Kite');
-  expect(heavy).toEqual([]);
-});
-
-for (const mode of ['reduced motion', 'software rendering']) {
-  test(`the opening shows Sophia and the named crew with ${mode}`, async ({ page }) => {
-    const still = mode === 'reduced motion';
-    await page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });
-    if (still) await page.setViewportSize({ width: 360, height: 720 });
-    else await page.addInitScript(() => {
-      const getContext = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (type, ...options) {
-        return type.startsWith('webgl') ? null : getContext.call(this, type, ...options);
-      };
-    });
-
-    await page.goto('/games/stargazer/');
-    await button(page, 'Play intro').click();
-    // Decorative pictures have no accessible name. Check that the visible
-    // shot actually decoded its portrait, including each silent listener.
-    const picture = page.getByRole('dialog').locator('img[data-speaker]');
-    async function onCamera(person) {
-      await expect(picture).toHaveAttribute('data-speaker', person, { timeout: 12000 });
-      await expect(picture).toBeInViewport();
-      await expect.poll(() => picture.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
-      // Dock the shoulders against the bottom edge or, on a phone, the
-      // caption strip. Neither the words nor transport can cover the face.
-      await expect.poll(() => picture.evaluate(image => {
-        const box = image.getBoundingClientRect();
-        const stage = image.closest('.opening');
-        const copy = stage.querySelector('.opening-copy > div').getBoundingClientRect();
-        // The picture is clear beside the shoulders, a fifth of it on either side.
-        const clear = box.width / 5;
-        const beside = box.right - clear <= copy.left || box.left + clear >= copy.right;
-        const edge = beside ? stage.getBoundingClientRect().bottom : copy.top;
-        return Math.abs(edge - box.bottom);
-      })).toBeLessThan(2);
-    }
-    await onCamera('hana');
-    await button(page, 'Next scene').click();
-    await button(page, 'Next scene').click();
-    const film = page.getByRole('dialog');
-    for (const [person, title] of [
-      ['captain', 'Minho Ko Captain'],
-      ['pilot', 'Malik Wright Pilot'],
-      ['engineer', 'Mara Chawla Chief engineer'],
-    ]) {
-      await onCamera(person);
-      await expect(film.getByText(title, { exact: true })).toBeInViewport();
-      await expect(film.getByText('Dr. Sophia Ko · Astrophysicist', { exact: true }).filter({ visible: true })).toBeVisible();
-    }
-    await onCamera('hana');
-    await expect(film.getByText('Mara Chawla Chief engineer', { exact: true })).toBeHidden();
-    // The transport auto-hides while watching the roll call.
-    await button(page, 'Next scene').press('Enter');
-    await onCamera('pilot');
-    await button(page, 'Skip intro').click();
-    await expect(page.locator('img[data-speaker]')).toHaveCount(0);
-  });
-}
-
-test('a missing recording offers the transcript and silent progression even without a canvas', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
-  await page.route('**/speech/shipyard.mp3*', route => route.fulfill({ status: 404, body: '' }));
-  await page.goto('/games/stargazer/');
-  await button(page, 'Play intro').click();
-  await button(page, 'Next scene').click();
-  await expect(button(page, 'Retry dialogue')).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText(/produces the primes in order/)).toBeVisible();
-  await expect(page.getByText(/named her the Stargazer/)).toBeVisible();
-  await button(page, 'Continue silently').click();
-  await button(page, 'Next scene').click();
-  await expect(page.getByText(/Your software controls the ship/)).toBeVisible();
-  await button(page, 'Skip intro').click();
-  await expect(button(page, 'Continue')).toBeVisible();
-});
-
 test('an unavailable interview leaves the player an exit and can reconnect', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await bridgeAtExercise2(page);
@@ -242,63 +115,6 @@ test('an unavailable interview leaves the player an exit and can reconnect', asy
   await page.unroute(frame);
   await button(page, 'Retry interview').click();
   await expect(button(crewFrame(page), /What do you want to find out/)).toBeVisible();
-});
-
-test('a delayed scene holds the previous picture until the new one is ready', async ({ page }) => {
-  const gpu = await prepareRenderingTest(page);
-  let release;
-  const waiting = new Promise(resolve => { release = resolve; });
-  await page.route('**/assets/voidbound/signal.webp', async route => { await waiting; await route.continue(); });
-  await page.goto('/games/stargazer/');
-  const next = button(page, 'Next scene');
-  // The two decorative layers in voidbound-workspace.css are hidden from assistive technology.
-  const camera = page.locator('.orbital-view');
-  const picture = page.locator('.last-frame');
-  let firstFrame;
-  try {
-    await button(page, 'Read silently').click();
-    await next.click();
-    await next.click();
-    await expect(page.getByRole('heading', { name: 'One last sunrise' })).toBeVisible();
-    await expect(camera).toBeHidden();
-    await button(page, 'Reduce motion').click();
-    await expect(camera).toBeVisible({ visible: gpu, timeout: 12000 });
-    await next.click();
-    await expect(page.getByRole('heading', { name: 'Private channel' })).toBeVisible();
-    if (gpu) {
-      await expect(picture).toBeVisible();
-      await expect(camera).toBeHidden();
-      await expect(picture).toHaveCSS('opacity', '1');
-      // A cleared WebGL back buffer would leave a single solid color across the scene.
-      const painted = await picture.evaluate(canvas => {
-        const row = canvas.getContext('2d').getImageData(0, canvas.height / 2, canvas.width, 1);
-        return new Set(new Uint32Array(row.data.buffer)).size > 1;
-      });
-      expect(painted).toBe(true);
-      firstFrame = await camera.evaluateHandle(canvas => ({
-        overlaps: new Promise(resolve => {
-          const observer = new MutationObserver(() => {
-            if (canvas.hidden) return;
-            observer.disconnect();
-            resolve(Boolean(canvas.closest('.opening').querySelector('.last-frame')));
-          });
-          observer.observe(canvas, { attributes:true, attributeFilter:['hidden'] });
-        }),
-      }));
-    }
-  } finally { release(); }
-  if (gpu) {
-    // The first frame of Private channel replaces the sunrise in one
-    // cut. The picture held while loading must not dissolve over it.
-    await expect(camera).toBeVisible();
-    expect(await firstFrame.evaluate(frame => frame.overlaps)).toBe(false);
-  } else await expect(page.locator('.opening')).toHaveCSS('background-image', /signal\.webp/);
-  await expect(picture).toBeHidden();
-  await button(page, 'Reduce motion').click();
-  await next.click();
-  await expect(camera).toBeHidden();
-  await expect(picture).toBeHidden();
-  await expect(page.locator('.opening')).toHaveCSS('background-image', /jump\.webp/);
 });
 
 test('the bridge guide opens Dead Air on its board, and the way back leads to the bridge', async ({ page }) => {

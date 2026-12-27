@@ -8,7 +8,8 @@ const crew = ['engineer', 'captain', 'pilot', 'hana'];
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/games/stargazer/');
+  // On the bridge no film draws faces beside those of the test.
+  await page.goto('/games/stargazer/?screen=bridge');
   await page.evaluate(async side => {
     const { portraitCamera } = await import('/js/voidbound/crew-actor.mjs');
     const { faces } = await import('/js/voidbound/crew-geometry.mjs');

@@ -5,7 +5,8 @@ import { sheetReach, shellPicture } from './shell-picture.mjs';
 
 // The star in the shell of cathedral.mjs as the ball in the window of the bridge. It is the picture that planet.mjs reads.
 // It shows the whole ball with the star in it. shell-picture.mjs reads it, and nobody else should have to know how it lies there.
-// Its picture is drawn again only while the mirrors move, and read at every size with the mean of what is under a pixel.
+// The ball is drawn again only while the mirrors move. The gas of the star always moves, so its face is laid on anew each time.
+// The picture is read at every size with the mean of what is under a pixel.
 
 export { sheetReach };
 const distance = 4.6;
@@ -40,7 +41,7 @@ const view = (() => {
 })();
 
 /** Shut it is nearly black before the nebula: its mirrors show only a hint of the sky. */
-const light = shut => ({ nights:1-.80*shut, shimmer:.8*(1-.9*shut), cool:1.8*(1-.6*shut), starGain:.74, glowing:.085, grain:1.15 });
+const light = shut => ({ nights:1-.80*shut, shimmer:.8*(1-.9*shut), cool:1.8*(1-.6*shut), starGain:.67, glowing:.085, grain:1.25 });
 
 /** Draws the picture and keeps it, at the two sizes that were needed last. */
 export function createCathedralSheet(gl, compile) {
@@ -56,32 +57,38 @@ export function createCathedralSheet(gl, compile) {
   const least = 1024, finest = 2048, sizeOf = wanted => Math.min(finest, Math.max(least, 2*wanted));
   // The finished pictures by their size, the one that was needed last at the end. While a shot dissolves into the next, both are drawn at once, each in its own size.
   const sheets = new Map(), most = 2;
-  // Milliseconds from one drawing to the next.
-  const soonest = 24;
+  // Milliseconds from the end of one drawing to the next.
+  const soonest = 22;
   let ready = false;
 
   /** The next part. In a hurry it does not wait until the card has translated the programs by itself. */
   function advance(hurry) { return ready ||= painter.advance(hurry); }
   function discard(size) {
-    const { frame, image } = sheets.get(size);
-    gl.deleteFramebuffer(frame);
-    gl.deleteTexture(image);
+    const { frame, image, ballFrame, ball } = sheets.get(size);
+    for (const one of [frame, ballFrame]) gl.deleteFramebuffer(one);
+    for (const one of [image, ball]) gl.deleteTexture(one);
     sheets.delete(size);
+  }
+  /** An empty picture, and the frame that paints on it. */
+  function room(size, levels) {
+    const image = gl.createTexture(), frame = gl.createFramebuffer();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, image);
+    gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, size, size);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return [image, frame];
   }
   function take(size) {
     let sheet = sheets.get(size);
     if (sheet) sheets.delete(size);
     else {
       while (sheets.size >= most) discard(sheets.keys().next().value);
-      const image = gl.createTexture(), frame = gl.createFramebuffer();
-      gl.activeTexture(gl.TEXTURE0);
+      const levels = 1+Math.floor(Math.log2(size)), [image, frame] = room(size, levels), [ball, ballFrame] = room(size, 1);
       gl.bindTexture(gl.TEXTURE_2D, image);
-      gl.texStorage2D(gl.TEXTURE_2D, 1+Math.floor(Math.log2(size)), gl.RGBA8, size, size);
       for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      sheet = { image, frame, drawn:undefined, at:0 };
+      sheet = { image, frame, ball, ballFrame, drawn:undefined, at:0 };
     }
     sheets.set(size, sheet);
     return sheet;
@@ -91,19 +98,17 @@ export function createCathedralSheet(gl, compile) {
     const size = sizeOf(wanted);
     while (!advance()) yield;
     if (sheets.has(size)) return;
-    draw(take(size), size, 0, textures.get('space'));
+    draw(take(size), size, 0, textures.get('space'), 0);
     yield;
   }
-  function draw(sheet, size, shut, nebula) {
-    if (sheet.drawn === shut) return;
-    // The gas in the mirrors can come later than the first picture, and in a rehearsal the sheet stays empty.
-    sheet.drawn = nebula && !isRehearsal(gl) ? shut : undefined;
-    space = nebula;
+  function draw(sheet, size, shut, nebula, seconds) {
+    const state = { ...view, ...light(shut), alone:size, shut };
+    if (sheet.drawn !== shut) drawBall(sheet, size, shut, nebula, state);
+    // In a film that stands still nothing moves.
+    else if (sheet.seconds === seconds) return;
+    sheet.seconds = seconds;
     gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.frame);
-    gl.viewport(0, 0, size, size);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    painter.draw(0, undefined, { ...view, ...light(shut), alone:size, shut, calm:1 });
+    painter.enliven(seconds, sheet.ball, state);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, sheet.image);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -111,18 +116,27 @@ export function createCathedralSheet(gl, compile) {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.activeTexture(gl.TEXTURE0);
   }
+  function drawBall(sheet, size, shut, nebula, state) {
+    // The gas in the mirrors can come later than the first picture, and in a rehearsal the sheet stays empty.
+    sheet.drawn = nebula && !isRehearsal(gl) ? shut : undefined;
+    space = nebula;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.ballFrame);
+    gl.viewport(0, 0, size, size);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    painter.draw(0, undefined, { ...state, face:0, calm:1 });
+  }
   /**
-   * The picture with the plates shut as far as SHUT says, SIZE texels across. Call it before the frame is begun. While the plates turn, a fast
+   * The picture with the plates shut as far as SHUT says, SIZE texels across, and the gas of the star at SECONDS. Call it before the frame is begun. A fast
    * screen gets a new one only for every second picture, which nobody can see. A picture that has no next one needs it AT ONCE.
    */
-  function expose(textures, shut, wanted, atOnce) {
+  function expose(textures, shut, wanted, atOnce, seconds = 0) {
     const size = sizeOf(wanted);
     while (!advance(true));
     const sheet = take(size);
-    const now = performance.now();
-    if (atOnce || sheet.drawn === undefined || now-sheet.at > soonest) {
-      if (sheet.drawn !== shut) sheet.at = now;
-      draw(sheet, size, shut, textures.get('space'));
+    if (atOnce || sheet.drawn === undefined || performance.now()-sheet.at > soonest) {
+      draw(sheet, size, shut, textures.get('space'), seconds);
+      sheet.at = performance.now();
     }
     textures.set(shellPicture, sheet.image);
   }

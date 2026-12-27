@@ -22,7 +22,7 @@ BRIDGE = 'games/stargazer/index.html'
 CURVES = 'assets/voidbound/metahuman/'
 GAME_GLOBS = (
     'js/voidbound/**/*.mjs', 'js/voidbound/**/*.js',
-    'assets/voidbound/**/*.webp', 'assets/voidbound/music/*.mp3', 'assets/voidbound/**/*.svg',
+    'assets/voidbound/**/*.webp', 'assets/voidbound/music/*.mp3', 'assets/voidbound/film/*.m4a', 'assets/voidbound/**/*.svg',
     'assets/voidbound/**/*.png', 'assets/voidbound/*.json', 'assets/voidbound/interview/**/*.json',
     'games/stargazer/**/*.json', 'css/voidbound*.css',
 )
@@ -36,7 +36,7 @@ GLOBS = (
     'js/vendor/gpt-tokenizer/4.1.2/**/*.js', 'js/vendor/gpt-tokenizer/4.1.2/LICENSE',
 )
 EXTRAS = (
-    'assets/voidbound/credits.txt', 'assets/voidbound/foley.mp3', CURVES + 'index.json',
+    'assets/voidbound/credits.txt', 'assets/voidbound/clip-1-foley.mp3', CURVES + 'index.json',
     'js/ArchUML/css/diagram-view.css', 'js/ArchUML/css/callouts.css',
     'js/ArchUML/uml-bundle.js', 'js/ArchUML/LICENSE', 'js/ArchUML/REFERENCE.md',
     'js/ArchUML/diagram-editor/de-geometry.js', 'js/uml-auto-describe.js',
@@ -263,8 +263,8 @@ def validate_game(files, manifest):
         if not files.get('assets/voidbound/' + asset + '.webp'):
             raise RuntimeError('Missing scene texture ' + asset)
     print(f'{len(scenes)} high-resolution scenes verified.')
-    for key, labels in ((BRIDGE, ('>Pause<', 'Automatic crew voices', 'Read silently', 'Ship library')),
-                        ('js/voidbound/prologue.mjs', ('Play intro', "'Pause'")),
+    for key, labels in ((BRIDGE, ('>Pause<', 'Automatic crew voices', 'Read the scene', 'Ship library')),
+                        ('js/voidbound/story-films.mjs', ("called: 'intro'", 'opening-voices.m4a')),
                         ('js/voidbound/narrative.mjs', ('Minho Ko', 'Sophia Ko', 'Stargazer', 'prime number'))):
         for label in labels:
             if label.encode() not in files[key]:

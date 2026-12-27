@@ -213,8 +213,10 @@ test.describe('in the game', () => {
     await press(page, button('Ask Kite to repair'));
     await press(page, button('Continue'));
     // The voice channel ran in full, so the docking passage is the open channel.
-    await expect(page.locator('#prologue')).toContainText('You kept the channel open.');
-    await press(page, button('Enter bridge', page));
+    const film = page.locator('#story-film');
+    await press(page, button('Play scene', film));
+    await expect(film).toContainText('You kept the channel open.');
+    await press(page, button('Skip scene', film));
     await expect(page.locator('#mission-title')).toHaveText('The Builders’ Machine');
   });
 });

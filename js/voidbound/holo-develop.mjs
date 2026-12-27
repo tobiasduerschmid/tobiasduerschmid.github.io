@@ -93,7 +93,7 @@ void main() {
       vec4 wide = smoothly(outside,window,6.);
       night.rgb += (1.-night.a)*wide.rgb/max(wide.a,.05);
     }
-    back = linear(night.rgb)*mix(.52,.045,mood.y);
+    back = linear(night.rgb)*mix(.52,.085,mood.y);
     back += mood.x*texture(ghost,uv).rgb;
     back *= open;
   }
@@ -102,7 +102,7 @@ void main() {
     vec3 metal = linear(smoothly(room,console,0.).rgb);
     // A lamp is bright by itself and hardly changes.
     float white = brightest(metal), skin = sqrt(white)/(1.+3.5*white);
-    vec3 relit = metal*mix(.48,.05,mood.y)+texture(shed,uv).rgb*(1.5*skin*skin+.75*metal/max(white,.02)*skin)+vec3(.9,.45,.14)*mood.z*skin*.10*exp(-2.2*distance(film,ship));
+    vec3 relit = metal*mix(.48,.11,mood.y)+texture(shed,uv).rgb*(1.5*skin*skin+.75*metal/max(white,.02)*skin)+vec3(.9,.45,.14)*mood.z*skin*.10*exp(-2.2*distance(film,ship));
     back = mix(relit,back,open);
   }
   back *= 1.-.45*smoothstep(.35,1.05,distance(film,vec2(.80,.42)));

@@ -8,9 +8,7 @@ A deterministic stereo effects stem. All material is synthesized here, with
 no sampled sounds. Master the film by summing at unity with speech and score.
 """
 import json
-import re
 import subprocess
-from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -328,9 +326,8 @@ def render():
     subprocess.run([get_ffmpeg_exe(), '-loglevel', 'error', '-f', 'f32le', '-ar', str(RATE),
                     '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '96k', '-y', path],
                    input=mix.astype('<f4', copy=False).tobytes(), check=True)
-    revision = sha256(path.read_bytes()).hexdigest()[:16]
-    player = ROOT / 'js/voidbound/foley.mjs'
-    player.write_text(re.sub(r"(stemRevision = '\?mix=)\w+'", rf"\g<1>{revision}'", player.read_text()))
+    # The film plays it from one track of its own, on the clock of the film.
+    subprocess.check_call(['uv', 'run', '-q', 'scripts/join_voidbound_tracks.py'], cwd=ROOT)
 
 
 if __name__ == '__main__':

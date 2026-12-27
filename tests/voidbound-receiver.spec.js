@@ -3,35 +3,6 @@ const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
 
 test.use({ launchOptions: graphicsLaunchOptions() });
 
-test('the captain answers Sophia on the private channel before addressing the ship', async ({ page }) => {
-  // Exercise a real continuous handoff, including the reduced-motion path
-  // where no animation frame can be relied on to change the chapter. The lines
-  // play at their own pace, which takes most of the usual half a minute.
-  test.setTimeout(60_000);
-  await page.emulateMedia({ reducedMotion:'reduce' });
-  await page.goto('/games/stargazer/');
-  const button = name => page.getByRole('button', { name, exact:true });
-  const room = page.getByRole('dialog', { name:'Private channel' });
-  const ship = page.getByRole('dialog', { name:'Twelve seconds' });
-  const order = ship.getByText(/All hands, brace for the jump/);
-  await button('Play intro').click();
-  await button('Pause').click();
-  for (let i=0; i<3; i++) await button('Next scene').click();
-  await expect(room).toBeVisible();
-  await button('Resume').click();
-  await expect(room.getByText(/What might be waiting for us there/)).toBeVisible({ timeout:12000 });
-  await expect(room.getByText(/Let’s go and find out/)).toBeVisible({ timeout:12000 });
-  await expect(room.locator('[data-speaker="captain"]')).toHaveCount(0);
-  await expect(order).toBeVisible();
-  await page.mouse.move(50,50);
-  await button('Pause').click();
-  await button('Previous scene').click();
-  await expect(room).toBeVisible();
-  await button('Next scene').click();
-  await expect(order).toBeVisible();
-  await expect(ship.getByText(/Let’s go and find out/)).not.toBeVisible();
-});
-
 // Capture both close-ups at their common camera scale. Sample this
 // browser's own output so the checks need no device-specific bitmaps.
 // At zoom 1 a pixel is one texel of the photograph.

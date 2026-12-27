@@ -11,13 +11,49 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { runsOn } from '../js/voidbound/air-vent.mjs';
-import { launchBeats, lidShuts } from '../js/voidbound/buoy-motion.mjs';
+import { buoyAt, launchBeats, lidShuts } from '../js/voidbound/buoy-motion.mjs';
+import { closeFrom, closeTo } from '../js/voidbound/cathedral-telescope.mjs';
 import { blows, clipCues, clipEnd, joins, phrase, pieceBegins, strike } from '../js/voidbound/clip-clock.mjs';
-import { leftAlone } from '../js/voidbound/orbit-shots.mjs';
+import { dimming } from '../js/voidbound/count.mjs';
+import { timing } from '../js/voidbound/edit.mjs';
+import { interludes } from '../js/voidbound/narrative.mjs';
+import { leftAlone, orbitCamera } from '../js/voidbound/orbit-shots.mjs';
 import { railCut } from '../js/voidbound/rail-cut.mjs';
+import { opening, openingTracks } from '../js/voidbound/opening-film.mjs';
+import { passageFilms } from '../js/voidbound/passage-films.mjs';
+import { openingAudio } from '../js/voidbound/opening-cues.mjs';
 import { openingPerformances } from '../js/voidbound/speech-cues.mjs';
 
+const clip = interludes['dead-air'];
 const word = (id, line, name) => clipCues[id].lines[line] + openingPerformances[id+'-'+line][1][name]/100;
+
+// What the sounds outside follow: every dim as [begins, deepest], how near the camera is to her hull, and how hard the probe burns, ten times a second.
+const perSecond = 10;
+function ofThePicture() {
+  const dims = [], times = Array.from({ length:Math.ceil(clipEnd*perSecond) }, (_, i) => i/perSecond), shotAt = time => clip.findLast(({ id }) => time >= clipCues[id].start);
+  let deepest = 0, begins;
+  for (let time = 0; time < clipEnd; time += .01) {
+    const shot = shotAt(time), shut = dimming(shot, time-clipCues[shot.id].start-timing(shot.id).lead/1000);
+    if (shut > .02 && begins === undefined) [begins, deepest] = [time, 0];
+    deepest = Math.max(deepest, shut);
+    if (shut <= .02 && begins !== undefined) {
+      dims.push([begins, deepest]);
+      begins = undefined;
+    }
+  }
+  const seen = (scenes, tell) => times.map(time => {
+    const { id, scene } = shotAt(time);
+    return scenes.includes(scene) ? tell(scene, time-clipCues[id].start) : null;
+  });
+  const hull = seen(['hull', 'orbit'], (scene, seconds) => {
+    const [x, y, z] = orbitCamera(scene, seconds).from;
+    return Math.hypot(x, y, z-Math.max(-1150, Math.min(1250, z)));
+  });
+  const thrust = seen(['launch', 'rings'], (scene, seconds) => buoyAt(scene, seconds).thrust);
+  const telescope = [closeFrom, closeTo].map(at => clipCues.plates.start+at);
+  const speaks = clip.flatMap(({ id, lines }) => lines.map((_, i) => { const at = clipCues[id].lines[i]; return [at, at+parseInt(openingPerformances[id+'-'+i][0].split(' ').at(-1), 10)/100]; }));
+  return { dims, hull, thrust, speaks, perSecond, telescope, music:pieceBegins, unfolds:launchBeats.unfolds.map(at => clipCues['buoy-away'].start+at) };
+}
 
 function effects() {
   const first = clipCues['still-turning'].lines[0], out = clipCues['cabins-open'].start, launch = clipCues['buoy-away'].start;
@@ -31,6 +67,7 @@ function effects() {
     lid:lidShuts.map(at => launch+at), swings:launchBeats.swings.map(at => launch+Math.max(0, at)),
     grip:launch+launchBeats.opens[0], free:launch+launchBeats.free, burns:launch+launchBeats.burns,
     ours:word('all-clear', 1, 'ours'), beat:phrase(13), pulse:word('past-the-rings', 1, 'breakfast'),
+    ...ofThePicture(),
   };
 }
 
@@ -51,7 +88,13 @@ function quieter() {
     [bridge+.3, 0], [word('before-dawn', 0, 'one'), -4.5], [bridge+6, -4.5], [word('before-dawn', 2, 'before'), 0]];
 }
 
-export const clipTimes = { effects, music:() => ({
+/** What the joined recordings are made of: [recording, from which second of it, until which, where it begins in the film]. */
+const joined = (end, parts) => () => ({ end, parts });
+const voices = joined(clipEnd, Object.entries(clipCues).map(([id, { lines }]) => [`speech/${id}`, 0, openingAudio[id].duration, lines[0]-openingAudio[id].starts[0]]));
+const passages = () => Object.fromEntries(Object.entries(passageFilms).map(([name, { length, track }]) => [name, { end:length, parts:track }]));
+const openingVoices = joined(opening.length, openingTracks.voices), openingEffects = joined(opening.length, openingTracks.effects);
+
+export const clipTimes = { effects, voices, passages, openingVoices, openingEffects, music:() => ({
   begins:pieceBegins, end:clipEnd, joins, strike, star:phrase(2), quieter:quieter(),
 }) };
 

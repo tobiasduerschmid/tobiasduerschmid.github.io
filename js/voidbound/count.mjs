@@ -1,5 +1,6 @@
 import { clipCues as sheet, phrase } from './clip-clock.mjs';
 import { timing } from './edit.mjs';
+import { gentle } from './gentle-light.mjs';
 import { interludes } from './narrative.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { openingPerformances } from './speech-cues.mjs';
@@ -56,6 +57,13 @@ function schedule(shot) {
 
 /** How far the plates are shut at a SHARE of one dim. */
 export const dip = share => share > 0 && share < 1 ? Math.sin(Math.PI*share) ** 2 : 0;
+// With reduced flicker each dim is a wave as long as the step to the next one, and the plates shut only so far, as in the clip after exercise 2.
+const wave = .3;
+/** One dim of the opening, so many seconds after it has BEGUN. If nobody follows the count it is SOFT, and takes the whole beat to come and go. Its deepest point stays where it is. */
+function oneDim(begun, soft = gentle()) {
+  const length = soft ? beat : dimLength;
+  return (gentle() ? wave : 1)*dip((begun+(length-dimLength)/2)/length);
+}
 
 // The star counts whether anybody speaks of it or not: every prime in turn,
 // with a rest before each group.
@@ -71,7 +79,9 @@ for (let size = 2, end = 0; size <= lastPrime; size++) {
 export function primeCount(seconds) {
   if (seconds < 0) return 0;
   const time = seconds % rounds.at(-1).end, { start } = rounds.find(({ end }) => time < end);
-  return time < start ? 0 : dip((time-start) % beat / dimLength);
+  // A soft dim begins a little before its time.
+  const since = time-start+(beat-dimLength)/2;
+  return since < 0 ? 0 : oneDim(since % beat-(beat-dimLength)/2);
 }
 
 /** Seconds of full light left before the next group, 0 while a group runs. */
@@ -115,44 +125,57 @@ function scheduleOf(shot) {
 // and still runs when Malik reads that the count is at one hundred and thirty-nine.
 //
 // The star stands in the middle of these pictures, and people talk before it. So it dims seldom here, about three times in ten
-// seconds, and the plates shut only so far that it loses a little more than half of its light. The one on “flies” shuts them.
+// seconds, and the plates shut only so far that a part of it still shows through them. Where Malik reads the plates, where the probe flies towards them, and on “flies”, they shut.
 const clip = interludes['dead-air'];
 const heard = (id, line, word) => sheet[id].lines[line] + openingPerformances[id+'-'+line][1][word]/100;
 /**
  * The dims of clip 1, in seconds: from one to the next, how long the plates take to shut, stay and open again, and how
- * far they shut. With this step none of them comes near a cut.
+ * far they shut. With this step none of them comes near a cut. The light comes back more slowly than it goes, or it would
+ * flash. LOSES is how far the light on everything around falls meanwhile, for `sunlight` in scene-sun.mjs: as far as that of the star itself.
  */
-export const clipDims = { step:3.12, shuts:.16, stays:.12, opens:.22, depth:.30 };
-const { step, shuts, stays, opens:reopens, depth } = clipDims, dimLasts = shuts+stays+reopens;
+export const clipDims = { step:3.12, shuts:.20, stays:.14, opens:.42, depth:.46, loses:1 };
+// Where one looks at the shell itself, and where the probe flies towards it, the plates shut all the way, as in the clip after exercise 2.
+const shutWhole = ['plates', 'past-the-rings'], depthIn = shot => shutWhole.includes(shot.id) ? 1 : depth;
+const { step, shuts, stays, opens:reopens, depth, loses } = clipDims, dimLasts = shuts+stays+reopens;
 const darkest = heard('theories', 3, 'flies') + .14;
 export const clipRuns = [
   [137, darkest - 136*step - shuts - stays/2],
   [139, heard('past-the-rings', 1, 'breakfast')],
 ].map(([size, start]) => ({ size, start, end:start + (size-1)*step + dimLasts }));
 const softly = t => { const u = Math.min(1, Math.max(0, t)); return u*u*(3-2*u); };
-/** How far the plates are shut so long after a group of clip 1 has begun. */
-export function clipDim(since) {
+/** How far the plates are shut so long after a group of clip 1 has begun, if they shut as far as DEEPEST. */
+export function clipDim(since, deepest = depth) {
   const own = since % step;
-  return since < 0 || own > dimLasts ? 0 : depth*softly(own/shuts)*softly((dimLasts-own)/reopens);
+  return since < 0 || own > dimLasts ? 0 : deepest*softly(own/shuts)*softly((dimLasts-own)/reopens);
 }
 // It stays dark while nobody speaks, and full light is back when the music goes on.
 const staysShut = .95, opensSlowly = 1.15;
+// With reduced flicker it still gets dark on “flies”, but slowly.
+const sinksSlowly = 1.4;
+function gentleCount(time) {
+  const dark = softly((time-darkest+sinksSlowly)/sinksSlowly)*softly((darkest+staysShut+opensSlowly-time)/opensSlowly);
+  const run = clipRuns.find(({ start, end }) => time >= start && time <= end);
+  return Math.max(dark, run ? wave*Math.sin(Math.PI*((time-run.start)%step)/step)**2 : 0);
+}
 function clipCount(shot, voiceTime) {
   const time = sheet[shot.id].start + timing(shot.id).lead/1000 + voiceTime;
+  if (gentle()) return gentleCount(time);
   const shuts = darkest-dimLength/2, opens = darkest+staysShut;
   if (time > shuts && time < opens+opensSlowly) return time < darkest ? dip((time-shuts)/dimLength) : dip(.5 + .5*Math.max(0, time-opens)/opensSlowly);
   const run = clipRuns.find(({ start, end }) => time >= start && time <= end);
   // The last one has just been told.
-  return run && !(run === clipRuns[0] && time > darkest-step/2) ? clipDim(time-run.start) : 0;
+  return run && !(run === clipRuns[0] && time > darkest-step/2) ? clipDim(time-run.start, depthIn(shot)) : 0;
 }
 
+// With the plates all shut a tenth of its light is left, as in the clip after exercise 2.
+export const allShut = 1.3;
 /**
- * How far the light of the star on everything around has fallen while its plates are SHUT so far, from 0 to 1. In a dim of
- * clip 1 it falls by a third, see `blocked` in scene-sun.mjs, and with the plates all shut as far as in the opening.
+ * How far the light of the star on everything around has fallen while its plates are SHUT so far, from 0 to `allShut`. In a dim of
+ * clip 1 it falls with that of the star, and most where the plates shut all the way.
  */
 export function lightLost(shot, shut) {
   if (!clip.includes(shot)) return shut;
-  return shut < depth ? .67*shut/depth : .67+.33*(shut-depth)/(1-depth);
+  return shut < depth ? loses*shut/depth : loses+(allShut-loses)*(shut-depth)/(1-depth);
 }
 export const lightLoss = (shot, voiceTime) => lightLost(shot, dimming(shot, voiceTime));
 
@@ -165,8 +188,5 @@ export function dims(shot) {
 export function dimming(shot, voiceTime) {
   if (untold(shot, voiceTime)) return primeCount(voiceTime);
   if (clip.includes(shot)) return clipCount(shot, voiceTime);
-  // Where nobody follows the count, a dim takes the whole beat to come and go,
-  // so that it does not blink. Its deepest point stays where it is.
-  const length = shot?.unspoken ? beat : dimLength, early = (length-dimLength) / 2;
-  return scheduleOf(shot).reduce((sum, start) => sum + dip((voiceTime-start+early) / length), 0);
+  return scheduleOf(shot).reduce((sum, start) => sum + oneDim(voiceTime-start, shot.unspoken || gentle()), 0);
 }

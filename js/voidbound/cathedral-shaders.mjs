@@ -1,4 +1,5 @@
 import { girderLow, girderTop, ribWays, starSize } from './cathedral-shape.mjs';
+import { livingFire, solidNoise } from './star-gas.mjs';
 
 // The shaders of cathedral.mjs. The star is in the middle and the shell has the radius 1, see cathedral-shape.mjs.
 //
@@ -19,144 +20,29 @@ vec3 unpacked(vec3 c) { return c/max(.02,1.-.4*max(c.r,max(c.g,c.b))); }`;
 const noise = `
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }`;
-const solidNoise = `
-float hash3(vec3 p) { p = fract(p*.1031); p += dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
-float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+1.),f.x),f.y),f.z); }
-float fbm(vec3 p) { float s = 0., w = .5; for (int i=0; i<6; i++) { s += w*n3(p); p = p.zxy*2.03+7.1; w *= .5; } return s; }`;
 
 /** For the pass that draws what a mirror shows: it leaves out what lies behind the mirror. Only there, for a shader that can drop pixels takes longer. */
 export const clipped = (source, yes) => source.replace('CLIPS', yes ? 'uniform vec4 cutAway;' : '').replace(/CUT\((.*?)\);/, yes ? 'if (dot(cutAway,vec4($1,1.)) < 0.) discard;' : '');
 
 export const frameVertex = head+'out vec2 uv;\nvoid main() { uv = vec2(float((gl_VertexID << 1) & 2),float(gl_VertexID & 2)); gl_Position = vec4(uv*2.-1.,1.,1.); }';
 
-// ---- The star. Its gas gets painted once, on the six sides of two cubes: how hot each place is, and the cells in which it boils. -----------------------------------
-/** Which way a place of the side SIDE of a cube looks. */
-const cubeWay = `
-uniform int side;
-vec3 wayOn(vec2 p) { return side == 0 ? vec3(1.,-p.y,-p.x) : side == 1 ? vec3(-1.,-p.y,p.x) : side == 2 ? vec3(p.x,1.,p.y) : side == 3 ? vec3(p.x,-1.,-p.y) : side == 4 ? vec3(p.x,-p.y,1.) : vec3(-p.x,-p.y,-1.); }`;
-/** For a place P among cells: how far it is from the border to the next one, and a number that its own cell has. */
-const cells = `
-vec2 cellAt(vec3 p) {
-  vec3 i = floor(p), f = fract(p); float first = 9., second = 9., own_ = 0.;
-  for (int z=-1; z<=1; z++) for (int y=-1; y<=1; y++) for (int x=-1; x<=1; x++) {
-    vec3 g = vec3(x,y,z), c = i+g, d = g+.5+.42*(2.*vec3(hash3(c),hash3(c+31.),hash3(c+67.))-1.)-f; float away = dot(d,d);
-    if (away < first) { second = first; first = away; own_ = hash3(c+113.); } else second = min(second,away);
-  }
-  return vec2(clamp(sqrt(second)-sqrt(first),0.,1.),own_);
-}`;
-/** How hot each place is, in r, and in g the granules: the smallest cells, that cover the whole star like grains of rice. */
-export const heatShader = head+`
-in vec2 uv; out vec4 color;
-${cubeWay}
-${solidNoise}
-${cells}
-/** Folds of burning gas, that wind around each other. */
-void main() {
-  vec3 m = normalize(wayOn(uv*2.-1.)), w = vec3(fbm(m*5.+3.),fbm(m*5.+19.),fbm(m*5.+41.))-.5, v = vec3(fbm(m*13.+4.*w+7.),fbm(m*13.+4.*w+23.),fbm(m*13.+4.*w+31.))-.5;
-  float broad = fbm(m*3.+1.6*w+11.), folds = 1.-abs(2.*fbm(m*8.+3.2*w+1.4*v)-1.), thin = 1.-abs(2.*fbm(m*30.+5.*w+4.*v)-1.), grain = fbm(m*90.+8.*v);
-  color = vec4(clamp((1.05*(broad-.22)+.40*pow(folds,3.)+.24*pow(thin,2.5)+.26*(grain-.5))/1.4,0.,1.),0.,0.,1.);
-  // No granule has straight sides, some are hotter than others, and thin cracks run into them.
-  vec2 rice = cellAt(m*88.+3.*w+1.1*(vec3(n3(m*230.),n3(m*230.+9.),n3(m*230.+17.))-.5)); float cracks = 1.-abs(2.*n3(m*260.+5.)-1.);
-  color.g = clamp(pow(smoothstep(.0,.72,rice.x),.72)*(.70+.45*rice.y)*(1.-.35*pow(cracks,5.)),0.,1.);
-}`;
-// Where the magnetic field holds the heat back there are spots. They come in ragged groups along two belts, as on the Sun: some large ones, drawn out from east to west and grown together, and small pores around them.
-const spots = Array.from({ length:15 }, (_, i) => {
-  const chance = k => { const v = Math.sin(i*127.1+k*311.7+4.3)*43758.5453; return v-Math.floor(v); }, high = (i%2 ? -1 : 1)*(.10+.46*chance(1)), a = 2.39996*i+.4, flat = Math.sqrt(1-high*high), size = .017+.026*chance(2)**1.5;
-  const middle = [flat*Math.cos(a), high, flat*Math.sin(a)], east = [-Math.sin(a), 0, Math.cos(a)], north = [-high*Math.cos(a), flat, -high*Math.sin(a)];
-  return Array.from({ length:6 }, (_, k) => { const x = (k === 0 ? 0 : k === 1 ? .9 : 5.6*(chance(10+k)-.32))*size, y = (k === 0 ? 0 : 1.7*(chance(20+k)-.5))*size, v = middle.map((m, c) => m+x*east[c]+y*north[c]), long = Math.hypot(...v); return [...v.map(c => c/long), size*(k === 0 ? 1 : k === 1 ? .72 : .16+.42*chance(30+k)**2)]; });
-}).flat();
-/** The cells in which the gas wells up: r how far a place is from the dark lane between two cells, g when it is the turn of this cell. And b how dark a spot is there, a how bright the field makes the gas beside it. */
-export const cellShader = head+`
-in vec2 uv; out vec4 color;
-${cubeWay}
-${solidNoise}
-${cells}
-const vec4 spots[${spots.length}] = vec4[${spots.length}](${spots.map(s => `vec4(${s.map(v => v.toFixed(5)).join(',')})`).join(',')});
-void main() {
-  vec3 m = normalize(wayOn(uv*2.-1.)); vec2 well = cellAt(m*26.+.7*(vec3(n3(m*60.),n3(m*60.+9.),n3(m*60.+17.))-.5)); float dark = 0., bright = 0.;
-  // What the spots of a group hold back adds up, so near ones grow together. PULL points from where it is strongest.
-  float holds = 0.; vec3 pull = vec3(0.), heart_ = vec3(0.); vec3 bent = m+.0075*(vec3(n3(m*42.),n3(m*42.+9.),n3(m*42.+17.))-.5)*2.+.0032*(vec3(n3(m*130.),n3(m*130.+9.),n3(m*130.+17.))-.5)*2.;
-  for (int k=0; k<${spots.length}; k++) { vec4 s = spots[k]; vec3 d = bent-s.xyz; float far = dot(d,d); if (far > .05) continue; float own_ = s.w*s.w/max(far,1e-6); holds += own_; pull += d*own_/max(far,1e-6); heart_ += s.xyz*own_; }
-  if (holds > .02) {
-    float far = inversesqrt(holds); vec3 along = normalize(pull+1e-6), q = (m-heart_/holds)*250.; q -= along*dot(q,along)*.93;
-    // In the ring around a black heart fine bright threads run inwards.
-    float threads = smoothstep(.22,.78,.66*n3(q+7.)+.34*n3(q*2.1+31.)), heart = smoothstep(.62,.44,far+.20*(threads-.5)), ring = smoothstep(1.12,.92,far+.24*(threads-.5));
-    dark = max(heart,ring*(.76-.60*threads));
-    // Beside it the field opens: bright and dark fibres sweep out of the spot, all bent the same way, and between them lie bright grains.
-    vec3 sweep = normalize(along+.62*(far-1.)*cross(m,along)), w = (m-heart_/holds)*190.; w -= sweep*dot(w,sweep)*.90;
-    float fibres = 1.-abs(2.*(.62*n3(w+3.)+.38*n3(w*2.2+17.))-1.), net = 1.-abs(2.*fbm(m*46.+7.)-1.), there = smoothstep(.98,1.35,far)*smoothstep(4.8,1.4,far);
-    bright = there*(1.15*pow(fibres,4.)+.8*pow(net,7.)); dark = max(dark,there*.34*smoothstep(.45,.12,fibres));
-  }
-  // Long dark ribbons of cooler gas hang over the surface here and there.
-  vec3 winds = vec3(fbm(m*3.2+3.),fbm(m*3.2+13.),fbm(m*3.2+23.))-.5; float ridge = 1.-abs(2.*fbm(m*2.3+1.9*winds+5.)-1.), ribbon = smoothstep(.925,.990,ridge+.030*(n3(m*120.)-.5))*smoothstep(.50,.60,n3(m*4.6+11.));
-  dark = max(dark,.50*ribbon*(.60+.40*n3(m*70.)));
-  color = vec4(well,clamp(dark,0.,1.),clamp(bright,0.,1.));
-}`;
-export const fire = `
-${solidNoise}
-uniform samplerCube heatMap, cellMap;
-uniform vec2 finest; // how many texels the cubes of the heat and of the skeleton have for each radian
-uniform float starGain, seconds, grain, patches;
-/** The face of the star at M, dark red in its depth and white where it wells up. LEVEL is 1 where we look straight down on it. LOD says how coarse. */
-vec3 fireAt(vec3 m, float level, float lod) {
-  // The gas streams along currents that wind around each other. What they carry would be drawn out more and more, so it is followed twice, half a turn apart,
-  // and each time only seen while it is still in shape. Each region starts anew at its own time, or the whole face would beat.
-  lod = max(lod,patches);
-  float t = seconds, turns = t/11.+.5*sin(m.x*3.1+m.y*2.3)+.4*sin(m.z*3.7-m.y*1.9+2.), a = fract(turns), b = fract(turns+.5), share = abs(2.*a-1.);
-  vec3 stream = cross(m,vec3(sin(m.y*7.+m.z*3.+.06*t)+.6*sin(m.z*13.-m.x*5.-.08*t),sin(m.z*6.-m.x*4.+1.7-.05*t)+.6*sin(m.x*12.+m.y*6.+.07*t),sin(m.x*7.5+m.y*2.+4.+.05*t)+.6*sin(m.y*14.-m.z*4.-.06*t)))*.115;
-  vec3 early = m+stream*(a-.5), late = m+stream*(b-.5);
-  // Where the two mix they are paler than each alone, which is put right.
-  vec2 first_ = textureLod(heatMap,early,lod).rg, second_ = textureLod(heatMap,late,lod).rg; float mean_ = .5, heat = mean_+(mix(first_.r,second_.r,share)-mean_)/sqrt(share*share+(1.-share)*(1.-share));
-  // Its folds have a depth: their one side is brighter than their other.
-  float reach = max(.0022,1.6*exp2(lod)/finest.x); vec3 aside = normalize(cross(m,vec3(.28,.86,.42)))*reach; float leading = share > .5 ? textureLod(heatMap,late+aside,lod).r-second_.r : textureLod(heatMap,early+aside,lod).r-first_.r;
-  float fine_ = clamp(2.1*leading,-.20,.20)*abs(2.*share-1.)*smoothstep(4.,1.,lod);
-  // Surges of hot gas from the depth roam over all of it, each for some seconds.
-  vec2 roll = vec2(cos(.021*t),sin(.021*t)); vec3 deep = vec3(roll.x*m.x-roll.y*m.z,m.y,roll.y*m.x+roll.x*m.z).yzx;
-  float surge = textureLod(heatMap,deep+.10*stream,max(lod,5.)).r; heat += .02+.62*(surge-.5);
-  // Now and then one of the hot regions flares up, brightest in its fine threads, and dies down again within seconds.
-  heat += .55*min(1.,grain*grain)*smoothstep(.54,.68,surge)*pow(.5+.5*sin(t*.62+m.x*8.+m.y*6.5+m.z*7.2),7.)*max(0.,heat-.28);
-  heat *= 1.4*mix(.86,1.05,sqrt(level));
-  // It boils: hot gas wells up in the middle of a cell, spreads, cools and sinks in the dark lanes, and then another one wells up.
-  float seen = smoothstep(2.5,6.,finest.x/26.*exp2(-lod)); // so many pixels a cell has
-  if (seen > 0.) {
-    vec2 one = textureLod(cellMap,early,max(0.,lod-1.)).rg, two = textureLod(cellMap,late,max(0.,lod-1.)).rg, age = .5+.5*sin(6.2831853*(vec2(one.g,two.g)+t*.13));
-    vec2 wells = smoothstep(vec2(.20)-.20*age,vec2(.95)-.35*age,vec2(one.r,two.r))*(.35+.65*age);
-    heat += seen*.30*(mix(wells.x,wells.y,share)-.20);
-  }
-  // The granules, as soon as they are a few pixels wide.
-  float grains = smoothstep(2.6,5.5,finest.x/88.*exp2(-lod)); if (grains > 0.) fine_ += grains*.42*(mix(first_.g,second_.g,share)-.46);
-  // From close by its picture is too coarse, and finer threads of gas come in.
-  if (lod < .6) { vec3 q = m*330.+27.*vec3(sin(m.y*9.+m.z*4.),sin(m.z*8.+m.x*5.),sin(m.x*7.+m.y*6.))+vec3(0.,0.,seconds*.6); q += 1.7*vec3(n3(q*.5),n3(q*.5+9.),n3(q*.5+17.)); float threads = 1.-abs(2.*n3(q)-1.), small_ = 1.-abs(2.*n3(q*2.3+5.)-1.); heat += smoothstep(.6,-1.4,lod)*(.17*(threads*threads-.40)+.10*(small_*small_-.40)); }
-  // A coarse picture is flat, so what is left in it gets its full range back.
-  heat = .70+(heat-.70)*grain*(1.+.26*patches);
-  // Also the coolest regions glow.
-  heat = mix(heat,.30,.45*smoothstep(.34,.02,heat));
-  // The fine things keep their strength also where the large ones are calmed.
-  heat += fine_;
-  // The spots stay where they are, and so do the bright veins beside them. A spot is not black: it glows too, only less than all around it.
-  vec2 marks = textureLod(cellMap,m,max(0.,lod-1.)).ba; heat = mix(heat,.10+.16*heat,.86*marks.x)+.27*min(1.,grain*grain)*marks.y*(1.-marks.x);
-  // Towards its edge one looks through cooler gas: so it is a ball.
-  heat *= mix(.80,1.,smoothstep(0.,.62,level));
-  vec3 c = mix(vec3(.60,.080,.007),vec3(1.02,.175,.012),smoothstep(.02,.20,heat)); c = mix(c,vec3(1.75,.46,.036),smoothstep(.16,.42,heat)); c = mix(c,vec3(3.2,1.35,.17),smoothstep(.38,.64,heat)); c = mix(c,vec3(6.2,3.9,1.15),smoothstep(.62,.88,heat)); c = mix(c,vec3(11.,8.8,4.6),smoothstep(.86,1.12,heat));
-  // A bright rim, where one looks along the glowing air. It is as uneven as the gas itself.
-  // Where it only smoulders through the cracks of the shut shell it is red.
-  return (c+vec3(9.,3.9,.70)*pow(1.-level,4.4)*(.30+.80*clamp(heat,0.,1.2)))*starGain*mix(vec3(1.,.42,.20),vec3(1.),smoothstep(.10,.50,starGain));
-}`;
+// ---- The star. How it looks is in star-gas.mjs. ---------------------------------------------------------------------------------
 export const starVertex = head+`layout(location=0) in vec3 at;\n${camera}\nuniform vec3 starAt;\nout vec3 m;\nvoid main() { m = at; gl_Position = put(starAt+at*${S}); }`;
 export const starShader = head+`
 in vec3 m; out vec4 color; uniform vec3 fromEye, starAt; uniform float pixelAt;
 ${packing}
-${fire}
+${livingFire}
 CLIPS
 void main() {
   CUT(starAt+m*${S});
   vec3 n = normalize(m), way = starAt+n*${S}-fromEye; float far = length(way), level = max(0.,-dot(n,way)/far);
-  color = vec4(packed(fireAt(n,level,log2(far*pixelAt/${S}*finest.x/sqrt(max(level,.08))))),1.);
+  color = vec4(packed(fireAt(n,level,log2(far*pixelAt/${S}*heatFine/sqrt(max(level,.08))))),1.);
 }`;
 
 // ---- What a mirror meets ----------------------------------------------------------------------------------------------------
 const surroundings = `
 uniform mat3 heavensLie;
+uniform float bonesFine; // how many texels the cube of the skeleton has for each radian
 uniform vec3 fromEye;
 uniform vec4 ball; // the ball on which the ground lies here: its middle, and its radius. It is the shell itself, unless cathedral-stretch.mjs lays it out wider
 uniform float opened, pixelAt; // how far the mirrors stand open, 0 to 1; how wide a pixel is at the distance 1
@@ -165,7 +51,7 @@ const vec3 starlight = vec3(15.,6.9,1.9);
 ${packing}
 SKY
 ${noise}
-${fire}
+${livingFire}
 CLIPS
 vec3 night(vec3 ray, float blur) { return skyAll(heavensLie*ray,blur); }
 vec3 bronzeOf(float bright) { return mix(vec3(.004,.004,.006),vec3(1.5,.62,.135),bright*bright)+vec3(2.6,1.3,.36)*bright*bright*bright*bright; }`;
@@ -176,8 +62,8 @@ uniform samplerCube bones; // the skeleton as the star sees it: r how much the g
 /** What a mirror at P shows along R. SPREAD is how wide the piece is that one pixel shows, as an angle, and STARAT where the star is for it, see oneStar. */
 vec3 meets(vec3 p, vec3 r, float spread, vec3 starAt) {
   vec3 s_ = p-starAt; float near_ = dot(s_,r), beside = dot(s_,s_)-near_*near_, off = sqrt(max(0.,beside))/S;
-  float b = dot(p,r), c = dot(p,p)-b*b, t = -b+sqrt(max(0.,1.-c)), lod = log2(spread*finest.y);
-  if (near_ < 0. && off < 1.) { vec3 m = (s_+r*(-near_-sqrt(S*S-beside)))/S; return fireAt(m,max(.02,-dot(m,r)),log2(spread*finest.x/S)+.6)*gleam+vec3(.010,.005,.004)*(1.-gleam); }
+  float b = dot(p,r), c = dot(p,p)-b*b, t = -b+sqrt(max(0.,1.-c)), lod = log2(spread*bonesFine);
+  if (near_ < 0. && off < 1.) { vec3 m = (s_+r*(-near_-sqrt(S*S-beside)))/S; return fireAt(m,max(.02,-dot(m,r)),log2(spread*heatFine/S)+.6)*gleam+vec3(.010,.005,.004)*(1.-gleam); }
   vec3 sky = night(r,max(0.,log2(spread/pixelAt)+uBlur));
   if (dot(p-ball.xyz,r) > 0.) {
     // Out into the night, past the arches.
@@ -221,7 +107,7 @@ void main() {
 export const mirrorShader = head+`
 in vec3 place, bary; flat in vec3 normal, along; flat in vec2 mine;
 out vec4 color;
-uniform float bent, skyIn, shimmer, flash, seams, hems, coat, astray; uniform vec3 seamAt, seamTo;
+uniform float bent, skyIn, shimmer, flash, seams, hems, coat, astray, matte; uniform vec3 seamAt, seamTo;
 uniform vec4 oneStar; // with 1 at the end: the mirrors show the star as if all of them stood at this place. Then its image is one round disc, over however many it goes // COAT draws only what lies on a near mirror: its edge, its panels, and a trace of colour
 ${surroundings}
 ${meeting}
@@ -278,6 +164,12 @@ void main() {
   float film = c*2.4+mine.x*.35*(1.-closed)+dot(place,vec3(2.1,1.3,-1.7)); vec3 tint = .5+.5*cos(6.2831853*(film*vec3(1.,.86,.72)+vec3(.62,.40,.10)));
   vec3 rgb = seen*mix(vec3(.80,.86,1.),vec3(1.),graze)*(inside ? 1. : skyIn);
   rgb += (inside ? .5 : 1.)*vec3(.0036,.0080,.0420)*shimmer*(.35+1.6*tint*vec3(1.5,.7,1.5))*(.35+.65*c);
+  // From where nobody can tell what they are, they show only a dark smooth side, and on the one that looks to the star a dull warm light.
+  if (matte > 0.) {
+    float lit = max(0.,dot(n,-up)), across = .5+.5*dot(g,normalize(vec3(-.45,.75,.5)));
+    vec3 dull = vec3(.024,.029,.044)*(.4+1.1*across*across)*(.7+.6*mine.x)+vec3(.62,.27,.075)*pow(lit,1.4)*(.75+.5*mine.x);
+    rgb = mix(rgb,dull,matte);
+  }
   // Light that comes up between them runs over some, where the angle fits, in groups along a curve.
   float tilt = abs(sin(mine.y)), fits = .5+.25*sin(dot(place,vec3(9.,4.,-6.))+2.2*sin(dot(place,vec3(-3.,8.,5.))))+.25*sin(dot(place,vec3(-13.,17.,9.))), wreath = exp(-abs(length(cross(fromEye,ray))/S-1.03)*7.)*step(1.,length(fromEye)), takes = smoothstep(.80-.22*wreath,.93-.16*wreath,fits+.20*(mine.x-.5)+.12*wreath*(fract(mine.x*37.)-.3))*smoothstep(.04,.30,tilt)*opened;
   // It is a piece of the star again, that another mirror threw there, cut off by a sharp round edge.
@@ -381,7 +273,7 @@ void main() {
   // The star is wide, so its light reaches around the edges. What stands outside gets what the mirrors let through.
   float lets = mix(opened,1.,within*smoothstep(1.02,1.,R)), wraps = pow(max(0.,(d+.35)/1.35),2.2);
   // Girders stand between the star and what lies over them. The star is wide, so their shadows are soft.
-  if (R > 1.0075 && ball.w < 1.001 && opened > 0.) lets *= 1.-.72*textureLod(bones,up,log2(max(finest.y*max(.6*(R-1.),foot),1.))).r;
+  if (R > 1.0075 && ball.w < 1.001 && opened > 0.) lets *= 1.-.72*textureLod(bones,up,log2(max(bonesFine*max(.6*(R-1.),foot),1.))).r;
   if (within > .5 && ball.w < 1.001) {
     // Inside there are three layers: the vault, the wall behind it, and the night. The wall steps back into darker bronze with the distance, and the ribs throw soft shadows on it, for the star is wide.
     float wall = smoothstep(.966,.974,R); vec3 a = abs(vec3(dot(up,ribWays[0]),dot(up,ribWays[1]),dot(up,ribWays[2]))), a2 = abs(vec3(dot(up,ribWays[3]),dot(up,ribWays[4]),dot(up,ribWays[5]))); float beside_ = min(min(a.x,min(a.y,a.z)),min(a2.x,min(a2.y,a2.z)));
@@ -395,7 +287,7 @@ void main() {
   vec3 rgb = starlight*lets*mix(1.,ribs,within)*mix(1.,clear_,.8)*(base*(wraps*.34*(1.+bounced)*mix(1.,.62,large*within)+polish*mix(1.,shine,.35+.65*large)*(1.05*mirrored*mix(1.,.50+1.15*smoothstep(1.12,.70,off),large*within)+.16*glow*(1.+beside)))+flat_*(.16*mirrored+.030*glow*beside));
   if (within > .5 && ball.w < 1.001) {
     // Polished metal shows what is around it: the lattice of the dome over there, the night between it, and light where the mirrors stand.
-    float c_ = dot(place,place)-b*b; vec3 there = place+r*(-b+sqrt(max(0.,1.-c_))); vec4 far_ = textureLod(bones,there,log2(finest.y*(.012+.020*clamp(1.6-shine,0.,1.5)+foot))); float edge_ = .35+.65*pow(1.-abs(dot(ray,f)),3.);
+    float c_ = dot(place,place)-b*b; vec3 there = place+r*(-b+sqrt(max(0.,1.-c_))); vec4 far_ = textureLod(bones,there,log2(bonesFine*(.012+.020*clamp(1.6-shine,0.,1.5)+foot))); float edge_ = .35+.65*pow(1.-abs(dot(ray,f)),3.);
     rgb += (1.-mirrored*.8)*clear_*(.30+polish)*shine*edge_*(metal.rgb*1.3+.11)*mix(vec3(.022,.036,.115),vec3(1.55,.70,.20)*far_.b*lets*starlight*.42,far_.a)*(1.-.8*line);
     // And the star itself, nearly white, where a face throws it to us, and along the worn edges.
     rgb += starlight*lets*clear_*vec3(1.,.80,.52)*(polish*shine*.55*smoothstep(1.02,.55,off)*step(b,0.)*large+.42*glint*wraps);
@@ -500,18 +392,44 @@ in vec2 uv; out vec4 color; uniform sampler2D scene; uniform vec2 px; uniform fl
 ${packing}
 vec3 at(vec2 o) { vec3 c = textureLod(scene,uv+o*px,0.).rgb; return squeezed > .5 ? min(vec3(30.),unpacked(c)) : c; }
 void main() { color = vec4(.25*at(vec2(0.))+.125*(at(vec2(1.2,0.))+at(vec2(-1.2,0.))+at(vec2(0.,1.2))+at(vec2(0.,-1.2)))+.0625*(at(vec2(1.2))+at(vec2(-1.2))+at(vec2(1.2,-1.2))+at(vec2(-1.2,1.2))),1.); }`;
+/** How an amount of light looks in the finished picture. */
+const developing = `
+vec3 developed(vec3 c) {
+  // Hot gold: from deep orange over gold to a warm white, never olive. What glows red stays red.
+  float h = max(c.r,1.15*c.g), warm = smoothstep(1.35,2.6,c.r/max(c.b,1e-4))*smoothstep(.13,.32,c.g/max(c.r,1e-4)); c = mix(c,h*mix(vec3(1.,.40,.055),vec3(1.,.80,.46),smoothstep(.7,7.,h)),.60*warm*smoothstep(.25,1.2,h));
+  c = 1.-exp(-1.15*c); c = mix(c,c*c*(3.-2.*c),.35);
+  return c;
+}`;
 export const filmShader = head+`
 in vec2 uv; out vec4 color; uniform sampler2D scene, glow; uniform float glowing, exposure, vignette, alone;
 ${packing}
+${developing}
 float grain(vec2 p) { return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main() {
   vec4 seen = texelFetch(scene,ivec2(gl_FragCoord.xy),0); float covers = alone > .5 ? seen.a : 1.; if (covers <= 0.) { color = vec4(0.); return; }
   vec3 c = unpacked(seen.rgb/covers), g = .40*textureLod(glow,uv,0.).rgb+.26*textureLod(glow,uv,1.).rgb+.17*textureLod(glow,uv,2.).rgb+.10*textureLod(glow,uv,3.).rgb+.07*textureLod(glow,uv,4.).rgb;
   c = (c+g*glowing)*exposure;
-  // Hot gold: from deep orange over gold to a warm white, never olive. What glows red stays red.
-  float h = max(c.r,1.15*c.g), warm = smoothstep(1.35,2.6,c.r/max(c.b,1e-4))*smoothstep(.13,.32,c.g/max(c.r,1e-4)); c = mix(c,h*mix(vec3(1.,.40,.055),vec3(1.,.80,.46),smoothstep(.7,7.,h)),.60*warm*smoothstep(.25,1.2,h));
-  c = 1.-exp(-1.15*c); c = mix(c,c*c*(3.-2.*c),.35);
+  c = developed(c);
   vec2 v = uv-.5; color = vec4(c*(1.-vignette*dot(v,v))+(grain(gl_FragCoord.xy)-.5)/255.,1.)*covers;
+}`;
+/**
+ * Lays the living face of the star on a finished picture of the ball in which it is even. So the ball needs to be drawn anew only when its mirrors
+ * move. The brighter a place is there, the more of the star one sees in it, between the girders and mirrors before it.
+ */
+export const faceShader = head+`
+in vec2 uv; out vec4 color;
+uniform sampler2D ball; uniform mat3 look; uniform vec4 lens; uniform vec3 fromEye; uniform float pixelAt, exposure;
+${livingFire}
+${developing}
+void main() {
+  color = texelFetch(ball,ivec2(gl_FragCoord.xy),0);
+  vec3 ray = normalize(look*vec3((uv*2.-1.)*vec2(800.,lens.y)-lens.zw,lens.x)); float b = dot(fromEye,ray), c = dot(fromEye,fromEye)-b*b;
+  if (c < ${S}*${S} && color.a > 0.) {
+    float far = -b-sqrt(${S}*${S}-c), level; vec3 m = (fromEye+ray*far)/${S}; level = max(0.,-dot(m,ray));
+    float lod = log2(far*pixelAt/${S}*heatFine/sqrt(max(level,.08))); const vec3 seen = vec3(.3,.6,.1);
+    vec3 even = developed(fireOf(m,level,lod,0.)*exposure), lives = developed(fireOf(m,level,lod,1.)*exposure); float bright = dot(even,seen);
+    if (bright > .03) color.rgb = max(vec3(0.),color.rgb+clamp((dot(color.rgb,seen)/bright-.16)/.78,0.,1.)*(lives-even));
+  }
 }`;
 /** A blue world at the lower edge of the picture. WORLD is its middle and radius in the picture, 1600 wide, y up from the middle, and the width of its air. */
 export const worldShader = head+`

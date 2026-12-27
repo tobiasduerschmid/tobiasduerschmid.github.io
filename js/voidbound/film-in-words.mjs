@@ -5,7 +5,7 @@ const clock = seconds => Math.floor(seconds/60) + ':' + String(Math.floor(second
 /** The scene that is on screen at a time of the film. */
 export const sceneAt = (film, seconds) => film.scenes.findLast(({ at }) => at <= seconds) ?? film.scenes[0];
 
-/** The caption at a time of the film, if somebody speaks. A long line has several, one for each sentence. */
+/** The caption at a time of the film, if there is one. A long line has several, one for each sentence. A sound has no speaker. */
 export const lineAt = (film, seconds) => film.lines.find(({ at, until }) => at <= seconds && seconds < until);
 
 /** The captions as whole lines again: one goes on with the last if the same person speaks on without a pause. */

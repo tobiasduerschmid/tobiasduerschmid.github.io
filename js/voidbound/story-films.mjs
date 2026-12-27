@@ -1,11 +1,47 @@
 // The story clips that play between two exercises, by the exercise they follow. Times are seconds from the beginning.
 // story-film.mjs plays them, and takes the captions and the scene in words from here.
+import { clipEffects, mixedFor } from './foley.mjs';
+import { deadAir, deadAirReel } from './dead-air-film.mjs';
+import { opening, openingLevel, openingReel, themeBegins } from './opening-film.mjs';
+import { passageFilms } from './passage-films.mjs';
 import { constrainedDevice } from './render-budget.mjs';
 import { astrophysicist, captain, engineer, pilot } from './voyage.mjs';
 
 const file = name => new URL('../../assets/voidbound/film/' + name, import.meta.url).href;
 
 export const storyFilms = {
+  opening: {
+    ...opening,
+    title: 'Stargazer',
+    after: 'A software architecture adventure',
+    about: 'A star twelve light-years away is counting in prime numbers. You’re the software architect aboard the Stargazer, the ship built to find out who is counting.',
+    called: 'intro',
+    sound: file('opening-voices.m4a?mix=' + mixedFor.openingVoices),
+    music: new URL('../../assets/voidbound/music/first-contact.mp3', import.meta.url).href,
+    musicLevel: openingLevel,
+    themeBegins,
+    effects: file('opening-effects.m4a?mix=' + mixedFor.openingEffects),
+    gentle: true,
+    async live(host, camera) {
+      const { createClipPictures } = await import('./clip-pictures.mjs');
+      return createClipPictures(host, camera, openingReel);
+    },
+  },
+  'dead-air': {
+    ...deadAir,
+    title: 'Eyes on the star',
+    after: 'After the first repair',
+    about: 'The fans run again. Now the crew of the Stargazer looks up at the star that counts, and sees what surrounds it.',
+    sound: file('dead-air-voices.m4a?mix=' + mixedFor.voices),
+    music: new URL('../../assets/voidbound/music/clip-1.mp3?mix=' + mixedFor.music, import.meta.url).href,
+    musicLevel: .42,
+    effects: new URL('../../assets/voidbound/' + clipEffects, import.meta.url).href,
+    gentle: true,
+    async live(host, camera) {
+      const { createClipPictures } = await import('./clip-pictures.mjs');
+      return createClipPictures(host, camera, deadAirReel);
+    },
+  },
   'new-instrument': {
     title: 'Cold Plates',
     length: 269.4,
@@ -126,3 +162,13 @@ export const storyFilms = {
     ],
   },
 };
+
+/** The scenes after the later missions. The theme of the bridge plays under them. */
+export const passageFilm = name => ({
+  ...passageFilms[name],
+  sound: file(`passage-${name}.m4a?mix=` + mixedFor.passages),
+  async live(host, camera) {
+    const { createClipPictures } = await import('./clip-pictures.mjs');
+    return createClipPictures(host, camera, passageFilms[name].reel);
+  },
+});

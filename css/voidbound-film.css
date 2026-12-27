@@ -44,8 +44,39 @@
 }
 /* Every sheet of a live picture lies over the whole of it (film-stage.mjs). */
 .film-picture > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The game's camera lies behind everything beside it. Here nothing is behind it. */
+.clip-scenery { isolation: isolate; }
 .film-scenery { transform-origin: 0 0; }
 .clip-scenery { isolation: isolate; }
+.clip-dark { background: #000; }
+/* Who is in the picture while somebody else speaks of them, and how often the star has dimmed. The camera notes the count on its light curve by itself. */
+.film-picture > .crew-name, .film-picture > .dim-history {
+  inset: auto;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: .42em .75em;
+  background: #061120f2;
+  border-inline-start: .18em solid var(--gold);
+  color: var(--gold);
+  font-size: clamp(1em, 1.25vw, 1.42em);
+  line-height: 1.35;
+}
+.film-picture > .crew-name { bottom: 36%; left: 1.5%; max-width: 24%; }
+.film-picture > .crew-name[data-side=right] { right: 1.5%; left: auto; }
+.film-picture > .crew-name strong { display: block; color: #f5f9ff; font-size: 1.12em; }
+.film-picture > .dim-history { top: 34%; left: 58%; display: flex; gap: .48em; font-variant-numeric: tabular-nums; }
+.film-picture > .dim-history[data-scene=lost] { top: 24%; left: 28%; }
+.film-picture > :is(.crew-name, .dim-history)[hidden], .film-picture:has(.shows-trace:not([hidden])) > .dim-history { display: none; }
+.dim-history span { min-width: .85em; color: #f5f9ff; font-weight: 700; text-align: center; }
+.dim-history span::after {
+  content: "";
+  display: block;
+  width: calc(var(--dims) * .24em);
+  height: .42em;
+  margin: .16em auto 0;
+  background: repeating-linear-gradient(90deg, var(--gold) 0 .14em, transparent .14em .24em);
+}
 /* The game's camera draws here for the painters of the film. It needs the size of the picture, and nobody sees it. */
 .film-engine { visibility: hidden; }
 .film-engine canvas { width: 100%; height: 100%; }
@@ -183,6 +214,16 @@
 /* High contrast takes the colours of track and knob away. The browser's own slider keeps them. */
 @media (forced-colors: active) { .film-controls input { appearance: auto; } }
 
+/* On an upright phone the slider has a row of its own, and the picture lies at the top, so that long captions have room beneath it. */
+@media (max-width: 36em) and (max-aspect-ratio: 1/1) {
+  .film-bar { gap: .4em; padding: .4em .6em; }
+  .film-controls { flex-wrap: wrap; gap: .1em .3em; padding: 0 .5em .35em; }
+  .film-controls input { flex: 1 0 100%; order: -1; }
+  .film-controls button { min-width: 3.2em; padding-inline: .48em; white-space: nowrap; }
+  .film-controls [data-film-captions] { margin-left: auto; }
+  #story-film:not(.is-covered) .film-picture { place-self: start center; }
+  #story-film:not(.is-covered) .film-caption { margin-top: calc(56.25cqw + .5em); }
+}
 /* A phone held sideways, or a large zoom: the picture gets the whole height, and the bars lie over it until they go away. */
 @media (max-height: 30em) and (min-width: 36em) {
   .film-stage { grid-row: 1 / -1; grid-column: 1; }

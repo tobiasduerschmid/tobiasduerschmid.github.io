@@ -64,7 +64,7 @@ test('the ship is the Stargazer everywhere the player reads or hears its name', 
   const voyage = await import('../../js/voidbound/voyage.mjs');
   const { crewScenario } = await import('../../js/voidbound/crew-dialogue.mjs');
   const text = strings([narrative, voyage, voyage.missions.map((_, index) => crewScenario(index))]);
-  const sources = ['js/voidbound/game.mjs', 'js/voidbound/prologue.mjs', 'js/voidbound/studio.mjs',
+  const sources = ['js/voidbound/game.mjs', 'js/voidbound/story-films.mjs', 'js/voidbound/studio.mjs',
     'js/voidbound/studio-model.mjs', 'games/stargazer/index.html', 'games/stargazer/interview/index.html']
     .map(file => readFileSync(path.join(__dirname, '../..', file), 'utf8'));
   assert.deepEqual([...text, ...sources].filter(item => /First Light/.test(item)), []);

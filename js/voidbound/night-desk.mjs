@@ -187,8 +187,8 @@ export function createNightDesk(gl, compile, { small = false } = {}) {
     /** SECONDS are those of the panel's record, which began before the shot does. */
     draw(seconds, textures) {
       const screen = gl.getParameter(gl.FRAMEBUFFER_BINDING), view = gl.getParameter(gl.VIEWPORT), before = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
-      // Its plates stay open, so the sheet is really drawn only once.
-      own.set('space', textures.get('space')); shell.expose(own, 0, 256);
+      // Its plates stay open, so only the face of the star moves.
+      own.set('space', textures.get('space')); shell.expose(own, 0, 256, false, seconds);
       gl.bindFramebuffer(gl.FRAMEBUFFER, screen); gl.viewport(...view);
       for (const off of [gl.DEPTH_TEST, gl.CULL_FACE, gl.SCISSOR_TEST, gl.BLEND]) gl.disable(off);
       gl.colorMask(true, true, true, true); gl.bindVertexArray(empty);

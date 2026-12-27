@@ -41,7 +41,7 @@ import { orbitCamera, passing } from './orbit-shots.mjs';
 import { createHoloScan } from './holo-scan.mjs';
 import { createRouteScreen } from './route-screen.mjs';
 import { createLaunchStage } from './launch-stage.mjs';
-import { closeFrom, closeTo, createFlyby } from './cathedral-flyby.mjs';
+import { closeFrom, closeTo, createTelescopeView } from './cathedral-telescope.mjs';
 import { createStump } from './antenna-stump.mjs';
 import { bindNear, createSurroundings, fallenAt, glareHere, passingPictures, ringedPlates, ringedShader } from './ringed-world.mjs';
 import { createWanderer, uploadShip } from './wanderer.mjs';
@@ -74,6 +74,7 @@ export { compile };
 //               aim, aimAtSky and tellFarther of orbit-view.mjs understand. ALONE leaves out the buoy.
 //   outlook     for the bridge: what the window shows, for tellOutlook of orbit-view.mjs. {} is her first orbit with
 //               the moon. CALM leaves out the wreckage of the jump, which stays on that orbit.
+//   camera      the time on the way of the camera, if it is another one than that of the scene.
 // SIMPLE leaves out what costs most of voyage-look.mjs. A weak device gets it like that anyway.
 const bothOf = (count = 0) => typeof count === 'number' ? { plates:count, light:count } : { plates:0, light:0, ...count };
 
@@ -347,7 +348,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   // After the hit the camera is so near that a wide screen shows every detail of
   // her without the extra samples across.
   let shipNear = false;
-  let cruising, afar, underWay, flat, stage, stump, rubble, nearGlobe, scanner, flyby, route;
+  let cruising, afar, underWay, flat, stage, stump, rubble, nearGlobe, scanner, telescopeView, route;
   // Where the camera of a shot from outside stands.
   let standpoint;
   let debris, ringLight;
@@ -393,7 +394,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     observer = night = orbit = bay = reaction = trace = photograph = undefined;
     preparation?.abort();
     opening = undefined;
-    lamps = drift = goldenDrift = lens = buffer = focus = ship = closeShip = hullSampling = docked = lookout = cruising = afar = underWay = flat = stage = stump = rubble = nearGlobe = flyby = scanner = route = receiver = cabin = view = vent = rescue = debris = ringLight = launch = undefined;
+    lamps = drift = goldenDrift = lens = buffer = focus = ship = closeShip = hullSampling = docked = lookout = cruising = afar = underWay = flat = stage = stump = rubble = nearGlobe = telescopeView = scanner = route = receiver = cabin = view = vent = rescue = debris = ringLight = launch = undefined;
     canvas.hidden = true;
     refresh();
   });
@@ -556,7 +557,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     }
     if (sailing) cruising ??= createWanderer(gl, buildPass, hullSampling, {ship, vertexSource: cruiseVertex});
     if (buoyScenes.has(scene)) stage ??= createLaunchStage(gl, buildPass);
-    if (scene === 'shell') flyby ??= createFlyby(gl, buildPass, { small:budget.constrained });
+    if (scene === 'shell') telescopeView ??= createTelescopeView(gl, buildPass, { small:budget.constrained });
     if (scene === 'sweep') stump ??= createStump(gl, buildPass);
     if (scene === 'rings') {
       rubble ??= createSurroundings(gl, buildPass, ...passing);
@@ -801,13 +802,13 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     shipNear = warp && seconds > impact;
     const docking = scene === 'rescue';
     const outside = outsideShaders.has(source);
-    const { plates, light, standpoint:placed, outlook } = bothOf(count), more = asksForMore(scene, count);
+    const { plates, light, standpoint:placed, outlook, camera = seconds } = bothOf(count), more = asksForMore(scene, count);
     if (more && !voyage) {
       if (voyage === null) throw new Error('Voyage look unavailable');
       void loadVoyage();
       return false;
     }
-    if (outside) standpoint = { ...placed ?? orbitCamera(scene, seconds), fallen:light };
+    if (outside) standpoint = { ...placed ?? orbitCamera(scene, camera), fallen:light };
     const flight = earth || warp || docking || outside;
     const keys = sceneKeys.get(scene);
     papersShown = scene === 'yard' && !idleDock && voiceTime != null && showsPapers(voiceTime);
@@ -960,16 +961,16 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       if (showsStar(scene)) {
         upload('alloy');
         // Close by nobody sees it. Two seconds before the cut back it gets ready, larger than before.
-        if (scene !== 'shell' || !standpoint?.close || seconds > closeTo-2) orbit.exposeShell(textures, plates, shellAcross(scene, seconds, placed)*canvas.width, fixedWidth);
+        if (scene !== 'shell' || !standpoint?.telescope || seconds > closeTo-2) orbit.exposeShell(textures, plates, shellAcross(scene, camera, placed)*canvas.width, fixedWidth, seconds);
       }
     }
     if (scene === 'shell' && !placed) {
       upload('alloy');
-      // Between the cuts the camera is close to the plates. They are built while it is still far off.
-      if (!standpoint.close) flyby.meet(orbitCamera(scene, closeFrom), textures);
+      // Between the cuts one looks through the telescope. What it shows is built before.
+      if (!standpoint.telescope) telescopeView.meet(orbitCamera(scene, closeFrom).telescope, textures);
       else {
         gl.viewport(0, 0, canvas.width, canvas.height);
-        flyby.draw(seconds, standpoint, plates, textures);
+        telescopeView.draw(seconds, standpoint.telescope, plates, textures);
         lens ??= optics(gl, build);
         lens('outside', seconds, false, 1, null, [0, 0, 0, 1], .62);
         return true;
@@ -1344,7 +1345,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       }
       // Each of these reads the pictures of the ones before it.
       const plates = [seesOrbit(scene) && orbit,
-        scene === 'blackout' && bay, scene === 'rings' && nearGlobe, scene === 'shell' && flyby, buoyScenes.has(scene) && stage].filter(Boolean);
+        scene === 'blackout' && bay, scene === 'rings' && nearGlobe, scene === 'shell' && telescopeView, buoyScenes.has(scene) && stage].filter(Boolean);
       if (!plates.length) return;
       // Two painters at once would cost the running film a frame.
       await reaction?.settled();

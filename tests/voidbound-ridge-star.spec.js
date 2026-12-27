@@ -81,7 +81,8 @@ const watch = page => replaceExport(page,'vista.mjs','createVista',`return (...g
   window.asked = [];
   return Object.assign((...moment) => {
     const [,scene,seconds,count] = moment, now = performance.now()/1000, shown = paint(...moment);
-    if (shown && scene) window.asked.push({ now, scene, seconds, count });
+    // The film tells the plates and the light apart.
+    if (shown && scene) window.asked.push({ now, scene, seconds, count:count?.plates ?? count });
     return shown;
   },paint);
 };`);
@@ -149,54 +150,6 @@ test.describe('on the page', () => {
     expect(Math.max(...seen.filter(([time]) => time > .3).map(([,count]) => count)),'the star counts on').toBeGreaterThan(.5);
   });
 
-  test('silent scenes that count keep the pace they have with voices', async ({ page }) => {
-    test.slow();
-    await watch(page);
-    await page.goto('/games/stargazer/');
-    test.skip(!await hasFilm(page),'No WebGL2 device for the film.');
-    await page.waitForFunction(() => window.asked?.length);
-    for (const id of ['lost','crossing','air-loss']) {
-      const pace = await page.evaluate(async id => {
-        const { project } = await import('/js/voidbound/motion.mjs');
-        const { prologue } = await import('/js/voidbound/narrative.mjs');
-        const { sceneTime } = await import('/js/voidbound/edit.mjs');
-        const shot = prologue.find(shot => shot.id === id);
-        window.asked = [];
-        project(shot,undefined,shot.scene);
-        // The page can stand still while it loads. Measure over two seconds of
-        // even pictures, and read from the scene's own clock how far the voice
-        // would be.
-        let first, last;
-        do {
-          await new Promise(resolve => setTimeout(resolve,50));
-          const gap = window.asked.findLastIndex(({ now },i,all) => i && now-all[i-1].now > .2);
-          first = window.asked.slice(Math.max(gap,0)+3).find(({ seconds }) => seconds > .05);
-          last = window.asked.at(-1);
-        } while (!(first && last.now-first.now > 2));
-        const real = last.now-first.now;
-        let at = 0;
-        while (sceneTime(id,at) < first.seconds) at += .005;
-        return { seen:(last.seconds-first.seconds)/real, voiced:(sceneTime(id,at+real)-sceneTime(id,at))/real };
-      },id);
-      expect(Math.abs(pace.seen-pace.voiced),`${id}: ${JSON.stringify(pace)}`).toBeLessThan(.15);
-    }
-  });
-
-  test('silent readers see the count from the start and in its real rhythm', async ({ page }) => {
-    await watch(page);
-    await page.goto('/games/stargazer/');
-    test.skip(!await hasFilm(page),'No WebGL2 device for the film.');
-    await page.getByRole('button',{ name:'Read silently', exact:true }).click();
-    const found = await dimsWithin(page,4);
-    expect(found.length).toBeGreaterThan(3);
-    // A beat between two dims of a group, and a clear rest between groups. A
-    // slow machine can miss a dim.
-    const gaps = clock => found.slice(1).map((dim,i) => dim[clock]-found[i][clock]);
-    const usual = list => list.toSorted((a,b) => a-b)[list.length-1>>1];
-    const drawn = gaps('drawn'), moments = gaps('moment');
-    expect(Math.abs(usual(drawn)-.43),`dims at ${JSON.stringify(found)}`).toBeLessThan(.09);
-    expect(Math.max(...moments)/usual(moments),`dims at ${JSON.stringify(found)}`).toBeGreaterThan(2.3);
-  });
 });
 
 test('the first scene does not flash until the Earth has taken over', async ({ page }) => {

@@ -8,7 +8,7 @@ import { launchFragment, launchVertex } from './launch-shader.mjs';
 import { aim } from './orbit-view.mjs';
 import { lightRecords } from './rescue-effects.mjs';
 import { shadowTarget } from './ship-light.mjs';
-import { sunlight } from './scene-sun.mjs';
+import { lightLeft } from './scene-sun.mjs';
 
 // The flight deck with the arm and the buoy, before the free camera of
 // orbit-camera.mjs. The frame is that of buoy-motion.mjs.
@@ -126,7 +126,7 @@ export function createLaunchStage(gl, compile, { pieces:set = launchSet, fragmen
     aim(gl, pass, standpoint);
     // Behind the ringed planet its lava gives light, and the burning edge of its air traces her outline.
     const free = standpoint.free ?? 1;
-    gl.uniform1f(place(pass, 'starlight'), sunlight(standpoint.fallen)*Math.max(free, .5));
+    gl.uniform1f(place(pass, 'starlight'), lightLeft(standpoint.fallen)*Math.max(free, .5));
     gl.uniform1i(place(pass, 'depthOnly'), 0);
     gl.uniform3fv(place(pass, 'sun'), standpoint.star);
     gl.uniform4fv(place(pass, 'shaded'), shadowed);

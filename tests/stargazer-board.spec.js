@@ -1952,15 +1952,15 @@ test('the captain’s four ticks are the third step: his four ticks a mark of th
   await press(page, button(page.locator('.board-cover'), 'Finish'));
   await expect.poll(async () => (await saved(page)).finished).toContain('dead-air');
   // Nobody has said yet whether to hear the film, so its cover asks. The address holds the place.
-  await expect(button(page, 'Play scene')).toBeVisible({ timeout: 30000 });
+  await expect(button(page, 'Play clip')).toBeVisible({ timeout: 30000 });
   expect(begun).toEqual([]);
   await expect(page).toHaveURL(/\?clip=dead-air$/);
   await page.reload();
-  await press(page, button(page, 'Skip scene'));
+  await press(page, button(page, 'Skip clip'));
   await expect(page.getByRole('heading', { name: 'A New Instrument Before Dawn' })).toBeFocused();
 
-  // The same end for someone who has switched the voices on and the music off: the film
-  // begins at once, Space pauses it, and it brings no music.
+  // The same end for someone who has switched the voices on and the music off. With reduced motion
+  // the film still waits for Play. Space pauses it, and it brings no music.
   await page.evaluate(voyage => localStorage.setItem('stargazer-voyage', voyage), unfinished);
   await page.goto('/games/stargazer/?screen=bridge');
   const music = button(page, 'Background music');
@@ -1970,11 +1970,14 @@ test('the captain’s four ticks are the third step: his four ticks a mark of th
   await press(page, music);
   await press(page, button(page, 'Continue'));
   await press(page, button(page.locator('.board-cover'), 'Finish'));
-  await expect(page.getByRole('dialog', { name: 'Still turning', exact: true })).toBeVisible({ timeout: 30000 });
-  await expect(button(page, 'Pause')).toBeFocused();
+  const film = page.getByRole('dialog', { name: 'Eyes on the star', exact: true });
+  await press(page, button(film, 'Play clip'));
+  await expect(button(film, 'Pause')).toBeVisible({ timeout: 30000 });
   await page.keyboard.press('Space');
+  await expect(button(film, 'Play')).toBeVisible();
   await page.keyboard.press('Space');
-  await expect(page.locator('#story')).toContainText('Rail A is off.');
+  await expect(film.locator('[data-film-caption]')).toContainText('Rail A is off.', { timeout: 20000 });
+  expect(await film.locator('[data-film-music]').evaluate(({ muted }) => muted)).toBe(true);
   await expect(music).toHaveAttribute('aria-pressed', 'false');
 });
 

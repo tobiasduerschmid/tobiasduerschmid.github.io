@@ -89,7 +89,8 @@ function mouthsOfTheFilm(page) {
 
 test('an open mouth can be seen on everybody who speaks from the corner, and closed lips too', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' });
-  await page.goto('/games/stargazer/');
+  // On the bridge no film draws faces beside those of the test.
+  await page.goto('/games/stargazer/?screen=bridge');
   test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')),
     'The still player has no facial skeleton.');
   const mouths = await mouthsOfTheFilm(page);

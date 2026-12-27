@@ -82,14 +82,16 @@ test('the star ends its group of 137 on the word “flies”, rests, and begins 
   for (const step of steps) near(step, steps[0], .07, 'the time between two dims');
 });
 
-test('while people talk the star dims seldom, never near a cut, and it shuts all the way only on “flies”', async () => {
+test('while people talk the star dims seldom, never near a cut, and it shuts all the way only where one looks at the plates and on “flies”', async () => {
   const [{ clipCues }, { beat }, { openingPerformances }, { leftAlone }, { closeFrom, closeTo }, dims] =
-    await Promise.all([...['clip-clock', 'count', 'speech-cues', 'orbit-shots', 'cathedral-flyby'].map(load), deepestDims()]);
+    await Promise.all([...['clip-clock', 'count', 'speech-cues', 'orbit-shots', 'cathedral-telescope'].map(load), deepestDims()]);
   const flies = clipCues.theories.lines[3] + openingPerformances['theories-3'][1].flies/100;
-  const deep = dims.filter(({ depth }) => depth > .5);
-  assert.equal(deep.length, 1);
-  near(deep[0].time, flies+.14, .02, 'the one that shuts');
-  assert.ok(deep[0].depth > .99);
+  const deep = dims.filter(({ depth }) => depth > .5), looksAt = ['plates', 'past-the-rings'];
+  const inShot = time => Object.keys(clipCues).findLast(id => clipCues[id].start <= time), others = deep.filter(({ time }) => !looksAt.includes(inShot(time)));
+  assert.equal(others.length, 1);
+  near(others[0].time, flies+.14, .02, 'the other one that shuts');
+  assert.ok(deep.length > 1 && deep.every(({ depth }) => depth > .99));
+  for (const { time, depth } of dims) if (looksAt.includes(inShot(time))) assert.ok(depth > .99, `the plates stay ajar at ${time.toFixed(2)} s`);
   dims.slice(1).forEach(({ time }, i) => assert.ok(time-dims[i].time > 5.9*beat, `two dims at ${dims[i].time.toFixed(2)} and ${time.toFixed(2)} s`));
   const cuts = [...Object.values(clipCues).map(({ start }) => start), clipCues['far-from-home'].start+leftAlone, clipCues.plates.start+closeFrom, clipCues.plates.start+closeTo];
   for (const cut of cuts.filter(time => time > 0)) for (const { time } of dims) assert.ok(Math.abs(time-cut) > .6, `a dim at ${time.toFixed(2)} s beside the cut at ${cut.toFixed(2)} s`);
@@ -245,9 +247,9 @@ test('nobody speaks of what only the old story had', async () => {
   }
 });
 
-test('the effects and the music were mixed for the present cut', async () => {
+test('the effects, the music and the voices were put together for the present cut', async () => {
   const [{ mixedFor }, { clipTimes, fingerprint }] = await Promise.all([load('foley'), import('../voidbound-clip-times.mjs')]);
-  const again = { effects:'scripts/render_voidbound_clip_foley.py', music:'scripts/cut_voidbound_clip_music.py' };
+  const again = { effects:'scripts/render_voidbound_clip_foley.py', music:'scripts/cut_voidbound_clip_music.py', voices:'scripts/join_voidbound_tracks.py', openingVoices:'scripts/join_voidbound_tracks.py', openingEffects:'scripts/join_voidbound_tracks.py', passages:'scripts/join_voidbound_tracks.py' };
   for (const [recording, script] of Object.entries(again)) {
     assert.equal(mixedFor[recording], fingerprint(clipTimes[recording]()), `The ${recording} belong to an older cut. Run ${script}`);
   }

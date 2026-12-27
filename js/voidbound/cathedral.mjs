@@ -1,7 +1,7 @@
-import { heatShader, cellShader, starVertex, starShader, mirrorVertex, mirrorShader, boneVertex, boneShader, boneMapShader, nightShader, lightVertex, lightShader, gasVertex, gasShader, dustVertex, dustShader, smallerShader, filmShader, worldShader, frameVertex, clipped } from './cathedral-shaders.mjs';
+import { starVertex, starShader, mirrorVertex, mirrorShader, boneVertex, boneShader, boneMapShader, nightShader, lightVertex, lightShader, gasVertex, gasShader, dustVertex, dustShader, smallerShader, filmShader, faceShader, worldShader, frameVertex, clipped } from './cathedral-shaders.mjs';
 import { cornerSize, cross, frames, lights, mirrors, parts, plus, dot, level, rows, scaled, starSize, templates, unit } from './cathedral-shape.mjs';
 import { piecesMost, stretched } from './cathedral-stretch.mjs';
-import { cubeOf, paintCube } from './cathedral-heat.mjs';
+import { cubeOf, paintStar, starPrograms } from './star-gas.mjs';
 import { createLedger } from './gl-ledger.mjs';
 import { sharedHeavens, skyShader, wholeSkyShader } from './two-skies-heavens.mjs';
 
@@ -26,6 +26,8 @@ function shared(corners) {
 }
 const inner = new Set(['rib','boss']), hearts = frames.map(({ corners:c }) => scaled(plus(plus(c[0], c[1]), c[2]), 1/3));
 const soft = (a, b, x) => { const t = Math.min(1, Math.max(0, (x-a)/(b-a))); return t*t*(3-2*t); };
+/** How much of the light of the star comes out between mirrors that are OPENED so far. */
+const shines = opened => .07+.93*soft(0, .03, opened);
 const quarter = Math.PI/2, sides = [0, 1, 2, 3, 4, 5], cubeSize = { heat:2048, bones:1536 }, each = rows*rows;
 /** A mirror wider than so much of a picture 1600 wide shows a true second picture of the shell, but never more of them than these. */
 const nearFrom = 60, nearMost = 28, largest = 8, framesMost = 16;
@@ -57,19 +59,20 @@ const cubeLooks = [[[0, 0, -1], [0, -1, 0], [1, 0, 0]], [[0, 0, 1], [0, -1, 0], 
  *   { eye, look, focal, middle, high, nearest, cutAway }. Depth is that of `put` in cathedral-shaders.mjs, colours go through `packing`, and in a mirror dot(cutAway, [place, 1]) < 0 has to be left out;
  *   vague, true if near mirrors shall not show their surroundings exactly; calm, 0 to 1, how much of the mirrored star goes out as soon as the mirrors begin to turn, for a fast count that would flash otherwise; hides, the numbers of mirrors that are left out; dust, [[box, much], …], glowing dust around the camera, see dustVertex in cathedral-shaders.mjs; stretch, { at, frame, by, flat, tall, omits:{ arches, roses }, oneStar }: the ground around a place is drawn wider, up to twelve times, see cathedral-stretch.mjs; seamWay, [place, way]: the line between shut mirrors that shines most;
  *   alone, for the ball alone on a square of so many pixels, with how much it covers in alpha; detail, below 1 for coarser shapes;
- *   and the look, see `looks`: among it ribs, how strongly the star lights the skeleton for an eye inside, grain, how much darker the dark places of the star are, glows, how much hot metal and gas glow red, hems, above 1 for near mirrors that have to stand out before the star: up to about 3 the sides of their edge that the light strikes get a fine golden gleam and a dark groove inside it, patches, the finest level at which the star's face is read, up to about 5, so that only its large dark and bright places stay, and seams, how strongly the light inside burns in the gaps between shut mirrors, up to about 8.
+ *   and the look, see `looks`: among it face, 0 for a star with an even face, on which `enliven` lays a living one, matte, 1 if the mirrors shall not be known as such and show no image of anything, ribs, how strongly the star lights the skeleton for an eye inside, grain, how much darker the dark places of the star are, glows, how much hot metal and gas glow red, hems, above 1 for near mirrors that have to stand out before the star: up to about 3 the sides of their edge that the light strikes get a fine golden gleam and a dark groove inside it, patches, the finest level at which the star's face is read, up to about 5, so that only its large dark and bright places stay, and seams, how strongly the light inside burns in the gaps between shut mirrors, up to about 8.
  */
-export const looks = { starGain:.85, eyes:1, nights:1, corona:.22, halo:.40, drown:.6, skyIn:.8, shimmer:1, flash:1, ember:1.6, warmth:.55, cool:1.8, lamps:1.6, ribs:1, seams:0, hems:1, glows:1.5, grain:1, patches:0, glowing:.095, exposure:1, vignette:.4, thinnest:.9, behind:3.34 };
+export const looks = { starGain:.85, eyes:1, nights:1, corona:.22, halo:.40, drown:.6, skyIn:.8, shimmer:1, flash:1, ember:1.6, warmth:.55, cool:1.8, lamps:1.6, ribs:1, seams:0, hems:1, glows:1.5, grain:1, patches:0, glowing:.095, exposure:1, vignette:.4, thinnest:.9, behind:3.34, matte:0, face:1 };
 /**
  * The night of the film. Another one can stand in the mirrors: SHADER has `vec3 skyAll(vec3 way, float blur)` and the uniforms `eyes` and `behind`, `give(pass, width, eyes)` hands it to a pass, and `prepare` makes it.
  */
 const night = (gl, compile, light, small) => { let heavens; return { shader:skyShader+wholeSkyShader, *prepare() { heavens = sharedHeavens(gl, compile, light, { smaller:small }); yield; yield* heavens.paint(); }, give:(...all) => heavens.give(...all), release:() => heavens?.release() }; };
 /** FAR is for a ball that is never large in the picture: what is painted once is coarser then. */
 export function createCathedral(gl, compile, { small = false, far = false, sky:made } = {}) {
+  const fromAfar = far;
   const kept = createLedger(gl), floats = !!gl.getExtension('EXT_color_buffer_float'), light = floats ? gl.R11F_G11F_B10F : gl.RGBA8, clear = floats ? gl.RGBA16F : gl.RGBA8, heavens = made ?? night(gl, compile, light, small), coarser = far ? 4 : small ? 2 : 1, finest = { heat:cubeSize.heat/coarser, bones:cubeSize.bones/Math.min(3, coarser) }, place = ({ program, uniforms }, name) => uniforms[name] ??= gl.getUniformLocation(program, name);
-  const passes = kept.keep(() => Object.fromEntries(Object.entries({ star:[starShader, starVertex], mirror:[mirrorShader, mirrorVertex], bone:[boneShader, boneVertex], night:[nightShader, frameVertex], lamp:[lightShader, lightVertex], gas:[gasShader, gasVertex], dust:[dustShader, dustVertex], smaller:[smallerShader, frameVertex], film:[filmShader, frameVertex], ...far ? {} : { world:[worldShader, frameVertex], starIn:[starShader, starVertex, true], mirrorIn:[mirrorShader, mirrorVertex, true], boneIn:[boneShader, boneVertex, true] }, heat:[heatShader, frameVertex], cell:[cellShader, frameVertex], boneMap:[boneMapShader, boneVertex] }).map(([name, [source, vertices, cuts]]) => [name, compile(gl, clipped(source.replace('SKY', heavens.shader), cuts), vertices)])));
+  const passes = kept.keep(() => Object.fromEntries(Object.entries({ star:[starShader, starVertex], mirror:[mirrorShader, mirrorVertex], bone:[boneShader, boneVertex], night:[nightShader, frameVertex], lamp:[lightShader, lightVertex], gas:[gasShader, gasVertex], dust:[dustShader, dustVertex], smaller:[smallerShader, frameVertex], film:[filmShader, frameVertex], ...far ? { face:[faceShader, frameVertex] } : {}, ...far ? {} : { world:[worldShader, frameVertex], starIn:[starShader, starVertex, true], mirrorIn:[mirrorShader, mirrorVertex, true], boneIn:[boneShader, boneVertex, true] }, ...starPrograms, boneMap:[boneMapShader, boneVertex] }).map(([name, [source, vertices, cuts]]) => [name, compile(gl, clipped(source.replace('SKY', heavens.shader), cuts), vertices)])));
   for (const [name, pass] of Object.entries(passes)) if (!pass) throw new Error(`Cathedral unavailable: ${name}`);
-  let steps, ready = false, translated = 0, heat, cells, bones, shapes, placed, starBall, plates, some, lamps, wideLamps, empty, room, laid;
+  let steps, ready = false, translated = 0, face, bones, shapes, placed, starBall, plates, some, lamps, wideLamps, empty, room, laid;
 
   const set = (pass, values) => { for (const [name, v] of Object.entries(values)) { const at = place(pass, name); if (at === null) continue; if (typeof v === 'number') gl.uniform1f(at, v); else if (v.length === 9) gl.uniformMatrix3fv(at, false, v); else gl[`uniform${v.length}fv`](at, v); } };
   /** A buffer with DATA whose numbers go in groups of SIZES to the inputs from FIRST on. */
@@ -95,10 +98,8 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     starBall = own(ball, [3], 0); plates = own(mirrors, [3, 3, 3, 1], 1); some = own(mirrors, [3, 3, 3, 1], 1); lamps = own(lights, [4], 1); wideLamps = own(lights, [4], 1);
     gl.bindVertexArray(null);
     yield;
-    // The gas of the star, in bands, for the film goes on meanwhile.
-    const gas = (name, size, format) => paintCube(gl, size, format, () => gl.useProgram(passes[name].program), () => place(passes[name], 'side'));
-    heat = yield* gas('heat', finest.heat, gl.RG8);
-    cells = yield* gas('cell', finest.heat/2, gl.RGBA8);
+    // How hot the star is, in bands, for the film goes on meanwhile.
+    face = yield* paintStar(gl, finest.heat, name => gl.useProgram(passes[name].program), (name, uniform) => place(passes[name], uniform));
     const frame = gl.createFramebuffer();
     yield* skeletonSeen(frame);
     gl.deleteFramebuffer(frame);
@@ -190,8 +191,8 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     for (const [name, list] of Object.entries(layout.parts)) {
       // The vault is for whoever is inside. From outside its near half would stand between us and the edge of the star, and its far half would blur the figure of the arches.
       if (inner.has(name) && !vaulted) continue;
-      // The rails are for whoever looks through the open mirrors from outside. Inside, our mirror stands alone.
-      if (name === 'rail' && vaulted) continue;
+      // The rails are for whoever looks through the open mirrors from outside. Inside, our mirror stands alone, and from afar they would only lie over the star as a hatching.
+      if (name === 'rail' && (vaulted || fromAfar)) continue;
       const by = out[name] = [[], [], []];
       for (const one of list) {
         const r = one.reach;
@@ -306,10 +307,10 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     const [wide, tall] = alone ? [alone, alone] : [gl.drawingBufferWidth, gl.drawingBufferHeight], target = gl.getParameter(gl.FRAMEBUFFER_BINDING), view = gl.getParameter(gl.VIEWPORT), at = roomFor(wide, tall, alone ? clear : light), l = { ...looks, ...own };
     const high = 800*tall/wide, stands = Math.hypot(...eye), outside = stands > 1, swing = quarter*(1-shut), opened = Math.sin(swing), nearest = closest ?? (stands > 1.2 ? (stands-1.06)*.9 : stands < .85 ? .1 : .001);
     const lies = layFor(far ? undefined : stretch), wideField = lies.fields.length > 0, [right, up, ahead] = look, warm = plus(plus(scaled(right, -.72), up, .45), ahead, -.53);
-    const aim = [own_[0], own_[1]*(1-shut)], base = { ...l, aim, finest:[finest.heat*2/Math.PI, finest.bones*2/Math.PI], cutAway:[0, 0, 0, 1], bare:0, coat:0, starAt:[0, 0, 0], astray:wideField ? 0 : .004*soft(inPlane, .25, swing), ball:lies.layouts[0].ball, bow:[1, 0, 1], seamAt:seamWay[0], seamTo:seamWay[1], eyes:l.eyes*l.nights, alone:alone ? 1 : 0, within:outside ? 0 : 1, starGain:l.starGain*(outside ? .07+.93*soft(0, .03, opened) : 1), look:look.flat(), from:eye, fromEye:eye, lens:[focal, high, ...middle], nearest, pixelAt:1600/(wide*focal), heavensLie:sky, opened, seconds, swing, gleam:1-calm*soft(0, .2, shut), ember:l.ember*(1-opened), warmWay:warm, bent:.9*soft(1.25, 2.4, stands) };
+    const aim = [own_[0], own_[1]*(1-shut)], base = { ...l, aim, bonesFine:finest.bones*2/Math.PI, cutAway:[0, 0, 0, 1], bare:0, coat:0, starAt:[0, 0, 0], astray:wideField ? 0 : .004*soft(inPlane, .25, swing), ball:lies.layouts[0].ball, bow:[1, 0, 1], seamAt:seamWay[0], seamTo:seamWay[1], eyes:l.eyes*l.nights, alone:alone ? 1 : 0, within:outside ? 0 : 1, starGain:l.starGain*(outside ? shines(opened) : 1), look:look.flat(), from:eye, fromEye:eye, lens:[focal, high, ...middle], nearest, pixelAt:1600/(wide*focal), heavensLie:sky, opened, seconds, alive:1, swing, gleam:1-calm*soft(0, .2, shut), ember:l.ember*(1-opened), warmWay:warm, bent:.9*soft(1.25, 2.4, stands) };
     const begin = (name, inNight) => { const pass = passes[name]; gl.useProgram(pass.program); if (inNight) heavens.give(pass, wide*focal/950, l.eyes*l.nights); set(pass, base); return pass; };
     const show = (pass, name, unit, kind, image) => { if (place(pass, name) === null) return; gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(kind, image); gl.uniform1i(place(pass, name), unit); gl.activeTexture(gl.TEXTURE0); };
-    const cubes = pass => { show(pass, 'heatMap', 5, gl.TEXTURE_CUBE_MAP, heat); show(pass, 'cellMap', 7, gl.TEXTURE_CUBE_MAP, cells); show(pass, 'bones', 6, gl.TEXTURE_CUBE_MAP, bones); };
+    const cubes = pass => { face.hand(name => place(pass, name)); show(pass, 'bones', 6, gl.TEXTURE_CUBE_MAP, bones); };
 
     /** Draws the skeleton as a camera sees it, with the program that is in use. */
     function allBones(pass, camera) {
@@ -397,7 +398,7 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     allBones(begin('bone', false), { eye, look, focal, middle, high, detail, hides:outside && shut > .995 ? .985 : starSize*.99 });
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     // PATCHES keep a mirrored star calm while its image runs over the mirrors. The star itself is always sharp.
-    const star = begin('star', false); cubes(star); set(star, { patches:0 });
+    const star = begin('star', false); cubes(star); set(star, { patches:0, alive:l.face });
     gl.bindVertexArray(starBall.vao);
     gl.drawArrays(gl.TRIANGLES, 0, starBall.count);
     gl.disable(gl.CULL_FACE);
@@ -459,13 +460,32 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     show(film, 'glow', 1, gl.TEXTURE_2D, at.glow);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // Leaves the card as every painter finds it.
-    for (const unit of [5, 6, 7]) { gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); }
+    face.letGo();
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindVertexArray(null);
     gl.blendFunc(gl.ONE, gl.ZERO);
     gl.depthFunc(gl.LESS);
   }
+  /**
+   * Lays the living face of the star at SECONDS on BALL, a finished picture that `draw` made of the ball ALONE with the same state and with `face` 0. It paints on
+   * the target that is bound.
+   */
+  function enliven(seconds, ball, { eye, look, focal, middle = [0, 0], alone:size, shut = 0, ...own }) {
+    const l = { ...looks, ...own }, pass = passes.face;
+    gl.viewport(0, 0, size, size);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(pass.program);
+    set(pass, { look:look.flat(), lens:[focal, 800, ...middle], fromEye:eye, pixelAt:1600/(size*focal), starGain:l.starGain*shines(Math.sin(quarter*(1-shut))), exposure:l.exposure, grain:l.grain, patches:l.patches, seconds });
+    face.hand(name => place(pass, name));
+    gl.bindTexture(gl.TEXTURE_2D, ball);
+    gl.uniform1i(place(pass, 'ball'), 0);
+    gl.bindVertexArray(empty);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    face.letGo();
+  }
   /** Gives the sheets back that are as large as the picture. The next picture makes them anew. */
   function forget() { room?.made.release(); room = undefined; }
-  return { pictures:[], advance, draw, forget, release() { forget(); heavens.release(); kept.release(); ready = false; steps = undefined; } };
+  return { pictures:[], advance, draw, enliven, forget, release() { forget(); heavens.release(); kept.release(); ready = false; steps = undefined; } };
 }

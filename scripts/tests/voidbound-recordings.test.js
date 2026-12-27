@@ -224,7 +224,7 @@ const readers = {
   'panels/breaker-panel.mjs': 'Kite’s Guard correction, through the exercises’ guard',
   'panels/patch-review.mjs': 'Kite’s Guard patch line, through the exercises’ guard',
   'place-talk.mjs': 'interview turns, intros and talk scripts, through the exercises’ places',
-  'prologue.mjs': 'the opening',
+  'story-reel.mjs': 'the captions of the films, from narrative.mjs',
   'sound.mjs': 'plays the clips named above',
   'step-decide.mjs': 'shows pinned interview quotes',
   'step-design.mjs': 'exercise payoffs, through the exercises’ payoff',

@@ -4,37 +4,27 @@ import { captain, engineer, pilot } from './voyage.mjs';
 
 const crew = { captain, engineer, pilot };
 
-// Keep identification separate from the live subtitle. The voice still
-// belongs to Sophia while the camera shows the person she is describing.
-function introduce(label, shot, playback) {
-  let listeners = [];
-  let current;
-  function update(time) {
-    const cut = listeners.find(c => time >= c.start && time < c.end);
-    if (current === cut) return;
-    current = cut;
+// Say who is in the picture while Sophia speaks of them: the voice still belongs to her. The camera module is not needed at startup.
+let listening;
+function introducing(label, shot) {
+  let listeners = [], current;
+  listening ??= importPatiently(new URL('./opening-acting.mjs',import.meta.url).href).then(({ coverage }) => coverage);
+  listening.then(coverage => { listeners = coverage(shot).filter(cut => cut.listening); }).catch(() => { /* The spoken introductions are also captioned. */ });
+  return time => {
+    const cut = listeners.findLast(c => time >= c.start && time < c.end);
     label.hidden = !cut;
-    if (!cut) return;
-    const { name, role } = crew[cut.person];
-    const title = document.createElement('strong');
+    if (current === cut || !cut) return;
+    current = cut;
+    const { name, role } = crew[cut.person], title = document.createElement('strong');
     title.textContent = name;
     label.dataset.side = cut.placement;
     label.replaceChildren(title, ' ', role);
-  }
-  // The camera module is optional on the software player. Don't pull in
-  // the face rig at startup or leave an old label after a quick scene skip.
-  importPatiently(new URL('./opening-acting.mjs',import.meta.url).href).then(({ coverage }) => {
-    if (!label.isConnected) return;
-    listeners = coverage(shot).filter(cut => cut.listening);
-    update(playback.voiceTime());
-  }).catch(() => { /* The spoken introductions are also captioned. */ });
-  return update;
+  };
 }
 
 // The caption already spells out the group for screen readers. Build a
 // visual history of completed groups and count the current one as it happens.
 function counting(strip, shot) {
-  strip.setAttribute('aria-hidden', 'true');
   strip.append('Dims');
   const times = dims(shot);
   let offset = 0;
@@ -63,23 +53,27 @@ function counting(strip, shot) {
   };
 }
 
-export function openingGuide(story, shot, playback) {
-  const copy = story.closest('.opening-copy');
-  const stage = copy.closest('.opening');
-  stage.querySelector('.film-guide')?.remove();
-  const counted = shot.count && !shot.unspoken;
-  if (!playback || (!counted && shot.id !== 'preface')) return;
-  const label = document.createElement('span');
-  label.hidden = true;
-  if (counted) {
-    const frame = document.createElement('span');
-    frame.className = 'film-guide star-frame';
-    label.className = 'dim-history';
-    frame.append(label);
-    stage.prepend(frame);
-    return counting(label, shot);
+/**
+ * What stands in the picture beside the captions of the opening: the count of the star, and the names of the crew as they are introduced. Returns
+ * update(shot, time), by the clock of the shot's recording. Without a shot nothing stands there.
+ */
+export function createGuide(host) {
+  const label = document.createElement('p');
+  label.setAttribute('aria-hidden', 'true');
+  host.append(label);
+  let told, update;
+  function guide(shot, time) {
+    if (shot !== told) {
+      told = shot;
+      const counted = shot?.count && !shot.unspoken;
+      label.className = counted ? 'dim-history' : 'crew-name';
+      label.dataset.scene = shot?.scene;
+      label.hidden = true;
+      label.replaceChildren();
+      update = counted ? counting(label, shot) : shot?.id === 'preface' ? introducing(label, shot) : undefined;
+    }
+    update?.(time);
   }
-  label.className = 'film-guide crew-name';
-  copy.prepend(label);
-  return introduce(label, shot, playback);
+  guide.remove = () => label.remove();
+  return guide;
 }

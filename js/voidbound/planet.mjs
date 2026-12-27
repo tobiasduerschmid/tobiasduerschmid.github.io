@@ -3,7 +3,6 @@ import { latticeNoise } from './orbit-noise.mjs';
 import { ringedAfar } from './ringed-afar.mjs';
 import { skyChart } from './sky-chart.mjs';
 import { shellLook } from './shell-picture.mjs';
-import { starSurface } from './star-surface.mjs';
 import { bridgeExposure, rescueSun, sunlightShader } from './scene-sun.mjs';
 
 // What lies outside the ship on her first orbit, for any window of any shot.
@@ -311,10 +310,19 @@ vec3 planet(vec2 p, vec2 ground, float depth, vec2 sun, bool dusk) {
   // Clouds that the star does not reach have the light of the sky.
   vec3 shadow = mix(vec3(.036,.074,.108),vec3(.158,.268,.336),daylight);
   float light = sky.y/max(sky.x,.02);
+  // The star stands low, so the tops that it reaches are bright and what lies behind them is deep in the shade.
+  light *= mix(.62,1.10,smoothstep(.15,.95,light));
+  shadow *= mix(1.,.80,daylight);
+  // How near a place lies to the way towards the star. There one sees the clouds against the light.
+  float before = halo(length((p-sun)*vec2(.62,1.))/430.)*daylight;
   // Where the day ends the light has come a long way through the air.
   vec3 peach = mix(vec3(1.36,1.05,.80),vec3(1.42,.66,.30),exp2(-5.*daylight));
   vec3 vapor = shadow*(.75+.5*light)*dayFill(daylight)+vec3(.2,.37,.48)*(.12+.45*light)*(1.-daylight);
   vapor += peach*daylight*(.88*light+.30*reflection*exp(-.012*depth))*sunlight();
+  // Its gold lies on their tops, most where we look towards it, and their thin edges shine through.
+  vapor *= mix(vec3(1.),vec3(1.16,1.,.76),clamp(light,0.,1.)*(.34+.66*before)*daylight);
+  float thin_ = 4.*sky.x*(1.-sky.x);
+  vapor += vec3(1.,.62,.26)*before*(.16*light+.42*thin_*thin_)*sunlight();
   vec3 surface = mix(sea,vapor,sky.x);
   surface += curtains(p,depth,dusk)*(1.-.6*sky.x);
   // The haze lies by the star. Nearer to us only the waves glint.
@@ -329,7 +337,18 @@ vec3 planet(vec2 p, vec2 ground, float depth, vec2 sun, bool dusk) {
 const float shellRadius = 158.;
 const float starRadius = 80.;
 ${shellLook}
-${starSurface}
+vec2 gasChances(vec2 p) {
+  uvec2 q = uvec2(ivec2(p));
+  uint h = q.x*1597334677u+q.y*3812015801u;
+  h ^= h>>16; h *= 2246822519u; h ^= h>>13;
+  uint k = h*3266489917u;
+  return vec2(h,k)*(1./4294967296.);
+}
+float gasNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f*f*(3.-2.*f);
+  return mix(mix(gasChances(i).x,gasChances(i+vec2(1.,0.)).x,f.x),mix(gasChances(i+vec2(0.,1.)).x,gasChances(i+1.).x,f.x),f.y);
+}
 vec3 shell(vec3 sky, vec2 offset, float depth, bool rear) {
   vec4 seen = shellAt(turn(-.51)*offset/shellRadius,rear);
   if (seen.a == 0. || depth >= 0.) return sky;
@@ -355,18 +374,14 @@ vec3 dawn(vec2 offset, float depth) {
   // Only scattered light beyond the stellar limb responds to the shutter.
   glow *= mix(1.,sunlight(),smoothstep(starRadius,104.,d));
   if (d < starRadius+16. && depth < 14.) {
-    float pixel = frame.x/resolution.x;
     vec2 place = turn(-.51)*offset/starRadius;
     float above = 1.-smoothstep(-8.,0.,depth);
     glow += prominences(place,limb/starRadius)*step(starRadius,d)*above;
     // Nothing of its face is seen through a plate.
     if (d > starRadius+.5 || shellAt(place*starRadius/shellRadius,false).a > .995) return glow;
-    float level = sqrt(max(0.,1.-dot(place,place)));
-    // A map that keeps the areas and has no seam on the side that we see.
-    vec3 surface = starSurface(place*sqrt(2./(1.+level)),level,pixel/starRadius/max(.08,level),1.5);
-    surface *= mix(vec3(.72,.46,.34),vec3(1.06),smoothstep(0.,.50,level));
-    // Its own face is so bright that the glare before it hardly counts.
-    glow = mix(glow,surface+.12*glow,clamp(starRadius-d+.5,0.,1.)*above);
+    // Its living face comes with the picture of the shell, see star-gas.mjs. Until that is there it is an even disc.
+    vec3 surface = vec3(2.1,1.05,.24)*mix(.45,1.,pow(max(0.,1.-dot(place,place)),.28));
+    glow = mix(glow,surface,clamp(starRadius-d+.5,0.,1.)*above);
   }
   return glow;
 }

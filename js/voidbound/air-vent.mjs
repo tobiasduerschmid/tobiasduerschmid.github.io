@@ -279,7 +279,7 @@ void main() {
     rgb=(rgb*1.2+(cool*left*.75+warm*right*.55)*(max(0.,n.z)*(1.-lip*.6)+.13))*exp(min(0.,local.z)*.0052);
   }
   if(kind==22.)rgb=led;
-  if(r>485.)rgb*=.51+.4*smoothstep(490.,730.,r);
+  if(r>485.)rgb*=.56+.58*smoothstep(490.,860.,r);
   if(kind==23.) {
     // The bars occlude the cabinet lights on the rotor plane.
     float shadow=abs(sin((r-110.+local.z*.17)*.0683));
@@ -294,6 +294,44 @@ void main() {
   color=vec4(rgb,1.);
 }`;
 
+// One cannot see fresh air, but the fine dust in it, where the two lamps strike it. The running fan carries it out of the duct towards us, turning a little with the
+// blades. It goes exactly as far as the air does, so it falters with the fan.
+const motes = 460;
+const dustVertex = `#version 300 es
+precision highp float;
+uniform float time, air, wide;
+out vec3 light;
+out float soft;
+mat2 turn(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+float chance(float n) { return fract(sin(n*12.9898)*43758.5453); }
+void main() {
+  float own=float(gl_VertexID), lasts=2.6+2.2*chance(own+.3), gone=air/lasts+chance(own+7.1), u=fract(gone), next=own+61.7*floor(gone);
+  // It leaves the duct between the blades and spreads, each speck with a small way of its own.
+  float a=6.2831853*chance(next+1.7)+1.2*(1.-exp(-2.*u))+.25*u*sin(3.*air+own), r=mix(55.,285.,sqrt(chance(next+3.9)))*(1.+1.9*u*u)+18.*u*sin(1.7*air+own*2.);
+  vec3 p=vec3(r*cos(a),r*sin(a)-26.*u*u,mix(-120.,820.,u*(.55+.45*u)));
+  float left=exp(-length(p.xy-vec2(-319.,-273.))*.0029), right=exp(-length(p.xy-vec2(380.,-140.))*.0033);
+  float move=smoothstep(-1.65,4.88,time);
+  p.xz=turn(-.41+.26*move)*p.xz;
+  float w=1.2-.24*move-p.z/1600.;
+  vec2 screen=p.xy+vec2(736.-80.*move,396.-40.*move)*w;
+  gl_Position=vec4(screen/vec2(836.,-470.5)+vec2(-w,w),w-1.,w);
+  // What is near to us is out of focus: larger and fainter.
+  float blurred=smoothstep(.82,.48,w), size=(2.1+2.*chance(own+5.3))/w*(1.+3.4*blurred);
+  gl_PointSize=max(2.,size*wide/1600.);
+  soft=mix(.25,1.,blurred);
+  float shows=smoothstep(0.,.10,u)*smoothstep(1.,.72,u)*(.35+.65*chance(own+2.2))/(1.+5.*blurred);
+  light=(vec3(.38,.72,1.)*left*2.3+vec3(1.,.47,.15)*right*4.2+vec3(.13,.11,.10))*shows;
+}`;
+const dust = `#version 300 es
+precision highp float;
+in vec3 light;
+in float soft;
+out vec4 color;
+void main() {
+  float d=2.*length(gl_PointCoord-.5);
+  color=vec4(light*mix(exp(-3.2*d*d),smoothstep(1.,.62,d),soft)*step(d,1.),0.);
+}`;
+
 // The lamps change to amber while the fan fails. After the repair Mara cuts the rail, and they
 // change right then.
 const fanLamps = [-1.21, .25], railLamps = [railCut, railCut+.4];
@@ -302,6 +340,8 @@ export function createVent(gl,compile) {
   const mesh=outlet();
   const vao=uploadMesh(gl,mesh);
   const count=mesh.indices.length;
+  const specks=compile(gl,dust,dustVertex), nothing=gl.createVertexArray(), at={};
+  const place=name => at[name] ??= gl.getUniformLocation(specks.program,name);
   const strips={};
   let tape, failing;
   // REPAIRED is the shot after the repair, in which the fan runs on.
@@ -319,6 +359,20 @@ export function createVent(gl,compile) {
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(vao);
     gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
+    if (repaired) {
+      gl.useProgram(specks.program);
+      gl.uniform1f(place('time'),time);
+      gl.uniform1f(place('air'),angle/(2*Math.PI*1.58)+20);
+      gl.uniform1f(place('wide'),gl.drawingBufferWidth);
+      gl.bindVertexArray(nothing);
+      gl.depthMask(false);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE,gl.ONE);
+      gl.drawArrays(gl.POINTS,0,motes);
+      gl.disable(gl.BLEND);
+      gl.blendFunc(gl.ONE,gl.ZERO);
+      gl.depthMask(true);
+    }
     gl.bindVertexArray(null);
     gl.disable(gl.DEPTH_TEST);
   };

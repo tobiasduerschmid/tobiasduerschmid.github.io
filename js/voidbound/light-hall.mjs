@@ -92,7 +92,7 @@ export function createLightHall(gl, compile, { small = false } = {}) {
       gl.uniform2fv(at('focus'), m.focus); gl.uniform4fv(at('strong[0]'), strong); gl.uniform4fv(at('cut'), now.cut);
       for (const [name, value] of [['pixel', pixel], ['seconds', seconds], ['hides', hides], ['strength', now.star], ['inside', now.inside], ['met', now.met], ['swells', now.swells], ['cutting', now.cutting], ['shut', now.shut]]) gl.uniform1f(at(name), value);
       gl.uniform1i(at('scene'), 0);
-      if (kind === 'sun') ball.giveHeat(at);
+      if (kind === 'sun') ball.giveStar(at);
       if (kind === 'laid') { gl.uniform2f(at('size'), ...across); gl.uniform1i(at('halfShell'), 1); }
     }
     function lay(kind, rows, half = 0) {

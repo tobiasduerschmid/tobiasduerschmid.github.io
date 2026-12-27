@@ -45,23 +45,23 @@ test.beforeEach(({ page }) => page.addInitScript(() => {
 
 const refused = page => page.evaluate(() => window.refused);
 
-test('the film plays on by itself across a pause between two scenes', async ({ page }) => {
-  test.setTimeout(90000);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('voices, music and effects of the film go on by themselves, once the press that started it no longer counts', async ({ page }) => {
   await page.goto('/games/stargazer/');
   await button(page, 'Play intro').click();
-  // By hand to the call from the ship; from there the film goes on without a press.
-  for (let scene = 0; scene < 3; scene++) await button(page, 'Next scene').click();
-  await expect.poll(() => page.evaluate(() => window.started)).toContain('distress');
+  // The effects begin with the first of them, long after the press.
+  await expect.poll(() => page.evaluate(() => window.started)).toEqual(expect.arrayContaining(['opening-voices', 'first-contact']));
   await page.evaluate(() => window.forgetPress());
-  // Hurry each recording to its last second, until the scene that begins with a pause has its voice.
-  await expect.poll(() => page.evaluate(() => {
-    const { voice, refused, started } = window;
-    if (voice.duration - voice.currentTime > 1.2) voice.currentTime = voice.duration - 1;
-    return refused.length > 0 || started.includes('charter');
-  }), { timeout: 60000, intervals: [500] }).toBe(true);
+  const slider = page.getByRole('slider', { name: 'Time in the intro' });
+  for (const seconds of [118, 150, 200]) {
+    await slider.evaluate((bar, to) => {
+      bar.value = to;
+      bar.dispatchEvent(new Event('input', { bubbles: true }));
+      bar.dispatchEvent(new Event('change', { bubbles: true }));
+    }, seconds);
+    await expect.poll(async () => +await slider.inputValue(), { timeout: 20000 }).toBeGreaterThan(seconds+1);
+  }
+  expect(await page.evaluate(() => window.started)).toContain('opening-effects');
   expect(await refused(page)).toEqual([]);
-  await expect(button(page, 'Retry dialogue')).toHaveCount(0);
 });
 
 test('Kite says what a run showed, once the press that started it no longer counts', async ({ page }) => {

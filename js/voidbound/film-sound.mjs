@@ -18,6 +18,8 @@ export function createFilmSound(spoken, score, effects, stopped) {
   /** The recordings that keep to the voices. */
   const others = () => [score, effects].filter(one => one.hasAttribute('src'));
 
+  // A film can say for each of its moments how loud its music is, and in how many seconds it gets there.
+  const setMusic = () => typeof musicLevel === 'function' ? musicAt(...musicLevel(spoken.currentTime)) : musicAt(musicLevel);
   function join(one) {
     strays.set(one, 0);
     if (spoken.paused || one.error) return;
@@ -50,14 +52,14 @@ export function createFilmSound(spoken, score, effects, stopped) {
       }
       spoken.muted = !wanted.voices;
       score.muted = effects.muted = !wanted.music;
-      musicAt(musicLevel);
+      setMusic();
       effectsAt(effectsLevel);
     },
     load(film) {
       // The first picture comes first. Both recordings together are larger than everything that it needs.
       for (const one of [spoken, score, effects]) one.preload = 'metadata';
       spoken.src = film.sound;
-      score.src = film.music;
+      if (film.music) score.src = film.music;
       if (film.effects) effects.src = film.effects;
       musicLevel = film.musicLevel ?? 1;
       effectsLevel = film.effectsLevel ?? 1;
@@ -92,7 +94,7 @@ export function createFilmSound(spoken, score, effects, stopped) {
     },
     /** Resolves when the music can play from here, when it cannot come, or when it has taken too long. */
     musicReady() {
-      if (score.error || score.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return Promise.resolve();
+      if (!score.hasAttribute('src') || score.error || score.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return Promise.resolve();
       return new Promise(resolve => {
         for (const event of ['canplay', 'error']) score.addEventListener(event, resolve, { once:true });
         setTimeout(resolve, longest);
@@ -110,6 +112,7 @@ export function createFilmSound(spoken, score, effects, stopped) {
     },
     /** To be called for every picture. */
     keepTogether() {
+      setMusic();
       if (spoken.seeking) return;
       for (const one of others()) {
         if (one.seeking) continue;

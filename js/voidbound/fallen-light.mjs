@@ -1,5 +1,5 @@
 import { inShot } from './clip-clock.mjs';
-import { clipDim, clipDims, clipRuns } from './count.mjs';
+import { allShut, clipDim, clipDims, clipRuns } from './count.mjs';
 import { blocked, bridgeSun } from './scene-sun.mjs';
 
 // The light near the ringed planet, for everything that ringed-world.mjs shows. Lengths
@@ -33,11 +33,11 @@ export function starFree(place, way = starHere) {
 // When the star begins to count again, by the clock of this shot.
 const pulse = inShot('past-the-rings', clipRuns.at(-1).start);
 /** How far the light of the star has fallen, as `lightLost` in count.mjs has it. */
-export const shutAt = seconds => .67*clipDim(seconds-pulse)/clipDims.depth;
-// The planet is as large as Jupiter, and light needs a quarter of a second for its radius. So
-// each dimming runs over the ring as a dark wave. It begins at the edge towards the star
-// as the plates shut. The time that the light needs from there to the lens is left out.
-const lightNeeds = .24, reach = 2.34;
+export const shutAt = seconds => allShut*clipDim(seconds-pulse, 1);
+// Light needs a tenth of a second for the radius of the planet, which is a little smaller than Saturn. So
+// each dimming runs over the ring as a dark wave, close enough behind the star that one sees where it comes from.
+// It begins at the edge towards the star as the plates shut. The time that the light needs from there to the lens is left out.
+const lightNeeds = .12, reach = 2.34;
 /** How far the light at PLACE has fallen. */
 export const fallenAt = (seconds, place) => shutAt(seconds-lightNeeds*(reach-dot(place, starHere)));
 
@@ -55,11 +55,11 @@ float starAt(vec3 at) {
 // The dark waves with which each dimming of the star runs over everything here.
 float shutAt(float t) {
   float since = t-${pulse.toFixed(3)}, own = mod(since,${clipDims.step.toFixed(3)});
-  // The light falls by a third here too, see passing().
-  return since < 0. ? 0. : .26*smoothstep(0.,${clipDims.shuts.toFixed(3)},own)*smoothstep(${(clipDims.shuts+clipDims.stays+clipDims.opens).toFixed(3)},${(clipDims.shuts+clipDims.stays).toFixed(3)},own);
+  return since < 0. ? 0. : ${allShut.toFixed(3)}*smoothstep(0.,${clipDims.shuts.toFixed(3)},own)*smoothstep(${(clipDims.shuts+clipDims.stays+clipDims.opens).toFixed(3)},${(clipDims.shuts+clipDims.stays).toFixed(3)},own);
 }
 float passing(vec3 at) {
   float left = 1.-${blocked.toFixed(3)}*shutAt(time-${lightNeeds.toFixed(3)}*(${reach.toFixed(3)}-dot(at,starWay)));
-  // An eye that is used to the full light sees the fall larger than it is.
-  return left*left*left;
+  // As an amount of light, like lightLeft in scene-sun.mjs. The dark tones of the ring fall
+  // steeper than those of a sky, so less of it makes both darken alike.
+  return pow(left,1.6);
 }`;

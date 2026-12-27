@@ -66,14 +66,25 @@ test('the card holds the star at two sizes and no more, and none when nobody see
   while (!painter.advance(true));
   const tools = video.pictures;
   painter.expose(textures, 0, 512, true);
-  const one = video.pictures;
+  // Each size is the ball with an even star, and what one sees: the same with its living face.
+  const one = video.pictures, each = 2;
   painter.expose(textures, 0, 1024, true);
   const two = video.pictures;
-  assert.equal(two, one+1);
+  assert.equal(two, one+each);
   painter.expose(textures, 0, 700, true);
   assert.equal(video.pictures, two);
   painter.release();
   assert.equal(video.pictures, tools, 'only what they are made with stays');
+});
+
+test('while the plates stand still only the face of the star is laid on anew, and in a film that stands still nothing', async () => {
+  const { painter, textures, video } = await sheet();
+  painter.expose(textures, 0, 512, true, 1);
+  const whole = video.drawn.length;
+  painter.expose(textures, 0, 512, true, 1.04);
+  assert.equal(video.drawn.length, whole+1);
+  painter.expose(textures, 0, 512, true, 1.04);
+  assert.equal(video.drawn.length, whole+1);
 });
 
 test('while the plates turn a fast screen gets a new picture only now and then, and one that has no next gets it at once', async () => {

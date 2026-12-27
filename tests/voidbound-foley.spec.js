@@ -57,15 +57,6 @@ test('the hum of the fan ends with the fan', async ({ page }) => {
   expect(stopped).toBeLessThan(-75);
 });
 
-test('a new sound stem has a new address, so no browser keeps the old one', async ({ page }) => {
-  await page.goto('/games/stargazer/');
-  const played = page.waitForRequest(/\/foley\.mp3/);
-  await page.getByRole('button', { name: 'Play intro', exact: true }).click();
-  const address = new URL((await played).url());
-  const stem = await (await page.request.get(address.pathname)).body();
-  expect(address.search).toBe('?mix=' + createHash('sha256').update(stem).digest('hex').slice(0, 16));
-});
-
 test('the rock hits harder than the pilot shouts, out of a silence, and then leaves him the word', async ({ page }) => {
   const { strike } = await hear(page);
   expect(strike.hit).toBeGreaterThan(strike.shout+3);

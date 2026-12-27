@@ -7,7 +7,7 @@ import { openingPerformances } from './speech-cues.mjs';
 import { holeAt } from './antenna-shape.mjs';
 import { cameraMove, viewFrom } from './orbit-camera.mjs';
 import { raised, wayHome, wayToStar } from './orbit-view.mjs';
-import { closeFrom, closeTo } from './cathedral-flyby.mjs';
+import { closeFrom, closeTo, telescopeAt } from './cathedral-telescope.mjs';
 import { between, outOf, within } from './frames.mjs';
 
 // Where the camera stands in each shot from outside, by the clock of its picture.
@@ -33,13 +33,6 @@ const shellAfar = cameraMove([
 const shellAgain = cameraMove([
   { at:closeTo, from:[0,above,0], to:[226,above+36,1260], focal:3620 },
   { at:closeTo+6.4, from:[0,above,0], to:[232,above+42,1260], focal:3850 },
-]);
-// Low over the plates, in the frame of shell-grid.mjs: over the top of the shell towards its horizon.
-const shellClose = cameraMove([
-  { at:closeFrom, from:[.075,1.16,-.40], to:[.02,.655,-.115], focal:900 },
-  { at:closeFrom+3.2, from:[.050,1.15,-.33], to:[.01,.755,-.03], focal:885 },
-  { at:closeFrom+6.4, from:[.02,1.135,-.25], to:[.005,.835,.04], focal:875 },
-  { at:closeTo, from:[-.005,1.12,-.17], to:[0,.885,.10], focal:870 },
 ]);
 // Before the torn antenna the camera stands on the line that leads from the hole in its bowl
 // away from the Sun, or ASIDE of that line to the left. So the Sun shows through the hole
@@ -67,8 +60,8 @@ const moves = {
   ]),
   // At the torn antenna. As the captain says “alone”, the ship from far away.
   sweep: cutAt(leftAlone, seconds => ({ ...tornAntenna(seconds), torn:true }), seconds => lonely(seconds-leftAlone)),
-  // The star behind its plates.
-  shell: cutAt(closeFrom, shellAfar, cutAt(closeTo, seconds => ({ ...shellClose(seconds), close:true }), shellAgain)),
+  // The star behind its plates, then through the telescope of the ship. She stays where she is, and so does the light on her crew.
+  shell: cutAt(closeFrom, shellAfar, cutAt(closeTo, seconds => ({ ...shellAfar(seconds), telescope:telescopeAt(seconds) }), shellAgain)),
   // From above her arches, with the star over them, back over her stern and away,
   // until she is small before the star and the planet.
   orbit: cameraMove([

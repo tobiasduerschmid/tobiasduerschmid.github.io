@@ -32,6 +32,12 @@ export const blocked = .5;
 export function sunlight(count) {
   return 1 - blocked * count;
 }
+/**
+ * The same light for a material that is lit in amounts of light and turned into tones of the screen
+ * afterwards. `sunlight` counts in those tones, which are a root of the light. So ship, dish and ring
+ * darken as far as the sky and the clouds beside them.
+ */
+export const lightLeft = count => sunlight(count)**2.2;
 /** The same transmission in a shader. `fallen` is mostly the closure, see lightLoss in count.mjs. */
 export const sunlightShader = `uniform float fallen;
 float sunlight() { return 1. - ${blocked.toFixed(4)} * fallen; }`;

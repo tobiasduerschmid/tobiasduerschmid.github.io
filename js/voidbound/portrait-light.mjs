@@ -116,7 +116,8 @@ function lightOn(shot, time, { width, height, inset, size, anchor, mirrored }) {
   const shade = scene === 'bridge' || outside[scene] ? lightLoss(shot,time) : 0;
   return {
     direction:[dx/distance,dy/distance],
-    key:shade ? key.map(c => c*asPainted(1-directLoss*shade)) : key,
+    // Outside only the star lights them, and the side that it lights darkens like everything around. On the bridge the lamps stay on.
+    key:shade ? key.map(c => c*(outside[scene] ? 1-directLoss*shade : asPainted(1-directLoss*shade))) : key,
     fill:shade ? fill.map(c => c*asPainted(1-skyLoss*shade)) : fill,
     rim, modelled,
   };

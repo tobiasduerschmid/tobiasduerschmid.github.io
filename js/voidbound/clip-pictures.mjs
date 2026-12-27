@@ -1,0 +1,130 @@
+import { createCloseups } from './closeup.mjs';
+import { carryOver, dimming, lightLost } from './count.mjs';
+import { sceneTime, timing } from './edit.mjs';
+import { dawnWatch, portraitWeight } from './film-angles.mjs';
+import { createGuide } from './opening-guides.mjs';
+import { cutAt } from './story-reel.mjs';
+
+// The pictures of a film that is told in shots, drawn live for any moment of it: the scenery by the game's camera (vista.mjs), and before it whoever speaks.
+// story-film.mjs plays them. It asks for the picture of a time, so a pause, a jump and a late picture need nothing of their own here.
+
+const eased = t => { const u = Math.min(1, Math.max(0, t)); return u*u*(3-2*u); };
+// The captions lie in the middle, between the speakers, who stand on the lower edge of the picture.
+const layout = { floor:1, limit:.245 };
+// The next scene is made ready so many seconds after a cut. In the first moments every late picture shows.
+const settled = 1.4;
+
+function sheet(host, name) {
+  const canvas = document.createElement('canvas');
+  canvas.className = name;
+  canvas.setAttribute('aria-hidden', 'true');
+  host.append(canvas);
+  return canvas;
+}
+function fit(canvas, width, height) {
+  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+}
+
+/** Draws a REEL of story-reel.mjs into HOST. VIEW is the camera of the game, which goes back to the bridge after `dispose`. */
+export async function createClipPictures(host, view, reel) {
+  if (!view) throw new Error('This computer has no camera for the film');
+  const { cuts, cover, darkens } = reel, shots = [...new Set(cuts.map(({ shot }) => shot))];
+  const scenery = document.createElement('div');
+  scenery.className = 'clip-scenery';
+  host.append(scenery);
+  // The last picture of the scene before, while it melts away, the dark, and the speakers.
+  const before = sheet(host, 'clip-before'), dark = document.createElement('div'), people = sheet(host, 'clip-people');
+  dark.className = 'clip-dark';
+  people.before(dark);
+  before.style.opacity = dark.style.opacity = 0;
+  const guide = createGuide(host);
+  // The text goes on without its speakers if they cannot be drawn.
+  const portraits = await createCloseups(shots[0]).catch(() => undefined);
+  let readying, shown, warmed, gone = false, carries;
+  // How long the picture of the cover has been seen, if the film begins with it. And whether it still lives: it does until the film moves, however long its sound takes to load.
+  let waited, waiting = false;
+
+  /** All that the camera asks for at a TIME of the film, as CUT shows it. */
+  function momentOf(cut, time) {
+    const { shot, pictured, scene } = cut, voice = time-cut.voice, plates = carries && shot === cuts[0].shot ? carries(voice) : dimming(shot, voice);
+    return {
+      shot, scene, voice, elapsed:time-cut.from, seconds:sceneTime(pictured.id, time-cut.camera), receiver:portraits?.receiver(shot, voice),
+      count:{ plates, light:lightLost(shot, plates), watch:dawnWatch(shot, voice) },
+    };
+  }
+
+  function show(time) {
+    if (view.needsFallback()) throw new Error('The camera of the film has stopped');
+    if (waiting && time === cover.time) return true;
+    waiting = false;
+    // The count of the cover goes on only as long as the film simply runs on from there.
+    if (shown > time+.5) carries = waited = undefined;
+    const cut = cutAt(reel, time), place = cuts.indexOf(cut), melts = !place || cut.runsOn || cut.hard ? 0 : timing(cut.shot.id).dissolve/1000;
+    if (waited !== undefined && cover.counts && !carries && time < 1) carries = carryOver(waited, cut.shot, time-cut.voice);
+    const now = momentOf(cut, time);
+    const width = Math.round(host.clientWidth*Math.min(devicePixelRatio, 2)), height = Math.round(width*9/16);
+    const fromDark = darkens && Math.abs(cut.from-darkens.until) < .001;
+    // The scene before goes on moving while it melts away. The film needs none after its cover: its first picture is the same one.
+    const last = now.elapsed >= melts || fromDark ? undefined : momentOf(cuts[place-1], time);
+    if (last) fit(before, width, height);
+    const outgoing = last && { ...last, voiceTime:last.voice, context:before.getContext('2d') };
+    view.refresh(performance.now());
+    if (!view(scenery, now.scene, now.seconds, now.count, outgoing, now.receiver, 1000/60, now.voice)) return false;
+    const melted = now.elapsed < melts ? eased(now.elapsed/melts) : 1;
+    before.style.opacity = last ? 1-melted : 0;
+    dark.style.opacity = fromDark ? 1-melted : darkens && time < darkens.until ? Math.max(0, 1-(darkens.until-time)/darkens.lasts) : 0;
+    fit(people, width, height);
+    const stays = last && portraits?.staysThroughCut(now.shot);
+    people.style.opacity = stays ? 1 : melted;
+    portraits?.(people.getContext('2d'), now.shot, now.voice, layout, true, portraitWeight(now.shot, now.voice), stays ? layout : undefined);
+    guide(now.shot, now.voice);
+    if (now.elapsed > settled) readyAfter(place);
+    shown = time;
+    return true;
+  }
+  function readyAfter(place) {
+    const next = cuts[place+1];
+    if (!next || readying === next || next.scene === cuts[place].scene) return;
+    readying = next;
+    void view.prepare(next.scene);
+  }
+
+  /** The picture of the cover lives until the film begins. */
+  function behindCover() {
+    waiting = true;
+    const begun = performance.now(), { scene, receiver } = momentOf(cutAt(reel, cover.time), cover.time);
+    people.style.opacity = 0;
+    guide();
+    (function draw() {
+      if (!waiting || gone || view.needsFallback()) return;
+      const seconds = (performance.now()-begun)/1000, { seconds:clock, count, voice } = cover.waits(seconds);
+      if (cover.time === 0) waited = seconds;
+      view.refresh(performance.now());
+      view(scenery, scene, clock, count, undefined, receiver, 1000/30, voice);
+      requestAnimationFrame(draw);
+    })();
+  }
+
+  return {
+    show,
+    // The camera gets a scene ready by itself as soon as it is asked for its picture, and `show` says when it is there.
+    async open() { readying = undefined; },
+    rest() { /* The next scene is prepared where nobody sees it. */ },
+    /** Behind the cover there is time for the graphics card to meet everything that the film draws with. SIGNAL ends that. */
+    async settle(signal) {
+      if (shown !== cover.time || warmed) return;
+      warmed = true;
+      behindCover();
+      await view.warm(shots, async () => {
+        await new Promise(resolve => setTimeout(resolve, 2));
+        return !signal.aborted;
+      });
+    },
+    dispose() {
+      gone = true;
+      portraits?.park?.();
+      for (const one of [scenery, before, dark, people]) one.remove();
+      guide.remove();
+    },
+  };
+}

@@ -24,7 +24,8 @@ const small = {
 test('a film follows an exercise that another one comes after, and its files are on the site', async () => {
   const { nextExercise } = await load('exercise-registry');
   for (const [id, film] of await films()) {
-    assert.ok(nextExercise(id), id + ' leads into an exercise');
+    // The opening comes before the first one.
+    if (id !== 'opening') assert.ok(nextExercise(id), id + ' leads into an exercise');
     for (const address of [film.sound, film.music, film.effects, ...film.scenes.map(({ still }) => still)].filter(Boolean)) assert.ok(existsSync(fileURLToPath(address)), address);
   }
 });
