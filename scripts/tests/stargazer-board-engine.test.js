@@ -1,0 +1,221 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const load = name => import('../../js/voidbound/' + name + '.mjs');
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+const normal = { stimulusId: 'normal' };
+const jump = { stimulusId: 'rail-a' };
+const run = { id: 'run', act: { kind: 'run', stimulus: 'normal' } };
+const pick = { id: 'pick', act: { kind: 'pick', stimulus: 'rail-a', duty: true } };
+const beat = {
+  id: 'read', phase: 'understand', stops: [
+    { id: 'hello' }, run,
+    { id: 'fail', act: { kind: 'run', stimulus: 'rail-a', duty: true } },
+    pick, { id: 'explain' },
+  ],
+};
+const board = {
+  stimuli: { normal: { label: 'Normal' }, 'rail-a': { label: 'Jump' } },
+  phases: [{ id: 'understand' }, { id: 'criteria' }, { id: 'design' }],
+  beats: [beat, { id: 'measure', phase: 'criteria', stops: [{ id: 'mark' }] }],
+};
+const saved = {
+  runs: { normal, 'rail-a': jump }, expectation: 'skipped',
+  done: ['read/hello', 'read/run', 'read/fail', 'read/pick', 'read/explain'],
+};
+const backTo = key => ({ ...saved, place: { phase: 'understand', stops: { understand: key } } });
+
+test('moving before the first run clears the strip even after reloading a completed phase', async () => {
+  const { evidenceAtStop, evidenceOnReturn } = await load('board-evidence');
+  const start = backTo('read/hello');
+  assert.equal(evidenceAtStop(board, start), null);
+  assert.equal(evidenceOnReturn(board, start), null);
+});
+
+test('two stops share the jump but only the completed guess reveals the lost parts', async () => {
+  const { evidenceAtStop } = await load('board-evidence');
+  const first = evidenceAtStop(board, backTo('read/fail'));
+  assert.deepEqual(first.facts, jump);
+  assert.equal(first.options.duty, true);
+  assert.equal(first.options.parts, false);
+  const open = { ...backTo(null), done: ['read/hello', 'read/run', 'read/fail'] };
+  assert.equal(evidenceAtStop(board, open).options.parts, false);
+  assert.equal(evidenceAtStop(board, backTo('read/explain')).options.parts, true);
+});
+
+test('a completed stop with missing facts falls back to the last available earlier run', async () => {
+  const { evidenceAtStop } = await load('board-evidence');
+  const result = evidenceAtStop(board, { ...backTo('read/pick'), runs: { normal } });
+  assert.deepEqual(result.facts, normal);
+  assert.equal(result.options.duty, false);
+});
+
+test('on return the saved run follows a forward game into criteria, where the duty row stays hidden', async () => {
+  const { evidenceOnReturn } = await load('board-evidence');
+  const read = evidenceOnReturn(board, { ...saved, done: saved.done.slice(0, -1) });
+  assert.equal(read.options.duty, true);
+  const criteria = evidenceOnReturn(board, saved);
+  assert.deepEqual(criteria.facts, jump);
+  assert.equal(criteria.options.duty, false);
+  assert.equal(criteria.options.parts, true);
+  assert.equal(evidenceOnReturn(board, { ...saved, place: { phase: 'design', stops: {} } }), null);
+});
+
+test('a simulation waits for the Studio and uses a fresh design even after a fault', async () => {
+  const { simulateBoardRun } = await load('board-runs');
+  const { boardRuns } = await load('exercises/dead-air-board-runs');
+  const ready = deferred();
+  const editor = boardRuns.design();
+  editor.workloads[0].intervalMs = 7;
+  const before = structuredClone(editor);
+  const moods = [];
+  const ctx = {
+    entry: { board: boardRuns }, mood: value => moods.push(value),
+    studio: { ready: () => ready.promise, design: () => editor },
+  };
+  const pending = simulateBoardRun(ctx, 'rail-a');
+  await Promise.resolve();
+  assert.deepEqual(moods, []);
+  ready.resolve();
+  assert.equal((await pending).airStopsAt, 26);
+  const fresh = await simulateBoardRun(ctx, 'normal');
+  assert.equal(fresh.airStopsAt, null);
+  assert.equal(fresh.cycleTicks, 2);
+  assert.deepEqual(editor, before);
+  assert.deepEqual(moods, ['working', 'idle', 'working', 'idle']);
+});
+
+test('an action left while waiting for the Studio cannot start its simulation', async () => {
+  const { simulateBoardRun } = await load('board-runs');
+  const { boardRuns } = await load('exercises/dead-air-board-runs');
+  const ready = deferred();
+  const action = new AbortController();
+  const moods = [];
+  const ctx = { entry: { board: boardRuns }, studio: { ready: () => ready.promise }, mood: value => moods.push(value) };
+  const pending = simulateBoardRun(ctx, 'rail-a', action.signal);
+  action.abort();
+  ready.resolve();
+  await pending;
+  assert.deepEqual(moods, []);
+});
+
+function phase() {
+  let state = { done: [], runs: {} };
+  let shown = null;
+  const lifetime = new AbortController();
+  const ended = deferred();
+  const started = deferred();
+  const ctx = {
+    content: { board },
+    state: () => state, change: mutate => { state = mutate(state); },
+    studio: { run: async () => normal },
+    strip: {
+      facts: () => shown, clear: () => { shown = null; },
+      play(facts, options) { shown = facts; started.resolve(options); return ended.promise; },
+    },
+  };
+  const finish = () => state.done.push('read/run');
+  return { ctx, started, ended, lifetime, visit: { finish, signal: lifetime.signal } };
+}
+
+test('a live run saves its facts and completes once playback ends', async () => {
+  const { createBoardPlayback } = await load('board-runs');
+  const { ctx, started, ended, visit } = phase();
+  const running = createBoardPlayback(ctx).perform(beat, run, visit);
+  assert.equal((await started.promise).title, 'Normal');
+  assert.deepEqual(ctx.state(), { done: [], runs: {} });
+  ended.resolve();
+  await running;
+  assert.deepEqual(ctx.state(), { done: ['read/run'], runs: { normal } });
+});
+
+test('the strip replays each earned stop once and clears on reaching the start', async () => {
+  const { createBoardPlayback } = await load('board-runs');
+  const { ctx, ended } = phase();
+  ended.resolve();
+  const playback = createBoardPlayback(ctx);
+  const plays = [];
+  const play = ctx.strip.play;
+  ctx.strip.play = (facts, options) => { plays.push([facts, options.instant, options.parts]); return play(facts, options); };
+  for (const key of ['read/pick', 'read/explain', 'read/fail', 'read/hello']) {
+    ctx.change(() => backTo(key));
+    playback.showStop();
+  }
+  playback.restore();
+  assert.deepEqual(plays, [[jump, true, true], [jump, true, false]]);
+  assert.equal(ctx.strip.facts(), null);
+});
+
+test('the return fallback leaves a measurement drawn by an exercise alone', async () => {
+  const { createBoardPlayback } = await load('board-runs');
+  const { ctx, ended } = phase();
+  ended.resolve();
+  ctx.change(() => saved);
+  const measured = { stimulusId: 'measured' };
+  await ctx.strip.play(measured);
+  const playback = createBoardPlayback(ctx);
+  playback.showStop();
+  playback.restore();
+  assert.deepEqual(ctx.strip.facts(), measured);
+});
+
+test('leaving during simulation prevents the old result from playing or completing', async () => {
+  const { createBoardPlayback } = await load('board-runs');
+  const { ctx, lifetime, ended, visit } = phase();
+  const running = createBoardPlayback(ctx).perform(beat, run, visit);
+  lifetime.abort();
+  ended.resolve();
+  await running;
+  assert.equal(ctx.strip.facts(), null);
+  assert.deepEqual(ctx.state(), { done: [], runs: {} });
+});
+
+test('leaving during playback cancels the replay without saving or completing the old stop', async () => {
+  const { createBoardPlayback } = await load('board-runs');
+  const { ctx, lifetime, started, ended, visit } = phase();
+  const running = createBoardPlayback(ctx).perform(beat, run, visit);
+  await started.promise;
+  lifetime.abort();
+  ended.resolve();
+  await running;
+  assert.equal(ctx.strip.facts(), null);
+  assert.deepEqual(ctx.state(), { done: [], runs: {} });
+});
+
+test('an exercise can override a built-in action and its late finish expires with the stop', async () => {
+  const { createActRenderer } = await load('board-acts');
+  const { ctx, lifetime, visit } = phase();
+  let delayed;
+  ctx.entry = { board: { acts: { run(area, stop, currentBeat, finish, context, { revisited }) {
+    assert.equal(context, ctx);
+    assert.equal(revisited, false);
+    delayed = finish;
+  } } } };
+  const render = createActRenderer(ctx, { signal: lifetime.signal });
+  const leave = render(null, run, beat, visit.finish, { revisited: false });
+  leave();
+  delayed();
+  assert.deepEqual(ctx.state().done, []);
+});
+
+test('a phase ends a custom action exactly once, even when the stop also closes', async () => {
+  const { createActRenderer } = await load('board-acts');
+  const { ctx, lifetime, visit } = phase();
+  let releases = 0;
+  let delayed;
+  ctx.entry = { board: { acts: { run(area, stop, beat, finish) {
+    delayed = finish;
+    return () => { releases++; };
+  } } } };
+  const render = createActRenderer(ctx, { signal: lifetime.signal });
+  const leave = render(null, run, beat, visit.finish, { revisited: false });
+  lifetime.abort();
+  delayed();
+  leave();
+  assert.equal(releases, 1);
+  assert.deepEqual(ctx.state().done, []);
+});

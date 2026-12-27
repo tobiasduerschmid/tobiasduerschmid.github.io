@@ -47,14 +47,15 @@ import { element, button } from './console.mjs';
 import { mountExerciseStudio } from './exercise-studio.mjs';
 import { mountBoardAir } from './board-air.mjs';
 import { mountBoardKite } from './board-kite.mjs';
-import { compareExpectation, deploymentSentence, pickableIds, stopKey, viewsUpTo } from './board-model.mjs';
+import { deploymentSentence, viewsUpTo } from './board-model.mjs';
+import { createActRenderer } from './board-acts.mjs';
+import { createBoardPlayback, simulateBoardRun } from './board-runs.mjs';
 import { completeStops, furthestBeat, goToPhase, phaseStates, shownPosition, stepBack, stepOn } from './board-navigation.mjs';
 import { fitIfCut, hideStudioChrome, watchRefusals } from './board-studio-fallbacks.mjs';
 import { mountSignals } from './board-signals.mjs';
 import { createCrewVoice } from './board-crew-voice.mjs';
 import { kiteSpeedOf } from './kite-speed.mjs';
 import { mountDeck } from './board-deck-view.mjs';
-import { mountStageTags } from './board-stage-tags.mjs';
 import { airWords } from './board-deck.mjs';
 import { dressFrame, mountShipLook, plainLook } from './board-ship-look.mjs';
 import { settingOf } from './guide.mjs';
@@ -62,11 +63,8 @@ import { settingOf } from './guide.mjs';
 // Where the page scrolls in one column (css/voidbound-board.css): a phone held upright or sideways.
 const NARROW = '(max-width: 40em), (height < 30em)';
 const NOWHERE = Object.freeze({ component: '__board-nothing__' });
-const reduced = () => document.documentElement.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-/** The design element a Studio selection names: `instance:primary` → primary, `host:RailA` → RailA. */
-export const selectedId = target => (typeof target?.id === 'string' ? target.id.replace(/^(instance|host|replica):/, '') : null);
+export { selectedId } from './board-acts.mjs';
 
 export function mountBoard(container, { content, entry, state, change: changeState, record, changeRecord, handbook, topicOf, signal: ownerSignal, services = {}, complete, placeSignals, onBridge,
   remount = () => {}, quiet = false, view: askedView = null, onPlace = () => {} }) {
@@ -78,7 +76,6 @@ export function mountBoard(container, { content, entry, state, change: changeSta
   const change = mutate => { if (!signal.aborted) changeState(mutate); };
   const names = id => board.parts?.[id]?.said ?? board.selections?.[id] ?? id;
   const labels = id => board.parts?.[id]?.label ?? id;
-  const capitalised = text => text.charAt(0).toUpperCase() + text.slice(1);
 
   // ---------------------------------------------------------------- Layout
   const root = element('div', '', 'board');
@@ -377,22 +374,6 @@ export function mountBoard(container, { content, entry, state, change: changeSta
     openView(view);
   }
 
-  /**
-   * A run by the Studio's engine in the page. The stimulus never enters the design in the frame: the computers and
-   * cables a mission gives stay as given, so the Studio can refuse every edit to them.
-   */
-  async function run(stimulusId) {
-    await ready;
-    const model = entry.board.prepare(entry.board.design(), stimulusId);
-    kite?.setMood('working');
-    try {
-      const { analyzeArchitecture } = await import('../architecture-studio/analysis.mjs');
-      return entry.board.read(analyzeArchitecture(model), model, stimulusId);
-    } finally {
-      kite?.setMood('idle');
-    }
-  }
-
   // ---------------------------------------------------------------- Gauges and the crew's dock
   const gauges = new Map();
   const gaugeApi = {
@@ -540,7 +521,7 @@ export function mountBoard(container, { content, entry, state, change: changeSta
     studio: {
       show(view) { shownView = null; chosenIn = null; if (api && board.studio.mission.steps?.[view]) api.reveal(view); openView(view); },
       point: pointAt,
-      run,
+      run: (stimulus, actionSignal) => simulateBoardRun(ctx, stimulus, actionSignal),
       apply: design => { const applied = api?.apply(design) ?? false; Promise.resolve(applied).then(describeStage); return applied; },
       design: () => api?.snapshot().model ?? null,
       relock(given, { design } = {}) {
@@ -571,7 +552,7 @@ export function mountBoard(container, { content, entry, state, change: changeSta
     /** Kite's column: focus his words after the act changed them. */
     focusKite,
     /** Kite's face: 'working', 'pleased', 'concerned' or 'idle'. */
-    mood: state => kite?.setMood(state),
+    mood: state => { if (!signal.aborted) kite?.setMood(state); },
     /** Kite's one voice, for the replies an act shows; his stops as they open. */
     kite: {
       say: (texts, options) => kite?.speak(texts, options),
@@ -582,117 +563,8 @@ export function mountBoard(container, { content, entry, state, change: changeSta
     deck: { turn: deck.turn, follow: deck.follow, name: deck.name, refresh: deck.refresh },
   };
 
-  // ---------------------------------------------------------------- Acts
-  /** A run: its button, then the Studio's run played on the strip. */
-  function runAct(area, stop, beat, finish, { revisited = false } = {}) {
-    const go = button(stop.act.label, () => perform(), 'action board-act-run');
-    const note = element('p', '', 'board-act-note');
-    note.setAttribute('role', 'status');
-    area.append(go, note);
-    async function perform() {
-      go.disabled = true;
-      note.textContent = 'Running in the Studio…';
-      try {
-        const facts = await run(stop.act.stimulus);
-        note.textContent = '';
-        evidence = stopKey(beat, stop);
-        await strip.play(facts, { title: board.stimuli[stop.act.stimulus].label, duty: Boolean(stop.act.duty) });
-        change(current => ({ ...current, runs: { ...current.runs, [stop.act.stimulus]: facts } }));
-        finish();
-        if (revisited) go.disabled = false;
-      } catch (error) {
-        note.textContent = 'The run did not start: ' + error.message;
-        go.disabled = false;
-      }
-    }
-  }
-
-  /**
-   * Pointing at what the student expects: every part of the design as a toggle, in step with selections in the
-   * diagram; then the replay, with the parts that lose power ringed in the diagram as the strip reaches them.
-   */
-  function pickAct(area, stop, beat, finish, { revisited = false } = {}) {
-    const design = entry.board.design();
-    const ids = pickableIds(design, board.parts);
-    const group = element('div', '', 'board-pick');
-    group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', 'Parts you expect to lose power');
-    const toggles = new Map(ids.map(id => {
-      const toggle = button(labels(id), () => setPicked(id, !state().picked.includes(id)), 'board-pick-part');
-      return [id, toggle];
-    }));
-    group.append(...toggles.values());
-    // With nothing picked, Commit says what is missing instead of doing nothing.
-    const again = button(stop.act.again ?? stop.act.skip, () => replay(state().expectation), 'action board-act-commit');
-    const commit = button(stop.act.label, () => (state().picked.length ? replay('committed')
-      : (note.textContent = 'Nothing is picked yet. Select the parts you expect to go dark, in the diagram or in the list, or skip.')), 'action board-act-commit');
-    const skipIt = button(stop.act.skip, () => replay('skipped'), 'board-act-skip');
-    const note = element('p', '', 'board-act-note');
-    note.setAttribute('role', 'status');
-    // Going back does not take the guess back: it shows, with the replay it was compared to.
-    if (revisited) for (const toggle of toggles.values()) toggle.disabled = true;
-    area.append(group, ...(revisited ? [again] : [commit, skipIt]), note);
-    const sync = () => {
-      for (const [id, toggle] of toggles) toggle.setAttribute('aria-pressed', String(state().picked.includes(id)));
-      if (state().picked.length) note.textContent = '';
-    };
-    // Each picked part carries a tag on the stage, so the diagram shows the whole guess.
-    const nodeOf = id => (design.hosts.some(host => host.id === id) ? 'host:' : design.instances.some(item => item.id === id) ? 'instance:' : 'replica:') + id;
-    const tags = mountStageTags(ctx, { className: 'board-pick-tags', tags: () => state().picked.map(id => ({ node: nodeOf(id), text: 'Your guess', kind: 'picked' })) });
-    const targetOf = id => (design.hosts.some(host => host.id === id) ? { host: id } : { component: id });
-    function setPicked(id, on) {
-      change(current => ({ ...current, picked: on ? [...new Set([...current.picked, id])] : current.picked.filter(item => item !== id) }));
-      sync();
-      tags.update();
-    }
-    for (const [id, toggle] of toggles) toggle.addEventListener('click', () => { if (state().picked.includes(id)) pointAt(targetOf(id)); });
-    // A click in the diagram only adds to the guess: taking a part out is done in the list.
-    const off = ctx.studio.on('select', event => {
-      const id = selectedId(event.target);
-      if (!id || revisited || !toggles.has(id)) return;
-      if (state().picked.includes(id)) note.textContent = `${capitalised(names(id))} is in your guess. To take it out, press it in the list.`;
-      else setPicked(id, true);
-    });
-    sync();
-    async function replay(how) {
-      for (const control of [commit, skipIt, again, ...toggles.values()]) control.disabled = true;
-      change(current => ({ ...current, expectation: how }));
-      note.textContent = 'Replaying the jump in the Studio…';
-      try {
-        const facts = await run(stop.act.stimulus);
-        note.textContent = '';
-        evidence = stopKey(beat, stop);
-        const { right } = compareExpectation(state().picked, facts.lost);
-        await strip.play(facts, {
-          title: board.stimuli[stop.act.stimulus].label, parts: true, duty: Boolean(stop.act.duty), onDone: () => openView(shownView),
-          // As the replay reaches the fault, each part that loses power is ringed in turn.
-          async onTick() {
-            if (reduced()) return;
-            for (const id of facts.lost) {
-              pointAt(design.hosts.some(host => host.id === id) ? { host: id } : { component: id });
-              await wait(right.includes(id) ? 500 : 900);
-            }
-          },
-        });
-        change(current => ({ ...current, runs: { ...current.runs, [stop.act.stimulus]: facts } }));
-        finish();
-        again.disabled = false;
-      } catch (error) {
-        note.textContent = 'The replay did not start: ' + error.message;
-        for (const control of [commit, skipIt, again, ...(revisited ? [] : toggles.values())]) control.disabled = false;
-        sync();
-      }
-    }
-    return () => { off(); tags.dispose(); };
-  }
-
-  const acts = { run: runAct, pick: pickAct, ...(entry.board.acts ?? {}) };
-  const builtIn = new Set([runAct, pickAct]);
-  function renderAct(area, stop, beat, finish, visit) {
-    const render = acts[stop.act.kind];
-    if (typeof render !== 'function') return null;
-    return builtIn.has(render) ? render(area, stop, beat, finish, visit) : render(area, stop, beat, finish, ctx, visit);
-  }
+  const playback = createBoardPlayback(ctx);
+  const renderAct = createActRenderer(ctx, { signal, playback, reopenView: () => openView(shownView) });
 
   // ---------------------------------------------------------------- Kite and the phases
   const stopListeners = new Set();
@@ -703,7 +575,7 @@ export function mountBoard(container, { content, entry, state, change: changeSta
     note: () => entry.board.phaseNote?.(state()) ?? null,
     step: way => change(current => (way < 0 ? stepBack : stepOn)(board, current)),
     onStop: stop => {
-      showEvidence();
+      playback.showStop();
       // A view the board does not offer (reached by one of the Studio's own shortcuts) gives way to the diagram.
       if (api && openNow && !shownViews().includes(openNow)) openView(shownView ?? shownViews().at(-1));
       for (const listener of [...stopListeners]) listener(stop);
@@ -779,47 +651,9 @@ export function mountBoard(container, { content, entry, state, change: changeSta
     reportPlace();
   }
 
-  // The stop whose run the strip shows, for a student who moves among the stops by themself.
-  let evidence = null;
-  /**
-   * Kite's words at a stop keep their evidence: while the student moves among the stops of a phase, the strip shows the
-   * run made at or last before the stop on screen, drawn at once, and nothing before the phase's first run. An act that
-   * draws its own run (entry.board.acts) is left alone.
-   */
-  function showEvidence() {
-    const { phase, beat, stop } = position();
-    const stops = board.beats.filter(item => item.phase === phase).flatMap(item => item.stops.map(entry => ({ key: stopKey(item, entry), act: entry.act })));
-    if (!state().place || !stops.some(item => board.stimuli[item.act?.stimulus])) return;
-    const upTo = stops.slice(0, stops.findIndex(item => item.key === `${beat}/${stop}`) + 1);
-    const ran = upTo.findLast(item => item.act?.stimulus && state().done.includes(item.key) && state().runs[item.act.stimulus]);
-    if (evidence === (ran?.key ?? null) && (air.facts() || !ran)) return;
-    evidence = ran?.key ?? null;
-    if (!ran) return strip.clear();
-    const { stimulus, kind, duty } = ran.act;
-    strip.play(state().runs[stimulus], { title: board.stimuli[stimulus].label, parts: kind === 'pick', duty: Boolean(duty), instant: true });
-    return undefined;
-  }
-
   mountStudio(entry.board.prepare(entry.board.design(), 'normal'));
   update();
-  restoreLastRun();
-
-  /**
-   * After a reload or a return from the bridge, in the phases that read the saved runs, the strip shows the last of
-   * them again, drawn at once, so Kite's words about that run still have their evidence. A later phase's own act
-   * draws its runs (entry.board.acts).
-   */
-  function restoreLastRun() {
-    const last = Object.keys(state().runs ?? {}).at(-1);
-    if (!last || air.facts() || !['understand', 'criteria'].includes(position().phase)) return;
-    // A student who moves among phase 1's stops gets each stop's own run (showEvidence), which may be none.
-    if (state().place && position().phase === 'understand') return;
-    const stops = board.beats.flatMap(beat => beat.stops);
-    const replay = stops.find(stop => stop.act?.kind === 'pick');
-    // Who was on duty comes back with a run whose stop showed it (its act's `duty`).
-    const duty = position().phase === 'understand' && stops.some(stop => stop.act?.stimulus === last && stop.act.duty);
-    strip.play(state().runs[last], { title: board.stimuli[last]?.label ?? last, parts: Boolean(state().expectation) && replay?.act.stimulus === last, duty, instant: true });
-  }
+  playback.restore();
 
   return {
     update,
