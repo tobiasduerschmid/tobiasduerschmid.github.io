@@ -1,3 +1,4 @@
+// See docs/stargazer-architecture.md for the voyage, workspace and film entry points.
 import { activateMotion } from './motion.mjs';
 import { closePanel } from './console.mjs';
 import { musicControl } from './score.mjs';

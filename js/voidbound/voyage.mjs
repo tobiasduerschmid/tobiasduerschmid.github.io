@@ -25,7 +25,7 @@ export const stations = {
 
 // The old four missions' bridge scenes: station, readings, speaker, recorded line and recap. Each exercise stands
 // at a mission's index (exercise-registry.mjs) and keeps its station and readings; an exercise with a bridge scene of
-// its own replaces the line and the recap (game.mjs sceneAt). `lesson` and `log` name the drills in the ship log,
+// its own replaces the line and the recap (bridge-story.mjs sceneAt). `lesson` and `log` name the drills in the ship log,
 // `initial` is the docking drill's starting plan (drills.mjs), and the crew interviews read `title` and `objective`
 // (crew-dialogue.mjs). Readings are snapshots at story beats.
 export const missions = [

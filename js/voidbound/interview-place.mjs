@@ -4,7 +4,7 @@
  * allows. Runs inside the interview frame, which calls it when the host passes `place` on its channel.
  *
  * openPlaceTalk(channel, { arrangeOverlays })
- * channel: the crew interview's (game.mjs interviewCrew) — index, session, sound, motion, ready, close,
+ * channel: the crew interview's (interview-dialog.mjs interviewCrew) — index, session, sound, motion, ready, close,
  *   connectInterviewAudio — plus `place`:
  *   { speaker, scene, exitLabel, title,
  *     turnIds?, autoPin?, onHeard?(turnId)          a talk of the crew's turns: one next question at a time, each

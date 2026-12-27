@@ -1,4 +1,6 @@
 /**
+ * See docs/stargazer-architecture.md for phase lifetimes, Studio connections and replay rules.
+ *
  * The board (design section 25): one screen for an exercise that supplies `content.board` (board-model.mjs). Architecture
  * Studio in mission mode is the stage, as large as the window allows; the deck under it holds the air strip, the
  * criteria gauges, and a conversation takes the place of Kite's column while one lasts; the column (board-kite.mjs) is beside the Studio, never
