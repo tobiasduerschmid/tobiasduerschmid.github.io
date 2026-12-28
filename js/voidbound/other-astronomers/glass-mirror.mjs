@@ -47,8 +47,9 @@ export function shadowOf(body, lamp, to, angle = 40) {
     renderer.setClearColor(white, 1);
     renderer.setRenderTarget(target);
     renderer.clear();
-    // Drawn without any light it is black.
-    if (body.visible) renderer.render(body, camera);
+    // Three skips hidden geometry but still rebuilds the soft shadow mipmaps.
+    // A clear alone leaves the previous hand silhouette in those levels.
+    renderer.render(body, camera);
     renderer.setRenderTarget(film);
     renderer.setClearColor(before, alpha);
   }
