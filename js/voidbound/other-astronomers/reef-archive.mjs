@@ -23,72 +23,183 @@ export function inShelf(x,y,z,plates=false) {
   });
 }
 
-// A pressed glass leaf tapers at its grip. The brighter edge bends toward
-// the reader, and remains visible when the rack is seen end-on.
+// The raised rim, liner and bearing all share an axis. Local +z faces the
+// reader, +y runs from the lamp to the crown of the setting.
+const middle = .455, rise = 1.06, radius = .50;
+const foot = middle-radius*rise, crown = middle+radius*rise;
+const pinDepth = -.045;
+
+// Profiles are given as [radius, depth] from the front of the setting.
+function turned(profile, segments = 96) {
+  const points = profile.map(([r,z]) => new T.Vector2(r,z));
+  return new T.LatheGeometry(points,segments).rotateX(Math.PI/2);
+}
+
+function setting(kit) {
+  const { put, pearl, brass, wire } = kit;
+  const frame = new T.Group();
+  const rim = turned([
+    [.464,-.097],[.496,-.097],[.507,-.076],[.507,-.016],
+    [.499,-.007],[.47,-.007],[.456,-.021],[.456,-.079],[.464,-.097],
+  ]);
+  put(frame,rim,brass,0,middle).scale.y=rise;
+  // Both lips close on themselves. A single continuous surface replaces
+  // the two short free-ended wires that cut across the instruments.
+  for (const [r,tube,depth] of [[radius,.011,-.008],[.461,.007,-.012]]) {
+    put(frame,new T.TorusGeometry(r,tube,8,96),brass,0,middle,depth).scale.y=rise;
+  }
+  const back = turned([
+    [0,-.293],[.12,-.286],[.24,-.253],[.36,-.194],[.466,-.108],
+    [.47,-.082],[.448,-.09],[.36,-.163],[.24,-.224],[.12,-.258],[0,-.267],
+  ]);
+  const blueSteel = new T.MeshStandardMaterial({
+    color:0x0a3949,metalness:.52,roughness:.34,emissive:0x010914,
+  });
+  put(frame,back,blueSteel,0,middle).scale.y=rise;
+  for (const y of [foot,crown]) pearl(frame,0,y,pinDepth,.054,brass);
+  wire(frame,[[0,foot,pinDepth],[0,.12,pinDepth]],.023);
+  return frame;
+}
+
+// Each object has one socket behind the lamp, deep enough to receive the
+// individual glass roots. The reading lamp stands on its own forward arm.
+function lampFoot(frame, kit, lit) {
+  const { brass, honey, pearl, wire, put, bell } = kit;
+  const mount = turned([
+    [0,-.029],[.089,-.029],[.103,-.017],[.103,.016],[.096,.026],[0,.026],
+  ],40);
+  put(frame,mount,brass,0,.095,pinDepth);
+  if (!lit) {
+    pearl(frame,0,.095,-.013,.064,brass);
+    pearl(frame,0,.095,.041,.032,honey);
+    return;
+  }
+  const lamp = new T.Vector3(0,.097,.137);
+  wire(frame,[[0,foot,pinDepth],[0,foot,.073],[0,-.057,lamp.z],[0,-.014,lamp.z]],.018);
+  bell(frame,lamp.x,lamp.y,lamp.z,.60);
+  return lamp;
+}
+
+// A single blade occupies a narrow angular sector. The mould and its inlay
+// start inside the socket and scale together along each spoke.
 function record() {
   const shape = new T.Shape();
-  shape.moveTo(-.014,0);
-  shape.bezierCurveTo(-.021,.39,-.134,.64,-.024,1);
-  shape.bezierCurveTo(.12,.78,.044,.36,.014,0);
+  shape.moveTo(-.004,.106);
+  shape.lineTo(-.04,.773);
+  shape.quadraticCurveTo(-.049,.883,0,.995);
+  shape.quadraticCurveTo(.049,.883,.04,.773);
+  shape.lineTo(.004,.106);
   shape.closePath();
-  return new T.ExtrudeGeometry(shape,{depth:.032,bevelSize:.006,bevelThickness:.006,bevelSegments:2,curveSegments:9});
+  return new T.ExtrudeGeometry(shape,{
+    depth:.012,bevelSize:.0014,bevelThickness:.0014,bevelSegments:2,curveSegments:8,
+  });
 }
 
-// A double helix of brass and pale spheres, held from pole to pole. The
-// large drop sits inside it, with ample room between the two windings.
-const opalShape = new T.SphereGeometry(1,40,24);
-function tideGlass(cradle, kit, nucleus) {
+function glassFan(frame, kit, glass, palette) {
+  const { brass, honey, put, pearl, wire } = kit;
+  const rootY = .061, reach = .401;
+  for (let i=-6;i<=6;i++) {
+    // Measure back from the same inset ellipse for every blade. In
+    // particular, the two outside tips have the same clearance as the top.
+    const a = i*15*turn;
+    const x = reach*Math.sin(a), y = middle+reach*rise*Math.cos(a)-rootY;
+    const length = Math.hypot(x,y);
+    const leaf = new T.Group();
+    leaf.position.set(0,rootY,pinDepth-.006);
+    leaf.rotation.z=-Math.atan2(x,y);
+    leaf.scale.set(length,length,1);
+    frame.add(leaf);
+    put(leaf,glass,palette[Math.abs(i)%palette.length]);
+    wire(leaf,[[0,.115,.012],[0,.831,.012]],.0057);
+    pearl(leaf,0,.831,.012,.018,brass);
+    pearl(leaf,0,.831,.028,.008,honey);
+  }
+}
+
+const opalShape = new T.SphereGeometry(1,40,28);
+
+// Opposite strands share both bearings, with every pearl seated on a
+// strand. The opal has its own pair of fitted caps on the spindle.
+function tideGlass(frame, kit, nucleus) {
   const { wire, pearl, brass, honey, put } = kit;
+  const centre = .525, half = .331, width = .137, height = .231;
+  const depth = -.019;
+  put(frame,opalShape,nucleus,0,centre,depth).scale.set(width,height,width);
   for (const side of [-1,1]) {
     const points = [];
-    for (let i=0; i<=36; i++) {
-      const q = i/36, r = Math.sin(Math.PI*q)**.7;
-      const a = 1.2+side*.09+q*turn*413;
-      const p = [side*.379*r*Math.cos(a), .14+.824*q, side*.228*r*Math.sin(a)];
+    for (let i=0;i<=40;i++) {
+      const a = Math.PI*i/40, twist = 1.64*Math.cos(a);
+      const p = [side*.318*Math.sin(a)*Math.cos(twist),
+        centre-half*Math.cos(a),depth+side*.155*Math.sin(a)*Math.sin(twist)];
       points.push(p);
-      if (i%4===2) pearl(cradle,...p,.014+.02*r,i%8===2?honey:brass);
+      if (i%5===0 && i>0 && i<40) {
+        const lit = i%10===0;
+        pearl(frame,...p,lit ? .019 : .023,lit ? honey : brass);
+      }
     }
-    wire(cradle,points,.013);
-  }
-  const axis = put(cradle,opalShape,nucleus,0,.55,0);
-  for (const side of [-1,1]) {
-    pearl(cradle,0,.55+side*.268,0,.041,brass);
-    for (let i=0;i<8;i++) {
-      const rib=wire(cradle,[[0,.55+side*.29,0],[.073,.55+side*.247,.011],[.105,.55+side*.187,.032]],.007);
-      rib.rotation.y=i*turn*45;
+    wire(frame,points,.011);
+    const pivotY = centre+side*half;
+    const mountY = side<0 ? .111 : crown;
+    wire(frame,[[0,centre+side*height,depth],[0,pivotY,depth],[0,mountY,pinDepth]],.015);
+    pearl(frame,0,pivotY,depth,.032,brass);
+    pearl(frame,0,centre+side*height,depth,.039,brass);
+    const edge = 35*turn, grip = width+.004;
+    const rim = new T.TorusGeometry(grip*Math.sin(edge),.006,6,36);
+    put(frame,rim,brass,0,centre+side*(height+.004)*Math.cos(edge),depth).rotation.x=Math.PI/2;
+    for (let j=0;j<8;j++) {
+      const a=j*45*turn;
+      const arc = Array.from({length:6},(_,k) => {
+        const v = edge*k/5, r=grip*Math.sin(v);
+        return [r*Math.cos(a),centre+side*(height+.004)*Math.cos(v),depth+r*Math.sin(a)];
+      });
+      wire(frame,arc,.0054);
     }
-  }
-  axis.scale.set(.148,.27,.144);
-  wire(cradle,[[0,.094,0],[0,.93,0],[0,.99,-.095]],.014,brass);
-  for (let i=0;i<7;i++) {
-    const t = turn*i*360/7;
-    pearl(cradle,.153*Math.cos(t),.55+.029*Math.sin(t),.153*Math.sin(t),.018,honey);
   }
 }
 
-// The hollow probes are stored tip up. Each has its own grip and a
-// separate luminous seed at the end of the glass capillary.
-function quills(cradle, kit, seedGlass, spine) {
+// Each cage follows the same ellipsoid as its seed. The metal stays clear
+// of the glass until it meets the ferrules at the two poles.
+function probeHead(kit, material) {
   const { wire, pearl, honey, brass } = kit;
-  for (let i=-3; i<=3; i++) {
-    const u = i/3, x = .4*u, height = .79-.211*u*u+.044*Math.sin(i*3.8);
-    const z = i%2===0 ? -.054 : .091;
-    const stem = [[.036*u,.05,0],[.52*x-.026,.21,z*.48],
-      [.91*x-.029,.63*height,z*.92],[x,height-.104,z]];
-    wire(cradle,stem,.015,spine);
-    wire(cradle,stem.map(([x,y,z])=>[x,y,z+.013]),.005);
-    const pod = new T.Group();
-    pod.position.set(x,height-.104,z);
-    pod.rotation.z = -.19-.245*u;
-    cradle.add(pod);
-    pearl(pod,0,0,0,.024,brass);
-    pearl(pod,0,.087,0,.048,seedGlass[i%2===0?0:1]).scale.y=.092;
-    for (let j=0;j<5;j++) {
-      const rib = wire(pod,[[0,0,0],[.047,.06,.011],[.047,.105,.024],[0,.185,.0]],.0042);
-      rib.rotation.y=j*turn*72;
-    }
-    pearl(pod,0,.185,0,.012,honey);
+  const pod = new T.Group();
+  pearl(pod,0,0,0,.021,brass);
+  pearl(pod,0,.083,0,.038,material).scale.y=.076;
+  for (let j=0;j<5;j++) {
+    const arc = Array.from({length:11},(_,k) => {
+      const a = k*Math.PI/10;
+      return [.044*Math.sin(a),.083*(1-Math.cos(a)),0];
+    });
+    wire(pod,arc,.0036).rotation.y=j*72*turn;
   }
+  pearl(pod,0,.166,0,.012,honey);
+  return pod;
+}
+
+function quills(frame, kit, heads, spine) {
+  const { wire, pearl, brass } = kit;
+  // The stem finishes on the probe axis. All seven tips trace one arc
+  // inside the rim, with separate sockets at the base.
+  const roots=[];
+  for (let i=-3;i<=3;i++) {
+    const a = i*26*turn, tilt = a/2;
+    const x = Math.sin(a)*.388, y = middle+Math.cos(a)*.388*rise;
+    const start = new T.Vector3(.136*Math.sin(tilt),.066+.136*Math.cos(tilt),pinDepth);
+    const axis = new T.Vector3(Math.sin(tilt),Math.cos(tilt),0);
+    const end = new T.Vector3(x,y,-.023).addScaledVector(axis,-.166);
+    const curve = new T.CubicBezierCurve3(start,start.clone().addScaledVector(axis,.093),
+      end.clone().addScaledVector(axis,-.102),end);
+    const path = curve.getPoints(8).map(p=>p.toArray());
+    wire(frame,path,.0105,spine);
+    wire(frame,path.map(([x,y,z])=>[x,y,z+.009]),.0037);
+    roots.push(start.toArray());
+    pearl(frame,...start,.014,brass);
+    const pod = heads[Math.abs(i)%2].clone();
+    pod.position.copy(end);
+    pod.rotation.z=-tilt;
+    frame.add(pod);
+  }
+  wire(frame,roots,.012);
+  wire(frame,[[0,.15,pinDepth],[0,.202,pinDepth]],.018);
 }
 
 function seed(tint) {
@@ -116,7 +227,7 @@ function etchedGlass(tint) {
     fragment:{emissivemap_fragment:`
       float q=slate.y;
       float face=smoothstep(.18,.34,q)*(1.-smoothstep(.86,1.,q));
-      float vein=abs(slate.x-.019*sin(4.8*q+.44));
+      float vein=abs(slate.x);
       float fringe=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
       float groove=1.-smoothstep(.002,.012+fwidth(vein),vein);
       float script=pow(.5+.5*sin(98.*q-71.*vein),5.)*(1.-smoothstep(.015,.05,fwidth(q)));
@@ -128,8 +239,40 @@ function etchedGlass(tint) {
   });
 }
 
+// The smaller bays stay on the back wall throughout both visits. Give
+// them fewer segments at construction time so detail never switches in shot.
+function wallSettings(trays) {
+  const shared = new Map();
+  function smaller(g) {
+    const p = g.parameters;
+    switch (g.type) {
+      case 'SphereGeometry': return g===opalShape ? new T.SphereGeometry(1,24,14) : new T.SphereGeometry(1,10,6);
+      case 'LatheGeometry': return new T.LatheGeometry(p.points,48).rotateX(Math.PI/2);
+      case 'TorusGeometry': return new T.TorusGeometry(p.radius,p.tube,6,Math.min(48,p.tubularSegments));
+      case 'TubeGeometry': return new T.TubeGeometry(p.path,Math.ceil(p.tubularSegments/2),p.radius,5);
+      default: return g;
+    }
+  }
+  return trays.map(tray => {
+    const copy = tray.clone();
+    copy.traverse(part => {
+      if (!part.isMesh) return;
+      const g = part.geometry;
+      if (!shared.has(g)) shared.set(g,smaller(g));
+      part.geometry = shared.get(g);
+    });
+    return copy;
+  });
+}
+
+// The side rails and the crossbars must meet behind the deepest point
+// of the turned settings, including the inward bend at the wall sockets.
+function railPoint(row, x) {
+  return [x,bottom+row*spacing-.06+.15*x*x,6.30-.086*x*x];
+}
+
 export function archives(shelf, kit) {
-  const { wire, pearl, bell, brass, honey, put } = kit;
+  const { wire, pearl, brass, honey } = kit;
   const glass = record(), lamps = [];
   const palette = [0x036062,0x06456e,0x048383,0x362e7d];
   const seaGlass = palette.map(etchedGlass);
@@ -152,6 +295,17 @@ export function archives(shelf, kit) {
       float lip = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
       totalEmissiveRadiance+=vec3(.006,.39,.53)*(.066+.56*blue+.72*lip)+vec3(3.2,1.75,.46)*core;`},
   });
+  // Reuse each setting and its contents. The batch assembler shares
+  // geometry between all the copies, including the curved filigree.
+  const ring = setting(kit), heads = seeds.map(material=>probeHead(kit,material));
+  const trays = [ring.clone(),ring.clone(),ring.clone()];
+  const lit = new T.Group(), unlit = new T.Group();
+  const bulb = lampFoot(lit,kit,true);
+  lampFoot(unlit,kit,false);
+  glassFan(trays[0],kit,glass,seaGlass);
+  quills(trays[1],kit,heads,spine);
+  tideGlass(trays[2],kit,nucleus);
+  const wall = wallSettings(trays);
   const root = new T.Group();
   for (const [bearing, count] of bays) {
     const rack = new T.Group();
@@ -163,73 +317,39 @@ export function archives(shelf, kit) {
     for (const side of [-1,1]) {
       const rail=[];
       const socket = y => {
-        const wall = 7.05-.35*((y+rack.position.y)/3.75)**2;
-        const x = side*.77, z = Math.sqrt((wall-.074)**2-x*x);
+        const shell = 7.05-.35*((y+rack.position.y)/3.75)**2;
+        const x = side*.77, z = Math.sqrt((shell-.074)**2-x*x);
         pearl(rack,x,y,z,.068,brass);
         return [x,y,z];
       };
       rail.push(socket(bottom-.39));
-      for (let row=0;row<count;row++) rail.push([.81*side,bottom+row*spacing+.038,6.044]);
+      for (let row=0;row<count;row++) rail.push(railPoint(row,.81*side));
       rail.push(socket(bottom+(count-1)*spacing+.52));
       wire(rack,rail,.024);
     }
     for (let row=0; row<count; row++) {
       const height = bottom+row*spacing;
-      const track = [-.81,-.45,0,.45,.81].map(x=>[x,height-.06+.15*x*x,6.10-.086*x*x]);
+      const track = [-.81,-.45,0,.45,.81].map(x=>railPoint(row,x));
       wire(rack,track,.033);
-      wire(rack,track.map(([x,y,z])=>[x,y-.047,z]),.011,honey);
+      wire(rack,track.map(([x,y,z])=>[x,y-.036,z]),.011,honey);
       // Three scallops to a rail. The nearer set turns out toward the passage.
       for (const bay of [-1,0,1]) {
-        const cradle = new T.Group();
         const near = bearing===-60 && bay===-1;
-        const full = near && row>0;
-        const span = near ? 1.15 : .71;
-        if (!near) cradle.scale.set(.74,.83,.74);
+        const cradle = (near ? trays : wall)[(row+bay+count)%3].clone();
+        if (!near) cradle.scale.setScalar(.66);
         cradle.position.set(.81*bay,height+.095*bay*bay,5.68-.07*bay*bay);
         cradle.rotation.y = Math.PI + bay*.16 + (near ? 1.23 : .21*Math.sin(row+bay));
         rack.add(cradle);
-        wire(rack,[[bay*.81,height-.06+.098*bay*bay,6.10-.056*bay*bay],[bay*.81,height-.1+.095*bay*bay,5.92],[...cradle.position]],.034);
-        // The two thin ribs encircle the base of the leaves.
-        for (const sign of [-1,1]) {
-          const points = [[0,-.08,.01],[.19,-.01,.04],[.42,.21,.035],[.47,.48,.016],[.39,.68,-.034],[.22,.86,-.078],[0,.99,-.095]];
-          wire(cradle,points.map(([x,y,z])=>[sign*x*span,y,z]),.017);
-          wire(cradle,[[0,0,.04],[sign*.23*span,.16,.07],[sign*.32*span,.49,.06],[sign*.22*span,.81,.02]],.009);
-        }
-        pearl(cradle,0,.99,-.095,.033,brass);
-        pearl(cradle,0,-.08,.01,.034,brass);
-        wire(cradle,[[0,-.08,.01],[0,.04,0],[0,.116,.025]],.019);
-        const slot = (row+bay+count)%3;
-        if (slot===2) {
-          tideGlass(cradle,kit,nucleus);
-        } else if (slot===1) {
-          quills(cradle,kit,seeds,spine);
-        } else {
-          const width = near ? 6 : 4;
-          for (let i=-width; i<=width; i++) {
-            if (i===2 && !near) continue;
-            const u=i/width, a=-.62*u*span;
-            const len=.84-.226*u*u+.042*Math.cos(i*2+row)+(i===-2 ? .09 : 0);
-            const leaf = new T.Group();
-            leaf.rotation.z=a;
-            leaf.position.set(.066*u,.06,.036-.11*u*u);
-            leaf.scale.set(span*.88,len,1);
-            cradle.add(leaf);
-            put(leaf,glass,seaGlass[(i+width+row)%seaGlass.length]);
-            wire(leaf,[[0,0,.046],[-.025,.38,.046],[-.055,.75,.046],[-.024,.998,.046]],.007,brass);
-            if (i%2===0) {
-              pearl(leaf,-.037,.87,.044,.022,brass);
-              pearl(leaf,-.037,.87,.061,.011,honey);
-            }
-          }
-        }
-        if (full) {
-          bell(cradle,0,.103,.115,.60);
-          cradle.updateWorldMatrix(true,false);
-          const at = new T.Vector3(0,.103,.115).applyMatrix4(cradle.matrixWorld);
-          lamps.push({at:at.toArray(),size:.94,strength:1.43});
-        } else {
-          pearl(cradle,0,.075,.08,.079,brass);
-          pearl(cradle,0,.076,.143,.032,honey);
+        const reading = near && row>0;
+        cradle.add((reading ? lit : unlit).clone());
+        cradle.updateWorldMatrix(true,false);
+        // The bracket must meet the bottom bearing, even on a turned tray.
+        const pivot = new T.Vector3(0,foot,pinDepth).applyMatrix4(cradle.matrix);
+        const [x,y,z] = track[2+2*bay];
+        wire(rack,[[x,y,z],[x,y-.096,z-.19],pivot.toArray()],.028);
+        if (reading) {
+          const at = bulb.clone().applyMatrix4(cradle.matrixWorld).toArray();
+          lamps.push({at,size:.94,strength:1.43});
         }
       }
     }
