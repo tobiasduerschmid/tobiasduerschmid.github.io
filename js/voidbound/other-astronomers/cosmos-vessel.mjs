@@ -47,10 +47,10 @@ const sea = new T.ShaderMaterial({
       vec3 d=normalize(at-eye);
       float b=dot(eye,d), c=dot(eye,eye)-R*R, root=sqrt(max(0.,b*b-c)), t0=max(0.,-b-root), t1=-b+root, s=(t1-t0)/7.;
       vec3 light=vec3(0.);
-      float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      float grain=.31+.38*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       for(int i=0;i<7;i++){
         vec3 p=eye+d*(t0+s*(float(i)+grain));
-        float high=(p.y+R)/(2.*R);
+        float high=clamp((p.y+R)/(2.*R),0.,1.);
         // The lamp stands above the vessel. Its light goes down in beams that spread a little.
         vec2 q=p.xz/(1.75-high*.75);
         float beam=soft(q*2.1+seconds*.10)*soft(q*4.7-seconds*.13+8.);
@@ -58,6 +58,9 @@ const sea = new T.ShaderMaterial({
         // Near the lamp the water is bright. Below, the sea of this little world is as dark as any other.
         light+=(mix(deep,upper,pow(high,2.2))+lampLight*.8*pow(high,14.))*(.22+3.6*beam*high)*s*.17;
       }
+      // A thin warm shaft catches the upper wing on the way out.
+      float sunway=dot(d,normalize(vec3(-.54,.48,-.86)));
+      light+=lampLight*.085*pow(max(0.,sunway),8.)*smoothstep(-1.,1.,at.y);
       // Close to the lamp the water itself glows.
       vec3 lamp=vec3(0.,R,0.)-eye;
       light+=lampLight*exp(-2.1*length(lamp-d*clamp(dot(lamp,d),t0,t1)))*1.5;
@@ -86,7 +89,7 @@ const glass = new T.ShaderMaterial({
       float others=smoothstep(.30,.05,length(cell))*smoothstep(1.,.5,abs(r.y));
       vec3 light=vec3(.05,.21,.18)*others*.35+vec3(6.,4.6,2.8)*pow(max(0.,dot(r,normalize(vec3(.10,1.,.22)))),2600.)*9.+vec3(.75,.50,.22)*pow(max(0.,r.y),8.);
       float edge=smoothstep(.34,.0,level);
-      color=vec4(light*f+vec3(.010,.038,.034)*edge,edge*.62);
+      color=vec4(light*f+vec3(.048,.30,.52)*edge*(.50+.49*m.y)+vec3(1.,.45,.13)*edge*pow(max(0.,m.y-.5*m.x),4.)*.54,edge*.42);
     }`,
 });
 
@@ -111,7 +114,7 @@ function ground(around, outward) {
     const near = Math.exp(-((x+.9)**2+(z+.5)**2)*1.5)*1.7+Math.exp(-((x-1.15)**2+(z+.85)**2)*2.6)*1.15, stone = Math.max(0, near*(.45+1.25*rough)-.42);
     at.setY(i, -1.9+(dune+stone*.72)*(1-(r/2.295)**8));
     const c = Math.min(1, stone*7), light = .55+.95*rough;
-    tints.push(...[.17, .150, .108].map((sand, k) => sand*(1-c)*(.85+.3*rough)+[.085, .105, .070][k]*c*light));
+    tints.push(...[.009,.026,.044].map((sand, k) => sand*(1-c)*(.85+.3*rough)+[.015,.040,.047][k]*c*light));
   }
   floor.setAttribute('color', new T.Float32BufferAttribute(tints, 3));
   floor.computeVertexNormals();
@@ -122,11 +125,14 @@ function ground(around, outward) {
 function leaves(seconds) {
   const leaf = new T.PlaneGeometry(.09, 1, 2, 14).translate(0, .5, 0), at = leaf.attributes.position;
   for (let i = 0; i < at.count; i++) { const y = at.getY(i); at.setX(i, at.getX(i)*Math.sin(Math.PI*Math.min(1, y*.92+.08))**.7); at.setZ(i, .02*Math.cos(at.getX(i)*30)); }
-  const material = new T.MeshStandardMaterial({ color:0x5d7a3c, roughness:.6, emissive:0x1d3a18, emissiveIntensity:.35, side:T.DoubleSide });
+  const material = new T.MeshStandardMaterial({ color:0x134357, roughness:.6, emissive:0x058f99, emissiveIntensity:.72, side:T.DoubleSide });
   material.onBeforeCompile = shader => {
     shader.uniforms.seconds = seconds;
-    shader.vertexShader = 'uniform float seconds;\n'+shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      { float own=instanceMatrix[3].x*3.1+instanceMatrix[3].z*2.3, y=position.y; transformed.x+=y*y*(.22*sin(seconds*.7+own-y*1.6)+.10*sin(own*5.)); transformed.z+=y*y*(.18*cos(seconds*.55+own*1.7-y*1.9)+.12*cos(own*7.)); }`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance*=.11+2.5*pow(vTip,5.);`);
+    shader.fragmentShader = 'varying float vTip;\n'+shader.fragmentShader;
+    shader.vertexShader = 'uniform float seconds; varying float vTip;\n'+shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { vTip=position.y; float own=instanceMatrix[3].x*3.1+instanceMatrix[3].z*2.3, y=position.y; transformed.x+=y*y*(.22*sin(seconds*.7+own-y*1.6)+.10*sin(own*5.)); transformed.z+=y*y*(.18*cos(seconds*.55+own*1.7-y*1.9)+.12*cos(own*7.)); }`);
   };
   return { leaf, material };
 }
@@ -142,6 +148,20 @@ export function setHour({ lamp, upper, deep }) {
 /** The bronze of things so far away that one sees only its colour. */
 export const farBronze = () => new T.MeshLambertMaterial({ color:0x7a5631, emissive:0x3a2410, emissiveIntensity:.16 });
 
+function seafloor() {
+  const bed = new T.MeshStandardMaterial({vertexColors:true,roughness:.88});
+  bed.onBeforeCompile = shader=>{
+    shader.vertexShader='varying vec3 terrain;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrain=position;');
+    shader.fragmentShader='varying vec3 terrain;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float edge=1.-smoothstep(1.35,2.30,length(terrain.xz));
+      float tide=.5+.5*sin(terrain.y*42.+4.*sin(terrain.x*6.+terrain.z*8.)+2.4*sin(terrain.z*17.+terrain.y*6.));
+      float seam=pow(tide,10.)*.145;
+      diffuseColor.rgb*=vec3(.34,.76,.89)*(.29+.71*edge);
+      totalEmissiveRadiance+=vec3(.018,.22,.37)*(.044+edge*seam);`);
+  };
+  return bed;
+}
+
 const shared = {};
 function parts() {
   if (shared.ball) return shared;
@@ -149,7 +169,7 @@ function parts() {
   return Object.assign(shared, {
     ball:new T.SphereGeometry(RADIUS, 72, 48),
     // Under the reef lies sand, as one sees it through the glass.
-    bed:new T.SphereGeometry(RADIUS-.015, 72, 16, 0, tau, Math.PI-Math.acos(1.9/(RADIUS-.015)), Math.acos(1.9/(RADIUS-.015))), dune:new T.MeshBasicMaterial({ color:0x241f14 }), ground:ground(150, 70), farBall:new T.SphereGeometry(RADIUS, 44, 28), farGround:ground(54, 26), soil:new T.MeshStandardMaterial({ vertexColors:true, roughness:.95 }), ...leaves(seconds), metal, plain,
+    bed:new T.SphereGeometry(RADIUS-.015, 72, 16, 0, tau, Math.PI-Math.acos(1.9/(RADIUS-.015)), Math.acos(1.9/(RADIUS-.015))), dune:new T.MeshBasicMaterial({ color:0x061122 }), ground:ground(150, 70), farBall:new T.SphereGeometry(RADIUS, 44, 28), farGround:ground(54, 26), soil:seafloor(), ...leaves(seconds), metal, plain,
     // The frame is grown in one piece: a belt that swells at twelve places, and a cap and a foot that flow into three arches.
     belt:new T.TorusGeometry(RADIUS+.07, .042, 12, 144).rotateX(Math.PI/2), knot:new T.SphereGeometry(.072, 16, 12).scale(1, 1.35, 1),
     arch:new T.TorusGeometry(RADIUS+.045, .020, 10, 144),
@@ -171,7 +191,7 @@ export function createVessel({ seed = 0, marked = false, far = false } = {}) {
     const a = random()*tau, r = .9+1.0*random();
     pose.position.set(Math.cos(a)*r, -1.95, Math.sin(a)*r);
     pose.rotation.set(0, random()*tau, 0);
-    pose.scale.setScalar(.45+.95*random()**2);
+    pose.scale.setScalar(.29+.82*random()**2);
   });
   const swimmer = createSwimmer({ marked, seed, schoolSize:far ? 1 : 0, ...far ? { fineness:0 } : {} });
   if (far) swimmer.mesh.setMatrixAt(0, new T.Matrix4());

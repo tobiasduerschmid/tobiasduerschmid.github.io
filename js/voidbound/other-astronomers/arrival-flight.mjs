@@ -34,7 +34,12 @@ function wayLeft(fast, slow, from, to, when, left) {
 }
 
 export async function flight(scene, renderer, able = 2) {
-  const ship = await stargazer({ renderer, sunWay:towards(3,13) }), { mouth } = ship.about, sky = heavens({ renderer, turn:new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-62*degrees) }), pods = await surveyPods(ship);
+  // The blue side of the ship catches the Milky Way. The underside sees the amber floor of the library.
+  const ship = await stargazer({
+    renderer, sunWay:towards(3,13), sunLight:new T.Color(13.6,6.85,2.20),
+    skyLight:new T.Color(.026,.104,.268), groundLight:new T.Color(.092,.044,.014), lampPower:1.13,
+  });
+  const { mouth } = ship.about, sky = heavens({ renderer, brightness:1.23, turn:new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-62*degrees) }), pods = await surveyPods(ship);
   const crater = await createCrater(scene,{ heading:315, above:[1.5,10.4,-16.2], small:able < 2 }), door = new T.Vector3(.5*(mouth.along[0]+mouth.along[1]),4,mouth.face);
   const road = lane(door), ourWay = wayLeft(44,6,1.5,4.4,7.1,134), podWay = [wayLeft(60,19,2.0,6.4,7.1,8),wayLeft(54,17,2.6,5.4,4.1,ourWay(4.1))];
   // Compass, height and roll of the camera, and its lens.

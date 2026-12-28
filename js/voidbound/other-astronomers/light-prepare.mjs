@@ -99,7 +99,16 @@ export async function build(renderer, scene, camera, like, rest, been = new Set(
   been.add(light);
   // Asking a finished program for the places of its inputs takes a while too, so that is done one by one.
   while (programs.size) {
-    for (const program of programs) if (program.isReady()) { programs.delete(program); program.getUniforms(); program.getAttributes(); await rest(); }
+    for (const program of programs) {
+      // A material can be released during a yield. Three clears the handle on
+      // destruction, but isReady() still closes over the deleted WebGLProgram.
+      if (!program.program) { programs.delete(program); continue; }
+      if (!program.isReady()) continue;
+      programs.delete(program);
+      program.getUniforms();
+      program.getAttributes();
+      await rest();
+    }
     if (programs.size) await new Promise(done => setTimeout(done, 12));
   }
   // Only when the film has drawn in between can the scene have moved on.

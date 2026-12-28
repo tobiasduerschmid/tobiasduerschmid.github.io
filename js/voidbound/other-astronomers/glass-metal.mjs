@@ -29,6 +29,13 @@ export function worn(marks, options = {}) {
     shader.uniforms.marks = { value:marks };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', vertex).replace('#include <begin_vertex>', '#include <begin_vertex>\npaint=skin; wear=finish; spot=position; facing=normal;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', fragment)
+      // A subpixel bevel can extrapolate its vertex colours far beyond the
+      // surface. Keep those samples finite before the lens builds its mip chain.
+      .replace('#include <opaque_fragment>', `
+        if(any(isnan(outgoingLight)) || any(isinf(outgoingLight)) || any(greaterThan(outgoingLight,vec3(80.))))
+          outgoingLight=vec3(.02,.012,.008);
+        outgoingLight=max(outgoingLight,vec3(0.));
+        #include <opaque_fragment>`)
       .replace('#include <map_fragment>', marked + 'diffuseColor.rgb*=tone;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(wear.r+(near.r-.5)*.20+(near.b-.5)*.10+(wide.r-.5)*.14+dirt*.30+old*.22-wear.a*.10-rubbed*.12*(1.-metal),.06,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=clamp(max(metal,max(rubbed,cut*.5)*(1.-metal))*(1.-dirt*.6),0.,1.);')

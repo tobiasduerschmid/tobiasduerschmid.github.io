@@ -7,6 +7,61 @@ export function sequence(seed) {
   return () => (n = Math.imul(n,1664525)+1013904223 >>> 0)/4294967296;
 }
 
+// A sparse, cold light beyond the lit snow. The same plankton drifts past
+// the houses and the detector. Only the far water glows, behind the action.
+export function plankton(parent) {
+  const random = sequence(853), count = 15800, volume = new T.BufferGeometry();
+  const positions = new Float32Array(count*3), kinds = new Float32Array(count*2);
+  for (let i=0; i<count; i++) {
+    for (let j=0; j<3; j++) positions[3*i+j] = 216*random();
+    kinds[2*i] = random();
+    kinds[2*i+1] = random()**5;
+  }
+  volume.setAttribute('position',new T.BufferAttribute(positions,3));
+  volume.setAttribute('kind',new T.BufferAttribute(kinds,2));
+  const seconds = {value:0}, power = {value:0}, screen = {value:1080};
+  const material = new T.ShaderMaterial({
+    uniforms:{seconds,power,screen}, transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+    vertexShader:`
+      uniform float seconds,power,screen;
+      attribute vec2 kind;
+      varying vec3 glow;
+      void main() {
+        float phase=kind.x*77.+seconds*(.51+kind.y*.17);
+        vec3 p=position+vec3(.09*seconds+.46*sin(phase*.43),.22*cos(phase*.66)-seconds*.038,.43*sin(phase*.38));
+        vec3 way=mod(p-cameraPosition+108.,216.)-108.;
+        float d=length(way);
+        float fade=smoothstep(29.,54.,d)*(1.-smoothstep(84.,108.,d));
+        vec4 eye=viewMatrix*vec4(cameraPosition+way,1.);
+        gl_Position=projectionMatrix*eye;
+        // Most are just visible. A few larger colonies breathe slowly in the current.
+        float size=(4.7+8.4*kind.y)*screen/1080.;
+        gl_PointSize=max(3.,size);
+        float current=.55+.45*sin(p.y*.20+.066*p.x+2.*sin(.042*p.z));
+        float energy=(.29+2.05*kind.y)*(.22+.78*current)*(.75+.25*cos(phase));
+        vec3 colour=kind.x>.83 ? vec3(1.,.55,.15) : mix(vec3(.10,.48,1.),vec3(.37,.94,1.),kind.x);
+        glow=colour*energy*power*fade*min(1.,size*size/9.);
+      }`,
+    fragmentShader:`
+      varying vec3 glow;
+      void main() {
+        vec2 q=gl_PointCoord-.5;
+        float r=dot(q,q);
+        gl_FragColor=vec4(glow*(exp(-84.*r)+.066*exp(-17.*r)),1.);
+      }`
+  });
+  const field = new T.Points(volume,material);
+  field.frustumCulled = false;
+  field.userData.throwsShadow = false;
+  field.onBeforeRender = renderer => { screen.value = renderer.getRenderTarget()?.height ?? renderer.domElement.height; };
+  parent.add(field);
+  return (time, light) => {
+    field.visible = light > .001;
+    seconds.value = time;
+    power.value = light;
+  };
+}
+
 /**
  * What drifts in the water: mostly dust that one hardly sees, a few flakes, now and then one close to the lens and out of focus. The sun and the
  * lamps light it. It fills a box that travels with the camera, and every grain has its place for every second, so that seeking changes nothing.

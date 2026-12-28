@@ -101,7 +101,10 @@ function city() {
         float far=length(at-cameraPosition);
         vec3 stone=vec3(.005,.016,.015)+vec3(.10,.085,.045)*step(.99,n.y)+vec3(.42,.27,.10)*pow(max(0.,dot(normalize(n),sun)),2.)*smoothstep(-34.,8.,at.y)*.5;
         // The farther away it is, the more there is only water to see.
-        color=vec4(stone,exp(-far*.030));
+        // As the particle enters the rock, let the last reflected sunlight
+        // die away before the camera crosses the seabed at y = -27.
+        float visible=smoothstep(-26.5,6.,cameraPosition.y);
+        color=vec4(stone,visible*exp(-far*.030));
       }`,
     uniforms:{ sun:{value:sunWay} },
   }), places.length), pose = new T.Object3D();

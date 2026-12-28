@@ -12,6 +12,10 @@ const SIDE = 7, REACH = 104, EYES = 30, APART = 3.3, FIRST = 3.4;
 /** The eye that comes closest to the camera. */
 const HERO = new T.Vector3(SIDE*Math.sqrt(3)/2, NET.height - FIRST - APART*4, 38.5);
 
+// The camera passes the first of these two eyes and stops at the second. Keep the
+// individual dishes and their cage on both throughout the approach.
+const closeUp = (x, y, z) => Math.abs(x - HERO.x) < .1 && Math.abs(y - HERO.y) < .1 && (z === HERO.z || z === HERO.z + SIDE);
+
 /** The crossings of the net. Under the twelve spokes there are no lines: these are the ways through the telescope. */
 function crossings() {
   const all = [];
@@ -245,9 +249,9 @@ export async function createArray(rest = async () => {}) {
   const crowds = [...levels.flatMap(level => level.crowds), ...plain, glass];
   const sparks = glints(all);
   root.add(...crowds.map(crowd => crowd.mesh), ...sparks, halos([
-    ...lamps.map(({ at }) => ({ at, size:4.5, strength:.8 })),
-    ...Array.from({ length:12 }, (_, k) => { const a = (k + .5)*Math.PI/6; return { at:[2.78*Math.cos(a), NET.height - .56, 2.78*Math.sin(a)], size:3, strength:.55 }; }),
-    { at:[0, NET.height, 0], size:24, strength:1.3 },
+    ...lamps.map(({ at }) => ({ at, size:6.4, strength:1.8 })),
+    ...Array.from({ length:12 }, (_, k) => { const a = (k + .5)*Math.PI/6; return { at:[2.78*Math.cos(a), NET.height - .56, 2.78*Math.sin(a)], size:3.6, strength:.8 }; }),
+    { at:[0, NET.height, 0], size:25, strength:1.5 },
   ]));
 
   const frustum = new T.Frustum(), matrix = new T.Matrix4(), here = new T.Vector3();
@@ -262,8 +266,9 @@ export async function createArray(rest = async () => {}) {
       const x = all[k], y = all[k+1], z = all[k+2], away = (x - here.x)**2 + (y - here.y)**2 + (z - here.z)**2;
       if (away > c) continue;
       for (const { normal, constant } of planes) if (normal.x*x + normal.y*y + normal.z*z + constant < -.4) continue eyes;
-      for (const crowd of (away < a ? near : away < b ? middle : far).crowds) add(crowd, k);
-      if (away < d) add(glass, k);
+      const featured = away < 16**2 && closeUp(x, y, z);
+      for (const crowd of (featured || away < a ? near : away < b ? middle : far).crowds) add(crowd, k);
+      if (featured || away < d) add(glass, k);
     }
     for (const { mesh, place, many } of crowds) { mesh.geometry.instanceCount = many; mesh.visible = many > 0; place.clearUpdateRanges(); place.addUpdateRange(0, many*4); place.needsUpdate = true; }
   }
@@ -275,7 +280,10 @@ export async function createArray(rest = async () => {}) {
   function work(seconds) {
     crew.work(seconds);
     beams.seconds.value = seconds;
-    knotTurn.value = T.MathUtils.degToRad(206 - 15.6*(seconds - 12.5));
+    // Ease the scanning beam as it reaches the foreground string so it travels
+    // across the glass throughout the push in, without abruptly going dark.
+    const slowing = Math.max(0, seconds - 18);
+    knotTurn.value = T.MathUtils.degToRad(206 - 15.6*(seconds - 12.5 - .074*slowing**2));
     beams.mesh.rotation.y = -knotTurn.value;
   }
 

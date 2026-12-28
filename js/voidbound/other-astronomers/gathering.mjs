@@ -66,7 +66,7 @@ export function audience(scene){
     sink.apply(this,drawing);
     if(!evening) return;
     water.clear.set(.037,.034,.039);
-    water.veil.setRGB(.0016,.0105,.0270);
+    water.veil.setRGB(.0014,.0145,.0410);
     water.halo.multiplyScalar(.3);
     water.down.set(.034,.022,.017);
     water.toSun.set(-.52,.67,-.53);
@@ -94,7 +94,11 @@ export function audience(scene){
     const shafts=lanternShafts(scene,all.length), order=new Map(all.map((i,k)=>[i,k]));
     for(const {swimmer} of [...single,...groups]) swimmer.mesh.renderOrder=902;
     scene.add(...single.map(one=>one.swimmer.root),...groups.map(group=>group.swimmer.root));
-    const manner=(school,looks,s)=>({energy:looks?.22+.6*ease(1.6,4,s):.85,look:looks?1-ease(1.4,3.6,s):0,speak:1.3,tone:school});
+    // Three answers propagate out from the lamp as the crowd parts.
+    const manner=(school,looks,s,rank=0)=>({
+      energy:looks?.22+.6*ease(1.6,4,s):.85,look:looks?1-ease(1.4,3.6,s):0,
+      speak:1.2,tone:school,phraseTime:Math.max(0,s-.39*school-.23*rank),
+    });
     update=({time,seconds:s,fineness=2},here)=>{
       // The sun is down: nobody throws a shadow that one could see.
       for(const {swimmer:{root,mesh}} of [...single,...groups]){root.visible=here;mesh.castShadow=false;}
@@ -113,7 +117,7 @@ export function audience(scene){
         root.position.copy(at);root.quaternion.copy(turn);root.scale.setScalar(cast.size[i]);
         swim(time,manner(cast.school[i],cast.looks[i],s));
       }
-      for(const {members,school,looks,swimmer:{mesh,swim}} of groups){
+      for(const {members,school,looks,rank,swimmer:{mesh,swim}} of groups){
         members.forEach((i,k)=>{
           const {at,turn}=where(i,s);
           shafts.place(order.get(i),at,turn,cast.size[i]);
@@ -122,7 +126,7 @@ export function audience(scene){
           mesh.setMatrixAt(k,pose.matrix);
         });
         mesh.instanceMatrix.needsUpdate=true;
-        swim(time,manner(school,looks,s));
+        swim(time,manner(school,looks,s,rank));
       }
       shafts.placed();
     };

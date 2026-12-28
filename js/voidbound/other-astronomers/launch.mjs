@@ -22,7 +22,7 @@ const roof = 900;
 const pictureSize = new T.Vector2(), toSun = new T.Vector3(), skyTurn = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), 5*Math.PI/180);
 /** It is just before sunrise when the shot begins, and the first gold comes down while the gas rises. */
 const hourAt = t => ({ hour:.224 + .052*ease(0, 6.4, t), light:1.45 });
-const blue = new T.Color(.32, .95, 1.30), gold = new T.Color(1.5, .62, .12);
+const blue = new T.Color(.24, 1.13, 1.56), gold = new T.Color(1.62, .63, .10);
 // Where the bright place in the surface stands, seen from below: beside the vessel, not behind it.
 const below = new T.Vector3(-.62, .42, -.66).normalize();
 
@@ -36,7 +36,7 @@ function clearer(scene) {
     shared.clear.multiply(clearness.eye); shared.down.multiply(clearness.day); shared.sunDown.multiply(clearness.sun);
     // The deep is dark blue. Jade is only what the sun makes of the water near the surface.
     shared.veil.multiply(blue);
-    shared.halo.multiplyScalar(.6);
+    shared.halo.multiplyScalar(.47);
   };
   // The shared water listens to the lens: in the air the card must not hear of it.
   scene.onBeforeRender = () => { if (scene.userData.water) { fill(); clear(); } };
@@ -104,7 +104,7 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
   scene.updateMatrixWorld();
   const mirrors = await mirrorsOnTheWay({ renderer, rest, scene, water, air, sea });
   scene.environment = mirrors.texture;
-  const shade = new T.HemisphereLight(0x3a6cff, 0x2f8f9a, 0);
+  const shade = new T.HemisphereLight(0x3a6cff, new T.Color(.046, .37, .59), 0);
   scene.add(shade);
   scene.userData.ownMirrors = true;
   // Turned a little, so that at the end no rib stands before the lamp.
@@ -134,7 +134,7 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     wet.visible = under;
     dry.visible = !under;
     scene.userData.water = under ? water : undefined;
-    scene.userData.look = under ? { haze:1.6, exposure:1.12 } : { haze:0, shade:t > 9.5 && fineness > 1 ? .8 : 0, lampHaze:0 };
+    scene.userData.look = under ? { haze:1.42, exposure:1.16, clarity:.88 } : { clarity:.75, haze:0, shade:t > 9.5 && fineness > 1 ? .8 : 0, lampHaze:0 };
     if (!under) {
       scene.fog.density = 0;
       air.draw(renderer, Math.max(lens, 2)/1000, sunFrom(Math.max(lens, 2)/1000, toSun));
@@ -161,8 +161,12 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     const points = 2.8*(renderer.getDrawingBufferSize(pictureSize).y/2)*camera.projectionMatrix.elements[5]/Math.hypot(...eye.map((x, i) => x - [0, vessel.about.crew.height, 0][i]));
     vessel.update({ seconds:t, sun, fineness, manned:points > 20, glass:fineness > 0 ? 1 : ease(9.2, 10, t), sea:-shift, running:ease(moments.nose - .2, moments.nose, t)*(1 - ease(9, 10.2, t)), air:Math.exp(-high/14000), fire, open:ease(10, 11.4, t), close:t > 10.3, clear:ease(9.4, 10.8, t), drift:ease(9.4, 10.6, t) });
     // The deep blue shade of space: what the planet and the stars send back.
-    shade.intensity = 1.5*ease(9.6, 11, t);
-    scene.environmentIntensity = 1 + 2.6*ease(9.6, 11, t);
+    const orbit = ease(9.6, 11, t);
+    // The cabin light reaches the backs of the crew. A blue reflection from
+    // the ocean below brings out the markings on the wings turned towards us.
+    vessel.lamps[0].intensity *= 1 + .68*orbit;
+    shade.intensity = 3.25*orbit;
+    scene.environmentIntensity = 1 + 2.6*orbit;
   }
   return { scene, camera, update, dispose() { for (const thing of [air, sky, mirrors, steam]) thing.dispose(); } };
 }

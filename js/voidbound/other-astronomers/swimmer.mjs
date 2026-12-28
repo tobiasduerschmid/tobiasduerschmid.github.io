@@ -28,6 +28,14 @@ function being(number, marked, young) {
   };
 }
 
+/** A skin display swells and subsides on the shot clock. A second swimmer can echo
+ *  it after a delay, independently of either animal's natural swimming rhythm. */
+export function signal(time, start, tone, strength = 1, duration = 3) {
+  const t = (time-start)/duration;
+  const envelope = T.MathUtils.smoothstep(t, 0, .16)*(1-T.MathUtils.smoothstep(t, .7, 1));
+  return { speak:strength*envelope, tone, phraseTime:3*Math.max(0, t) };
+}
+
 /** SCHOOLSIZE draws many at once from a light model: place each with mesh.setMatrixAt. YOUNG (0 to 1) gives a child its larger head and shorter tail.
  *  It is drawn as finely as the film, unless FINENESS or draw() say otherwise; COARSER steps below that, for those far away.
  *  Half a wing span is 1, forward is -z, up is +y. */
@@ -60,13 +68,15 @@ export function createSwimmer({ marked = false, seed = 1, schoolSize = 0, young 
    *  spread   how far the fingers stand apart; point: one stays straight and the others close; palm 1: held up against a pane
    *  look     both wings open and turn their hollow sides forward: the way in which it looks at something
    *  lean     a wing laid flat against a pane .6 units ahead of the shoulders, as { left, right }; the body turns aside to do it
-   *  speak    how clearly it speaks with its skin; tone 0, 1 or 2 is the rhythm */
-  function swim(seconds, { energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, speak = 0, tone = 0 } = {}) {
+   *  speak    how clearly it speaks with its skin. Tone 0 is a calming outward wave, 1 an inward inquiry and 2 a ripple of wonder.
+   *  phraseTime seconds since the start of a display, or -1 to follow its own rhythm */
+  function swim(seconds, { energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, speak = 0, tone = 0, phraseTime = -1 } = {}) {
     if (follows && drawn !== film.fineness) take(film.fineness);
     const own = start + pace*seconds, laid = both(lean);
     skin.swim.set(own, energy*(1 - glide), bank, look);
     skin.laid.set(laid.left, laid.right);
     skin.voice.set(speak, tone);
+    skin.phraseTime.value = phraseTime;
     limbs.pose(own, { reach:right, spread, point, palm }, { reach:left, spread, point, palm });
   }
   /** How much this computer can draw: 2, 1 or 0, as in frame.fineness. May change at any time. */

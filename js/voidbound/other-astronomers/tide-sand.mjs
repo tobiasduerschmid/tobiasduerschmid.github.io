@@ -58,7 +58,9 @@ const look = `
     tone=mix(tone,tone*tone*2.6,.45*near);
     vec2 slope=(form.xy-.5)*2.; shine=form.z;
     float wide=texture2D(kindMap,p*.083).b, middle=texture2D(kindMap,mat2(.8,.6,-.6,.8)*p*.37).b;
-    tone*=mix(vec3(1.),mix(vec3(.74,.70,.66),vec3(1.10,1.07,1.02),smoothstep(-.9,.8,high)),.85)*(.80+.24*wide+.20*middle);
+    // Quartz catches the late sun at the top. Heavier dark grains
+    // settle in the hollows where the cool light from above dominates.
+    tone*=mix(vec3(.61,.65,.69),vec3(1.13,1.06,.94),smoothstep(-.9,.8,high))*(.71+.35*wide+.27*middle);
     // Heavy pieces stay where the water is slowest.
     vec2 c=p/${COARSE}; vec4 piece=texture2D(coarseForm,c); float many=.10+.62*smoothstep(.15,.9,low)+.22*(middle-.5);
     float lie=smoothstep(1.-many,1.06-many,piece.b)*step(.06,piece.b);
@@ -84,7 +86,7 @@ function surface(uniforms, plain) {
       color_fragment:`diffuseColor.rgb=sandHere();
         // Far away the bank dissolves in the water, so that no line shows where the ground ends.
         diffuseColor.a=1.-smoothstep(-.005,.05,normalize(lies-cameraPosition).y);`,
-      roughnessmap_fragment:'roughnessFactor=mix(mix(.92,.44,gleam),.34,step(.93,shine)*smoothstep(1.6,.4,distance(lies,cameraPosition)));',
+      roughnessmap_fragment:'roughnessFactor=mix(mix(.92,.38,gleam),.27,smoothstep(.79,.98,shine)*(1.-smoothstep(.4,1.8,distance(lies,cameraPosition))));',
       normal_fragment_maps:'normal=normalize(mat3(viewMatrix)*slopeOfSand);',
     },
   });

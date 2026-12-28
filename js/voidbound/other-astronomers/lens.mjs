@@ -9,6 +9,7 @@
 //   lampHaze  1    the soft light round each PointLight that hangs in the same water or air
 //   bloom     1    light that very bright things (more than 1 after exposure) spread inside the lens. 0: none
 //   vignette  1    darker corners of the picture
+//   clarity   0    recover colour in veiled midtones, keeping black and bright light anchored
 //   warmth    1    cool shade, warm light. 0: colours exactly as they are
 //   grain     1    fine grain of the film in the middle tones
 // Every frame says in frame.fineness how much this computer can do: 2, 1 or 0. At 0 the lens leaves out the darkness in corners and paints beams
@@ -33,7 +34,7 @@ import { water } from './water-optics.mjs';
 
 export { filmCurve };
 
-const usual = { exposure:1, shade:1, reach:.8, haze:0, density:.05, lampHaze:1, bloom:1, vignette:1, warmth:1, grain:1 };
+const usual = { exposure:1, shade:1, reach:.8, haze:0, density:.05, lampHaze:1, bloom:1, vignette:1, warmth:1, clarity:0, grain:1 };
 
 // Light of the screen to its numbers, with the grain of the film and without steps in the dark.
 const numbers = `
@@ -48,7 +49,7 @@ const numbers = `
 const develop = `
   in vec2 at; out vec4 screen;
   uniform sampler2D picture,distances,corners_,air_,far,near,bloom_; uniform highp sampler2D depth;
-  uniform vec2 range,size; uniform vec3 lens; uniform float flat_,exposure,shade,watery,haze,blurred,flare,vignette,warmth,gain,grain,moment;
+  uniform vec2 range,size; uniform vec3 lens; uniform float flat_,exposure,shade,watery,haze,blurred,flare,vignette,warmth,clarity,gain,grain,moment;
   ${numbers}
   ${disc}
   ${darkened}
@@ -82,6 +83,14 @@ const develop = `
     vec2 p=(at-.5)*vec2(1.7778,1.); c*=mix(1.,1./pow(1.+.42*dot(p,p),2.),vignette);
     float tone=dot(c,vec3(.2126,.7152,.0722)), lit=smoothstep(.03,.9,tone);
     c*=mix(vec3(1.),mix(vec3(.955,1.,1.05),vec3(1.03,1.,.965),lit),warmth);
+    if(clarity>0.){
+      // Grade each point in linear light. A change of framing cannot pump the exposure.
+      float body=smoothstep(.012,.14,tone)*(1.-smoothstep(.26,1.2,tone));
+      float peak=max(c.r,max(c.g,c.b)), low=min(c.r,min(c.g,c.b));
+      float pale=1.-smoothstep(.24,.88,(peak-low)/max(peak,.001));
+      c+=(c-vec3(tone))*(clarity*.32*pale*body);
+      c*=1.+clarity*.24*body;
+    }
     c=developed(c);
     #ifdef DIRECT
       screen=numbers(c,gain,grain,moment);
@@ -145,7 +154,7 @@ export function lens(host){
   const now = canvas(), before = canvas(), dark = corners(), hanging = air(), soft = blur(), glow = bloom(), mirror = mirrors(renderer), fine = fineness(renderer);
   const seen = () => ({ picture:negative.texture, depth:negative.depthTexture, distances:dark.distances, corners_:dark.texture, air_:hanging.texture,
     far:soft.far, near:soft.near, bloom_:glow.texture, range:new T.Vector2(), size:new T.Vector2(), lens:new T.Vector3(),
-    flat_:0, exposure:1, shade:0, watery:0, haze:0, blurred:0, flare:0, vignette:1, warmth:1, gain:1, grain:1, moment:0 });
+    flat_:0, exposure:1, shade:0, watery:0, haze:0, blurred:0, flare:0, vignette:1, warmth:1, clarity:0, gain:1, grain:1, moment:0 });
   // The second one goes straight to the screen, in one step: for small computers, whenever nothing dissolves.
   const film = pass(develop, seen()), direct = pass(develop, seen(), { DIRECT:1 });
   const printer = pass(print, { now:now.texture, before:before.texture, calmer:null, calm:0, incoming:1, gain:1, grain:1, moment:0 });
@@ -237,14 +246,14 @@ export function lens(host){
     if (look.bloom > 0) glow.draw(renderer, fine.level ? 6 : 4, { picture:blurred ? soft.halved : negative.texture, near_by:blurred ? 1 : .5, far:soft.far, near:soft.near, blurred:+blurred, exposure:look.exposure });
     (end ? direct : film).draw(renderer, target, {
       range:new T.Vector2(camera.near, camera.far), size:new T.Vector2(negative.width, negative.height), lens:disc_, blurred:+blurred, flat_:+!!camera.isOrthographicCamera,
-      ...inCorners, flare:look.bloom*.14, vignette:look.vignette, warmth:look.warmth, ...end && { ...end, grain:look.grain } });
+      ...inCorners, flare:look.bloom*.14, vignette:look.vignette, warmth:look.warmth, clarity:look.clarity, ...end && { ...end, grain:look.grain } });
     return look;
   }
 
   /** TIME is that of the film. The clock of a set, frame.time, may differ from it. */
   function project(set, frame, gain, outgoing, time = frame.time) {
     fine.note(frame.name, time);
-    resize(set.share);
+    resize(typeof set.share === 'function' ? set.share(frame) : set.share);
     water.fine = frame.fineness = fine.level;
     if (outgoing) outgoing.frame.fineness = fine.level;
     renderer.info.reset();

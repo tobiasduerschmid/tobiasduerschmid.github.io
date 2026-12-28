@@ -12,7 +12,12 @@ const lying = [
   ['stone-1', 1.12,-.62,.070, .2,.1], ['ribbed', -1.02,-.55,.085, 3.7,.22], ['stone-0', -1.75,-1.62,.11, 1.9,.06], ['stone-2', 1.65,.55,.060, 2.7,.1],
 ];
 // x, z and height of a tuft.
-const growing = [[2.55,-3.6,.30], [2.86,-3.35,.20], [-3.3,-2.9,.34], [-3.02,-3.25,.22], [-2.2,-6.4,.36], [5.2,-6.1,.4], [.7,-7.4,.33], [-5.8,-5.2,.4], [3.4,-9.5,.42], [-3.9,-10.4,.4]];
+const growing = [
+  [2.55,-3.6,.30], [2.86,-3.35,.20], [-3.3,-2.9,.34], [-3.02,-3.25,.22], [-2.2,-6.4,.36],
+  [5.2,-6.1,.4], [.7,-7.4,.33], [-5.8,-5.2,.4], [3.4,-9.5,.42], [-3.9,-10.4,.4],
+  [4.9,-6.25,.28], [5.5,-5.9,.21], [6.1,-6.2,.48], [6.5,-6.35,.25], [4.2,-3.8,.32],
+  [7.7,-2.7,.59], [7.2,-2.9,.33], [8.1,-2.75,.44], [.44,-7.28,.24], [.94,-7.08,.21],
+];
 
 /** x, z and radius of everything that digs itself into the bed. */
 export const hollows = lying.map(([kind, x, z, size]) => [x, z, size*(kind === 'whorl' ? .32 : .42)]);
@@ -30,14 +35,18 @@ function lay(scene, shapes) {
 }
 
 function grass(scene, seconds) {
-  const random = sequence(909), blades = 46, rows = 9, points = [], own = [], index = [];
-  for (const [x, z, tall] of growing) for (let b = 0; b < blades; b++) {
-    const a = random()*2*Math.PI, r = tall*.17*Math.sqrt(random()), high = tall*(.45 + .55*random()), wide = .0030 + .0030*random(), turn = a + random() - .5, out = .1 + .5*random(), lot = random(), first = points.length/3;
-    for (let i = 0; i <= rows; i++) for (const side of [-1, 1]) {
-      const t = i/rows, w = side*wide*(1 - t**3)*(.6 + .4*Math.min(1, t*5)), away = r + out*high*t*t*.8;
-      points.push(x + Math.cos(a)*away - Math.sin(turn)*w, swellsAt(x, z) - .02 + high*(t - .22*out*t*t), z + Math.sin(a)*away + Math.cos(turn)*w);
-      own.push(t, lot, high);
-      if (i) { const k = first + 2*i; if (side < 0) index.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+  const random = sequence(909), points = [], own = [], index = [];
+  // At the far bank the tufts are narrow enough for fewer blades.
+  for (const [x, z, tall] of growing) {
+    const far = Math.hypot(x,z) > 6, blades = far ? 28 : 46, rows = far ? 6 : 9;
+    for (let b = 0; b < blades; b++) {
+      const a = random()*2*Math.PI, r = tall*.17*Math.sqrt(random()), high = tall*(.45 + .55*random()), wide = .0030 + .0030*random(), turn = a + random() - .5, out = .1 + .5*random(), lot = random(), first = points.length/3;
+      for (let i = 0; i <= rows; i++) for (const side of [-1, 1]) {
+        const t = i/rows, w = side*wide*(1 - t**3)*(.6 + .4*Math.min(1, t*5)), away = r + out*high*t*t*.8;
+        points.push(x + Math.cos(a)*away - Math.sin(turn)*w, swellsAt(x, z) - .02 + high*(t - .22*out*t*t), z + Math.sin(a)*away + Math.cos(turn)*w);
+        own.push(t, lot, high);
+        if (i) { const k = first + 2*i; if (side < 0) index.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+      }
     }
   }
   const shape = new T.BufferGeometry();
@@ -52,7 +61,7 @@ function grass(scene, seconds) {
   const material = patched(new T.MeshStandardMaterial({ roughness:.6, side:T.DoubleSide }), 'tide grass', {
     uniforms, declare:'varying vec3 leaf;\n', vertexDeclare:declared, vertex:{ begin_vertex:bends + 'leaf=blade;' },
     fragment:{
-      color_fragment:'diffuseColor.rgb=mix(vec3(.050,.046,.014),mix(vec3(.17,.135,.035),vec3(.26,.17,.06),leaf.y),leaf.x)*(.7+.6*fract(leaf.y*17.));',
+      color_fragment:'diffuseColor.rgb=mix(vec3(.012,.050,.026),mix(vec3(.058,.18,.087),vec3(.33,.21,.045),leaf.y),leaf.x)*(.7+.6*fract(leaf.y*17.));',
       lights_fragment_begin:`
         #if NUM_DIR_LIGHTS > 0
           reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.2,1.05,.4)*(.12+.5*pow(max(dot(-geometryViewDir,directLight.direction),0.),2.));

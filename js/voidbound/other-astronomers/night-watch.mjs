@@ -1,5 +1,6 @@
 // The discovery: one camera move of 42 seconds from the first wing beat to the great picture, and later the second plate and the sky that goes out.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { signal } from './swimmer.mjs';
 import { ease } from './sea.mjs';
 import { view } from './set.mjs';
 import { glassAt } from './rotunda.mjs';
@@ -36,11 +37,11 @@ const swimmerTurn = way(
 const pixels = (renderer, camera) => renderer.getDrawingBufferSize(new T.Vector2()).y*camera.projectionMatrix.elements[5]*.5;
 
 export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer, renderer }) {
-  const amber = new T.Color(1, .55, .20), water = new T.Color(.012, .085, .215), light = new T.Color(), lamp = new T.Color(), sea = new T.Color();
+  const amber = new T.Color(1.22, .56, .137), water = new T.Color(.012, .175, .42), light = new T.Color(), lamp = new T.Color(), sea = new T.Color();
   /** NEAR and ASIDE belong to the light on whoever is close to the glass, NIGHT to the blue that comes in from outside. */
   function lit(lamps, state, near, night = 1, aside = 0) {
     const { mean, share } = glass.show(state);
-    light.copy(mean).multiplyScalar(state.light*mix(1, 1.35, share));
+    light.copy(mean).multiplyScalar(state.light*mix(1.37, 1.62, share));
     room.illuminate(lamp.copy(amber).multiplyScalar(lamps), light, sea.copy(water).multiplyScalar(night), near, aside); room.shafts(clock, lamps*state.haze);
   }
   function lookThrough(at, target, angle, aperture, sharp) {
@@ -55,6 +56,8 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
   function gesture(time) {
     const off = 1 - ease(122.6, 124.4, time);
     return {
+      // An inward double wave while testing the map. Later the open wings answer the peaks.
+      ...(time < 125 ? signal(time, 109.2, 1, .82, 4.2) : signal(time, 143.3, 2, 1.15, 6.2)),
       energy:mix(.9, .35, ease(110, 115, time)), left:.86*ease(112.0, 115.2, time)*off, right:(.55*ease(112.0, 114.6, time) + .35*ease(115.3, 116.6, time))*off,
       palm:ease(113.6, 116.0, time)*(1 - ease(122.4, 124, time)), look:Math.max(.45*ease(118, 122, time)*(1 - ease(123, 125, time)), .72*ease(140, 146, time)),
     };
@@ -68,7 +71,7 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     }, mix(1, 1.5, full));
     const [px, py, pz] = swimmerAt(time), [rx, ry, rz] = swimmerTurn(time);
     lookThrough(eye(time), aim(time), opening(time)[0], mix(.7, .25, ease(121, 124, time)), [[px, py, pz], ease(112.2, 114.6, time)]);
-    room.beam(1 - ease(112.6, 115.5, time), [px, py, pz]); scene.environmentIntensity = mix(1, .30, ease(137, 142, time));
+    room.beam(1 - ease(112.6, 115.5, time), [px, py, pz]); scene.environmentIntensity = mix(1.08, .38, ease(137, 142, time));
     swimmer(clock, [px, py + .03*Math.sin(time*.9), pz], [rx, ry, rz], gesture(time));
     other.group.visible = false; sky.show(.35);
   }
@@ -81,7 +84,7 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     other.group.visible = true; other.move(x, -.10*(1 - near), .55*(1 - near)); other.brightness(mix(1, .55, ease(8.4, 10.5, s)));
     lookThrough([mix(-1.6, 0, ease(0, 9.5, s)), mix(1.0, eyeLevel, ease(0, 9.5, s)), mix(5.0, 5.6, ease(0, 9.5, s))], [mix(-.7, 0, ease(0, 9.5, s)), .66, glassAt], 40, .25);
     // One palm lies on the plate and takes it along.
-    swimmer(clock, [-4.1 + x, -1.25 - .10*(1 - near), -1.74 + .55*(1 - near)], [.06, -.10, .05], { energy:.25, left:.3, right:.9, palm:1 }); room.beam(.16, [-4.1, -1.2, -1.7]);
+    swimmer(clock, [-4.1 + x, -1.25 - .10*(1 - near), -1.74 + .55*(1 - near)], [.06, -.10, .05], { energy:.25, left:.3, right:.9, palm:1, ...signal(s, 6, 1, .64, 4) }); room.beam(.16, [-4.1, -1.2, -1.7]);
     sky.show(.35);
   }
 
@@ -93,8 +96,8 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     lit(8*(1 - out), { sort:1, sink:1, part:1, warm:[1, 1, 1, 1, 1], strength:1.3, dark:.99, light:mix(1.5, .05, out), edge:.45*(1 - .9*out), haze:0 }, mix(1, 60, out*out), 1 - .97*out, 2.2*out);
     other.group.visible = true; other.move(0, 0, 0); other.brightness(.55*(1 - .8*out));
     lookThrough([0, mix(eyeLevel, -1.6, down), mix(5.6, 6.6, down)], [0, mix(.66, .95, down), mix(glassAt, -2.6, down)], mix(40, 60, down), .3);
-    swimmer(clock, [mix(-4.1, 0, come), mix(-1.25, -2.68, come), mix(-1.74, -.5, come)], [mix(.06, .98, come), -.10*(1 - come), .05*(1 - come)], { energy:mix(.25, .35, come), left:mix(.3, .2, come), right:mix(.9, .2, ease(.2, 3, s)), palm:1 - ease(.2, 2.4, s), look:.72*ease(3, 6, s) });
-    room.beam(.16*(1 - come), [-4.1, -1.2, -1.7]); sky.show(mix(.35, 2.6, down), out);
+    swimmer(clock, [mix(-4.1, 0, come), mix(-1.25, -2.68, come), mix(-1.74, -.5, come)], [mix(.06, .98, come), -.10*(1 - come), .05*(1 - come)], { energy:mix(.25, .35, come), left:mix(.3, .2, come), right:mix(.9, .2, ease(.2, 3, s)), palm:1 - ease(.2, 2.4, s), look:.72*ease(3, 6, s), ...signal(s, 3.5, 2, 1.18, 5.8) });
+    room.beam(.16*(1 - come), [-4.1, -1.2, -1.7]); sky.show(mix(.48, 3.25, down), out);
   }
 
   return frame => {

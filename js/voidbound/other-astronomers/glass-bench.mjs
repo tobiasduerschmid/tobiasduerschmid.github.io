@@ -3,7 +3,7 @@ import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { pictures } from './library/library-valley-pictures.mjs';
 import { model, picture } from './assets.mjs';
-import { angle, createDive, entry, photographs, wayInside } from './glass-dive.mjs';
+import { angle, createDive, entry, moonVisible, photographs, wayInside } from './glass-dive.mjs';
 import { macroLens } from './glass-lens.mjs';
 import { shining, worn } from './glass-metal.mjs';
 import { createMoon } from './glass-moon.mjs';
@@ -14,7 +14,7 @@ import { stand, track } from './glass-track.mjs';
 import { album } from './photos.mjs';
 import { ease } from './sea.mjs';
 
-const pale = [.36, .66, 1.0], gold = [1.0, .70, .34];
+const pale = [.24, .81, 1.16], gold = [1.26, .68, .21];
 /** Under the drawing stand the numbers of four pictures that they had found on the stones. Kite finds them one after the other: so far from the middle, and so high. */
 const row = { names:['big', 'little', 'water', 'light'], x:i => -.112+.068*i, y:-.121 };
 /** How glass_drawing.py has written its numbers. */
@@ -23,9 +23,9 @@ const units = { metre:.000005, strong:1/8000 };
 const began = { glass:11.39, library:22.49 };
 const way = track([
   [11.30, -.128, .012, .046, -.072, .062, .005, 30, 11, .05],
-  [14.10, -.118, -.040, .050, -.056, .012, .003, 30, 11, .02],
-  [16.25, -.118, -.172, .094, -.086, -.114, .001, 30, 9, .03],
-  [17.75, .040, -.176, .112, .062, -.113, .001, 30, 9, .01],
+  [14.10, -.118, -.040, .050, -.056, .012, .003, 30, 7.5, .02],
+  [16.25, -.118, -.172, .094, -.086, -.114, .001, 30, 5.2, .03],
+  [17.75, .040, -.176, .112, .062, -.113, .001, 30, 5.2, .01],
   [18.45, .060, -.190, .230, .026, -.085, .001, 30, 8, .02],
   [19.75, .060, -.060, .600, .030, -.004, 0, 30, 15, 0],
   [21.45, .010, -.020, .555, .022, -.001, 0, 30, 15, 0],
@@ -81,7 +81,7 @@ async function bench(world) {
 
 function lamps(world) {
   // The strip of lamps in the lid of the case is the light of this room. It stands behind the plate, so that everything on the bench has a bright edge towards it.
-  const lid = new T.SpotLight(0xffb469, 7.5, 2.6, .95, .8, 2);
+  const lid = new T.SpotLight(0xffac56, 8.4, 2.6, .95, .8, 2);
   lid.position.set(.42, .42, -1.02);
   lid.target.position.set(.16, -.20, -.25);
   lid.castShadow = true;
@@ -97,13 +97,13 @@ function lamps(world) {
   work.target.position.set(-.1, -.1, -.1);
   const far = new T.PointLight(0xff9a48, 1.7, 3.4, 2);
   far.position.set(-.2, .15, -1.25);
-  const cold = new T.PointLight(0x86c4e6, 2.4, 4, 2);
+  const cold = new T.PointLight(0x5cd5ff, 3.1, 4, 2);
   cold.position.set(-1.7, .75, -1.3);
   // What the sheet of light throws back from the edges of the glass.
-  const glass = new T.PointLight(0xc4e6ff, 0, 1.2, 2);
+  const glass = new T.PointLight(0x74e1ff, 0, 1.2, 2);
   glass.position.set(-.1, 0, .05);
   world.add(lid, lid.target, work, work.target, far, cold, glass);
-  return glass;
+  return { glass, far, lid };
 }
 
 /** The other eleven plates stand in their case. They are far out of focus, so a clear box with bright edges is enough. */
@@ -113,7 +113,7 @@ function waiting(world, shape, { others, turn }) {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 spot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nspot=position;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 spot;').replace('#include <opaque_fragment>', `
       vec2 rim=.150-abs(spot.xy); float edge=1.-smoothstep(.0,.0016,min(rim.x,rim.y)), over=smoothstep(-.12,.15,spot.y);
-      outgoingLight+=vec3(.20,.40,.66)*edge*(.6+.4*sin(spot.x*70.+spot.y*50.))*(.05+.95*over*over); diffuseColor.a=mix(diffuseColor.a,1.,edge*.7);
+      outgoingLight+=vec3(.14,.56,.87)*edge*(.6+.4*sin(spot.x*70.+spot.y*50.))*(.05+.95*over*over); diffuseColor.a=mix(diffuseColor.a,1.,edge*.7);
       #include <opaque_fragment>`);
   };
   others.forEach(([x, y, z], i) => {
@@ -130,7 +130,7 @@ const depthOf = i => .0074-.0016*i;
 function writing(plate) {
   const inner = [-.142, -.142, .142, .142], holes = [[-.145, -.146, .145, -.114]];
   const pages = Array.from({ length:9 }, (_, i) => plate.write(pageOfSigns(40+i, inner, .0050+.0007*(i%3), holes), depthOf(i), { ink:pale }));
-  const numbers = row.names.map((name, i) => plate.write(new Float32Array(numberAt(pictures[name].number, row.x(i), row.y, .0082, .0046)), 0, { ink:pale, speck:.00005 }));
+  const numbers = row.names.map((name, i) => plate.write(new Float32Array(numberAt(pictures[name].number, row.x(i), row.y, .0082, .0046)), 0, { ink:pale, speck:.000057 }));
   // The writing under it goes on in the same small hand.
   const lines = plate.write(pageOfSigns(61, [-.142, -.146, .142, -.1265], .0062), 0, { ink:pale, speck:.000025 });
   return { pages, numbers, lines };
@@ -140,18 +140,18 @@ export async function createGlassBench({ renderer }) {
   const world = new T.Scene(), panes = new T.Scene(), sparks = new T.Scene(), camera = new T.PerspectiveCamera(30, 16/9, .004, 8);
   world.background = new T.Color(.0006, .0009, .0014);
   let now = 0;
-  const moon = await createMoon({ renderer }), lens = macroLens({ world, panes, sparks, camera, before() { if (now > 25.8 && now < 28.9) moon.draw(now-26, lens.uniforms.fine.value); } });
+  const moon = await createMoon({ renderer }), lens = macroLens({ world, panes, sparks, camera, before() { if (moonVisible(now)) moon.draw(now-26, lens.uniforms.fine.value); } });
   const [{ parts, lamp, slit, about }, glass, touched, great] = await Promise.all([bench(world), model('glass-plate'), picture('glass-touched'), drawing()]);
   waiting(world, glass.clean, about);
   const [drawn, large, taken] = await Promise.all([leaves(), album(...photographs), album('reef-0', 'reef-1', 'reef', 'small')]), solid = [...world.children];
-  const thrown = lamps(world);
+  const { glass:thrown, far, lid } = lamps(world), ice = thrown.color.clone();
   const around = await roomSeenInTime(renderer, world, [0, 0, 0]);
   mirrored(renderer, world, around.texture);
   const plate = createPlate({ lens, shape:glass.plate, touched, around:around.texture });
   panes.add(plate.pane);
   sparks.add(plate.sparks);
   const { pages, numbers, lines } = writing(plate), picture_ = plate.draw(great, { ...units, ink:gold, speck:.000035, twinkle:.55 });
-  plate.look.rim.value.setRGB(.006, .020, .042);
+  plate.look.rim.value.setRGB(.006, .050, .091);
   plate.look.lampFrom.value.set(-.25, .32, -.35);
   plate.look.lampLight.value.setRGB(.0050, .0036, .0022);
   const moved = new T.Matrix4();
@@ -161,11 +161,19 @@ export async function createGlassBench({ renderer }) {
     // The sheet goes through the layers from the front to the back. Then the slit opens, and the whole glass is full of light.
     const opens = ease(17.9, 19.5, time), at = .0082-.0118*ease(11.0, 16.2, time)*.98+.0036*ease(16.2, 17.6, time), thick = .00072+.0128*opens, strong = 2.4*(1-.55*opens);
     plate.look.sheet.value.set(at, .0065*(1-opens), .0045*(1-opens), thick);
-    plate.look.sheetLight.value.setRGB(.80, .93, 1).multiplyScalar(strong);
+    // A narrow cool beam isolates the writing. Opening the slit lets amber through to the drawing.
+    plate.look.sheetLight.value.setRGB(.66+.30*opens, 1.16-.22*opens, 1.34-.42*opens).multiplyScalar(strong);
     lamp.matrix.copy(place).multiply(moved.makeTranslation(0, 0, at));
     lamp.matrixWorldNeedsUpdate = true;
     slit.uniforms.strength.value = 14*(1-.5*opens);
-    thrown.intensity = .030+.05*opens;
+    // The matched symbols light the two steel clamps in succession. Dim the
+    // case lamps as the drawing fills the plate, keeping its fine gold visible.
+    const across = ease(16.30, 17.88, time);
+    thrown.position.set(row.x(3*across)*(1-opens), row.y*ease(14.4, 16.0, time)*(1-opens), .05);
+    thrown.color.copy(ice).lerp(found, .76*across);
+    thrown.intensity = .044+.10*opens;
+    far.intensity = 1.7*(1-.63*opens);
+    lid.intensity = 8.4*(1-.55*opens);
     // The writing answers one plane of the light and the drawing another: turning the filter fades one and wakes the other.
     // Only the pages in or near the sheet are drawn. In the end two of them stay as a faint trace behind the drawing, on computers that can afford it.
     const fades = 1-.97*ease(17.7, 18.7, time), rich = lens.uniforms.fine.value > 1;
@@ -176,11 +184,11 @@ export async function createGlassBench({ renderer }) {
       flood.value.setScalar(near ? .012*(1-opens) : 0);
     });
     lines.material.uniforms.flood.value.setScalar(.45*ease(15.6, 16.4, time));
-    picture_.material.uniforms.ink.value.copy(warm).multiplyScalar(6*opens);
+    picture_.material.uniforms.ink.value.copy(warm).multiplyScalar(9.8*opens);
     row.names.forEach((_, i) => {
       const matched = ease(16.30+.42*i, 16.62+.42*i, time);
       numbers[i].material.uniforms.ink.value.copy(cool).lerp(found, matched);
-      numbers[i].material.uniforms.flood.value.setScalar(.20+.75*matched);
+      numbers[i].material.uniforms.flood.value.setScalar(.33+1.30*matched);
     });
   }
   const place = new T.Matrix4().makeRotationX(-about.lean), dive = createDive({ plate, place, world, leaves:drawn, photos:Object.fromEntries(photographs.map((name, i) => [name, large[i]])), small:taken[3], moving:moon.texture, next:taken.slice(0, 3) });
@@ -193,12 +201,13 @@ export async function createGlassBench({ renderer }) {
     const dived = time > 22.95, flat = dive(time, fineness);
     stand(camera, dived ? inside(time) : way(time), place);
     light(time);
-    // Close to the face the dark inside of the glass is all that one sees, so nothing changes when the camera goes through it.
-    plate.look.clear.value = 1-ease(22.35, 22.75, time);
+    // Reject more of the workshop reflection while reading the index.
+    const polarised = ease(14.6, 16, time)*(1-ease(21.55, 22.45, time));
+    plate.look.clear.value = (1-.38*polarised)*(1-ease(22.53, 22.88, time));
     plate.look.within.value = +dived;
     plate.look.nearest.value = camera.near;
-    solid.forEach(part => { part.visible = time < 22.8; });
-    Object.assign(look, { bloom:1-flat, vignette:1-flat, warmth:1-flat, grain:1-flat });
+    solid.forEach(part => { part.visible = time < 22.88; });
+    Object.assign(look, { bloom:1-flat, vignette:1-flat, warmth:1-flat, grain:1-flat, clarity:(.46+.30*ease(24,25,time))*(1-flat) });
     plate.stand(place, camera);
   }
   function dispose() { lens.dispose(); around.dispose(); moon.dispose(); }

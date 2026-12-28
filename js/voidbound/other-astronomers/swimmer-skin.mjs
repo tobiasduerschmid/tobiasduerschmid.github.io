@@ -12,23 +12,23 @@ const places = /* glsl */`
 varying vec3 vRest;       // where a point lies on the resting animal
 varying float vUp;        // 1 on the back, -1 on the belly
 varying vec2 vSkin;
-varying vec3 vVoice;      // how loud, which rhythm, own seconds
+varying vec4 vVoice;      // strength, tone, phrase seconds, local blood pulse
 `;
 
 // Speech runs along the rays of the wings and the flanks as slow waves: the pigment draws back, and rows of tiny organs light up in the pale band.
 const speech = /* glsl */`
+// The builder touching the stone uses the same waveform as the city.
+#ifndef SKIN_WAVE
+  #define SKIN_WAVE(along, ray) speaking(along, ray)
+#endif
 float swell(float t, float rise, float fall) { return smoothstep(0., rise, t)*(1. - smoothstep(rise, rise + fall, t)); }
 float speaking(float u, float ray) {
-  float t = vVoice.z;
-  // 0: one broad wave runs outwards, each ray a little later than the one before it. A calm, long sentence.
-  float slow = swell(fract(t/5.2 - ray*.045 - .10)*1.9 - u*.95, .16, .34);
-  // 1: two narrow waves run inwards from the tips, close behind each other, then a rest.
-  float back = fract(t/6.1)*2.6 - (1. - u);
-  float twice = swell(back, .07, .15) + swell(back - .42, .07, .15);
-  // 2: ray after ray lights up in its whole length, forwards and back again, like fingers on strings.
-  float hand = abs(fract(t/7.4)*2. - 1.)*11. - 1.;
-  float struck = exp(-pow((ray - hand)/.62, 2.))*(.35 + .65*swell(fract(t*1.35) - .35*u, .12, .55));
-  return vVoice.y < .5 ? slow : vVoice.y < 1.5 ? twice : struck;
+  // One breath carries a phrase. Quiet between phrases keeps the reply distinct.
+  float t = mod(vVoice.z, 3.8);
+  if (vVoice.y < .5) return swell(t - 1.08*u - .024*ray, .39, .83);
+  if (vVoice.y < 1.5) return swell(t - 1.14*(1.-u) - .09, .29, .72);
+  // At a discovery the rays open like a fan, from the leading edge to the back.
+  return swell(t - .13*(10.-ray) - .19*u, .32, .84);
 }
 `;
 
@@ -42,7 +42,7 @@ ${speech}
 float leadingEdge(float u) { return -.713 + 1.581*pow(u, 1.45); }
 float rearEdge(float u) { return .713 + .155*u - .4185*sin(3.14159*u); }
 
-struct Skin { vec3 colour, glow, through; float rough, open, pale; } skin;
+struct Skin { vec3 colour, glow, through, reflection; float rough, open, pale; } skin;
 
 // Three spots of ivory on the left wing, none of them round. Their border frays where single cells of pigment reach into them.
 float spot(vec2 q, float size, vec3 own) {
@@ -63,9 +63,10 @@ vec3 readSkin(vec3 eye, vec3 n) {
   float scale = inversesqrt(max(max(dot(across, across), dot(up, up)), 1e-20));
   across *= scale; up *= scale;
   vec3 v = normalize(eye);
-  float near = clamp(.9 + .5*log2(.0008/max(length(dx), 1e-6)), 0., 1.);
+  float near = clamp(.9 + .5*log2(.0013/max(length(dx), 1e-6)), 0., 1.);
 
-  vec3 folds = texture2D(relief, vSkin).xyz, inner = texture2D(flesh, vSkin).xyz, layers = texture2D(pigment, vSkin).xyz;
+  vec4 dyes = texture2D(pigment, vSkin);
+  vec3 folds = texture2D(relief, vSkin).xyz, inner = texture2D(flesh, vSkin).xyz, layers = dyes.xyz;
   #ifdef SIMPLE
     vec3 cells = vec3(.5,.5,.35), wide = cells, deep = layers;
   #else
@@ -95,7 +96,8 @@ vec3 readSkin(vec3 eye, vec3 n) {
 
   // An old scar: smooth, paler, without pigment cells.
   vec2 s = mat2(scar.z, -scar.w, scar.w, scar.z)*(vRest.xz - scar.xy);
-  float healed = step(0., vUp)*exp(-pow(s.y/(.0045 + .003*sin(60.*s.x)), 2.))*smoothstep(.11, .04, abs(s.x))*(1. - limb);
+  float acrossScar = s.y/(.0045 + .003*sin(60.*s.x));
+  float healed = step(0., vUp)*exp(-acrossScar*acrossScar)*(1.-smoothstep(.04,.11,abs(s.x)))*(1.-limb);
   skin.colour = mix(skin.colour, vec3(.170,.150,.125), .55*healed);
 
   float ivory = 0.;
@@ -119,14 +121,58 @@ vec3 readSkin(vec3 eye, vec3 n) {
   // Light on its way through a wing takes the colour of the flesh, and the vessels stay dark in it.
   skin.through = thin*mix(vec3(1.00,.41,.080), vec3(.30,.050,.018), smoothstep(.03, .50, inner.g))*(1. - .80*smoothstep(.15, .85, layers.r + .5*(layers.g - .5) + .35*(layers.b - .5)) + .6*ivory)*(1. - .6*hollow);
 
-  skin.glow = vec3(0);
+  // Structural colour changes with the angle of the wing. Let the deep marbling show
+  // through, but leave the three ivory marks and healed tissue free of colour cells.
+  float clear = (1.-ivory)*(1.-healed)*(1.-hollow)*skin.open;
+  float grazing = 1.-clamp(abs(dot(n,v)),0.,1.);
+  float pearl = smoothstep(.16,.95,.69*grazing+.54*deep.b+.13*drift);
+  vec3 sheen = mix(vec3(.006,.075,.093),vec3(.105,.038,.17),pearl);
+  float scales = (.28+.72*layers.g)*clear*wing*(1.-.65*belly);
+  skin.colour += sheen*scales*(.18+.80*grazing);
+  skin.rough -= .11*scales;
+  // Blood filling the fine vessels absorbs a little more of the blue light.
+  // Iridescent platelets between them reflect the surrounding water.
+  float vessels = smoothstep(.04,.45,inner.g)*wing*clear;
+  skin.through *= 1. - vec3(.035,.084,.12)*vessels*vVoice.w;
+  skin.reflection = sheen*scales*(.11+.24*grazing)*(1.-.65*vessels);
+  // builder_photophores.py bakes the lens and its recessed pigment cup on
+  // the same UV sheet as the marbling. Small lenses average away at distance.
+  float profile = dyes.a > .99 ? 0. : (255.*dyes.a-160.)/90.;
+  float lens = max(profile,0.)*clear;
+  float cup = max(-profile,0.)*clear;
+  skin.colour *= 1.-.92*cup;
+  skin.colour += mix(vec3(.033,.14,.18),vec3(.16,.13,.26),pearl)*lens;
+  skin.rough -= .17*lens;
+  skin.glow = vec3(.005,.017,.021)*lens;
   if (vVoice.x > .001) {
-    float ray = chord*10. - .55*sin(3.14159*u), along = mix(vRest.z*.5 + .5, u, wing), loud = vVoice.x*speaking(along, mix(5., ray, wing))*(1. - .8*limb);
-    skin.colour = mix(skin.colour, mix(slate, breast, .4)*1.2, .55*loud*(1. - ivory));
-    // Under the pale band lies a soft light, and in it, along the rays, single organs, uneven like everything that has grown.
-    float row = (fract(ray) - .5)*2., soft = exp(-row*row*5.), organs = smoothstep(.35, .75, cells.z)*near*smoothstep(.5, .05, abs(row));
-    float flank = exp(-pow((abs(vUp) - .12)/.20, 2.))*(1. - wing)*(1. - limb);
-    skin.glow = vec3(.86,.44,.11)*loud*((.035 + .10*soft + .40*organs)*wing*smoothstep(1., .75, u) + .07*flank);
+    float ray = chord*10. - .55*sin(3.14159*u) + .42*(layers.g-.5) + .19*drift;
+    float along = mix(vRest.z*.5+.5,u,wing) + .12*(deep.b-.5);
+    along = clamp(along,0.,1.);
+    float crest = vVoice.x*SKIN_WAVE(along, mix(5., clamp(ray,0.,10.), wing));
+    float row = 2.*fract(ray)-1., trace = exp(-row*row*6.);
+    // Keep the average light of a row once the lens can no longer separate it.
+    trace = mix(trace,.362,smoothstep(.22,.85,fwidth(ray)));
+    // Pigment contracts around each luminous organ. Blood vessels interrupt the
+    // light, so even the brightest part of the wave keeps its fine structure.
+    float cellsOpen = smoothstep(.30,.77,.54*layers.b+.24*wide.b+.22*layers.g+.21*crest);
+    float organs = smoothstep(.34,.63,wide.b+.19*(cells.b-.5))*near*trace;
+    float side = (abs(vUp)-.12)/.24;
+    float flank = exp(-side*side)*(1.-wing);
+    float signal = clear*(1.-.72*limb)*(.33+.67*cellsOpen)*(1.-.65*inner.g);
+    float tissue = (.075+.36*trace)*wing + .18*flank + .14*tip;
+    vec3 hue = vVoice.y<.5 ? vec3(.032,1.,.81) : vVoice.y<1.5 ? vec3(1.,.38,.033) : vec3(.59,.16,1.);
+    vec3 glint = mix(hue,vec3(1.,.96,.87),.42+.27*pearl);
+    float voice = signal*(.13*vVoice.x+.87*crest);
+    skin.colour += hue*voice*(.055+.42*tissue);
+    // As the pigment draws back the same colour catches on the tissue
+    // between the lamps, including on the animal answering the display.
+    skin.reflection += .024*hue*voice*wing;
+    skin.rough -= .044*min(voice,1.)*wing;
+    skin.through = mix(skin.through,thin*hue*.52,clamp(.78*voice,0.,1.));
+    // The crown answers along its length. The wing lenses turn pearly at the
+    // crest, while the surrounding cells carry the broader, slower colour.
+    skin.glow += hue*voice*(.032+tissue) + glint*voice*(wing*(.89*organs+.10*trace*trace)
+      + lens*(.88+.34*wing+.67*trace));
   }
   return normalize(n + across*slope.x + up*slope.y);
 }
@@ -157,17 +203,25 @@ export function livingSkin(matrices, { build, nicks, own, scar, individual }, pa
     strokes:{ value:strokeTable() }, bonesOf:{ value:matrices }, swim:{ value:new T.Vector4(0,1,0,0) }, laid:{ value:new T.Vector2() },
     build:{ value:build }, nicks:{ value:nicks },
   };
-  const voice = { value:new T.Vector2() };
+  const voice = { value:new T.Vector2() }, phraseTime = { value:-1 };
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, moving, pictures, { own:{ value:own }, scar:{ value:scar }, individual:{ value:individual }, palmAt:{ value:palm }, voice });
+    Object.assign(shader.uniforms, moving, pictures, { own:{ value:own }, scar:{ value:scar }, individual:{ value:individual }, palmAt:{ value:palm }, voice, phraseTime });
     shader.vertexShader = swimming + places + `
+      uniform float phraseTime;
       #ifdef USE_INSTANCING
         attribute vec2 voice;
       #else
         uniform vec2 voice;
       #endif
     ` + shader.vertexShader
-      .replace('#include <beginnormal_vertex>', 'vec3 placeNow, objectNormal;\npose(position, normal, placeNow, objectNormal);\nvRest = position; vUp = normal.y; vSkin = uv; vVoice = vec3(voice, ownTime);')
+      .replace('#include <beginnormal_vertex>', `vec3 placeNow, objectNormal;
+        pose(position, normal, placeNow, objectNormal);
+        vRest = position; vUp = normal.y; vSkin = uv;
+        vVoice = vec4(voice, phraseTime < 0. ? ownTime : phraseTime, 0.);
+        #ifndef USE_INSTANCING
+          // The pulse reaches the tips a little later than the shoulders.
+          vVoice.w = sin(breathPhase() - .72 - 1.16*abs(position.x));
+        #endif`)
       .replace('#include <begin_vertex>', 'vec3 transformed = placeNow;');
     shader.fragmentShader = places + shadowSizes + shader.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + surface)
@@ -178,7 +232,14 @@ export function livingSkin(matrices, { build, nicks, own, scar, individual }, pa
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = skin.glow;')
       // Skin under water mirrors less than skin in the air, because water and flesh bend light almost equally.
       // Thin layers in it send back gold where one looks along it.
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n { float flat_ = 1. - saturate(dot(normal, normalize(vViewPosition))); flat_ *= flat_;\n vec3 gleam = mix(vec3(.024,.029,.036), vec3(.33,.170,.045), smoothstep(.16, .92, flat_)*(1. - .6*skin.pale));\n material.specularColor = gleam; material.specularColorBlended = gleam; }')
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        {
+          float flat_ = 1. - saturate(dot(normal, normalize(vViewPosition)));
+          float gold = smoothstep(.16, .92, flat_*flat_)*(1. - .6*skin.pale);
+          vec3 gleam = mix(vec3(.024,.029,.036) + skin.reflection, vec3(.33,.170,.045), gold);
+          material.specularColor = gleam;
+          material.specularColorBlended = gleam;
+        }`)
       .replace('#include <lights_fragment_begin>', () => shineThrough(T.ShaderChunk.lights_fragment_begin))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= skin.open; reflectedLight.indirectSpecular *= skin.open*skin.open;');
   };
@@ -188,7 +249,7 @@ export function livingSkin(matrices, { build, nicks, own, scar, individual }, pa
     if (yes) material.defines.SIMPLE = 1; else delete material.defines.SIMPLE;
     material.needsUpdate = true;
   }
-  return { material, moving, simple, ...shadowsOf(moving), swim:moving.swim.value, laid:moving.laid.value, voice:voice.value };
+  return { material, moving, simple, ...shadowsOf(moving), swim:moving.swim.value, laid:moving.laid.value, voice:voice.value, phraseTime };
 }
 
 const movedOnly = '#include <begin_vertex>';

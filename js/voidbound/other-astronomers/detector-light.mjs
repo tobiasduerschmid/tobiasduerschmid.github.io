@@ -42,11 +42,11 @@ export const deepLight = /* glsl */`
   // The knot tries its eyes sector by sector: two broad beams go round with it, and in them row after row answers.
   float deepBeam(vec2 out_) { float a = atan(out_.y,out_.x)-deepTurn, s = sin(a); return exp(-s*s*26.); }
   vec3 deepKnotShine(vec3 way) { return deepShine(way,16000.,90.,110.)*(.75+15.*deepBeam(-way.xz)*smoothstep(3.,16.,length(way.xz))); }
-  vec3 deepSpokeShine(vec3 way) { return deepShine(way,1300.,8.,${NET.apart.toFixed(1)}+1.5); }
+  vec3 deepSpokeShine(vec3 way) { return deepShine(way,1660.,8.,${NET.apart.toFixed(1)}+1.5); }
   // The lantern of the observatory, and above it the last red gold of the evening, which does not reach far down.
   vec3 deepTopWay(vec3 p) { return vec3(0.,-3.2,0.)-p; }
   vec3 deepTopShine(vec3 way) { return deepShine(way,1500.,9.,30.); }
-  vec3 deepDay(float height) { float h = min(0.,height); return vec3(.105,.042,.014)*exp(h*.060)+vec3(.003,.020,.030)*exp(h*.045)+vec3(.0004,.0028,.0056); }
+  vec3 deepDay(float height) { float h = min(0.,height); return vec3(.105,.042,.014)*exp(h*.060)+vec3(.003,.028,.047)*exp(h*.045)+vec3(.0004,.0028,.0056); }
   vec3 deepWater(vec3 colour, float metres) {
     vec3 left = exp(-deepLoss*metres);
     return colour*left+vec3(.0010,.0088,.0215)*(1.-exp(-metres*.026));
@@ -102,7 +102,7 @@ export function deepen(material, { net = false, flesh = false, vertex = '', surf
         glow += day*(.5+.5*mirror.y); spread += day*(.45+.55*level.y)*3.;
         float bounce = pow(1.-saturate(dot(normal,geometryViewDir)),5.);
         // On the side away from every lamp the open water still gives a thin blue edge.
-        glow += vec3(.003,.025,.055)*(.35+3.*bounce);
+        glow += vec3(.002,.031,.082)*(.42+3.4*bounce);
         // A polished face shows single lamps, not a general glow.
         glow *= .08+.92*smoothstep(.10,.36,material.roughness);
         reflectedLight.indirectSpecular += glow*(material.specularColor+(1.-material.specularColor)*bounce*(1.-material.roughness))*deepOpen;

@@ -31,13 +31,21 @@ const pose = (faces, hand) => {
     at:[0, 0], yaw:faces, size, broad, hips:[.02, .02, -.02], sway:.04, bow:.10, twist:-.10, tip:-.03, gaze:[faces + .05, .03, -.02],
     // Nothing carries her, so her knees are bent a little, and the feet hang.
     feet:[{ at:[-.13, -.16], turn:-.10, high:.17, heel:.75 }, { at:[.13, -.30], turn:.10, high:.26, heel:1.0 }],
-    hands:[{ at:own, ahead:[-.25, .95, .20], back:[-.35, .15, -.95], pole:[-.55, -.8, -.2] }, { at:[.40, .98, .20], ahead:[.10, -.75, .65], back:[.85, .25, .1], pole:[.8, -.1, -.6] }],
+    hands:[{ at:own, ahead:[-.51, .83, .36], back:[.58, .05, .82], pole:[-.55, -.8, -.2] }, { at:[.40, .98, .20], ahead:[.10, -.75, .65], back:[.85, .25, .1], pole:[.8, -.1, -.6] }],
   });
 };
 
 /** All corners of the suit where the pose puts them, turned from the axes of clip 3 into ours. */
 async function geometryOf(stands) {
-  const making = suitedFigure(fallenCloth.hers);
+  // The original sleeve hung from a bent arm. Recompute its normals in the reaching pose
+  // and take up some slack in the folds as the arm straightens.
+  const [arm, ...others] = fallenCloth.hers, slack = .46;
+  const sleeve = {
+    ...arm, line:limbOf(stands, 0), size:stands.size, broad:stands.wide/stands.size,
+    at:(u, v) => arm.at(u, v).map(offset => slack*offset),
+    open:(u, v) => .82 + slack*(arm.open(u, v) - .82),
+  };
+  const making = suitedFigure([sleeve, ...others]);
   let made;
   for (let since = performance.now(); !(made = making.next()).done;) if (performance.now() - since > 5) { await breath(); since = performance.now(); }
   const { vertices, indices, coarse, ends } = made.value, n = numbersOfAVertex, count = vertices.length/n, bone = i => stands.bones.slice(12*i, 12*i + 12);
@@ -115,7 +123,7 @@ vec3 throughVisor(vec3 place, vec3 way, vec3 normal_, float edge) {
   vec4 face = portraitAt(uv);
   // The inside of the helmet: dark, with a rim of warm light on the side of the star.
   vec3 light = vec3(.006,.008,.013) + starLight*lit*vec3(.010,.006,.003)*smoothstep(-.10, .14, at.x);
-  light = mix(light, face.rgb*(1.15 + .75*lit), face.a);
+  light = mix(light, face.rgb*(1.04 + .58*lit), face.a);
   // A few loose hairs that nothing pulls down.
   float hairs = 0.;
   for (int i = 0; i < 6; i++) {
@@ -124,20 +132,25 @@ vec3 throughVisor(vec3 place, vec3 way, vec3 normal_, float edge) {
   }
   light = mix(light, starLight*lit*vec3(.10,.050,.022) + vec3(.004), min(hairs, .8));
   // The drop: a little ball of water that pulls itself round. It trembles, and shows the star upside down.
-  vec3 middle = faceMiddle + faceFrame[0]*(.100 + .007*sin(.7*clock)) + faceFrame[1]*(-.040 + .010*sin(.52*clock + 1.)) + to*.055;
-  vec3 from = middle - place; float near_ = dot(from, way); vec3 off = from - way*near_; float wobble = 1. + .05*sin(clock*3.1 + atan(off.y, off.x)*2.), r = length(off)/(.025*wobble);
+  vec3 middle = faceMiddle + faceFrame[0]*(.110 + .007*sin(.7*clock)) + faceFrame[1]*(-.040 + .010*sin(.52*clock + 1.)) + to*.055;
+  vec3 from = middle - place; float near_ = dot(from, way); vec3 off = from - way*near_; float radius = .010*(1. + .05*sin(clock*3.1 + atan(off.y, off.x)*2.)), r = length(off)/radius;
   if (r < 1.) {
-    vec3 n = normalize(-off/(.025*wobble) - way*sqrt(1. - r*r)), bent = normalize(way - n*.62), flip = -off; vec4 through = portraitAt(uv + flip.xy*9.);
+    vec3 n = normalize(-off/radius - way*sqrt(1. - r*r)), flip = -off; vec4 through = portraitAt(uv + flip.xy*9.);
     float star = pow(max(0., dot(n, normalize(starWay*vec3(1.,1.,.2) + vec3(0.,.25,.8)))), 160.), pool = pow(max(0., dot(-n, normalize(starWay + vec3(0.,0.,-.6)))*.5 + .5), 5.);
     light = mix(through.rgb*through.a, vec3(.010,.016,.024), .45*r*r) + starLight*lit*(vec3(1.,.72,.38)*pool*(.10 + .30*r*r) + 1.6*star) + vec3(.05,.07,.10)*pow(r, 6.);
   }
   // Her breath on the glass.
   vec2 mouth = at - vec2(.034, -.074); float cloud = exp(-dot(mouth, mouth)/(.0006 + .0011*fogged)), uneven = texture2D(clouds_, at*5.).r*.6 + texture2D(clouds_, at*13.).r*.4;
   float fog = fogged*cloud*smoothstep(.20, .62, uneven + .35*cloud);
-  light = mix(light, starLight*lit*vec3(.085,.062,.042) + vec3(.030,.036,.046), .48*fog);
+  light = mix(light, starLight*lit*vec3(.085,.062,.042) + vec3(.030,.036,.046), .30*fog);
   // The glass itself: what it mirrors, fine scratches, a coat of gold as thin as breath.
   vec3 back = reflect(way, normal_); float flat_ = pow(1. - max(0., dot(-way, normal_)), 4.), off_ = acos(clamp(dot(back, starWay), -1., 1.));
-  light = light*(1. - .8*flat_) + starLight*lit*(.9*flat_*smoothstep(.55, .15, off_) + .012*flat_) + starLight*lit*vec3(1.,.6,.25)*.05*smoothstep(.80, 1., edge)*smoothstep(-.05, .13, at.x);
+  light = light*(1. - .8*flat_) + starLight*lit*(.9*flat_*(1. - smoothstep(.15, .55, off_)) + .012*flat_) + starLight*lit*vec3(1.,.6,.25)*.05*smoothstep(.80, 1., edge)*smoothstep(-.05, .13, at.x);
+  // Blue grazing reflection of the sky around her and the thin inner edge of the solar coating.
+  float rim = smoothstep(.59, 1., edge);
+  float sky = smoothstep(-.18, .72, back.y) * (1. - .72*smoothstep(-.56, .35, back.x));
+  light += vec3(.043, .131, .246)*sky*(.07 + rim);
+  light += vec3(.54, .72, .91)*sky*exp(-pow(abs(edge - .93)/.014, 2.))*.41;
   return light;
 }`;
 
@@ -189,7 +202,12 @@ export async function createHuman({ star, faces = 145*degrees, hand = [.66, 1.30
         if (kind.x == isHelmet) { visorEdge = onHelmet().x; float fine_ = max(.006, fwidth(visorEdge)); onGlass = smoothstep(1. + fine_, 1. - fine_, visorEdge); diffuseColor.rgb *= mix(1., .22, smoothstep(1.12 + fine_, 1.12 - fine_, visorEdge)); }`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= kind.w; reflectedLight.indirectSpecular *= kind.w;')
       .replace('#include <opaque_fragment>', `
-        if (onGlass > 0.) outgoingLight = mix(outgoingLight, throughVisor(vWorld, normalize(vWorld - cameraPosition), normalize((vec4(smooth_, 0.)*viewMatrix).xyz), visorEdge), onGlass);
+        vec3 toward = normalize(cameraPosition - vWorld);
+        vec3 outside = normalize((vec4(smooth_, 0.)*viewMatrix).xyz);
+        float velvet = pow(1. - clamp(dot(outside, toward), 0., 1.), 3.);
+        // Soft edge on the cloth from the sky and the star, with no light leaking into the visor.
+        outgoingLight += velvet*kind.w*(vec3(.06,.13,.24)*max(0., -outside.x) + vec3(.65,.31,.06)*max(0., outside.x)*lit);
+        if (onGlass > 0.) outgoingLight = mix(outgoingLight, throughVisor(vWorld, -toward, outside, visorEdge), onGlass);
         #include <opaque_fragment>`);
   };
   ownStar(material, { value:0 });
@@ -209,7 +227,7 @@ export async function createHuman({ star, faces = 145*degrees, hand = [.66, 1.30
     if (face !== shown) {
       shown = face;
       map.image = engine.draw('hana', { ...take.pose(at), hairLag:take.hairLag(at), clock:at }, portrait.pixels[fineness], {
-        direction:[.80, -.08], key:[5.2, 3.5, 1.9].map(v => v*side), fill:[.20, .25, .34], rim:[1.6, .85, .32].map(v => v*side), modelled:1,
+        direction:[.80, -.08], key:[5.2, 3.5, 1.9].map(v => v*side), fill:[.27, .41, .65], rim:[1.6, .85, .32].map(v => v*side), modelled:1,
         mirrors:{ at:[.34, -.05, .16, .16], look:[.6, .1, -.2, .1], colour:[1.6, 1.0, .5].map(v => v*side), world:[0, 0, 0, .15] },
       }, 1);
       map.needsUpdate = true;
@@ -222,5 +240,10 @@ export async function createHuman({ star, faces = 145*degrees, hand = [.66, 1.30
     uniforms.faceFrame.value.set(...[a.copy(own.right).applyMatrix3(turned), b.copy(own.up).applyMatrix3(turned), d.copy(own.to).applyMatrix3(turned)].reduce((rows, v) => rows.map((row, i) => [...row, v.getComponent(i)]), [[], [], []]).flat());
     uniforms.faceMiddle.value.copy(own.middle).applyMatrix4(root.matrixWorld);
   }
-  return { root, live, mesh, head:own.middle, dispose() { map.dispose(); } };
+  // The wrist can move as she floats, but the palm stays on the rail.
+  const palm = flip(stands.palms.slice(0, 3)).lerp(flip(stands.palms.slice(3, 6)), .44);
+  function holdOn(rail) {
+    root.position.copy(palm).multiply(root.scale).applyQuaternion(root.quaternion).negate().add(rail);
+  }
+  return { root, live, holdOn, mesh, head:own.middle, dispose() { map.dispose(); } };
 }

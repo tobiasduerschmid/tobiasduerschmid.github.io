@@ -124,12 +124,12 @@ const hours=[
   {at:0,   level:.035,high:.55,sun:[.55,.80,1],  veil:[.008,.090,.300],sky:[.25,.45,.72],round:.05},
   {at:.17, level:.07, high:.45,sun:[.62,.55,.95],veil:[.018,.090,.290],sky:[.50,.45,.80],round:.16},
   {at:.25, level:.55, high:.42,sun:[1,.62,.24],  veil:[.018,.115,.180],sky:[1.5,.92,.55],round:.17},
-  {at:.34, level:.9,  high:.60,sun:[1,.80,.44],  veil:[.015,.175,.165],sky:[1.05,1.05,.78],round:.13},
-  {at:.5,  level:1,   high:.86,sun:[1,.93,.76],  veil:[.020,.175,.150],sky:[.62,1.15,1],round:.10},
-  {at:.67, level:.9,  high:.58,sun:[1,.70,.29],  veil:[.014,.180,.180],sky:[1.1,1,.66],round:.15},
-  {at:.75, level:.55, high:.42,sun:[1,.50,.13],  veil:[.018,.100,.200],sky:[1.6,.74,.36],round:.20},
-  {at:.80, level:.20, high:.38,sun:[1,.38,.17],  veil:[.020,.075,.230],sky:[1.25,.48,.46],round:.20},
-  {at:.85, level:.075,high:.38,sun:[.66,.46,.90],veil:[.018,.080,.290],sky:[.62,.42,.84],round:.13},
+  {at:.34, level:.9,  high:.60,sun:[1,.80,.44],  veil:[.010,.205,.245],sky:[1.05,1.05,.78],round:.13},
+  {at:.5,  level:1,   high:.86,sun:[1,.93,.76],  veil:[.012,.215,.238],sky:[.62,1.15,1],round:.075},
+  {at:.67, level:.9,  high:.58,sun:[1,.70,.29],  veil:[.006,.253,.246],sky:[1.07,1.07,.68],round:.094},
+  {at:.75, level:.55, high:.42,sun:[1,.50,.13],  veil:[.009,.144,.256],sky:[1.56,.76,.37],round:.20},
+  {at:.80, level:.20, high:.38,sun:[1,.38,.17],  veil:[.025,.081,.299],sky:[1.25,.45,.57],round:.20},
+  {at:.85, level:.075,high:.38,sun:[.66,.46,.90],veil:[.031,.082,.384],sky:[.65,.42,.94],round:.13},
   {at:.93, level:.04, high:.48,sun:[.55,.72,1],  veil:[.008,.088,.300],sky:[.28,.44,.74],round:.06},
 ];
 function lightAt(hour){
@@ -153,7 +153,7 @@ function lightAt(hour){
  */
 export function underWater(scene,{density=.05,surface:height=38,light='day',snow=1}={}){
   const deep=light==='deep';
-  const own={here:1,clock:0,surface:height,sees:height,brightness:1,painted:1,toSun:new T.Vector3(),veil:new T.Color(),halo:new T.Color(),clear:new T.Vector3(),down:new T.Vector3(.060,.050,.026),sunDown:new T.Vector3(.040,.018,.025)};
+  const own={here:1,clock:0,surface:height,sees:height,brightness:1,painted:1,lagoon:0,toSun:new T.Vector3(),veil:new T.Color(),halo:new T.Color(),clear:new T.Vector3(),down:new T.Vector3(.060,.050,.026),sunDown:new T.Vector3(.040,.018,.025)};
   const uniforms={water:{value:water},sunlight:{value:new T.Color()},sky:{value:new T.Color()},lowSun:{value:0}};
   const material=new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,fragmentShader:surface,
@@ -202,6 +202,7 @@ export function underWater(scene,{density=.05,surface:height=38,light='day',snow
     if(key.parent) key.parent.worldToLocal(key.position);
     // Gold stays gold on its way down. Really the water would take all of it, but the eye that lives here sees it.
     own.sunDown.set(.015,.0145,.020);
+    own.down.set(.060,.043,.023);
     own.brightness=seen;
     own.veil.setRGB(...veil).multiplyScalar(seen);
     own.halo.setRGB(...sun).multiplyScalar(seen*round);
@@ -225,10 +226,11 @@ export function underWater(scene,{density=.05,surface:height=38,light='day',snow
     if(deep){own.down.set(0,0,0);own.veil.setRGB(.0002,.0019,.0062);own.halo.setRGB(0,0,0);own.brightness=.01;}
   }
   return (seconds,sun=1,pull=0)=>{
-    const {sun:high=1,dusk:gold,hour,light:more=1}=typeof sun==='object'?sun:{sun};
+    const {sun:high=1,dusk:gold,hour,light:more=1,lagoon=0}=typeof sun==='object'?sun:{sun};
     drift(seconds);
     const thick=density*(1-.58*pull)/.05;
     own.clock=seconds;
+    own.lagoon=lagoon;
     own.clear.set(.098,.060,.063).multiplyScalar(thick);
     own.down.set(.060,.050,.026); own.sunDown.set(.032,.020,.019);
     key.getWorldPosition(from); key.target.getWorldPosition(to);
@@ -236,6 +238,19 @@ export function underWater(scene,{density=.05,surface:height=38,light='day',snow
     const away=own.toSun.length();
     own.toSun.normalize();
     if(hour!==undefined&&!deep) byHour(lightAt(hour),more,away); else byLevel(high,gold);
+    if(lagoon>0){
+      // The headland shelters the city from suspended sediment. Keep warm
+      // highlights on the buildings but separate them from the water behind.
+      own.clear.multiplyScalar(1-.53*lagoon);
+      own.halo.multiplyScalar(1-.91*lagoon);
+      own.veil.r*=1-.84*lagoon;
+      own.veil.g*=1-.745*lagoon;
+      own.veil.b*=1-.105*lagoon;
+      own.down.set(.060,.043-.003*lagoon,.023+.008*lagoon);
+      uniforms.lowSun.value*=1-.84*lagoon;
+      uniforms.sky.value.g*=1-.62*lagoon;
+      uniforms.sky.value.r*=1-.71*lagoon;
+    }
     uniforms.sunlight.value.copy(key.color).multiplyScalar(key.intensity*.35);
     scene.fog.density=density*(1-.58*pull);
   };

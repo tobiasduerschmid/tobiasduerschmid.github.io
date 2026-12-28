@@ -119,7 +119,9 @@ export function heavens({ renderer, turn = new T.Quaternion(), brightness = 1 } 
     material.uniformsNeedUpdate = true;
   };
   async function prepare() {
-    while (!gone && !paintOn(renderer).advance(5)) await breath();
+    // A sky can finish loading after Skip has released this film's WebGL context.
+    const gl = renderer.getContext();
+    while (!gone && !gl.isContextLost() && !paintOn(renderer).advance(5)) await breath();
   }
   return Object.assign(mesh, {
     brightness,

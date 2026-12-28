@@ -2,7 +2,7 @@ import { timeline } from './times.mjs';
 // The finished shell of the star. It is the one of our earlier clips, drawn by its own painter and not changed in anything; this is a way
 // of the camera through it, from beside a rose window, while generations build, to the finished ball over the green planet, and its first two counts.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { parts } from '../cathedral-shape.mjs';
+import { parts, archEnds } from '../cathedral-shape.mjs';
 import { gentle } from '../gentle-light.mjs';
 import { createPlanet } from './cosmos-planet.mjs';
 import { curve } from './cosmos-path.mjs';
@@ -80,6 +80,13 @@ function shutAt(seconds, duration, from, said) {
   return Math.max(opening, .93*(dim(counts[0])+dim(counts[1])));
 }
 
+// This is a time lapse of the aggregate work of many assembly lines.
+// The metre-scale machines have disappeared far below a pixel by now.
+function assembly(seconds) {
+  const front = start => archEnds.ends*(.97-2.4*ease(start,3.47+start,seconds));
+  return seconds<4.6 ? [front(-.18),front(.05)] : [-1,-1];
+}
+
 export async function createStar({ renderer }) {
   const said = await sentence();
   const shell = await risingShell({ renderer });
@@ -92,11 +99,14 @@ export async function createStar({ renderer }) {
 
   function update({ seconds, duration, from, fineness = 2 }) {
     planet.setFineness(fineness);
-    const progress = Math.min(1, seconds/duration), view = cameraAt(progress), shut = shutAt(seconds, duration, from, said), near = 1-ease(.1, .5, progress);
-    const counts = countsOf(duration, from, said), { closed, opens } = firstTime(counts[0]), grown = grownAt(seconds/closed);
+    // Enter with the hub already in view and hold the construction in
+    // frame. Rejoin the original path before the first dim.
+    const sweep = seconds + 1.01*(1-ease(1,4.7,seconds));
+    const progress = Math.min(1, sweep/duration), view = cameraAt(progress), shut = shutAt(seconds, duration, from, said), near = 1-ease(.1, .5, progress);
+    const counts = countsOf(duration, from, said), { closed, opens } = firstTime(counts[0]), grown = grownAt(sweep/closed);
     // When the mirrors open for the first time, the light that was shut in breaks out over the arches.
     const breaks = ease(opens, opens+.7, seconds)*(1-ease(opens+.9, opens+2.6, seconds));
-    shell.paint(3+seconds, { ...view, shut, sky:night, calm:.94, hems:1+1.2*near, starGain:.72+.12*breaks, grain:1.3, vignette:.18, exposure:1.05+.12*breaks, corona:.22+.40*breaks, halo:.40*ease(.8, 1, grown)+.45*breaks, glowing:.095+.12*breaks, ribs:1+.6*breaks, ...growing(grown, fineness), ember:.30, seams:.16+2.3*near, vague:fineness < 2 });
+    shell.paint(3+seconds, { ...view, bridge:assembly(seconds), shut, sky:night, calm:.94, hems:1.12+1.28*near, starGain:.72+.12*breaks, grain:1.3, vignette:.18, exposure:1.05+.12*breaks, corona:.25+.405*breaks, halo:.47*ease(.8, 1, grown)+.47*breaks, glowing:.095+.12*breaks, ribs:1.12+.6*breaks, ...growing(grown, fineness), ember:.37, seams:.21+2.3*near, vague:fineness < 2 });
     camera.fov = 2*Math.atan(450/view.focal)*180/Math.PI;
     camera.updateProjectionMatrix();
     camera.userData.aperture = 0;
@@ -106,7 +116,7 @@ export async function createStar({ renderer }) {
     centre.value.set(-.16, -Math.sin(rises), -Math.cos(rises)).normalize().multiplyScalar(1.22);
     sun.value.set(.08, .34, -.94).normalize();
     toPlanet.value.setFromMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(1.1, .4+.004*seconds, .2)));
-    brightness.value = .95*(1-.86*shut);
+    brightness.value = 1.10*(1-.86*shut);
   }
   return { scene, camera, update, dispose() { shell.dispose(); } };
 }

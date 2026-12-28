@@ -19,13 +19,14 @@ const lifted = (i, seconds) => drawn*(1-ease(home[2-i]-.95, home[2-i], seconds))
 const way = track([[0, -.34, .30, 1.90, -.30, .06, 0, 34, 13, .015], [2.7, -.46, .27, 1.74, -.44, .10, 0, 34, 13, .012], [5.4, .02, .17, 1.42, -.10, .05, 0, 34, 13, .005], [8.6, .06, .09, 1.14, .0, .02, 0, 34, 13, 0]]);
 /** The middle of the palm before the rack: it goes from one plate to the next, slides down with it, and leaves to the left. */
 const press = .125, low = press-drawn;
-const palm = track([[0, -.30, -.40, .34], [1.40, .16, -.30, .28], [2.35, step+.30, .20, .10], [home[0]-.95, step+.13, press, .043], [home[0], step+.13, low, .043], [home[0]+.32, step*.5, .13, .10], [home[1]-.95, .13, press, .043], [home[1], .13, low, .043], [home[1]+.32, -step*.5, .13, .10], [home[2]-.95, .13-step, press, .043], [home[2], .13-step, low, .043], [home[2]+.4, .09-step, low+.02, .07], [8.2, -step-1.2, .10, .30]]);
+// Ease into the first contact over nine frames without moving the plate cues.
+const palm = track([[0, -.30, -.40, .34], [1.40, .16, -.30, .28], [2.04, step+.23, .19, .10], [home[0]-.95, step+.13, press, .043], [home[0], step+.13, low, .043], [home[0]+.32, step*.5, .13, .10], [home[1]-.95, .13, press, .043], [home[1], .13, low, .043], [home[1]+.32, -step*.5, .13, .10], [home[2]-.95, .13-step, press, .043], [home[2], .13-step, low, .043], [home[2]+.4, .09-step, low+.02, .07], [8.2, -step-1.2, .10, .30]]);
 
 export async function record({ renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze, astronomer, ahead }) {
   const place = new T.Matrix4().makeRotationY(-.10).setPosition(...at), rack = new T.Mesh(grown.rack, bronze), photos = await album('listen', 'simulation', 'tide');
   rack.applyMatrix4(place);
   rack.castShadow = rack.receiveShadow = true;
-  const light = new T.SpotLight(0xffa04e, 30, 6, .85, .8, 2), glow = new T.PointLight(0xff9c48, 1.3, 5, 2), shine = globe(0xffa552, 16, .05), from = new T.PointLight(0xffc48a, 4.6, 3.5, 2);
+  const light = new T.SpotLight(0xffa04e, 30, 6, .85, .8, 2), glow = new T.PointLight(0xff9c48, 1.3, 5, 2), shine = globe(0xffa552, 16, .05), from = new T.PointLight(0x69d4ff, 9.2, 3.5, 2);
   light.position.set(...lamp);
   light.target.position.set(...at);
   light.castShadow = true;
@@ -41,12 +42,12 @@ export async function record({ renderer, room, world, panes, sparks, camera, len
   const plates = [-2, -1, 0, 1, 2].map(n => {
     const plate = createPlate({ lens, shape:Math.abs(n) > 1 ? glass.plate : glass.clean, touched, around:around.texture }), old = Math.abs(n) > 1, look = plate.look;
     plate.shadeBy(shadow);
-    look.rim.value.setRGB(2.2, 1.25, .42).multiplyScalar(old ? .5 : 1);
+    look.rim.value.setRGB(2.8, 1.48, .44).multiplyScalar(old ? .5 : 1);
     look.mist.value.setRGB(.55, .30, .10);
     look.lampLight.value.setRGB(.012, .007, .004);
     const written = [plate.write(pageOfSigns(500+n, [-.138, -.140, .138, old ? .140 : -.030], .0098), 0, { ink:pale, speck:.0001 })];
     if (!old) written.push(plate.write(pageOfSigns(520+n, [-.138, .112, .138, .142], .0098), .002, { ink:pale, speck:.0001 }));
-    for (const page of written) page.material.uniforms.flood.value.setScalar(old ? .10 : .42);
+    for (const page of written) page.material.uniforms.flood.value.setScalar(old ? .12 : .69);
     const photo = old ? undefined : plate.hang(photos[n+1], [0, .038], [.268, .151], .001);
     panes.add(plate.pane);
     sparks.add(plate.sparks);
@@ -54,7 +55,7 @@ export async function record({ renderer, room, world, panes, sparks, camera, len
   });
   let shown = false;
   ahead.push(renderer => { if (shown) shadow.draw(renderer); });
-  const moved = new T.Matrix4(), hand = new T.Vector3(), warm = new T.Color(1, .55, .2).multiplyScalar(1.0), dim = new T.Color(.004, .009, .010), water = new T.Color(.010, .062, .165);
+  const moved = new T.Matrix4(), hand = new T.Vector3(), warm = new T.Color(1, .55, .2).multiplyScalar(1.0), dim = new T.Color(.004, .009, .010), water = new T.Color(.010, .084, .202);
 
   function update({ seconds, time }) {
     room.illuminate(warm, dim, water);
@@ -64,7 +65,7 @@ export async function record({ renderer, room, world, panes, sparks, camera, len
       moved.makeTranslation(n*step, up, 0).premultiply(place);
       plate.stand(moved, camera);
       plate.look.lampFrom.value.set(...lamp).applyMatrix4(moved.clone().invert());
-      photo?.material.uniforms.flood.value.setScalar(.75+.35*ease(home[2-i]-.3, home[2-i]+.5, seconds));
+      photo?.material.uniforms.flood.value.setScalar(.86+.46*ease(home[2-i]-.3, home[2-i]+.5, seconds));
     }
     const { root } = astronomer, [x, y, z] = palm(seconds);
     root.visible = true;

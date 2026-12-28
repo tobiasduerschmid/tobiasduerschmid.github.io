@@ -1,6 +1,7 @@
 // The road of moving water in the shot 'mind': a slab has sunk across it, travellers wait, and then hoop after hoop turns until the stream runs another way.
 // Everything is a function of the seconds of the shot. js/reef-road.mjs calls STEER, RIDE and FLOW.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { builders } from './reef-road.mjs';
 import { stony } from './reef-ground.mjs';
 import { ease, sequence } from './sea.mjs';
 import { createSwimmer } from './swimmer.mjs';
@@ -26,7 +27,7 @@ export function newRoad(line, length) {
 }
 
 /** How the travellers wait: some lie in the hoops and look at the slab, most circle beside them. Then one after the other goes on. */
-export function queue(length, { count = 72, last = count, seed = 77, lined = 8, shift = 0 } = {}) {
+export function queue(length, { count = builders, last = count, seed = 77, lined = 8, shift = 0 } = {}) {
   const random = sequence(seed), here = new T.Vector3(), side = new T.Vector3(), over = new T.Vector3(), way = new T.Vector3(), look = new T.Matrix4(), turn = new T.Quaternion(), none = new T.Vector3();
   const waits = Array.from({ length:count+20 }, (_, i) => {
     // LINED of them lie in the hoops, by threes and well apart, and look at the slab.
@@ -81,7 +82,7 @@ export const shine = seconds => (place, load) => {
 export const relief = seconds => ({ place }) => place > to ? 0 : .9*ease(freed-.3+.02*Math.abs(44-place), freed+1.2, seconds);
 
 /** More who wait. The road alone brings too few for the hour at which everybody is on his way. */
-export function others(scene, length, many = 18) {
+export function others(scene, length, many = 8) {
   const school = createSwimmer({ schoolSize:many, seed:61 }), pose = new T.Object3D(), ride = queue(length, { count:1000, last:many*4, seed:13, lined:0, shift:.5 });
   school.mesh.frustumCulled = false;
   school.root.name = 'mind others';

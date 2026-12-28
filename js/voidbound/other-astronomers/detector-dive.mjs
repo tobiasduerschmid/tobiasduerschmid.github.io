@@ -4,12 +4,28 @@ import { model, picture } from './assets.mjs';
 import { ground } from './detector-ground.mjs';
 import { CHAIN, NET, chainAngle, chainLamp, deepen, metalwork, carved } from './detector-light.mjs';
 import { ropes } from './detector-rope.mjs';
-import { halos, shafts } from './detector-water.mjs';
+import { halos, shafts, snowfall } from './detector-water.mjs';
 import { plainly, standing } from './detector-array.mjs';
 import { lanternShapes } from './lantern-model.mjs';
 import { diveDepth } from './detector-path.mjs';
 import { settle } from './detector-life.mjs';
 import { shaftCrew } from './detector-crew.mjs';
+
+// Both sides of the cut on the way down share this light.
+export const trenchLook = { exposure:1.22, clarity:.9, haze:0 };
+
+/** The same drifting flecks and distant plankton on both sides of the handover.
+ *  The water comes into view as we leave the window, before the first wheel. */
+export function diveLights(parent, plankton) {
+  const snow = snowfall();
+  parent.add(snow.mesh);
+  return (seconds, motion, fineness) => {
+    const strength = T.MathUtils.smoothstep(seconds, -4.5, -2.6);
+    snow.share([.35, .7, 1][fineness]);
+    snow.fall(seconds, motion, strength);
+    plankton(seconds, strength*(1.05-.012*motion.length()));
+  };
+}
 
 async function stone() {
   const map = await picture('deep-rock');
@@ -21,12 +37,14 @@ async function stone() {
         vec2 front = deepAt.zy*.25, flat_ = deepAt.zx*.25;
         vec3 a = texture2D(deepRock,front).rgb, b = texture2D(deepRock,flat_).rgb, c = mix(a,b,top), f = texture2D(deepRock,mix(front,flat_,step(.5,top))*4.3+.21).rgb;
         float hollow = c.b, mud = smoothstep(.28,.75,up.y+(.5-f.b)*.35)*deepSurface.x;
-        vec3 bed = mix(vec3(.020,.023,.025),vec3(.070,.070,.066),deepSurface.y);
+        vec3 bed = mix(vec3(.015,.030,.044),vec3(.047,.076,.096),deepSurface.y);
         bed *= .55+.9*(1.-hollow); bed *= .8+.4*f.b;
         diffuseColor.rgb = mix(bed,vec3(.105,.103,.092)*(.7+.5*f.b),mud*.8);
         // Growth as thin as paint: pale crusts where water flows past.
         float crust = smoothstep(.62,.86,texture2D(deepRock,front*.37+.6).b+.25*f.b)*(1.-mud);
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.115,.125,.105),crust*.55);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.09,.14,.12),crust*.55);
+        // The same colonies also follow the damp fractures in the wall.
+        totalEmissiveRadiance += vec3(.004,.105,.154)*deepSurface.x*crust*crust*smoothstep(.60,.77,hollow+.15*f.b);
         deepSeen = deepSurface.zw; roughnessFactor = .62+.3*mud+.2*f.b; deepOpen = mix(1.,deepSurface.x,.95)*(1.-.45*hollow);
         normal = mix(normal,deepCarve(normal,-vViewPosition,mix(front,flat_,step(.5,top)),(c.rg*2.-1.)*1.5+(f.rg*2.-1.)*.7),1.-.5*mud); normal = normalize(normal); }`,
   });
@@ -45,8 +63,10 @@ export async function createShaft(rest) {
   const braces = standing(works.brace, metal, wheels.filter(y => number(y) % 2 === 0 && number(y) < 11).map(y => pose => { pose.position.set(-2.38, y, 0); }));
   root.add(braces);
   root.add(standing(works.rung, metal, wall.about.rungs.map(([x, y, z]) => pose => { pose.position.set(x + .02, y, z); })));
+  // The lines begin inside the collar under the floor. Extending them to -4
+  // put their bright ends in the room as the shaft came into view.
   const cables = Array.from({ length:12 }, (_, k) => [2.2*Math.cos(k*Math.PI/6), 2.2*Math.sin(k*Math.PI/6)]);
-  root.add(ropes(cables.flatMap(([x, z]) => Array.from({ length:17 }, (_, i) => ({ from:[x, -4 - 20*i, z], to:[x, Math.max(NET.height + 2, -4 - 20*(i + 1)), z], radius:.055 })).filter(({ from, to }) => from[1] > to[1])), { cuts:6 }));
+  root.add(ropes(cables.flatMap(([x, z]) => Array.from({ length:17 }, (_, i) => ({ from:[x, i === 0 ? -7.6 : -4 - 20*i, z], to:[x, Math.max(NET.height + 2, -4 - 20*(i + 1)), z], radius:.055 })).filter(({ from, to }) => from[1] > to[1])), { cuts:6 }));
   root.add(halos(wheels.map(y => ({ at:chainLamp(number(y)), size:7, strength:1 }))));
   // The last light of the evening comes down through the trench in long red shafts and is lost after some fifty metres.
   const evening = shafts([[8, -9, 4, 1], [13, -3, 6, .8], [18, -12, 5, .9], [6, -18, 5, .7], [-6, -14, 5, .6]].map(([x, z, wide, strength]) => ({ at:[x - 6, 8, z + 4], to:[x + 9, -118, z - 6], wide, strength:.36*strength, colour:[1, .45, .17] })));
@@ -67,6 +87,8 @@ export async function createShaft(rest) {
     braces.count = Math.max(0, Math.ceil((below - 4)/2));
     life.live(seconds);
     crew.work(seconds);
+    // The red shafts reach the window before the camera leaves it.
+    evening.power.value = T.MathUtils.smoothstep(seconds, -4.5, -2.6);
     evening.seconds.value = seconds;
   }
   return { root, refine, work };
@@ -86,11 +108,16 @@ function standingFree(shape, lowest) {
   return { index:new T.BufferAttribute(new Uint32Array(kept), 1), grades };
 }
 
+const firstGleam = .012;
+/** Even at the window the back of the stem catches the first cable lamp. */
+export function shaftBronze(light = { value:firstGleam }) {
+  return deepen(new T.MeshStandardMaterial({ color:0x2a1c10, metalness:.9, roughness:.42 }), { uniforms:{ lanternGleam:light }, declare:'uniform float lanternGleam;\n', surface:'deepOpen = lanternGleam;' });
+}
+
 /** The foot of the lantern, past which the dive begins: its stem with the two stays and its caps, dark against the evening. */
 export async function lanternAbove(rest) {
   const { outside } = await lanternShapes(rest), root = new T.Group(), light = { value:0 };
-  // It hangs with its back to the lamps. The shot before leaves it black against the wall, and only while we fall past does a gleam come up on it.
-  const bronze = deepen(new T.MeshStandardMaterial({ color:0x2a1c10, metalness:.9, roughness:.42 }), { uniforms:{ lanternGleam:light }, declare:'uniform float lanternGleam;\n', surface:'deepOpen = lanternGleam;' });
+  const bronze = shaftBronze(light);
   // The shapes belong to the whole film. Each part gets a frame of its own round the same corners, so that it can stop earlier in the list of triangles.
   const parts = ['stem', 'caps'].map(name => {
     const shared = outside[name], shape = new T.BufferGeometry();
@@ -104,5 +131,5 @@ export async function lanternAbove(rest) {
   root.add(...parts.map(part => part.mesh));
   function refine(fineness) { for (const { shape, grades } of parts) shape.setDrawRange(0, grades[Math.max(0, fineness - 1)]); }
   refine(2);
-  return { root, refine, show(seconds) { root.visible = seconds < 3.2; light.value = .012 + .13*T.MathUtils.smoothstep(seconds, 0, 2); } };
+  return { root, refine, show(seconds) { root.visible = seconds < 3.2; light.value = firstGleam + .13*T.MathUtils.smoothstep(seconds, 0, 2); } };
 }

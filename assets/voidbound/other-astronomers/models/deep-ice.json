@@ -5459,6 +5459,42 @@
     "offset": 905144,
     "count": 21912
    }
+  },
+  {
+   "name": "cradle",
+   "triangles": 12420,
+   "vertices": 6366,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 948968,
+     "count": 6366,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 1025360,
+     "count": 6366,
+     "size": 4
+    },
+    "tint": {
+     "type": "uint8",
+     "offset": 1050824,
+     "count": 6366,
+     "size": 4
+    },
+    "surface": {
+     "type": "uint8",
+     "offset": 1076288,
+     "count": 6366,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 1101752,
+    "count": 37260
+   }
   }
  ]
 }

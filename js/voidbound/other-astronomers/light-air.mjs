@@ -48,13 +48,17 @@ const march = `
       for (int i=0;i<STEPS;i++) {
         float x=(float(i)+1.)/float(STEPS), next=far*x*sqrt(x), t=mix(before,next,s);
         vec3 p=eye+v*t;
-        vec3 part=exp(-beamTakes*t)*(next-before)*open(p);
-        if (water.here>.5) {
-          // Folds of the surface gather the sun into beams that keep their shape for a long way down.
-          float beam=sunNet(p,.10);
-          part*=sunLeft(p)*beam*beam;
+        float visibility=open(p);
+        if (visibility!=0.) {
+          vec3 part=exp(-beamTakes*t)*(next-before)*visibility;
+          if (water.here>.5) {
+            // Folds of the surface gather the sun into beams that keep their shape for a long way down.
+            float beam=sunNet(p,.10);
+            part*=sunLeft(p)*beam*beam;
+          }
+          sum+=part;
         }
-        sum+=part; before=next;
+        before=next;
       }
       float c=dot(v,toSun);
       // Water throws most light forwards, a little to every side.

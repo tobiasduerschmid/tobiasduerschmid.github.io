@@ -43,9 +43,10 @@ export const medium=`
   }
   // The night sky for metal that is too rough to show it: blue from above, a broad band of stars, black water below.
   vec3 skyLight(vec3 way){
-    vec3 blue=mix(vec3(.0006,.0012,.0030),vec3(.0055,.0092,.024),smoothstep(-.12,.35,way.y));
-    float band=exp(-pow(dot(way,normalize(vec3(.88,.42,.22))),2.)*16.)*smoothstep(-.05,.3,way.y);
-    return blue+vec3(.030,.024,.036)*band;
+    vec3 blue=mix(vec3(.0006,.0012,.0030),vec3(.0052,.011,.034),smoothstep(-.12,.35,way.y));
+    float across=dot(way,normalize(vec3(.88,.42,.22)));
+    float band=exp(-across*across*16.)*smoothstep(-.05,.3,way.y);
+    return blue+vec3(.038,.029,.058)*band;
   }
   // What surrounds a place, in the air or in the water.
   vec3 surroundings(vec3 place,vec3 way){
@@ -64,7 +65,7 @@ export const medium=`
   vec3 duskLight(vec3 way){
     float up=max(way.y+.032,0.), side=dot(normalize(way.xz+1e-5),normalize(vec2(-.72,-.69)));
     float part=smoothstep(.45,1.,side);
-    vec3 band=vec3(.62,.185,.035)*exp(-up*42.)+vec3(.115,.045,.040)*exp(-up*17.)+vec3(.006,.030,.040)*exp(-up*6.5);
+    vec3 band=vec3(.72,.178,.033)*exp(-up*42.)+vec3(.122,.036,.062)*exp(-up*17.)+vec3(.004,.029,.052)*exp(-up*6.5);
     return lastLight*part*band;
   }
   vec3 sunAt(vec3 place){
@@ -109,7 +110,7 @@ const surfaceShader=`
   uniform vec3 rings;         // where something broke the surface, and how long ago
   uniform sampler2D ripples, heavensBelow, lampsBelow;
   uniform vec4 lensOf;        // half the width and the height of the picture and of the picture of the sky
-  vec2 slopes(vec2 p,out float lost){
+  vec2 slopes(vec2 p,out float lost,out float plankton){
     vec2 a=texture2D(ripples,p*.0137+seconds*vec2(.0021,.0012)).xy-.5;
     vec2 b=texture2D(ripples,p.yx*.071+seconds*vec2(-.0052,.0061)).xy-.5;
     vec2 c=texture2D(ripples,p*.41+seconds*vec2(.021,-.012)).xy-.5;
@@ -117,9 +118,17 @@ const surfaceShader=`
     lost=smoothstep(.02,1.6,metre);
     vec2 slope=8.*(swell*a+fine*(.8*b.yx+.6*c));
     // A back that came up and went down again leaves rings, which widen and fade.
+    plankton=0.;
+    if(rings.z<0.) return slope;
     vec2 d=p-rings.xy;
-    float r=length(d), front=rings.z*1.15, packet=exp(-pow((r-front*.62)/(.35+front*.30),2.))*exp(-rings.z*.42);
-    return slope+d/max(r,.05)*sin((r-front)*8.5)*packet*.16*step(0.,rings.z);
+    float r=length(d), front=rings.z*1.15, ring=(r-front*.62)/(.35+front*.30);
+    float packet=exp(-ring*ring-rings.z*.42);
+    float crest=sin((r-front)*8.5);
+    // Small patches of plankton respond to the pressure of the wake.
+    // The underlying wave map breaks the light into uneven strands.
+    float wakeLife=smoothstep(0.,.38,rings.z)*(1.-smoothstep(2.,5.,rings.z));
+    plankton=packet*wakeLife*smoothstep(-.06,.20,c.x+.45*b.y)*(.22+.78*crest*crest);
+    return slope+d/max(r,.05)*crest*packet*.16;
   }
   // Foam is a net of small cells. It lies along the folds, round everything that breaks through, and spreads in a ring from the burst.
   float foamAt(vec2 p){
@@ -143,9 +152,9 @@ const surfaceShader=`
       sum+=r.x*r.x*exp(-dot(d,d)*(CELLS==1?26.:mix(5.,16.,r.y)));
     }
     float quarters=texture2D(ripples,p*.0042+.31).z*1.5+texture2D(ripples,p*.0011).z-1.08;
-    return vec3(.034,.040,.015)*sum*smoothstep(.0,.42,quarters);
+    return vec3(.045,.053,.021)*sum*smoothstep(.0,.42,quarters);
   }
-  vec3 fromAbove(vec3 way,vec3 normal,float far,float lost){
+  vec3 fromAbove(vec3 way,vec3 normal,float plankton,float lost){
     // Where a wave is smaller than a point of the picture, its slope still spreads the mirror image upright.
     vec3 r=reflect(way,normal);
     r.y=max(r.y,.004);
@@ -162,7 +171,8 @@ const surfaceShader=`
       +(texture2D(lampsBelow,at+vec2(0.,2.3*smear))+texture2D(lampsBelow,at-vec2(0.,2.3*smear)))*.16;
     float f=mirrored(dot(-way,normal)+.02);
     vec3 down=refract(way,normal,.75);
-    vec3 body=vec3(.0005,.0026,.0036)+waterLight(0.,down)*.6+cityGlow*cityBelow(place.xz+down.xz/max(.2,-down.y)*20.);
+    vec3 body=vec3(.0006,.0035,.0062)+waterLight(0.,down)*.6+cityGlow*cityBelow(place.xz+down.xz/max(.2,-down.y)*20.);
+    body+=vec3(.012,.74,.93)*plankton;
     float white=foamAt(place.xz);
     return mix(body*(1.-f)+f*(image*(1.-lamps.a)+lamps.rgb),vec3(.010,.017,.034)+air*sky*.6+lamps.rgb*.5+duskLight(vec3(-.72,.0,-.69))*.10,white*.8);
   }
@@ -193,10 +203,11 @@ const surfaceShader=`
     #ifdef CROSSING
       if(underWater()==gl_FrontFacing) discard;
     #endif
-    float lost;
-    vec2 slope=slopes(place.xz,lost)*mix(1.,.55,lost);
+    float lost, plankton;
+    vec2 slope=slopes(place.xz,lost,plankton);
+    slope*=mix(1.,.55,lost);
     vec3 normal=normalize(vec3(-slope.x+place.x/${radius}.,1.,-slope.y+place.z/${radius}.));
-    if(gl_FrontFacing) gl_FragColor=vec4(fromAbove(way,normal,far,lost),1.);
+    if(gl_FrontFacing) gl_FragColor=vec4(fromAbove(way,normal,plankton,lost),1.);
     else{
       gl_FragColor=vec4(throughWater(fromBelow(way,normal,lost),way,far),1.);
     }
@@ -253,7 +264,7 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
     // The water just under the surface is clearer than in the city.
     water.clear.multiplyScalar(.17);water.down.multiplyScalar(.17);water.veil.multiplyScalar(.62);water.halo.multiplyScalar(.62);
     // Close to the surface so little is left of the green that the water would turn blue. Their sea is jade.
-    water.veil.b*=1.5;water.veil.g*=.82;water.veil.r*=.4;
+    water.veil.b*=1.56;water.veil.g*=.97;water.veil.r*=.30;
   };
   const dusk=new T.Mesh(dome.geometry,new T.ShaderMaterial({uniforms:state,side:T.BackSide,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:dome.material.vertexShader,fragmentShader:`${medium} varying vec3 way; void main(){gl_FragColor=vec4(duskLight(normalize(way)),1.);}`}));
@@ -323,7 +334,7 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
       key.visible=true;
       state.sunlight.value.copy(key.color).multiplyScalar(key.intensity*.35);
       key.intensity*=.03;
-      state.sky.value.setRGB(T.MathUtils.lerp(.62,1.1,gold),T.MathUtils.lerp(1.10,.92,gold),T.MathUtils.lerp(1,.74,gold)).lerp(evening,blue).multiplyScalar(.40*Math.max(sun,.45*blue)**.8);
+      state.sky.value.setRGB(T.MathUtils.lerp(.44,1.1,gold),T.MathUtils.lerp(1.14,.92,gold),T.MathUtils.lerp(1.26,.74,gold)).lerp(evening,blue).multiplyScalar(.40*Math.max(sun,.45*blue)**.8);
       const crossing=Math.abs(camera.position.y)<.6;
       surfaces[0].visible=!crossing;surfaces[1].visible=crossing;
       dome.visible=camera.position.y<.6;

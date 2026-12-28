@@ -1,7 +1,7 @@
 // The Listeners, shots 'listen', 'everywhere' and 'silent': one long take. Their receiver unfolds under the morning sea, rises through the
 // surface into the night, and is one of hundreds that wait for an answer.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import {createSwimmer} from './swimmer.mjs';
+import {createSwimmer,signal} from './swimmer.mjs';
 import {ease} from './sea.mjs';
 import {picture} from './assets.mjs';
 import {conditions,openSea,waterlineAt} from './listeners-sea.mjs';
@@ -87,22 +87,26 @@ export async function createListeners({renderer}={}){
     const last=i=>21.15+1.5*((i*7)%26)/26;
     fan.unfold({at:[0,hub,0],time,open:(i,ago)=>unfolds(s-ago,i)*(1-.985*folds(s-ago,i)),
       lamps:i=>ease(8.2+.05*i,9+.05*i,s)*(1-ease(last(i),last(i)+.35,s)),
-      rose:(.38+.62*ease(7.6,9,s))*(1-.72*ease(17.2,18,s))*(1-ease(22.9,24,s)),marks:sent*1.6+.10*(1-ease(22.9,24,s)),watching:ease(8,9.5,s)*(1-ease(21.4,23.4,s)),call,wet:1-ease(0,6,out)});
+      rose:(.38+.62*ease(7.6,9,s))*(1-.72*ease(17.2,18,s))*(1-ease(22.9,24,s)),marks:sent*2.1+.13*(1-ease(22.9,24,s)),watching:ease(8,9.5,s)*(1-ease(21.4,23.4,s)),call,wet:1-ease(0,6,out)});
     field.update({clock:s,waking:[surfacing-.4,15.2],sleeping:[21.9,24.2],tall:1080});
     shafts.update({visible:at[1]<-.3&&evening<.98,fineness,half:Math.max(.12,84*Math.PI/180*unfolds(s,3))});
     guide.root.visible=s<9.4;
-    if(guide.root.visible){along(guide,passing,s,1.25);guide.swim(time,{energy:.8,glide:.45*ease(1,2.5,s),look:.6*ease(2.5,4.5,s)});}
+    if(guide.root.visible){along(guide,passing,s,1.25);guide.swim(time,{energy:.8,glide:.45*ease(1,2.5,s),look:.6*ease(2.5,4.5,s),
+      ...signal(s,2.3,2,1.08,4.1)});}
     visitor.root.visible=s>18.7;
-    if(visitor.root.visible){along(visitor,breathing,s,1.25,.5);visitor.swim(time,{energy:.35,glide:.5});}
+    if(visitor.root.visible){along(visitor,breathing,s,1.25,.5);visitor.swim(time,{energy:.35,glide:.5,
+      ...signal(s,19.8,0,.82,3.4)});}
     lamp.position.set(0,hub+2.5,3);
-    lamp.intensity=90*evening;
+    lamp.intensity=24+94*evening+35*sent;
+    scene.userData.look.clarity=1-.45*evening;
+    scene.userData.look.exposure=.96+.16*evening;
     lens.update(at[1],s-surfacing-.55);
     burst.update(s-surfacing,fineness);
     fan.fineness(fineness);
     field.upright.visible=field.mirrored.visible=at[1]>-1;
-    sea.update({time,camera,sun:under?T.MathUtils.lerp(.85,.42,evening):.03,gold:.25+.55*evening,sky:evening,air:0,fineness,
+    sea.update({time,camera,sun:under?T.MathUtils.lerp(.87,.42,evening):.03,gold:.13+.67*evening,sky:evening,air:0,fineness,
       foam:[.75*ease(6.5,8.5,s)*(1-ease(surfacing,surfacing+1.4,s)),pierced?11.5*pierced:0,out],burst:[x,z],swell:T.MathUtils.lerp(.045+.035*ease(6.5,9,s),.0035,ease(surfacing,surfacing+1.3,s)),fine:T.MathUtils.lerp(.06,.0032,ease(surfacing-.3,surfacing+1.5,s)),glow:1,
-      turn:new T.Quaternion(),starlight:1,lastLight:(1.5-.85*ease(11.5,17,s))*(1-ease(17.6,21.4,s)),broken:s<17?[x,z,out]:[11.6,13.9,s-risen]});
+      turn:new T.Quaternion(),starlight:1.08,lastLight:(1.68-.92*ease(11.5,17,s))*(1-ease(17.6,21.4,s)),broken:s<17?[x,z,out]:[11.6,13.9,s-risen]});
   }
   return {scene,camera,update,dispose(){for(const part of [fan,field,shafts,sea,lens,burst]) part.dispose();}};
 }

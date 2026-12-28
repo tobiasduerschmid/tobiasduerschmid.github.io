@@ -893,6 +893,42 @@
     "offset": 1153740,
     "count": 76368
    }
+  },
+  {
+   "name": "fittings",
+   "triangles": 11744,
+   "vertices": 8057,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 1306476,
+     "count": 8057,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 1403160,
+     "count": 8057,
+     "size": 4
+    },
+    "tint": {
+     "type": "uint8",
+     "offset": 1435388,
+     "count": 8057,
+     "size": 4
+    },
+    "surface": {
+     "type": "uint8",
+     "offset": 1467616,
+     "count": 8057,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 1499844,
+    "count": 35232
+   }
   }
  ]
 }

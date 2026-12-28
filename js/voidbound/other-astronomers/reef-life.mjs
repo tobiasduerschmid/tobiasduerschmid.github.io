@@ -1,5 +1,5 @@
 // What lives in the reef: kelp, fans, corals, plates, sponges and turf on the rock, small swarms, and single bells that drift.
-// tools/models/reef_life.py makes the shapes and has found the places. Colours are muted here once and for all, the water does the rest.
+// tools/models/reef_life.py makes the shapes and has found the places. The growing edges fluoresce in the blue light that reaches the terraces.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
 import { shapes } from './reef-store.mjs';
@@ -8,11 +8,12 @@ import { castsForAll, measured, patched, shared, threeWays } from './reef-surfac
 
 // All living colours of the reef, linear: the body, its growing ends, and a second kind of the same species.
 const kinds = {
-  kelp:   { body:[.115,.085,.022], tip:[.20,.150,.040], other:[.060,.062,.020], thin:1.5, sway:.85, relief:.15, far:[8,55] },
-  fan:    { body:[.150,.070,.040], tip:[.36,.25,.14], other:[.200,.150,.085], thin:.5, sway:.10, relief:0, far:[6,30] },
-  branch: { body:[.170,.125,.075], tip:[.55,.47,.34], other:[.115,.105,.070], thin:.3, sway:0, relief:.5, far:[3.5,26] },
-  plate:  { body:[.120,.095,.055], tip:[.42,.35,.23], other:[.155,.090,.065], thin:.4, sway:0, relief:.8, far:[4,26] },
-  sponge: { body:[.230,.140,.050], tip:[.38,.27,.13], other:[.165,.105,.085], thin:.5, sway:0, relief:1, far:[4,24] },
+  cup:    { body:[.006,.033,.075], tip:[.032,.17,.19], other:[.010,.070,.074], thin:.26, sway:0, relief:.46, far:[7,135] },
+  kelp:   { body:[.047,.138,.040], tip:[.26,.30,.055], other:[.023,.116,.088], thin:1.5, sway:.85, relief:.15, far:[8,55] },
+  fan:    { body:[.32,.043,.055], tip:[.60,.19,.115], other:[.192,.036,.138], thin:.5, sway:.10, relief:0, far:[6,30] },
+  branch: { body:[.16,.098,.175], tip:[.52,.47,.61], other:[.036,.165,.148], thin:.3, sway:0, relief:.5, far:[3.5,26] },
+  plate:  { body:[.065,.066,.105], tip:[.39,.42,.38], other:[.21,.059,.088], thin:.4, sway:0, relief:.8, far:[4,26] },
+  sponge: { body:[.32,.124,.018], tip:[.48,.33,.11], other:[.24,.065,.068], thin:.5, sway:0, relief:1, far:[4,24] },
   tuft:   { body:[.085,.075,.026], tip:[.26,.20,.085], other:[.130,.066,.045], thin:1.2, sway:.10, relief:0, far:[5,18] },
   mound:  { body:[.140,.120,.075], tip:[.30,.26,.17], other:[.150,.085,.065], thin:.1, sway:0, relief:.5, far:[5,28] },
   boulder:{ body:[.045,.047,.044], tip:[.10,.09,.07], other:[.060,.050,.040], thin:0, sway:0, relief:1.2, far:[6,36] },
@@ -37,14 +38,14 @@ function skin(kind, maps) {
   const vertexDeclare = 'attribute vec4 life;uniform float seconds;\n';
   const material = measured(new T.MeshStandardMaterial({ roughness:.72, metalness:0, side:T.DoubleSide }));
   patched(material, 'living ' + kind, {
-    uniforms:maps, declare:'varying vec3 livesAt,livesUp;varying vec4 lives;varying float own;\n', vertexDeclare,
+    uniforms:maps, declare:'varying vec3 livesAt,livesUp;varying vec4 lives;flat varying float own;\n', vertexDeclare,
     vertex:{ begin_vertex:moves, project_vertex:`
       vec4 placed=vec4(transformed,1.);vec3 turnedUp=objectNormal;own=.5;
       #ifdef USE_INSTANCING
         placed=instanceMatrix*placed;turnedUp=mat3(instanceMatrix)*turnedUp;own=fract(instanceMatrix[3].x*7.31+instanceMatrix[3].z*3.17);
       #endif
       livesAt=(modelMatrix*placed).xyz;livesUp=turnedUp;lives=life;` },
-    fragmentDeclare:`uniform sampler2D rockMap,growthMap;${threeWays}\nvec3 slope,flesh;`,
+    fragmentDeclare:`uniform float day;uniform sampler2D rockMap,growthMap;${threeWays}\nvec3 slope,flesh;`,
     fragment:{
       color_fragment:`
         vec3 n=normalize(livesUp+vec3(1e-4)),w=facing(n);
@@ -56,6 +57,16 @@ function skin(kind, maps) {
         ${kind === 'kelp' ? 'flesh*=.75+.5*lives.g; flesh=mix(flesh,flesh*.45,smoothstep(.10,.0,abs(lives.b-.5))); flesh=mix(flesh,vec3(.24,.21,.14),.55*smoothstep(.62,.78,fine.a+.12*lives.r));' : ''}
         ${kind === 'boulder' ? 'flesh=mix(flesh,vec3(.20,.17,.11),smoothstep(.45,.75,fine.a*.6+.5*n.y));' : ''}
         diffuseColor.rgb=flesh;slope=fine.xyz*${relief.toFixed(2)};`,
+      emissivemap_fragment: kind === 'cup' ? `
+        // Dark peacock cups. A few of the oldest lips lose their blue pigment.
+        // Subpixel silhouettes can extrapolate past the edge under multisampling.
+        float age=clamp(own,0.,1.), hue=clamp(lives.g,0.,1.), edgeGlow=clamp(openness.a,0.,1.);
+        float blush=smoothstep(.82,.96,age)*smoothstep(.53,.76,hue);
+        vec3 lip=mix(vec3(.009,.36,.56),vec3(.015,.86,.68),hue);
+        lip=mix(lip,vec3(1.75,.63,.09),blush);
+        totalEmissiveRadiance+=lip*(.12+.88*day)*(.48+.5*age)*(.01+.94*edgeGlow*edgeGlow*edgeGlow);` : ['fan','branch','plate'].includes(kind) ? `
+        float polyp = smoothstep(.54,.95,openness.a);
+        totalEmissiveRadiance += flesh*polyp*polyp*(.22+.55*day);` : '',
       normal_fragment_maps:'normal=normalize(normal+mat3(viewMatrix)*(slope-n*dot(slope,n))*(gl_FrontFacing?1.:-1.));',
       // Thin flesh lets the sun through: from the dark side a blade is brighter and warmer than from the lit one.
       lights_fragment_begin:thin ? `
@@ -68,7 +79,7 @@ function skin(kind, maps) {
   return { material, depth };
 }
 
-/** All plants of one shape. Near ones have every leaf, far ones are plainer, and the last ones shrink into the haze instead of vanishing. */
+/** Choose the plants and their size once along the entire camera path. Only visibility depends on the current frame. */
 function bed(scene, shapes, { material, depth }, places, [near, last], shadows) {
   const up = new T.Vector3(0,1,0), grows = new T.Vector3(), turn = new T.Quaternion(), spin = new T.Quaternion(), size = new T.Vector3(), ball = new T.Sphere();
   const plants = places.map(([x,y,z,a,b,c,angle,scale]) => {
@@ -84,26 +95,41 @@ function bed(scene, shapes, { material, depth }, places, [near, last], shadows) 
     scene.add(mesh);
     return mesh;
   });
-  const shrunk = new T.Matrix4(), nearer = [];
-  let decided;
+  const garden = [], shadowOnly = [];
+  let decided, detail;
   return (eye, view, fineness, way) => {
-    nearer.length = 0;
+    shadowOnly.length = 0;
     const filled = [0,0], sees = last*[.45,.7,1][fineness], whole = near*[0,.55,1][fineness];
-    // Which plants have every leaf is decided once for the way of the camera through a shot.
-    if (decided !== way) for (const plant of plants) plant.fine = way.some(point => point.distanceTo(plant.at) < whole*Math.max(1, plant.scale*.8));
-    decided = way;
-    for (const { at, scale, matrix, fine } of plants) {
+    if (decided !== way || detail !== fineness) {
+      garden.length = 0;
+      for (const plant of plants) {
+        let nearest = Infinity;
+        for (const point of way) nearest = Math.min(nearest, point.distanceToSquared(plant.at));
+        if (nearest >= sees*sees) continue;
+        const distance = Math.sqrt(nearest);
+        const fade = T.MathUtils.smoothstep(sees-distance, 0, sees*.2);
+        plant.fine = distance < whole*Math.max(1, plant.scale*.8);
+        // Scale from the original transform, including when seeking back from another shot.
+        plant.pose = fade === 1 ? plant.matrix : plant.matrix.clone().scale(size.setScalar(Math.max(.01, fade)));
+        garden.push(plant);
+      }
+      decided = way;
+      detail = fineness;
+    }
+    for (const { at, scale, pose:matrix, fine } of garden) {
       const far = eye.distanceTo(at);
-      if (far > sees) continue;
       ball.center.copy(at);
       ball.radius = reach*scale+2.5+.06*far;
-      if (!view.intersectsSphere(ball)) continue;
-      const level = fine ? 0 : 1, left = T.MathUtils.smoothstep(sees-far, 0, sees*.2);
-      if (!level) nearer.push(matrix);
-      drawn[level].setMatrixAt(filled[level]++, left < 1 ? shrunk.copy(matrix).scale(size.setScalar(Math.max(.01, left))) : matrix);
+      // An offscreen frond can still shade a visible rock. Keep one coarse
+      // caster per plant throughout the shot, independent of the eye frustum.
+      const visible = view.intersectsSphere(ball);
+      if (shadows && (!visible || fine)) shadowOnly.push(matrix);
+      if (!visible) continue;
+      const level = fine ? 0 : 1;
+      drawn[level].setMatrixAt(filled[level]++, matrix);
     }
-    const all = filled[1]+nearer.length;
-    nearer.forEach((matrix, i) => drawn[1].setMatrixAt(filled[1]+i, matrix));
+    const all = filled[1]+shadowOnly.length;
+    shadowOnly.forEach((matrix, i) => drawn[1].setMatrixAt(filled[1]+i, matrix));
     Object.assign(drawn[1].userData, { shown:filled[1], all });
     drawn.forEach((mesh, i) => {
       const kept = i ? all : filled[0];
@@ -114,6 +140,36 @@ function bed(scene, shapes, { material, depth }, places, [near, last], shadows) 
       mesh.instanceMatrix.needsUpdate = true;
     });
   };
+}
+
+/** Fluted cups that grow around the feet of the larger plants. The far mesh keeps the rolled lip and dark throat. */
+function cups(fine) {
+  const sides = fine ? 16 : 6, points = [], light = [], life = [], faces = [];
+  // Height, radius and fluorescence from root to lip and back into the hollow.
+  const profile = fine ? [[-.15,.07,0],[.46,.115,.03],[.82,.20,.22],[.97,.275,.7],[1,.28,1],[.975,.25,.82],[.78,.16,.03],[.60,.01,0]]
+                       : [[-.15,.07,0],[.76,.169,.07],[1,.28,1],[.60,.01,0]];
+  for (let i = 0; i < 6; i++) {
+    const angle = 2.4*i, spread = .31*Math.sqrt(i), height = i ? .34+.49*Math.sin(i*4)**2 : .98;
+    for (const [j,[h,r,edge]] of profile.entries()) for (let k = 0; k < sides; k++) {
+      const a = k*2*Math.PI/sides, flute = Math.cos(5*a+i), radius = r*(1+.09*flute);
+      const lean = spread*(.3+.7*h);
+      points.push(lean*Math.cos(angle)+radius*Math.cos(a), h*height+(.056*flute+.12*Math.cos(a-angle))*edge, lean*Math.sin(angle)+radius*Math.sin(a));
+      light.push(.4+.5*h,.22+.7*h,edge,edge);
+      life.push(h,(i*.63+.43)%1,0,0);
+      if (j) {
+        const u = points.length/3-1, v = k+1 < sides ? u+1 : u+1-sides;
+        faces.push(u-sides,u,v-sides, v-sides,u,v);
+      }
+    }
+  }
+  const shape = new T.BufferGeometry();
+  shape.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+  shape.setAttribute('light', new T.Float32BufferAttribute(light, 4));
+  shape.setAttribute('life', new T.Float32BufferAttribute(life, 4));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  shape.computeBoundingSphere();
+  return shape;
 }
 
 /** A small swimmer of the reef: a lens with a long fin above and below, no head to speak of. */
@@ -154,18 +210,25 @@ function shoals(scene) {
   shape.setAttribute('roundIn', new T.InterleavedBufferAttribute(data, 4, 0));
   shape.setAttribute('wideIn', new T.InterleavedBufferAttribute(data, 4, 4));
   shape.setAttribute('ownIn', new T.InstancedBufferAttribute(new Float32Array(own), 4));
-  mesh.material = patched(new T.MeshStandardMaterial({ color:0x8a9378, roughness:.32, metalness:.55 }), 'little ones', {
+  mesh.material = patched(new T.MeshStandardMaterial({ color:0x8bcabe, roughness:.26, metalness:.53 }), 'little ones', {
+    declare:'varying vec3 schoolGleam;\n',
     vertexDeclare:`attribute vec4 roundIn,wideIn,ownIn;uniform float seconds;
       vec3 roundOf(float t){float a=t*roundIn.w+wideIn.w;return roundIn.xyz+wideIn.xyz*vec3(sin(a)+.25*sin(2.*a+1.),sin(1.7*a),cos(a)+.2*sin(3.*a));}
       mat3 swims(){float t=seconds;vec3 f=normalize(roundOf(t+.8)-roundOf(t-.8)+.10*vec3(sin(t*.7+ownIn.w),sin(t*.9+ownIn.w*2.),0.)),s=normalize(cross(vec3(0.,1.,0.),-f));return mat3(s,cross(-f,s),-f);}\n`,
+    // Scales catch a moving band of blue-green along each flank as the school turns.
+    fragment:{ emissivemap_fragment:'totalEmissiveRadiance+=schoolGleam;' },
     vertex:{
-      beginnormal_vertex:'objectNormal=swims()*objectNormal;',
+      beginnormal_vertex:`
+        mat3 facingSchool=swims();
+        objectNormal=facingSchool*objectNormal;
+        vec3 centerOfSchool=roundOf(seconds);
+        float glint=abs(dot(facingSchool[0],normalize(cameraPosition-centerOfSchool)));
+        schoolGleam=mix(vec3(.011,.18,.20),vec3(.92,.61,.17),smoothstep(.67,.94,glint))*(.15+.57*glint*glint);`,
       begin_vertex:`
         transformed.x+=.12*sin(seconds*7.+ownIn.w-position.z*4.5)*smoothstep(-.3,.6,position.z);
-        transformed=swims()*(transformed*ownIn.z*2.+vec3(ownIn.x,ownIn.y,0.)*1.5+.12*vec3(sin(seconds*.8+ownIn.w),cos(seconds*.6+ownIn.w*3.),0.))+roundOf(seconds);`,
+        transformed=facingSchool*(transformed*ownIn.z*2.2+vec3(ownIn.x,ownIn.y,0.)*1.5+.12*vec3(sin(seconds*.8+ownIn.w),cos(seconds*.6+ownIn.w*3.),0.))+centerOfSchool;`,
     },
   });
-  for (let i = 0; i < many; i++) mesh.setMatrixAt(i, new T.Matrix4());
   mesh.frustumCulled = false;
   mesh.userData.throwsShadow = false;
   scene.add(mesh);
@@ -228,17 +291,40 @@ export async function reefLife(scene, rest) {
     const kind = name.split('-')[0];
     return bed(scene, [made[name+'-0'], made[name+'-1']], skins[kind], places, kinds[kind].far, kind !== 'tuft');
   });
+  // Low pockets along the outer terraces. Keep the wall behind the swimmers and the house foundations bare.
+  // Each patch gives its centre in x, z and the two radii. Outer cups grow progressively smaller.
+  const gardens = [
+    [-21,16,6,4], [-9,12,4,3], [-15,31,5,5], [-8,36,5,3],
+    [-2,26,4.5,4], [5,34,6,4], [17,19,4,5],
+    [-21,46,5,4], [-7,49,6,5], [1,58,4,7], [23,55,6,5],
+  ];
+  const colonies = [];
+  for (const [name, places] of Object.entries(made.about.places)) {
+    if (name.startsWith('tuft')) continue;
+    for (const [x,y,z,a,b,c,angle,scale,seed] of places) {
+      if (y > -16 || y < -31 || seed < .14) continue;
+      for (const [cx,cz,rx,rz] of gardens) {
+        const distance = ((x-cx)/rx)**2+((z-cz)/rz)**2;
+        if (distance >= 1) continue;
+        const size = (.50+.38*scale+.75*seed*seed)*(1-.42*distance);
+        colonies.push([x,y,z,a,b,c,angle,size]);
+        break;
+      }
+    }
+  }
+  beds.push(bed(scene, [cups(true),cups(false)], skins.cup, colonies, kinds.cup.far, false));
   const fish = shoals(scene);
   const drift = bells(scene), view = new T.Frustum(), seen = new T.Matrix4(), eye = new T.Vector3(), ahead = new T.Vector3();
   // What is in the picture is chosen anew only when the camera has moved half a metre or turned by about two degrees. Until then the margins of the beds are enough.
-  let chosen;
+  let chosen, path;
   return ({ time, camera, way, fineness = 2 }) => {
     eye.copy(camera.position).multiplyScalar(2).round().multiplyScalar(.5);
     camera.getWorldDirection(ahead).multiplyScalar(25).round();
-    const now = [...eye, ...ahead, fineness, Math.round(camera.fov), way[0].x].join();
+    const now = [...eye, ...ahead, fineness, Math.round(camera.fov), camera.aspect].join();
     fish.count = Math.round(fish.instanceMatrix.count*[.35,.7,1][fineness]);
-    if (now !== chosen) {
+    if (now !== chosen || path !== way) {
       chosen = now;
+      path = way;
       view.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const show of beds) show(eye, view, fineness, way);
     }

@@ -4,7 +4,7 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 
 /** What the water is like in the scene that is being drawn. underWater() fills it in just before its scene is drawn. */
 export const water = {
-  here:0, fine:2, clock:0, surface:38, sees:0, brightness:1,
+  here:0, fine:2, clock:0, surface:38, sees:0, brightness:1, lagoon:0,
   toSun:new T.Vector3(0, 1, 0), veil:new T.Color(), halo:new T.Color(), clear:new T.Vector3(), down:new T.Vector3(), sunDown:new T.Vector3(),
   net:new T.DataArrayTexture(new Uint8Array([90]), 1, 1, 1),
 };
@@ -15,6 +15,7 @@ export const optics = `
   struct Water {
     float here, fine, clock, surface;      // metres above zero at which the sea ends
     float sees, brightness;          // depth and light at which the surroundings were painted
+    float lagoon;                    // clear afternoon water over the reef
     vec3 toSun, veil, halo;          // veil: light that hangs in the water just below the surface; halo: the same round the sun, in its colour
     vec3 clear, down, sunDown;       // what one metre takes: on the way to the eye, from the daylight, from the sun
     highp sampler2DArray net;
@@ -51,7 +52,12 @@ export const optics = `
     return mix(1.,fine*(.35+.65*wide),1./(1.+.026*deep));
   }
   vec3 sunLeft(vec3 p) { return exp(-water.sunDown*max(water.surface-p.y,0.)/max(water.toSun.y,.25)); }
-  vec3 sunInWater(vec3 p) { return sunLeft(p)*sunNet(p,0.); }
+  vec3 sunInWater(vec3 p) {
+    // The warm colour follows just the crests of the existing caustics.
+    // The open shade and the blue light between the folds remain cool.
+    float net=sunNet(p,0.), crest=water.lagoon*smoothstep(1.05,1.62,net);
+    return sunLeft(p)*net*(1.+vec3(.17,.055,-.045)*crest);
+  }
   vec3 daylightLeft(vec3 p) { return water.brightness*exp(water.down*(water.sees-max(water.surface-p.y,0.))); }
   // The eye gets used to the colour of the water and still sees lamplight as warm, so lamps lose less of their red than they really would.
   vec3 lampTakes() { return mix(water.clear,water.clear.ggg,.6); }
@@ -87,7 +93,7 @@ chunk.fog_fragment = `
 chunk.lights_fragment_begin = must(must(must(chunk.lights_fragment_begin,
   'getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
     #if defined( USE_FOG ) && ( UNROLLED_LOOP_INDEX < 1 )
-      if (water.here>.5) directLight.color*=sunInWater(vWet);
+      if (water.here>.5 && any(notEqual(directLight.color,vec3(0.)))) directLight.color*=sunInWater(vWet);
     #endif`),
   'getPointLightInfo( pointLight, geometryPosition, directLight );', `getPointLightInfo( pointLight, geometryPosition, directLight );
     #ifdef USE_FOG
@@ -108,7 +114,9 @@ chunk.lights_fragment_maps += `
     #ifdef STANDARD
       // Whatever stands between us and the sun has a bright edge: the skin of life on it, and thin rims, throw light forwards.
       float edge=1.-clamp(dot(geometryNormal,geometryViewDir),0.,1.), before=max(dot(normalize(vWet-cameraPosition),water.toSun),0.);
-      reflectedLight.directSpecular+=water.halo*exp(-water.down.g*max(water.surface-vWet.y,0.))*sunNet(vWet,.05)*edge*edge*edge*(.25+before)*before*before*9.;
+      if (before>0. && any(notEqual(water.halo,vec3(0.)))) {
+        reflectedLight.directSpecular+=water.halo*exp(-water.down.g*max(water.surface-vWet.y,0.))*sunNet(vWet,.05)*edge*edge*edge*(.25+before)*before*before*9.;
+      }
     #endif
   }
 #endif`;

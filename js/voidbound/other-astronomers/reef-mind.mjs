@@ -17,7 +17,7 @@ async function network() {
   return { about, ...Object.fromEntries(Object.entries(about.lists).map(([name, { type, offset, count, size }]) => [name, new lists[type](bytes, offset, count*size)])) };
 }
 
-/** Seconds of the shot at which the wing touches the stone. */
+/** Seconds of the shot at which the hand touches the stone. */
 const touched = 2;
 
 const eye = track([[0, 15.0,-9.0,73.2], [1.7, 15.3,-9.15,72.6], [2.6, 14.4,-9.1,73.8], [3.8, 10.4,-7.6,77.8], [5.1, 6,-.4,82.8], [6.5, 2.7,8.4,87.2], [7.8, 1.5,13.6,88.9], [9.3, 2.8,10.4,86.6], [10.5, 4.6,4.8,82.8], [11.4, 5.6,1.4,80.2]], [0,0,0], [.5,-2,-1.4]);
@@ -29,26 +29,29 @@ function cameraAt(camera, s) {
   const wide = T.MathUtils.lerp(38, 47, ease(2.3, 6.8, s));
   if (camera.fov !== wide) { camera.fov = wide; camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld();
-  // It takes over the lens of 'reef', and comes close to the wing.
+  // It takes over the lens of 'reef', and comes close to the hand.
   camera.userData.focus = T.MathUtils.lerp(T.MathUtils.lerp(7.6, 5.6, ease(0, 1.4, s)), 40, ease(2.6, 4.8, s));
   camera.userData.aperture = T.MathUtils.lerp(T.MathUtils.lerp(.18, .75, ease(0, 1.4, s)), .1, ease(2.4, 4.6, s));
 }
 
 /** What it asks runs over its skin, from the back to the tips of the wings, in the same pulses that then run on in the stone. */
 function sameRhythm(material) {
-  const before = material.onBeforeCompile, own = 'vVoice.x*speaking(along, mix(5., ray, wing))';
+  const before = material.onBeforeCompile;
   material.customProgramCacheKey = () => 'asking';
   material.onBeforeCompile = function (shader, renderer) {
     before.call(this, shader, renderer);
-    if (!shader.fragmentShader.includes(own)) throw Error('The skin speaks in another way now');
     Object.assign(shader.uniforms, thinking);
-    shader.fragmentShader = thought + shader.fragmentShader.replace(own, `vVoice.x*beatsAt(mind.x*${follow.toFixed(2)}+(1.-along)*1.5-.05*abs(ray-5.))`);
+    shader.fragmentShader = thought + `
+      #define SKIN_WAVE(along, ray) beatsAt(mind.x*${follow.toFixed(2)}+(1.-(along))*1.5-.05*abs((ray)-5.))
+    ` + shader.fragmentShader;
   };
 }
 
-/** The one who asks: glides up to the stone and lies down on it with both wings, as a ray lies against a pane, belly and wings to the stone and the back to us. */
+/** The one who asks banks into reach, the other arm folded against its belly. */
 function asking(scene, { touch, out }) {
   const { root, mesh, swim } = createSwimmer({ seed:9 }), size = 1.25, away = new T.Vector3(...out), forward = new T.Vector3(), side = new T.Vector3(), back = new T.Vector3(), turned = new T.Matrix4();
+  const up = new T.Vector3(0,1,0), along = new T.Vector3().crossVectors(up, away), reverse = new T.Vector3();
+  const guide = away.clone().addScaledVector(up, .35);
   root.name = 'mind asking';
   root.scale.setScalar(size);
   scene.add(root);
@@ -56,14 +59,19 @@ function asking(scene, { touch, out }) {
   const ask = (seconds, time, seen) => {
     root.visible = seen && seconds < 30;
     if (!root.visible) return;
-    const near = ease(-1.6, 1.9, seconds), lies = ease(-.1, 1.9, seconds);
-    // First its head points to the stone and upwards, then the belly turns to it.
-    forward.set(.10+.03*Math.sin(time*.4), 1, 0).addScaledVector(away, -1.5*(1-lies)).normalize();
-    side.crossVectors(forward, away).normalize(); back.crossVectors(side, forward);
-    root.quaternion.setFromRotationMatrix(turned.makeBasis(side, back, forward.clone().negate()));
-    root.position.set(...touch).addScaledVector(away, .20+1.5*(1-near)).add(new T.Vector3(0, -.9*(1-near)+.02*Math.sin(time*.7), 0));
+    const release = ease(touched+when.home+.4, touched+when.home+2.3, seconds);
+    const near = ease(-2, touched, seconds)-.36*release, stretch = ease(-.42, touched-.06, seconds)*(1-release);
+    // Approach obliquely from the open water. The spine stays above the reaching arm.
+    forward.copy(along).multiplyScalar(.94).addScaledVector(away, -.50).addScaledVector(up, .31+.32*(1-near)).normalize();
+    side.crossVectors(forward, guide).normalize();
+    back.crossVectors(side, forward);
+    root.quaternion.setFromRotationMatrix(turned.makeBasis(side, back, reverse.copy(forward).negate()));
+    // Put the extended fingertips on the carved junction, with room behind them for the crown.
+    root.position.set(...touch).addScaledVector(forward, -size*1.42-1.47*(1-near))
+      .addScaledVector(side, -.47*size).addScaledVector(back, .12*size)
+      .addScaledVector(away, -.093+.86*(1-near)).addScaledVector(along, -.44).addScaledVector(up, -.45*(1-near));
     const speaks = 1.5*ease(.7, 1.3, seconds)*(1-.8*ease(3.4, 4.6, seconds));
-    swim(time, { energy:.10+.5*(1-near), reach:.5*lies, look:.35*lies, speak:speaks, tone:1 });
+    swim(time, { energy:.025+.44*(1-near), left:.05, right:.12+.88*stretch, spread:.8, look:.08, speak:speaks, tone:1 });
   };
   return Object.assign(ask, { skin:mesh.material });
 }
@@ -88,7 +96,7 @@ export async function createMind(scene, line, length, rest) {
       sinks(seconds, close);
       ask(seconds, time, close);
       glass.mesh.visible = seen;
-      glass.draw(camera, fineness);
+      if (seen) glass.draw(camera, fineness);
     },
     dispose:forget,
   };
@@ -96,7 +104,7 @@ export async function createMind(scene, line, length, rest) {
 
 /** It begins in the light in which 'reef' has ended. Then the sun leaves this side of the basin: the city is dark blue, and what shines is the thought. */
 const before = { ...dayAt(7.84), light:1.7 }, shade = { hour:.70, sun:.55, bed:.2, lantern:.5, clear:1, near:0, light:1.6 };
-const dayOf = seconds => Object.fromEntries(Object.keys(shade).map(name => [name, T.MathUtils.lerp(before[name], shade[name], ease(-.5, 4.2, seconds))]));
+const dayOf = seconds => Object.fromEntries(Object.keys(shade).map(name => [name, T.MathUtils.lerp(before[name], shade[name], ease(0, 4.2, seconds))]));
 
 /** The reef with its mind. In 'reef' the road is already blocked, in 'mind' it finds its new way, and from then on it keeps it. */
 /** REST lets the film draw a picture between two steps of the work. */
@@ -117,7 +125,7 @@ export async function withMind(reef, rest = async () => {}) {
     const seen = name !== 'child' && !(name === 'window' && frame.seconds > 15.4);
     city.mind({ seconds, time, camera, fineness, seen, close:['reef', 'mind', 'spots'].includes(name) });
     if (!here) return;
-    const { look } = reef.scene.userData, from = { warmth:1, ...look }, to = { exposure:1.5, warmth:1, haze:.5 };
+    const { look } = reef.scene.userData, from = { warmth:1, ...look }, to = { exposure:1.43, warmth:.68, haze:.19 };
     for (const name in to) look[name] = T.MathUtils.lerp(from[name], to[name], ease(0, 4, seconds));
   }
   return { ...reef, update };

@@ -5,7 +5,7 @@ import { pageOfSigns } from './glass-signs.mjs';
 import { track } from './glass-track.mjs';
 import { ease, sequence } from './sea.mjs';
 
-const mm = .001, pale = [.36, .66, 1.0], gold = [1.0, .66, .30];
+const mm = .001, pale = [.26, .76, 1.14], gold = [1.16, .64, .22];
 /** Where the camera goes in: in the round map of the great drawing. */
 export const entry = [-.031, .013];
 /** The height of an ordinary photograph. */
@@ -14,27 +14,72 @@ const unit = .45*mm;
 export const angle = 46;
 const last = { z:-6.0*mm, from:.5*unit/Math.tan(angle*Math.PI/360) };
 
-/** The six large photographs on the way: the middle of each in units from the way, its depth in millimetres, its height in units. */
+// Each pair shares a focal plane. Keep both prints sharp during a slow push,
+// then let them part as the lens travels between the layers of the plate.
+const first = { z:.9, arrive:23.72, leave:25.30 };
+const second = { z:-1.08, arrive:25.70, leave:27.28 };
+const moon = { z:-3.25, light:second.leave-.35, arrive:27.68, leave:28.90, clear:29.22 };
+export const moonVisible = time => time >= moon.light && time < moon.clear;
 const large = [
-  { name:'glass-flame', at:[1.10, .04], z:.9, high:1.62 },
-  { name:'glass-house', at:[-1.38, .14], z:-.15, high:1.18 },
-  { name:'glass-strings', at:[1.36, -.10], z:-1.15, high:1.18 },
-  { name:'glass-children', at:[-1.32, -.05], z:-2.15, high:1.12 },
-  { name:'moving', at:[.98, .10], z:-3.25, high:1.40 },
+  { name:'glass-flame', at:[1.32, .18], layer:first },
+  { name:'glass-house', at:[-1.32, .04], layer:first },
+  { name:'glass-sculpture', at:[1.32, .04], layer:second },
+  { name:'glass-wedding', at:[-1.32, .18], layer:second },
+  { name:'moving', at:[.12, .15], layer:moon },
 ];
 export const photographs = large.map(({ name }) => name).filter(name => name !== 'moving');
 
-/** Way of the camera in the glass. It keeps so far from the edge of each photograph that this leaves the picture before the camera passes it: units aside and up, then millimetres of depth, then the distance that is sharp, in millimetres. */
-export const wayInside = track([
-  [22.95, 0, 0, 13, 9], [23.25, 0, 0, 8.7, 3.0], [24.1, .14, .05, 5.1, 1.7], [24.85, .22, .04, 2.85, 1.75], [25.55, -.10, .03, 2.10, 1.30], [26.02, -.66, .02, .85, 1.15], [26.5, .04, .02, -.25, 1.05], [27.0, -.04, .02, -1.40, 1.05],
-  [27.65, .02, .04, -2.12, 1.15], [28.18, -.34, .04, -2.62, 1.0], [28.44, -.64, .03, -3.25, 1.3], [28.70, -.34, .02, -4.05, 1.4], [29.15, 0, 0, (last.z+last.from)/mm, last.from/mm],
+// Track the depth of the camera and the depth of the subject in millimetres.
+// This keeps the focus on the print even while the camera is easing to a stop.
+// At the end, space the camera stops by the fraction of the screen the
+// reef fills. This avoids a burst of acceleration in the final few frames.
+const reefDistance = fraction => (last.z+last.from/fraction)/mm;
+const depth = track([
+  [22.95, 13, 4], [23.25, 8.7, 5.7], [23.48, 4.8, 3.15],
+  [first.arrive, first.z+1.74, first.z], [first.leave, first.z+1.60, first.z],
+  [second.arrive, second.z+1.74, second.z], [second.leave, second.z+1.60, second.z],
+  [moon.arrive, moon.z+1.16, moon.z], [moon.leave, moon.z+1.04, moon.z],
+  [29.08, -2.54, -5.4], [29.19, reefDistance(.40), -5.94],
+  [29.27, reefDistance(.68), last.z/mm], [29.38, reefDistance(.91), last.z/mm],
+  [29.47, reefDistance(1), last.z/mm],
 ]);
+export function wayInside(time) {
+  const [z, focus] = depth(time);
+  return [0, 0, z, z-focus];
+}
 
-const photoVertex = `varying vec2 at; varying float bright; varying float far; attribute vec4 piece; void main(){
-  at=piece.xy+uv*piece.z; bright=piece.w; vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.); far=-p.z; gl_Position=projectionMatrix*p; }`;
+const photoVertex = `varying vec2 at; varying float bright; varying float far; varying vec3 ray; attribute vec4 piece; void main(){
+  at=piece.xy+uv*piece.z; bright=piece.w; mat4 view=modelViewMatrix*instanceMatrix;
+  vec4 p=view*vec4(position,1.); far=-p.z; ray=-p.xyz*mat3(view); gl_Position=projectionMatrix*p; }`;
 /** The pictures have been developed once already, so they are taken back into light here. Only the moving one still is light (RAW). */
-const photoFragment = `varying vec2 at; varying float bright; varying float far; uniform sampler2D photo; uniform float light,depth,raw; ${filmCurve}
-  void main(){ vec3 c=texture2D(photo,at).rgb; gl_FragColor=vec4((raw > .5 ? c : undeveloped(c))*light*bright*exp(-far*depth),1.); }`;
+const photoFragment = `varying vec2 at; varying float bright; varying float far; varying vec3 ray; uniform sampler2D photo; uniform float light,depth,raw; ${filmCurve}
+  #ifdef GLASS_PRINT
+  // The bevel picks up the warm and cool bench lights. Filter the
+  // two narrow reflections by the pixel footprint as the print retreats.
+  vec3 glint(vec3 c) {
+    vec2 border = min(at, 1.-at) * vec2(16./9., 1.);
+    float d = min(border.x, border.y);
+    float width = max(.0015, fwidth(d));
+    vec3 eye = normalize(ray);
+    float amber = dot(eye, vec3(.83,.51,.18)) + .08;
+    float blue = dot(eye, vec3(-.69,.58,.29)) - .11;
+    vec3 lamps = vec3(1.,.55,.19) * exp(-amber*amber*12.)
+               + vec3(.17,.68,1.) * exp(-blue*blue*16.);
+    float rim = 1.-smoothstep(.003-width, .003+width, d);
+    float line = 1.-smoothstep(0.,width,abs(d-.009));
+    float glancing = 1.-smoothstep(.04,.8,eye.z);
+    return c*(1.-.48*rim) + lamps*(.0026*rim/width + .00050*line/width
+            + .042*exp(-110.*d) + .055*glancing);
+  }
+  #endif
+  void main(){
+    vec3 c=texture2D(photo,at).rgb;
+    if(raw < .5) c=undeveloped(c);
+    #ifdef GLASS_PRINT
+      c=glint(c);
+    #endif
+    gl_FragColor=vec4(c*light*bright*exp(-far*depth),1.);
+  }`;
 const print = photo => new T.ShaderMaterial({ vertexShader:photoVertex, fragmentShader:photoFragment, side:T.DoubleSide, uniforms:{ photo:{ value:photo }, light:{ value:0 }, depth:{ value:0 }, raw:{ value:0 } } });
 
 /** Many prints of one picture. Each PLACE has its middle, its height, the piece of the picture that it shows, and how bright it is. */
@@ -85,7 +130,10 @@ function streets(plate, leaves) {
     const [a, b, z, size] = spots[i], sheet = plate.draw(leaf, { metre:size*mm/25000, strong:1/8000, ink:gold.map(v => 2.2*v), speck:3.4e-6, twinkle:.4, offset:new T.Vector3(x+a*mm, y+b*mm, z*mm) });
     made.push(sheet);
   });
-  return made;
+  return made.map(sheet => {
+    const { ink, depth, offset } = sheet.material.uniforms;
+    return { sheet, ink:ink.value.clone(), z:(depth?.value ?? offset.value.z)/mm };
+  });
 }
 
 /**
@@ -93,8 +141,13 @@ function streets(plate, leaves) {
  */
 export function createDive({ plate, place, world, leaves, photos, small, moving, next }) {
   const writing = streets(plate, leaves), root = new T.Group();
-  const shown = large.map(({ name, at, z, high }) => prints(name === 'moving' ? moving : photos[name], [{ at:inGlass(at, z*mm), high:high*unit, turn:at[0] > 0 ? -.10 : .10 }]));
-  shown[4].material.uniforms.raw.value = 1;
+  const shown = large.map(({ name, at, layer }) => {
+    const film = name === 'moving';
+    const mesh = prints(film ? moving : photos[name], [{ at:inGlass(at, layer.z*mm), high:1.40*unit, turn:-.076*Math.sign(at[0]) }]);
+    mesh.material.defines.GLASS_PRINT = 1;
+    mesh.material.uniforms.raw.value = +film;
+    return mesh;
+  });
   const wall = hundreds(small), final = prints(next[2], [{ at:inGlass([0, 0], last.z), high:unit }]);
   root.add(...shown, wall, final);
   root.applyMatrix4(place);
@@ -102,19 +155,38 @@ export function createDive({ plate, place, world, leaves, photos, small, moving,
   /** What the dive looks like at a TIME of the film. */
   return (time, fineness) => {
     final.material.uniforms.photo.value = next[fineness];
-    const inside = ease(22.7, 23.2, time), pictures = ease(24.2, 25.0, time), alone = 1-ease(28.4, 29.05, time);
+    const inside = ease(22.53, 23.02, time), pictures = ease(23.24, first.arrive, time), alone = 1-ease(moon.leave, 29.43, time);
     root.visible = time > 23;
-    for (const sheet of writing) {
-      sheet.visible = time > 22.6;
+    const [eye] = depth(time);
+    // Let the camera pass the nearest glyphs before their defocused
+    // highlights obscure the drawings on the next layer of glass.
+    // As the lens enters the dense pages, shorten the distance the light
+    // travels through them. Restore the reach as the photographs emerge.
+    const pages = ease(22.94, 23.22, time)*(1-ease(23.22, 23.54, time));
+    const murk = 105 + 225*ease(22.87, 23.2, time) + 185*pages;
+    for (const { sheet, ink, z } of writing) {
+      const transmission = ease(.95, 5.8, eye-z);
+      sheet.visible = time > 22.6 && transmission > 0;
+      sheet.material.uniforms.ink.value.copy(ink).multiplyScalar(transmission);
       sheet.material.uniforms.flood.value.setScalar(.30*inside*alone);
-      sheet.material.uniforms.murk.value = 330;
+      sheet.material.uniforms.murk.value = murk;
     }
-    for (const one of shown) one.material.uniforms.light.value = pictures;
-    wall.material.uniforms.light.value = pictures*alone*.8;
-    wall.material.uniforms.depth.value = 150;
-    wall.visible = alone > .02;
-    final.material.uniforms.light.value = pictures*(.55+.45*ease(28.2, 29.05, time));
+    // The foreground photographs catch the lamp. Distant prints dim through the crystal.
+    shown.forEach((one, i) => {
+      const { at, layer } = large[i];
+      const film = layer === moon;
+      const part = ease(layer.leave, film ? moon.clear : layer.leave+.40, time);
+      one.position.x = Math.sign(at[0])*unit*part*(film ? 3.2 : 1.5);
+      one.material.uniforms.light.value = 1.16*(film ? ease(moon.light, second.leave, time) : pictures);
+      one.visible = part < 1;
+    });
+    // Keep the other prints lit for the first few frames of the push.
+    const wallLight = 1-ease(moon.leave+.12, 29.43, time);
+    wall.material.uniforms.light.value = pictures*wallLight*.8;
+    wall.material.uniforms.depth.value = 175;
+    wall.visible = wallLight > 0;
+    final.material.uniforms.light.value = pictures*(.55+.45*(1-alone));
     // The last picture has been through the lens before. When it fills the frame, the lens must leave it as it is.
-    return ease(28.4, 29.1, time);
+    return 1-alone;
   };
 }

@@ -74,8 +74,8 @@ function notes(random) {
   return out;
 }
 
-export const ice = new T.Color(.42, .80, 1), gold = new T.Color(1, .56, .17);
-const mixGold = `vec3 toned(float g) { return mix(vec3(.42,.80,1.),vec3(1.,.56,.17),g); }`;
+export const ice = new T.Color(.22, .83, 1), gold = new T.Color(1, .51, .106);
+const mixGold = `vec3 toned(float g) { return mix(vec3(${ice.toArray()}),vec3(${gold.toArray()}),g); }`;
 const shared = { sizeOf:{ value:1 } };
 /** What textureCubeUV has to know about the size of a painted surrounding. */
 const cubeSize = ({ image:{ width, height } }) => ({ CUBEUV_TEXEL_WIDTH:1/width, CUBEUV_TEXEL_HEIGHT:1/height, CUBEUV_MAX_MIP:(Math.log2(height) - 2).toFixed(1), ENVMAP_TYPE_CUBE_UV:1 });
@@ -163,7 +163,11 @@ function body(light, { radius = glassRadius, lift = 0, own = false } = {}) {
         float f=.021+.979*pow(1.-max(dot(-d,m),0.),5.);
         // Old hands: where the glass was wiped, it mirrors a little less clearly.
         vec3 light=mirrored(reflect(d,m),.17)*min(f*1.5,.55)*(1.-.8*${own ? '1.' : 'dark'});
-        light+=vec3(.0008,.0042,.0125)*(1.-.35*v.y/4.5)*min(.3+1.6*edge,1.);
+        // A thick lapis rim catches the light of the room. Its inner reflection
+        // stays outside all five rows, even on the second plate.
+        light+=vec3(.001,.007,.019)*(1.-.35*v.y/4.5)*min(.3+1.6*edge,1.);
+        float bevel=abs(rim-.092);
+        light+=vec3(.012,.16,.21)*edge*exp(-bevel*46.)*(.42+.58*abs(m.y));
         light+=nearRow(v.y)*edge*(.20*exp(-rim*4.5)+.016*exp(-rim*.9)+1.1*exp(-rim*26.));
         light+=part*glow*(thrown(w,0.,2.)+thrown(w,1.,3.)+thrown(w,2.,5.)+thrown(w,3.,7.)+thrown(w,4.,11.));
         gl_FragColor=vec4(light,${own ? '.05+.25*exp(-rim*20.)' : 'dark'});

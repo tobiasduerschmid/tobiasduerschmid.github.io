@@ -5,7 +5,8 @@ import { shapes } from './reef-store.mjs';
 import { sequence } from './sea.mjs';
 import { createSwimmer } from './swimmer.mjs';
 
-const speed = 4.6, builders = 72, groups = 4, up = new T.Vector3(0,1,0);
+export const builders = 48;
+const speed = 4.6, groups = 4, up = new T.Vector3(0,1,0);
 
 /** The middle of the stream as a list of points. WAY is what is drawn now: the road as it was built, or as somebody has steered it. */
 function stream({ line, length }) {

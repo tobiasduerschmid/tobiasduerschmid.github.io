@@ -4,7 +4,7 @@ import { model } from './assets.mjs';
 import { createBubbles } from './launch-bubbles.mjs';
 import { moments } from './launch-path.mjs';
 import { rock } from './materials.mjs';
-import { createSwimmer } from './swimmer.mjs';
+import { createSwimmer, signal } from './swimmer.mjs';
 import { grownBronze } from './vessel-metal.mjs';
 
 /** The combs stand to the left and to the right of the foot as the lens sees it. */
@@ -41,7 +41,10 @@ function crowd(root, fineness) {
     for (const { one, place, home, i } of people) {
       // They hang in the water and tread it slowly. When the vessel goes, the pull of the water takes them along a little.
       const pulled = T.MathUtils.smoothstep(t, moments.free + .2, moments.free + 2.4);
-      one.swim(t, { reach:.2 + .15*Math.sin(i*2.1), energy:.25, look:.85 });
+      // Wonder spreads through the spectators in the last moments before release.
+      const wave = signal(t, .3 + .31*i, 2, .95, 3.8);
+      if (one.mesh.isInstancedMesh) one.say(0, wave.speak, wave.tone);
+      one.swim(t, { reach:.2 + .15*Math.sin(i*2.1), energy:.25, look:.85, ...wave });
       place.position.set(home.x*(1 - .05*pulled), home.y + .25*Math.sin(t*.6 + i*1.7) + 3*pulled, home.z*(1 - .05*pulled));
     }
   };
@@ -73,10 +76,52 @@ function dissolving(material) {
   return material;
 }
 
+/** Dawn comes in through gaps between the long waves. Each shaft follows the
+ * direction of the sun in the water. Depth testing lets a rib interrupt it. */
+function dawn(sun) {
+  const geometry = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1, 1));
+  geometry.instanceCount = 24;
+  const material = new T.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:T.AdditiveBlending, side:T.DoubleSide, forceSinglePass:true,
+    uniforms:{ toSun:{ value:new T.Vector3() }, seconds:{ value:0 } },
+    vertexShader:`
+      uniform vec3 toSun; uniform float seconds;
+      varying vec3 path; varying float across, power;
+      void main(){
+        float i=float(gl_InstanceID), a=fract(i*.618034), b=fract(i*.414214+.31);
+        vec3 side=normalize(cross(toSun,vec3(0.,1.,0.)));
+        vec3 base=vec3(0.,-90.,0.)+side*(116.*a-58.)+vec3(0.,52.*b-26.,0.);
+        base+=side*1.6*sin(.4*seconds+17.*i);
+        vec3 axis=normalize(cross(toSun,cameraPosition-base));
+        across=2.*position.x;
+        vec3 here=base-toSun*((base.y+165.*uv.y)/toSun.y)+axis*across*(4.+8.*b);
+        path=here-cameraPosition;
+        power=.68+.32*sin(seconds*.63+23.*i);
+        gl_Position=projectionMatrix*viewMatrix*vec4(here,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 path; varying float across, power;
+      void main(){
+        float far=length(path), depth=-cameraPosition.y-path.y;
+        float veil=(1.-across*across)*smoothstep(0.,30.,depth)*(1.-smoothstep(65.,165.,depth));
+        float beam=power*veil*veil*smoothstep(15.,50.,far)*exp(-.007*far);
+        gl_FragColor=vec4(mix(vec3(.066,.045,.019),vec3(.013,.046,.067),smoothstep(35.,120.,depth))*beam,1.);
+      }`,
+  });
+  const mesh = new T.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  return { mesh, update(t, fineness) {
+    mesh.visible = fineness > 0;
+    material.uniforms.toSun.value.copy(sun.position).sub(sun.target.position).normalize();
+    material.uniforms.seconds.value = t;
+  } };
+}
+
 export async function createDeep({ axis, lampLight, lampEnds, tanks, sun, fineness }) {
   const shapes = await model('launch-cradle'), root = new T.Group(), standing = new T.Group(), metal = grownBronze({ axis, lampLight, lampEnds }, { silt:.25 });
   // The current in the plates makes them glimmer, so that one sees where the gas comes from.
-  const charged = glimmering(grownBronze({ axis, lampLight, lampEnds }, { silt:.1, emissive:0xffa030, emissiveIntensity:.75 }));
+  const charged = glimmering(grownBronze({ axis, lampLight, lampEnds }, { silt:.1, emissive:0xff9b26, emissiveIntensity:1.08 }));
   standing.position.y = middle;
   root.add(standing);
   const turn = new T.Matrix4(), many = (shape, count, first = 0) => {
@@ -104,8 +149,10 @@ export async function createDeep({ axis, lampLight, lampEnds, tanks, sun, finene
   ground.visible = fineness > 1;
   standing.add(ground);
   const live = crowd(standing, fineness), bubbles = createBubbles({ comb:shapes.about.comb, angles, intakes:[tanks[0] + 5, tanks[1] + 3], free:moments.free, rise:moments.nose - moments.free, axis, lampLight, sun });
-  root.add(bubbles.root);
+  const rays = dawn(sun);
+  root.add(bubbles.root, rays.mesh);
   return { root, update(t, fineness) {
+    rays.update(t, fineness);
     fine.visible = fineness > 1;
     light.visible = !fine.visible;
     live(t);

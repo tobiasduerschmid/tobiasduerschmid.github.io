@@ -21,7 +21,7 @@ const seaLight = /* glsl */`
   ${airOf}
   ${skyOf}
   uniform sampler2D ripples; uniform sampler3D gas; uniform float seconds, vesselAt;
-  const vec3 jade=vec3(.009,.105,.165); // blue with a breath of jade: most of what one sees of it is the sky
+  const vec3 jade=vec3(.006,.141,.229); // blue with a breath of jade: most of what one sees of it is the sky
   vec3 sunHere(float h,float up){return sunLight*${starLight.toFixed(1)}*sunLeftAt(h,up);}
   // Slopes of the waves at a place in metres. What is smaller than a point of the picture makes the water rougher instead.
   vec2 waves(vec2 p,float foot,out float rough){
@@ -103,12 +103,15 @@ const world = `
     float w=weather(n,grain), round_=length(n.xz)*R;
     float near=exp(-round_*round_/90000.), cover=smoothstep(.10+.14*near,.50+.16*near,w)*smoothstep(.02,.14,abs(dot(n,way)));
     float before=octaves<9.?w-.10:weather(normalize(n+(toSun-n*dot(n,toSun))*max(.0025,grain*2.)),max(grain,.005));
-    float relief=clamp(.75+1.9*(w-before),.25,1.5), thick=cover*path*3.4, up=dot(n,toSun);
+    float relief=clamp(.75+2.4*(w-before),.19,1.6), thick=cover*path*3.4, up=dot(n,toSun);
     float seen=1.-exp(-min(thick,24.));
     // The eye gets used to the dark up there: the last red light on the clouds looks golden to it.
     vec3 sun=sunHere(2.,up); sun=mix(sun,vec3(1.,.60,.27)*dot(sun,vec3(.55,.40,.05))*1.5,.75*smoothstep(15.,80.,high)); float c=dot(way,toSun), ahead=(1.-.55)/pow(1.56-1.5*c,1.5);
     float day=smoothstep(-.05,.6,up);
-    vec3 light=sun*(.085+.15*day+.115*ahead*exp(-thick*.35))*relief+airAt(vec3(0.,1.,0.))*(.55*(1.-smoothstep(3.,40.,high)))+sun*vec3(.010,.016,.022)+vec3(.010,.017,.030)*smoothstep(20.,150.,high);
+    vec3 light=sun*vec3(1.08,.93,.83)*(.085+.15*day+.115*ahead*exp(-thick*.35))*relief+airAt(vec3(0.,1.,0.))*(.55*(1.-smoothstep(3.,40.,high)))+sun*vec3(.010,.016,.022)+vec3(.010,.017,.030)*smoothstep(20.,150.,high);
+    // The lee of each cloud bank sees blue sky while the crown still sees the sun.
+    float lee=(1.-smoothstep(.2,.96,relief))*smoothstep(3.,19.,high);
+    light=light*mix(vec3(1.),vec3(.64,.81,1.10),lee)+vec3(.006,.018,.047)*lee;
     return vec4(light*seen,1.-seen);
   }
   void main(){

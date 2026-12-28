@@ -69,21 +69,29 @@ const gather = `
     // At the edge of a near thing half of the disc is covered. There it hides what is behind it, and from there outwards it fades.
     float cover=clamp(fronts/float(TAPS)*2.,0.,1.), inside=smoothstep(.6,1.6,-here.a); vec3 ours=front/max(fronts,1e-4);
     // A thing thinner than its own disc lets one see what is beside it instead of a sharp core.
-    near=vec4(mix(ours,mix(besides>.5?beside/besides:ours,ours,cover),inside),max(cover,inside));
+    // Premultiply before filtering so colour and coverage interpolate together.
+    float alpha=max(cover,inside);
+    near=vec4(mix(ours,mix(besides>.5?beside/besides:ours,ours,cover),inside)*alpha,alpha);
   }`;
 
 const settle = `
   in vec2 at; layout(location=0) out vec4 far; layout(location=1) out vec4 near; uniform sampler2D a,b,halved,most; uniform vec2 grain;
+  void samplePair(vec2 offset){
+    vec2 p=at+offset*grain;
+    far+=textureLod(a,p,0.);
+    near+=textureLod(b,p,0.);
+  }
   void main(){
     // The gaps between the points of a large disc are wider, so it is smoothed wider.
-    int wide=max(abs(texture(halved,at).a),texture(most,at).r)>WIDE?2:1;
-    far=vec4(0.); near=vec4(0.); float all=0.;
-    for (int y=-wide;y<=wide;y++) for (int x=-wide;x<=wide;x++) {
-      vec2 p=at+vec2(x,y)*grain; float w=float((wide+1-abs(x))*(wide+1-abs(y)));
-      vec4 n=textureLod(b,p,0.);
-      far+=textureLod(a,p,0.)*w; near+=vec4(n.rgb*n.a,n.a)*w; all+=w;
+    far=vec4(0.); near=vec4(0.);
+    // Linear filtering splits each outer tap between adjacent texels, giving 1:2:3:2:1 or 1:2:1 on each axis.
+    if (max(abs(texture(halved,at).a),texture(most,at).r)>WIDE) {
+      for (int y=-1;y<=1;y++) for (int x=-1;x<=1;x++) samplePair(vec2(x,y)*(4./3.));
+      far/=9.; near/=9.;
+    } else {
+      for (int y=0;y<=1;y++) for (int x=0;x<=1;x++) samplePair(vec2(x,y)-.5);
+      far*=.25; near*=.25;
     }
-    far/=all; near/=all;
   }`;
 
 export function blur() {

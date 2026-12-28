@@ -17,15 +17,18 @@ export async function createGlassLantern(options) {
   world.background = new T.Color(.0006, .0016, .0018);
   const lens = macroLens({ world, panes, sparks, camera, before:renderer => ahead.forEach(work => work(renderer)) });
   const [room, grown, glass, touched, marks] = await Promise.all([rotunda(world, { renderer, rest }), model('glass-grown'), model('glass-plate'), picture('glass-touched'), picture('glass-metal')]);
-  room.illuminate(new T.Color(1, .55, .2).multiplyScalar(.9), new T.Color(.004, .009, .010), new T.Color(.009, .055, .145));
+  room.illuminate(new T.Color(1, .53, .17).multiplyScalar(.94), new T.Color(.004, .009, .010), new T.Color(.007, .102, .258));
   room.turn(0);
-  room.shafts(0, 0);
+  // Keep the light between the distant shelves in the same exposure as
+  // the shelves. The light on the hand and its shadow remain live.
+  room.shafts(0, .14);
   // The room behind the glass is dark and never sharp, and has more triangles than everything else here together. So it becomes a picture of itself, taken once from where the camera stands.
   await rest();
   const tiny = new T.WebGLRenderTarget(16, 16, { type:T.HalfFloatType });
   await build(renderer, world, camera, tiny, rest);
   tiny.dispose();
   const backdrop = await roomSeenInTime(renderer, world, [-.8, -.8, 2.4], 1024, rest);
+  room.shafts(0, 0);
   world.background = backdrop.texture;
   room.root.visible = false;
   const swimmer = createSwimmer({ marked:false, seed:5 }), astronomer = createSwimmer({ marked:true, seed:0 });
@@ -33,7 +36,7 @@ export async function createGlassLantern(options) {
   const kit = { renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze:worn(marks, { envMapIntensity:1 }), swimmer, astronomer, ahead };
   const shots = {};
   for (const [name, make] of Object.entries({ question, record, check })) { await rest(); shots[name] = await make(kit); }
-  lens.scene.userData.look = { shade:0, haze:0, lampHaze:0 };
+  lens.scene.userData.look = { shade:0, haze:0, lampHaze:0, exposure:1.24, clarity:.94, bloom:1.18 };
   const throwing = [];
   world.traverse(light => { if (light.isSpotLight && light.castShadow && light.visible) throwing.push(light); });
   function update(frame) {

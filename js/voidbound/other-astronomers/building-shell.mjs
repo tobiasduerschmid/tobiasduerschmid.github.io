@@ -47,18 +47,31 @@ const must = (text, from, to) => { if (!text.includes(from)) throw Error('The pa
 const afterHead = (text, more) => must(text, 'precision highp int;\n', 'precision highp int;\n' + more + '\n');
 
 // A growing end is first a lattice of thin wire. The metal closes on it a little later, and is still hot there.
-const boneCorners = text => must(must(must(afterHead(text, reached + '\nout float age;'),
+// The two arches from the near rose have their own construction front.
+// Match their local axes so all levels of detail extrude the same metal.
+const archUp = index => 'vec3(' + parts.arch[index].place.slice(6,9).map(x => x.toFixed(8)).join(',') + ')';
+const boneCorners = text => must(must(must(afterHead(text, reached + '\nuniform vec2 bridge; out float age; out float apron;'),
   'float least = .5*thinnest', `
   // Hubs come with their girders; they are the parts that are smallest.
   bool isGirder = length(x_) < .9 || (length(at-vec3(0.,1.,0.)) < .02 && bow.y == 0. && length(off) == 0. && at.y < 1.0088); 
   age = since(middle,isGirder ? later.x+.03*sin(dot(start,vec3(61.,43.,29.))) : leads(y_));
+  apron = 0.;
+  if (bridge.x > -.5 && !isGirder && at.y > 1.0) {
+    float branch = dot(y_,${archUp(22)}) > .99999 ? 1. : dot(y_,${archUp(23)}) > .99999 ? -1. : 0.;
+    if (branch != 0.) {
+      apron = 1.;
+      age = max(-.06, branch*atan(at.x,at.y) - (branch > 0. ? bridge.x : bridge.y));
+    }
+  }
   bool wire = code%4 == 0; grown *= wire ? smoothstep(-.012,.004,age) : mix(.16,1.,smoothstep(.006,.030,age))*step(-.012,age);
   float least = .5*thinnest`),
   'covers = min(1.,', 'covers = age < -.03 ? 0. : min(1.,'),
   'gl_Position = put(place);', 'gl_Position = age < -.10 ? vec4(2.,2.,2.,1.) : put(place);');
-const boneSurface = text => must(afterHead(text, 'in float age;'),
+const boneSurface = text => must(afterHead(text, 'in float age; in float apron;'),
   'color = vec4(packed(rgb),max(covers,alone));', `
+  if(apron > .5 && age < -.004) discard;
   float fresh = age < 1. ? exp(-max(0.,age)*95.) : 0.;
+  rgb += apron * (vec3(4.5,.68,.032)*exp(-max(0.,age)*19.) + vec3(8.,5.,2.2)*fresh);
   rgb += fresh*(vec3(1.5,.42,.07)*(.25+.75*hash(floor(onBar.xy*vec2(700.,3.))))+vec3(.30,.085,.012));
   color = vec4(packed(rgb),max(covers,alone)*smoothstep(-.012,-.006,age));`);
 
@@ -155,7 +168,7 @@ export async function risingShell({ renderer }) {
     if (key && key === painted) return;
     painted = key;
     if (picture.width !== size.x || picture.height !== size.y) picture.setSize(size.x, size.y);
-    const whole = { built:[0,0,0,0], later:[0,0], fill:[0,0,0,0], filled:[-1,0], ...state };
+    const whole = { bridge:[-1,-1], built:[0,0,0,0], later:[0,0], fill:[0,0,0,0], filled:[-1,0], ...state };
     if (bright > 0) whole.guest = { at:[0,0,0], reach:2, draw:view => sparks.draw(seconds, view, whole, bright, size) };
     onBareCard(renderer, () => {
       renderer.setRenderTarget(picture);

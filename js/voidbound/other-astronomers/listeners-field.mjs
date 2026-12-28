@@ -2,6 +2,7 @@
 // once from its real model, and has its own lamps in front of it. A fan is flat, so that its picture turns in space as it would.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import {sequence} from './sea.mjs';
+import {createRelay} from './listeners-tower.mjs';
 import {medium} from './listeners-sea.mjs';
 import {lampGold,rayCount} from './listeners-fan.mjs';
 
@@ -93,7 +94,7 @@ const lampFragment=`${medium}
 
 export function createField({state,fan}){
   const target=()=>new T.WebGLRenderTarget(2048,1300,{type:T.HalfFloatType,samples:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:8});
-  const lit=target(), dark=target(), stands=places();
+  const lit=target(), dark=target(), stands=places(), relay=createRelay(state);
   const uniforms={...state,lit:{value:lit.texture},dark:{value:dark.texture},clock:{value:0},waking:{value:new T.Vector2()},sleeping:{value:new T.Vector2()},
     lampLight:{value:lampGold.clone()},tall:{value:1080}};
   const stand=new T.InstancedBufferAttribute(new Float32Array(stands.flatMap(({x,z,heading,size})=>[x,z,heading,size])),4);
@@ -124,7 +125,7 @@ export function createField({state,fan}){
       transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor}));
     cards.renderOrder=3;lamps.renderOrder=4;
     cards.frustumCulled=lamps.frustumCulled=false;
-    group.add(cards,lamps);
+    group.add(cards,lamps,flip ? relay.mirrored : relay.upright);
     return group;
   }
 
@@ -151,7 +152,8 @@ export function createField({state,fan}){
   }
   return {upright:standing(0),mirrored:standing(1),portrait,
     update({clock,waking,sleeping,tall}){
+      relay.update(clock);
       uniforms.clock.value=clock;uniforms.waking.value.set(...waking);uniforms.sleeping.value.set(...sleeping);uniforms.tall.value=tall;
     },
-    dispose(){for(const thing of [lit,dark,card,points]) thing.dispose();}};
+    dispose(){for(const thing of [lit,dark,card,points,relay]) thing.dispose();}};
 }

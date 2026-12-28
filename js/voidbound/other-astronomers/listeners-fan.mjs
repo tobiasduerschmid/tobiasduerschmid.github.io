@@ -78,8 +78,8 @@ const bronzeShader=`
     if(dot(n,v)<0.) n=normalize(n-1.05*dot(n,v)*v);
     float green=clamp(smoothstep(.35,.95,wide.b*.8+map.b*.55)*.85+crust,0.,1.);
     float rough=clamp(mix(map.g*.8+.12,.86,green)-.22*wet,.16,.95);
-    vec3 tint=mix(vec3(.50,.285,.125)*(.55+.75*map.r),vec3(.035,.05,.04),green);
-    vec3 skin=mix(vec3(.020,.011,.006),vec3(.055,.115,.090)*(.5+map.r),green);
+    vec3 tint=mix(vec3(.56,.30,.097)*(.55+.75*map.r),vec3(.035,.05,.04),green);
+    vec3 skin=mix(vec3(.020,.011,.006),vec3(.034,.135,.116)*(.5+map.r),green);
     skin=mix(skin,vec3(.23,.20,.145)*(.45+1.1*map.r),crust*.7);
     float edge=pow(1.-max(dot(n,v),0.),5.);
     vec3 mirror_=reflect(-v,n);
@@ -89,12 +89,13 @@ const bronzeShader=`
     vec3 light=skin*soft+(tint+(1.-tint)*edge*(1.-rough))*mix(around,soft,rough*.7);
     // Morning sun, already golden green after its way through the water.
     vec3 h=normalize(water.toSun+v);
-    light+=sunAt(at)*max(dot(n,water.toSun),0.)*(skin*.318+tint*lobe(max(dot(n,h),0.),rough*rough)*.4);
+    vec3 sun=sunAt(at);
+    light+=sun*max(dot(n,water.toSun),0.)*(skin*.318+tint*lobe(max(dot(n,h),0.),rough*rough)*.4);
     // The sun behind it draws a bright line along every edge.
-    light+=sunAt(at)*vec3(1.1,.72,.30)*pow(1.-max(dot(n,v),0.),3.)*pow(max(dot(-v,water.toSun),0.),4.)*.28;
+    light+=sun*vec3(1.20,.70,.22)*pow(1.-max(dot(n,v),0.),3.)*pow(max(dot(-v,water.toSun),0.),4.)*.28;
     light+=lamp(toLampA,lampsOn.x,n,v,tint,skin,rough)+lamp(toLampB,lampsOn.y,n,v,tint,skin,rough)+lamp(toLampC,lampsOn.z,n,v,tint,skin,rough);
     // The panes of the rose light the ribs that stand before them, and graze the roots of the rays.
-    light+=hubLight*lampLight*pane*(skin+tint*.75)*1.1;
+    light+=hubLight*lampLight*pane*(skin+tint*.75)*1.38;
     float r2=dot(fromHub,fromHub);
     vec3 toPane=normalize(vec3(-fromHub.xy,sign(fromHub.z)*.55-fromHub.z));
     light+=hubLight*lampLight/(r2+.8)*(.25+.75*max(dot(n,toPane),0.))*(skin+tint*.5)*(.10+.45*free);
@@ -117,19 +118,24 @@ const webShader=`
     float cover=1.-(1.-threads*.96)*(1.-clamp(skin*mix(.40,1.45,watching)*slant,0.,mix(.9,.965,watching)));
     // Awake, the skin fills with fluid and closes. Its grain and its veins stand out in the light of the glass.
     float grain=mix(1.,.45+1.1*map.g*(1.25-.8*map.b),watching);
-    vec3 tint=mix(vec3(.62,.50,.33)*grain,vec3(.30,.16,.07)*mix(1.,.55,watching),clamp(threads+map.b*.35-.1,0.,1.));
+    vec3 tint=mix(vec3(.66,.48,.26)*grain,vec3(.32,.143,.054)*mix(1.,.55,watching),clamp(threads+map.b*.35-.1,0.,1.));
     // Skin so thin glows on both sides, whichever side the light falls on.
     float a2=dot(toLampA,toLampA)+.03, b2=dot(toLampB,toLampB)+.03;
-    vec3 lamps=lampLight*(lampsOn.x/a2+lampsOn.y/b2)*.36*(.7+.9*(1.-map.b))+hubLight*lampLight*.075/(dot(fromHub,fromHub)*.6+.35);
+    vec3 lamps=lampLight*(lampsOn.x/a2+lampsOn.y/b2)*.51*(.7+.9*(1.-map.b))+hubLight*lampLight*.075/(dot(fromHub,fromHub)*.6+.35);
     // Nacre: with the angle its light goes from old gold to deep blue.
     float shift=.5+.5*cos(6.283*(dot(n,v)*1.35+map.b*.9+at.x*.03));
-    vec3 nacre=mix(vec3(1.,.66,.20),vec3(.10,.34,.95),shift);
+    vec3 nacre=mix(vec3(1.,.68,.23),vec3(.06,.54,.98),shift);
     float through=.35*max(dot(n,water.toSun),0.)+.9*max(-dot(n,water.toSun),0.);
     float glare=pow(max(dot(-v,water.toSun),0.),6.);
     vec3 light=tint*(lamps+(surroundings(at,n)+surroundings(at,-n))*.5);
     light+=sunAt(at)*tint*vec3(1.25,.84,.42)*(through+2.6*glare)*.36*(1.-.75*threads);
     vec3 r=reflect(-v,n);
-    light+=nacre*(surroundings(at,r)*.55+lamps*.10)*(1.-.6*threads)*(.25+.75*pow(1.-max(dot(n,v),0.),2.));
+    // Thin edges take the colour of the sky. Light from each lamp also
+    // follows the fibres in its own panel back towards the joint.
+    float margin=1.-smoothstep(.012,.12,min(sheet.x,1.-sheet.x));
+    float grazing=1.-clamp(dot(n,v),0.,1.);
+    light+=nacre*(surroundings(at,r)*.70+lamps*.13)*(1.-.6*threads)*(.25+.75*grazing*grazing+.38*margin);
+    light+=lampLight*(lampsOn.x+lampsOn.y)*(.005+.022*sheet.y)*(.16+threads+.46*margin)*grain;
     gl_FragColor=vec4(developed(light,at),cover);
   }`;
 
@@ -157,9 +163,9 @@ const pitShader=`
     vec3 v=normalize(eyeOf()-at), n=normalize(facing), r=reflect(-v,n);
     float edge=.05+.95*pow(1.-max(dot(n,v),0.),5.);
     float own=fract(sin(floor(along*8.)*12.9+side*78.2)*43758.5);
-    float wave=exp(-pow((along-call)/.9,2.));
+    float front=(along-call)/.9, wave=exp(-front*front);
     vec3 light=surroundings(at,r)*edge*2.+vec3(.004,.006,.006)
-      +lampLight*(watching*(.03+.36*own*own*own)*(.4+.6*along/11.)+5.*wave)*(.35+.65*pow(max(dot(n,v),0.),2.));
+      +lampLight*(watching*(.045+.56*own*own*own)*(.4+.6*along/11.)+5.*wave)*(.35+.65*pow(max(dot(n,v),0.),2.));
     light+=sunAt(at)*pow(max(dot(r,water.toSun),0.),60.)*4.;
     gl_FragColor=vec4(developed(light,at),1.);
   }`;
@@ -176,7 +182,7 @@ const paneShader=`
     vec3 v=normalize(eyeOf()-at), p=at-middle;
     float grain=texture2D(worn,p.xy*.55).r, layers=texture2D(worn,p.yx*vec2(.21,1.7)).r, r=length(p.xy);
     // Nacre is laid down in thin sheets: fine lines of growth, thicker and thinner places.
-    vec3 light=marks>.5?lampLight*shining*9.:lampLight*vec3(1.,.86,.72)*shining*(.20+1.25*exp(-r*r*2.6))*(.10+.9*grain*grain+.55*layers);
+    vec3 light=marks>.5?lampLight*shining*9.:lampLight*vec3(1.,.86,.72)*shining*(.24+1.32*exp(-r*r*2.6))*(.10+.9*grain*grain+.55*layers);
     light+=vec3(.05,.045,.035)*surroundings(at,vec3(0.,.6,.8));
     gl_FragColor=vec4(developed(light,at),1.);
   }`;
@@ -274,7 +280,7 @@ export async function createFan({state}){
   web.wrapS=web.wrapT=T.ClampToEdgeWrapping;
   const uniforms={...state,
     hub:{value:new T.Vector3()}, pinOf:{value:list(()=>new T.Vector3())}, wayOf:{value:list(()=>new T.Vector3())}, bowOf:{value:list(()=>new T.Vector3())},
-    sizeOf:{value:list(()=>new T.Vector2())}, lampOf:{value:list(()=>1)}, lampLight:{value:lampGold.clone().multiplyScalar(2.2)},
+    sizeOf:{value:list(()=>new T.Vector2())}, lampOf:{value:list(()=>1)}, lampLight:{value:lampGold.clone().multiplyScalar(2.6)},
     hubLight:{value:1}, worn:{value:worn}, web:{value:web}, breath:{value:0}, wet:{value:0}, hollow:{value:0}, call:{value:-9}, watching:{value:0},
   };
   uniforms.middle=uniforms.hub;

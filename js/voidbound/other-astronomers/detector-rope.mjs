@@ -56,7 +56,9 @@ export function ropes(pieces, { net = false, cuts = 1 } = {}) {
   });
   const mesh = new T.Mesh(shape, material);
   mesh.frustumCulled = false;
-  mesh.renderOrder = 2;
+  // The net's opaque braids must cover the glints and halos on the rows behind.
+  // Keep the subpixel strands translucent and drifting snow in front.
+  mesh.renderOrder = net ? 4.5 : 2;
   mesh.onBeforeRender = renderer => { screen.value = renderer.getDrawingBufferSize(new T.Vector2()).y; };
   return mesh;
 }

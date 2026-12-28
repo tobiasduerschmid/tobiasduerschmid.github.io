@@ -19,7 +19,7 @@ export function ownStar(material, which) {
 /** How the axes of the shell lie in the scene of a being: turned so that the star stands where the light comes from. */
 export function starScene(scene, renderer, { strong = 9 } = {}) {
   const star = { way:new T.Vector3(0,0,-1), wide:.5, colour:new T.Color(1,.70,.40).multiplyScalar(strong) };
-  const sun = new T.DirectionalLight(new T.Color(1,.80,.56), 8.5), night = new T.HemisphereLight(0x5a78b8, 0x141c30, .55);
+  const sun = new T.DirectionalLight(new T.Color(1,.80,.56), 8.5), night = new T.HemisphereLight(0x719adf, 0x32365a, .94);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048,2048);
   Object.assign(sun.shadow.camera, { left:-2.2, right:2.2, top:2.2, bottom:-2.2, near:1, far:30 });
@@ -31,12 +31,12 @@ export function starScene(scene, renderer, { strong = 9 } = {}) {
   sun.name = 'sun';
   second.name = 'second';
   scene.add(sun, sun.target, second, second.target, night);
-  Object.assign(scene.userData, { sun, look:{ warmth:0, vignette:0, haze:0, lampHaze:0, bloom:.5, shade:.6, reach:.25 } });
+  Object.assign(scene.userData, { sun, look:{ warmth:0, clarity:.48, vignette:0, haze:0, lampHaze:0, bloom:.5, shade:.6, reach:.25 } });
 
   // What the bronze mirrors: the star, and the night with a little blue in it. Painted once, with the star on -z, and turned.
   const around = new T.Scene(), face = new T.Mesh(new T.CircleGeometry(5.4, 48), new T.MeshBasicMaterial({ color:star.colour.clone().multiplyScalar(1.4) }));
   face.position.z = -10;
-  around.background = new T.Color(.006,.010,.026);
+  around.background = new T.Color(.009,.022,.059);
   around.add(face);
   const painter = new T.PMREMGenerator(renderer);
   scene.environment = painter.fromScene(around, .02).texture;

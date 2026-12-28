@@ -22,7 +22,7 @@ function astronomer(scene) {
 export async function createObservatory({ renderer, rest = async () => {} }) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(39, 16/9, .05, 220);
   const sea = underWater(scene, { density:.013, snow:.25, light:'deep' }), room = await rotunda(scene, { renderer, rest });
-  scene.userData.look = { haze:0, shade:.5 };
+  scene.userData.look = { haze:0, shade:.56, clarity:.78, exposure:1.13, bloom:1.09 };
   await rest();
   const glass = greatGlass(scene, room);
   polished(scene, room, glass);

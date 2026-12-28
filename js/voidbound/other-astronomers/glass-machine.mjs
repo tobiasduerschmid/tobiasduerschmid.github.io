@@ -61,7 +61,12 @@ const thread = around => new T.ShaderMaterial({
       if (way.y > -.5) {
         // The pulse has a sharp front and leaves the fibre glowing behind it.
         float front=now*1.25-way.y*.06-way.z*.10, gone=front-way.x, pulse=exp(-gone*gone*260.), after=smoothstep(0.,.05,gone);
-        light+=vec3(1.,.62,.25)*(pulse*5.+after*.30+ready*.05*(1.-after)*exp(-way.x*9.));
+        // A narrow white-blue core inside a dimmer sheath. Let the amber
+        // of the receiving plate show through as each strand comes to rest.
+        float landing=smoothstep(.76,.99,way.x);
+        vec3 sheath=mix(vec3(.055,.52,1.),vec3(1.,.50,.12),landing);
+        light+=vec3(.39,.87,1.)*pulse*4.8+sheath*(.68*exp(-gone*gone*54.)+.37*after);
+        light+=vec3(.16,.80,1.)*ready*.06*(1.-after)*exp(-way.x*9.);
       }
       gl_FragColor=vec4(light,1.);
     }`,
@@ -93,7 +98,7 @@ export async function check({ renderer, room, world, panes, sparks, camera, lens
   const body = new T.Mesh(grown.machine, bronze), eyelet = new T.TorusGeometry(.0034, .0009, 6, 14), gates = new T.InstancedMesh(eyelet, new T.MeshStandardMaterial({ color:0x6e6147, roughness:.35, metalness:1 }), rings.length);
   rings.forEach((matrix, i) => gates.setMatrixAt(i, matrix));
   body.castShadow = body.receiveShadow = true;
-  const light = new T.SpotLight(0xffb068, 14, 6, .8, .8, 2), glow = [-1, 1].map(side => { const one = new T.PointLight(0xffb25e, 0, 2, 2); one.position.set(side*.33, .04, .20).applyMatrix4(place); return one; }), running = new T.PointLight(0xffa850, 0, 3, 2), from = new T.PointLight(0xffc48a, 2.6, 3, 2), back = new T.PointLight(0x4f9ae0, 4.5, 4, 2);
+  const light = new T.SpotLight(0xffb068, 14, 6, .8, .8, 2), glow = [-1, 1].map(side => { const one = new T.PointLight(0xffb25e, 0, 2, 2); one.position.set(side*.33, .04, .20).applyMatrix4(place); return one; }), running = new T.PointLight(0x62caff, 0, 3, 2), from = new T.PointLight(0xffc48a, 2.6, 3, 2), back = new T.PointLight(0x439eea, 7.45, 4, 2);
   light.position.set(...lamp);
   light.target.position.set(...at);
   light.castShadow = true;
@@ -108,8 +113,8 @@ export async function check({ renderer, room, world, panes, sparks, camera, lens
   const sheets = [-1, 1].map(side => {
     const plate = createPlate({ lens, shape:glass.clean.clone().scale(size.wide/.3, size.high/.3, size.thick/.018), touched, around:around.texture, size }), look = plate.look, matrix = frameOf(side).premultiply(place);
     plate.shadeBy(shadow);
-    look.rim.value.setRGB(.8, .7, .40);
-    look.mist.value.setRGB(.05, .055, .045);
+    look.rim.value.setRGB(.96, .68, .31);
+    look.mist.value.setRGB(.025, .060, .095);
     look.lampLight.value.setRGB(.014, .009, .005);
     look.lampFrom.value.set(...lamp).applyMatrix4(matrix.clone().invert());
     look.worn.value = .5;
@@ -123,7 +128,7 @@ export async function check({ renderer, room, world, panes, sparks, camera, lens
   });
   let shown = false;
   ahead.push(renderer => { if (shown) shadow.draw(renderer); });
-  const hand = new T.Vector3(), warm = new T.Color(1, .55, .2).multiplyScalar(.9), dim = new T.Color(.004, .009, .010), water = new T.Color(.008, .050, .130), aheadOf = new T.Vector3(), backOf = new T.Vector3();
+  const hand = new T.Vector3(), warm = new T.Color(1, .55, .2).multiplyScalar(.9), dim = new T.Color(.004, .009, .010), water = new T.Color(.006, .062, .152), aheadOf = new T.Vector3(), backOf = new T.Vector3();
 
   function update({ seconds, time }) {
     room.illuminate(warm, dim, water);
@@ -136,7 +141,7 @@ export async function check({ renderer, room, world, panes, sparks, camera, lens
       plate.stand(matrix, camera);
       known.forEach(([many, , second], i) => {
         const began = side < 0 ? second : answers(i), there = ease(began-.15, began+.30, seconds), fresh = there*(1-ease(began+.3, began+1.6, seconds));
-        rows[i].material.uniforms.flood.value.setScalar(1.0*there+.8*fresh);
+        rows[i].material.uniforms.flood.value.setScalar(1.34*there+1.0*fresh);
         right[i].material.uniforms.flood.value.setScalar(side < 0 ? 0 : 1.1*ease(began+.32, began+.62, seconds));
         sum[+(side > 0)] += many*there/17;
       });
@@ -144,7 +149,8 @@ export async function check({ renderer, room, world, panes, sparks, camera, lens
     glow.forEach((one, i) => { one.intensity = .55*sum[i]; });
     // The light that runs through the fibres falls on everything beside them, and its brightest place goes along with the front.
     const front = uniforms.now.value, fills = ease(0, .25, front)*(1-.55*ease(1, 1.5, front)), t = Math.min(1, Math.max(0, front)), arc = Math.sin(Math.PI*t);
-    running.intensity = 2.6*fills;
+    running.intensity = 2.4*fills;
+    running.color.setRGB(.125+.80*ease(.77,1,front), .60, 1-.80*ease(.77,1,front));
     running.position.set(-.40+.80*t, .03, -.06-.27*arc).applyMatrix4(place);
     const { root } = swimmer, first = sheets[0].matrix;
     root.visible = true;

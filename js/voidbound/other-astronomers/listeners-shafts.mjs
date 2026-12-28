@@ -34,7 +34,7 @@ const fragmentShader=`
     for(int i=0;i<STEPS;i++){
       vec3 p=eye+way*t;
       // Gold where it enters, jade where it ends.
-      vec3 colour=mix(vec3(.00014,.00048,.00074),vec3(.00125,.00074,.00030),near*(1.-smoothstep(3.,26.,-p.y)));
+      vec3 colour=mix(vec3(.00008,.00052,.00082),vec3(.00140,.00078,.00024),near*(1.-smoothstep(3.,26.,-p.y)));
       sum+=colour*beam(p)*open(p)*exp(-t*water.clear)*sunLeft(p);
       t+=step_;
     }

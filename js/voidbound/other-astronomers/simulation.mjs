@@ -2,11 +2,12 @@
 // draw back through the glass, until the vessel is one small light in an endless store of little worlds.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { alongPath } from './cosmos-path.mjs';
-import { RADIUS, createVessel, farBronze, hours, setHour } from './cosmos-vessel.mjs';
-import { copies, view } from './set.mjs';
+import { RADIUS, createVessel, hours, setHour } from './cosmos-vessel.mjs';
+import { view } from './set.mjs';
 import { ease, sequence } from './sea.mjs';
+import { signal } from './swimmer.mjs';
 
-const APART = 11.5, painted = { across:4, down:3, wide:7.6, fine:320 };
+const painted = { across:4, down:3, wide:7.6, fine:320 };
 
 /** Shares of the shot, eye, target, lean. After the glass the way leads straight back through the lane that the store leaves open before our vessel. */
 const path = [
@@ -15,10 +16,10 @@ const path = [
   [.29, [ 1.60, 1.00, 6.20], [ .00, .05, .00], -.02],
   [.46, [ 2.30, 1.50, 17.0], [ .00, .00, .00], .00],
   [.70, [ 2.30, 1.60, 46.0], [ .00, .00, .00], .01],
-  [1.0, [ 1.90, 1.40, 92.0], [ .00, .00, .00], .02],
+  [1.0, [ 2.40, 1.48, 76.0], [ .00, .00, .00], .02],
 ];
 
-const ourHour = { ...hours.noon, lamp:[1.5, .92, .36], upper:[.055, .245, .200], deep:[.0010, .0085, .0230] };
+const ourHour = { ...hours.noon, lamp:[2.42, 1.25, .33], upper:[.015, .19, .29], deep:[.0010, .0085, .0230] };
 const days = ['noon','evening','night','morning','blue','noon','evening','night','morning','night','evening','blue'];
 
 /** A dozen worlds, each with a swimmer and an hour of its own, painted anew for every picture. All the others show one of them. */
@@ -28,8 +29,9 @@ function patterns() {
   const worlds = Array.from({ length:across*down }, (_, i) => {
     const world = createVessel({ seed:i+1, far:true }), scene = new T.Scene(), [sun, water] = lights(), hour = hours[days[i]];
     sun.color.setRGB(...hour.lamp);
-    sun.intensity = 4.2*hour.shine;
-    water.intensity = .5*hour.shine+.05;
+    sun.position.set(-2.8,4.2,1.2);
+    sun.intensity = 3.2*hour.shine+1.5;
+    water.intensity = .74*hour.shine+.08;
     scene.add(world.root, sun, water);
     return { ...world, scene, hour };
   });
@@ -74,81 +76,239 @@ function patterns() {
 function lights() {
   const sun = new T.DirectionalLight(0xffe2b0, 2.6);
   sun.position.set(.5, 6, 1.2);
-  return [sun, new T.HemisphereLight(0x4fb59c, 0x06201f, .45)];
+  return [sun, new T.HemisphereLight(0x55c8bb, 0x082138, .55)];
 }
 
-/** Far vessels are round pictures that turn to the camera. */
-function store(scene, sheet, places) {
-  const disc = new T.CircleGeometry(RADIUS*1.06, 28), shape = new T.InstancedBufferGeometry(), random = sequence(1541);
-  shape.index = disc.index;
-  shape.setAttribute('position', disc.attributes.position);
-  shape.setAttribute('place', new T.InstancedBufferAttribute(new Float32Array(places.flat()), 3));
-  shape.setAttribute('own', new T.InstancedBufferAttribute(Float32Array.from({ length:places.length*2 }, random), 2));
-  shape.instanceCount = places.length;
-  const { across, down, wide } = painted;
-  const mesh = new T.Mesh(shape, new T.ShaderMaterial({
-    glslVersion:T.GLSL3, uniforms:{ worlds:{value:sheet.texture}, shown:{value:0}, kinds:{value:across*down} },
+// Concentric tiers of the same experiment. The clear passage at the centre
+// keeps the first swimmer in view as the camera passes back through the store.
+function vault() {
+  const places=[], random=sequence(1857);
+  for(let row=0; row<18; row++){
+    const z=84-18*row;
+    for(let ring=0; ring<7; ring++){
+      const r=18+ring*19, number=5+ring*5;
+      for(let i=0;i<number;i++){
+        const a=2*Math.PI*i/number+.146*row+.36*ring+.047*(random()-.5);
+        const radius=r+(random()-.5)*3.6;
+        const depth=z+5*Math.cos(3*a+.41*row)+2.8*(random()-.5);
+        places.push([radius*Math.cos(a),radius*Math.sin(a),depth]);
+      }
+    }
+  }
+  return places;
+}
+
+// The twelve interiors have real water, terrain and swimmers. Reproject each
+// onto a spherical lens. Highlights follow the glass as the camera passes it.
+function store(scene, sheet, places, shown) {
+  const disc=new T.PlaneGeometry(6.6,6.6), shape=new T.InstancedBufferGeometry(), random=sequence(1541);
+  shape.index=disc.index;
+  shape.setAttribute('position',disc.attributes.position);
+  shape.setAttribute('place',new T.InstancedBufferAttribute(new Float32Array(places.flat()),3));
+  shape.setAttribute('own',new T.InstancedBufferAttribute(Float32Array.from({length:places.length*2},random),2));
+  const { across, down, wide }=painted;
+  const mesh=new T.Mesh(shape,new T.ShaderMaterial({
+    glslVersion:T.GLSL3, uniforms:{ worlds:{value:sheet.texture}, shown, kinds:{value:across*down} },
     vertexShader:`
       in vec3 place; in vec2 own;
-      out vec2 at; out float light; out vec3 glow;
-      uniform float shown, kinds;
+      uniform float kinds,shown;
+      flat out vec2 cell,seed; flat out float power,depth;
+      out vec3 ray; flat out vec3 centre;
       void main(){
-        vec4 eye=viewMatrix*vec4(place,1.);
-        float far=length(eye.xyz);
-        // It faces the camera and not the picture, or the vessels at its edges would look too narrow.
-        vec3 to=normalize(-eye.xyz), side=normalize(cross(viewMatrix[1].xyz,to)), up=cross(to,side);
-        eye.xyz+=side*position.x+up*position.y;
-        gl_Position=projectionMatrix*eye;
+        vec3 axis=normalize(place-cameraPosition);
+        vec3 side=normalize(cross(axis,vec3(0.,1.,0.))), up=cross(side,axis);
+        centre=place-cameraPosition;
+        ray=centre+side*position.x+up*position.y;
+        gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+ray,1.);
         float n=floor(own.x*kinds);
-        vec2 cell=vec2(mod(n,${across.toFixed(1)}),${(down-1).toFixed(1)}-floor(n/${across.toFixed(1)}));
-        glow=mix(vec3(.10,.034,.010),vec3(.010,.045,.055),step(.45,fract(own.x*37.)))*.5;
-        // Half of them swim the other way round.
-        vec2 p=position.xy*vec2(own.y<.5?1.:-1.,1.);
-        at=(cell+.5+p/${wide.toFixed(2)})/vec2(${across.toFixed(1)},${down.toFixed(1)});
-        light=(.95+1.05*fract(own.y*7.3))*exp(-far*.0105)*shown;
+        cell=vec2(mod(n,${across.toFixed(1)}),${(down-1).toFixed(1)}-floor(n/${across.toFixed(1)}));
+        seed=own; depth=length(centre);
+        // Moving out of the first world, our eyes slowly adjust to its neighbours.
+        float band=.5+.5*cos(atan(place.y,place.x)*3.+.031*place.z);
+        power=shown*(.48+1.31*band*band)*(.65+.84*own.y)*exp(-depth*.016);
       }`,
     fragmentShader:`
-      in vec2 at; in float light; in vec3 glow;
-      out vec4 color;
       uniform sampler2D worlds;
+      flat in vec2 cell,seed; flat in float power,depth;
+      in vec3 ray; flat in vec3 centre; out vec4 color;
       void main(){
-        // The neighbours behind it light the rim of its glass.
-        vec2 p=(fract(at*vec2(${across.toFixed(1)},${down.toFixed(1)}))-.5)*${(wide/RADIUS).toFixed(3)};
-        float r=length(p), rim=smoothstep(.80,.99,r)*(1.-smoothstep(1.0,1.03,r));
-        color=vec4((texture(worlds,at).rgb+rim*glow*(.4+.6*abs(p.x)))*light,1.);
-      }`,
+        vec3 d=normalize(ray);
+        // The lamp's reflection can become narrower than one pixel. Broaden
+        // its lobe at distance, conserving the light as the lens retreats.
+        float pixel=length(dFdy(d))*depth/3.;
+        float b=dot(d,centre),h=9.-dot(centre-b*d,centre-b*d);
+        if(h<=0.) discard;
+        vec3 normal=normalize((b-sqrt(h))*d-centre);
+        vec3 axis=normalize(centre),side=normalize(cross(axis,vec3(0.,1.,0.))),up=cross(side,axis);
+        float f=clamp(-dot(d,normal),0.,1.);
+        vec2 p=vec2(dot(normal,side),dot(normal,up));
+        p.x*=seed.y<.5?-1.:1.;
+        vec2 bend=p*(.86+.12*f*f);
+        vec2 uv=(cell+.5+bend*${(RADIUS/wide).toFixed(4)})/vec2(${across.toFixed(1)},${down.toFixed(1)});
+        // Cold blue transmission with amber light confined to the upper meniscus.
+        vec3 view=texture(worlds,uv).rgb;
+        float lit=dot(view,vec3(.23,.68,.09));
+        vec3 water=mix(vec3(.06,.24,.44),vec3(.22,.57,.74),seed.x);
+        vec3 body=mix(view,water*lit,.35)*(.25+.75*smoothstep(-.99,-.31,p.y));
+        body+=water*(.006+.009*max(0.,p.y));
+        vec3 source=normalize(vec3(-.65,.84,-.20));
+        vec3 r=reflect(d,normal);
+        float arc=dot(normal,source);
+        float reflection=max(0.,dot(r,normalize(vec3(-.6,.81,.22))));
+        float focus=1./(1.+180.*pixel*pixel);
+        float sparkle=pow(reflection,520.*focus)*(7.4*focus)+pow(reflection,29.)*.19;
+        float edge=pow(1.-f,2.4);
+        vec3 light=mix(vec3(.12,.51,.95),vec3(.45,.28,.78),seed.x);
+        vec3 sun=vec3(1.,.57,.24);
+        vec3 rim=light*(.12+.51*max(0.,-arc))*edge+sun*5.6*pow(max(0.,arc),6.)*edge;
+        // Other lamps reflected in two broken lines on the glass.
+        float row=sin(atan(r.x,r.z)*25.+3.*seed.x);
+        float points=pow(max(0.,row),16.)*exp(-abs(r.y+.42)*42.)*smoothstep(.23,.74,-r.x);
+        rim+=sun*(sparkle+points*.65*focus)+light*.05*(.5+.5*r.y);
+        // A crescent of light returns from the opposite wall of the glass.
+        // Its blue edge is strongest under the shadow of the seafloor.
+        float lower=max(0.,-p.y-.21*p.x);
+        float bendLight=f-.34-.07*p.x;
+        rim+=mix(light,vec3(.11,.63,.94),.65)*(.28*lower*lower*exp(-92.*bendLight*bendLight));
+        // The far side of the spiral catches the same raking sun as the swimmer.
+        float west=smoothstep(-.63,.48,axis.y-.7*axis.x);
+        float crown=pow(max(0.,dot(normal,normalize(vec3(-.52,.8,.29)))),12.);
+        vec3 amber=sun*west*(1.25*crown+.24*max(0.,p.y));
+        vec3 colour=(body*1.72+rim+amber)*power;
+        colour+=vec3(.0005,.003,.014)*(1.-exp(-depth*.019));
+        color=vec4(colour,1.);
+      }`
   }));
-  mesh.frustumCulled = false;
+  mesh.frustumCulled=false;
   scene.add(mesh);
   return mesh;
 }
 
-/** The bronze that holds the rows: slender bars from foot to cap and from belt to belt. */
-function lattice(scene, places) {
-  const metal = farBronze(), bar = new T.CylinderGeometry(.045, .045, APART-2*RADIUS-.1, 8), near = places.filter(([x, y, z]) => Math.abs(x) < 50 && Math.abs(y) < 36 && z > -50), held = new Set(near.map(String));
-  const bars = near.flatMap(([x, y, z]) => [[x+APART, y], [x, y+APART]].filter(end => held.has(String([...end, z]))).map(([u, v]) => ({ at:[(x+u)/2, (y+v)/2, z], flat:v === y })));
-  const belt = new T.TorusGeometry(RADIUS+.07, .042, 4, 36).rotateX(Math.PI/2);
-  const beams = copies(scene, bar, metal, bars.length, (pose, i) => {
-    pose.position.set(...bars[i].at);
-    pose.rotation.set(0, 0, bars[i].flat ? Math.PI/2 : 0);
-  });
-  return { bars:beams, belts:copies(scene, belt, metal, near.length, (pose, i) => pose.position.set(...near[i])) };
+// The light of each sun spills a little way into the space between the cells.
+// A bank of fine particles reveals the scale of that space by parallax.
+function spill(scene, places, shown){
+  const count=places.length, positions=[0,2.91,2.7, 0,.8,-.5, -.7,2.4,-3.8], sizes=[12,.64,.96, 34,.145,.42, 19,.51,.97], random=sequence(3317);
+  for(let i=0;i<count;i++){
+    const [x,y,z]=places[i];
+    positions.push(x-.42,y+2.8,z+1.6);
+    sizes.push(16+random()*12,.046+.185*random(),y-.7*x>0 ? .96 : random());
+    // Fine material streaming between successive experiments. The narrowest
+    // thread is continuous, its diffuse envelope scatters its light.
+    if (Math.hypot(x,y)>47 || z< -97) continue;
+    const a=Math.atan2(y,x), radius=Math.hypot(x,y);
+    for(let k=0;k<230;k++){
+      const portion=random(), angle=a+.146*portion, scatter=.34+random()**3*3.6;
+      const r=radius+scatter*(random()+random()-1);
+      const u=z-18*portion+scatter*(random()-.5), mote=random()**6;
+      positions.push(Math.cos(angle)*r,Math.sin(angle)*r,u);
+      sizes.push(.13+.28*mote,(.46+3.65*mote)*random()/(1.+scatter),.64+.36*Math.cos(3.*angle+.025*u));
+    }
+  }
+  for(let i=0;i<26000;i++){
+    const a=random()*2*Math.PI, r=5+105*random()**.85, z=99-238*random();
+    const fine=random()**6;
+    positions.push(Math.cos(a)*r,Math.sin(a)*r,z);
+    sizes.push(.098+.235*fine,(.19+5.6*fine)*random(),random());
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('kind',new T.Float32BufferAttribute(sizes,3));
+  const screen={value:1080}, clock={value:0};
+  const field=new T.Points(geometry,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{shown,screen,clock},
+    vertexShader:`
+      attribute vec3 kind; varying vec3 energy;
+      uniform float shown,screen,clock;
+      void main(){
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*eye;
+        float d=length(eye.xyz),size=kind.x*screen/max(1.,-eye.z);
+        gl_PointSize=clamp(size,3.,226.);
+        float coarse=step(1.,kind.x);
+        // A point primitive vanishes when its centre leaves the frustum.
+        // Ease the wide halos out while their centres are still in frame.
+        vec2 edge=abs(gl_Position.xy)/max(.01,gl_Position.w);
+        float border=1.-max(edge.x,edge.y);
+        float veil=exp(-.014*d)*smoothstep(6.,17.,d)*smoothstep(0.,gl_PointSize/screen,border);
+        float polar=atan(position.y,position.x);
+        float shift=sin(3.*polar+.031*position.z);
+        vec3 ink=mix(vec3(.11,.28,1.),vec3(.18,.83,1.),kind.z);
+        vec3 colour=mix(ink,vec3(1.,.48,.116),smoothstep(.59,.77,kind.z));
+        float crest=.5+.5*cos(position.z*.085+clock*1.25-2.*polar);
+        float pulse=crest*crest*crest;
+        energy=colour*kind.y*veil*shown*(.74+.32*shift)*mix(min(1.,size*size/8.)*(.87+3.7*pulse),1.+.68*pulse,coarse);
+      }`,
+    fragmentShader:`
+      varying vec3 energy;
+      void main(){
+        vec2 p=gl_PointCoord-.5;
+        gl_FragColor=vec4(energy*max(0.,exp(-21.*dot(p,p))-.005),1.);
+      }`
+  }));
+  field.onBeforeRender=renderer=>{screen.value=renderer.getRenderTarget()?.height ?? renderer.domElement.height;};
+  field.renderOrder=5;
+  scene.add(field);
+  return field;
+}
+
+// The small universe contains the same blue drifting lights as the trench.
+// Keep them inside the glass and out of the sand, catching gold at the top.
+function within(scene) {
+  const random=sequence(331), at=[], info=[], clock={value:0}, screen={value:1080};
+  for(let i=0;i<1550;i++){
+    const a=random()*Math.PI*2, y=random()*4.1-1.54, r=Math.sqrt(random()*(7.2-y*y));
+    at.push(Math.cos(a)*r,y,Math.sin(a)*r);
+    info.push(random(),random()**5);
+  }
+  const mist=new T.BufferGeometry();
+  mist.setAttribute('position',new T.Float32BufferAttribute(at,3));
+  mist.setAttribute('kind',new T.Float32BufferAttribute(info,2));
+  const points=new T.Points(mist,new T.ShaderMaterial({
+    uniforms:{clock,screen},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      uniform float clock,screen;
+      attribute vec2 kind;
+      varying vec3 glow;
+      void main(){
+        float angle=clock*.071, c=cos(angle),s=sin(angle);
+        float phase=kind.x*32.+clock*.91;
+        vec3 p=position;
+        p.xz=mat2(c,s,-s,c)*p.xz;
+        p.y+=.126*sin(phase*.4);
+        vec4 eye=modelViewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*eye;
+        float d=length(eye.xyz);
+        float size=(.007+.025*kind.y)*screen/max(d,1.);
+        gl_PointSize=clamp(size,3.,16.);
+        float power=(.13+.86*kind.y)*(.58+.42*cos(phase))*smoothstep(.54,1.8,d)*min(1.,size*size/7.);
+        glow=mix(vec3(.042,.55,1.),vec3(1.,.52,.16),smoothstep(.28,1.1,p.y+kind.x))*power;
+      }`,
+    fragmentShader:`
+      varying vec3 glow;
+      void main(){
+        vec2 p=gl_PointCoord-.5;
+        gl_FragColor=vec4(glow*(exp(-57.*dot(p,p))+.14*exp(-14.*dot(p,p))),1.);
+      }`
+  }));
+  points.onBeforeRender=renderer=>{screen.value=renderer.getRenderTarget()?.height ?? renderer.domElement.height;};
+  scene.add(points);
+  return time=>{clock.value=time;};
 }
 
 export async function createSimulation({ renderer }) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(42, 16/9, .06, 420);
-  scene.background = new T.Color(.0006, .0024, .0040);
-  scene.fog = new T.FogExp2(new T.Color(.0006, .0024, .0040), .0105);
-  scene.userData.look = { shade:.7, warmth:.6 };
-  const places = [];
-  for (let z = -13; z <= 9; z++) for (let y = -8; y <= 8; y++) for (let x = -13; x <= 13; x++) if (x || y || z < 0) places.push([x*APART, y*APART, z*APART]);
+  scene.background = new T.Color(.0004, .0021, .009);
+  scene.fog = new T.FogExp2(scene.background, .0105);
+  scene.userData.look = { shade:.65, warmth:.28, exposure:1.22, clarity:.35, bloom:1.55 };
+  const places = vault(), reveal = { value:0 };
   // First come those that every computer draws, then the next, and last those at the dark ends of the rows. Among each the nearest
   // are painted first, so that the card need not paint what they hide.
   const rank = ([x, y, z]) => { const far = Math.hypot(x*.62, y, z < 0 ? z*1.1 : z*.45); return far < 47 ? 0 : far < 76 ? 1 : 2; };
   places.sort((a, b) => rank(a)-rank(b) || b[2]-a[2]);
   const upTo = [1, 2, 3].map(next => { const end = places.findIndex(place => rank(place) >= next); return end < 0 ? places.length : end; });
-  const others = patterns(), far = store(scene, others.sheet, places), { bars, belts } = lattice(scene, places);
-  const ours = createVessel({ seed:0, marked:true });
+  const others = patterns(), far = store(scene, others.sheet, places, reveal), glow = spill(scene, places, reveal);
+  const ours = createVessel({ seed:0, marked:true }), drift = within(scene);
   const [sun, water] = lights();
   // Ours has its sun low behind the swimmer, so that its wings let the light through.
   sun.position.set(-3.4, 3.6, -3.8);
@@ -172,21 +332,26 @@ export async function createSimulation({ renderer }) {
     setFineness(fineness);
     const [eye, target, lean] = alongPath(path, progress), out = Math.hypot(...eye);
     view(camera, eye, target, lean);
-    camera.userData.focus = progress < .3 ? camera.position.distanceTo(ours.swimmer.root.position) : camera.position.length();
-    camera.userData.aperture = 1.1-.5*ease(.16, .34, progress);
     // Nothing betrays the glass before we pass through it.
     ours.shell.visible = out > RADIUS;
     // As long as we are inside, the glass hides all the others.
-    const shown = far.material.uniforms.shown.value = ease(.13, .34, progress);
-    far.visible = bars.visible = shown > 0;
-    belts.visible = shown > 0 && fineness > 0;
+    const shown = reveal.value = ease(.23, .52, progress);
+    far.visible = glow.visible = shown > 0;
+    glow.material.uniforms.clock.value = seconds;
     if (shown > 0) others.paint(renderer, time);
     // In ours it is late in the afternoon.
     setHour(ourHour);
-    ours.swimmer.draw(out > 8 ? Math.min(1, fineness) : fineness);
+    // Keep the marked swimmer's skin throughout the continuous pullback.
+    ours.swimmer.draw(fineness);
     ours.swim(time);
+    drift(seconds);
+    // The near swimmer answers as its wings open, before the glass comes between us.
+    if (seconds < 4) ours.swimmer.swim(time, { energy:.55, ...signal(seconds, .3, 0, .84, 3.7) });
     const nod = ease(0, .34, progress);
     ours.swimmer.root.position.lerp(new T.Vector3(.1, .22, -.1), 1-nod*.6);
+    // Follow the swimmer's current pose, then shift focus to the vessel as we pull back.
+    camera.userData.focus = T.MathUtils.lerp(camera.position.distanceTo(ours.swimmer.root.position), out, ease(.2, .34, progress));
+    camera.userData.aperture = .48+.12*ease(.16, .34, progress);
   }
   return { scene, camera, update, dispose() { others.sheet.dispose(); } };
 }

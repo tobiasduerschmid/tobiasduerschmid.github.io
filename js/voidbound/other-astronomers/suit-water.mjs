@@ -157,6 +157,14 @@ const through = /* glsl */`
   float edge_ = pow(flat_, 2.5);
   totalDiffuse *= 1. - .22*suit.vein;
   totalDiffuse += starColour*suit.vein*(.0015 + .010*lit*lit*lit + .12*edge_*lit)*vec3(1., .93, .78);
+  #ifdef REFLECT_SKY
+    // The outer edge of the suit still reflects the blue sky in the mirror's shadow.
+    float rim = smoothstep(.07, .94, flat_);
+    vec3 sea = vec3(.008,.23,.36);
+    float caustic = min(1.5, nets*nets);
+    totalDiffuse += sea*(.05 + .21*rim + .51*full*caustic + .125*suit.vein + .13*vDeep.g)*(1. - .58*lit);
+    totalSpecular += vec3(.12,.52,.9)*smoothstep(.68,.96,flat_)*(.12+.36*(1.-lit))*(.23+.77*caustic);
+  #endif
   // What works in the skin glows by itself, and its metal has the colour of old gold.
   totalDiffuse = mix(totalDiffuse, starColour*vec3(.050, .030, .011)*(.25 + lit) + vec3(.012, .013, .020), .85*suit.metal) + lampLight*suit.light*vec3(1.05, .66, .20);
   // A thin skin that one can see: a breath of milk towards its edge.
@@ -204,6 +212,9 @@ const simply = /* glsl */`
   float behind = mix(smoothstep(-.2, .9, dot(n, starWay)), 1., towards), nets = lightNet(vRest, waterClock), strong_ = dot(starColour, vec3(.33)), rim = exp(-pow((flat_ - .74)/.06, 2.));
   outgoingLight = strong_*(vec3(1., .50, .12)*behind*(.22 + .78*lit*lit)*(.004 + .075*nets*(.25 + flat_)) + vec3(1., .80, .50)*.50*rim*lit*lit*behind) + vec3(.010, .060, .135)*(.30 + flat_)*(1.3 - .6*lit*behind)
     + starColour*suit.vein*(.004 + .05*lit*lit) + lampLight*(suit.light*vec3(1.05, .66, .20) + vec3(.26, .12, .04)*exp(-2.6*length(vRest - vec3(0., .05, -.35)))) + starFrom(reflect(ray, n), .05)*pow(flat_, 5.);
+  #ifdef REFLECT_SKY
+    outgoingLight += vec3(.008,.23,.36)*(.12 + .56*flat_*flat_ + .30*min(nets*nets, 1.5))*(1. - .5*lit);
+  #endif
   diffuseColor.a = clamp(.18 + .45*flat_*flat_ + .5*suit.metal, 0., 1.);
   outgoingLight += starColour*vec3(.05, .03, .011)*suit.metal;
 }
@@ -212,6 +223,7 @@ const simply = /* glsl */`
 /** The clear skin with the water in it. SIMPLE is the one that needs no second picture of the scene. */
 export function waterSkin({ moving, light, now, pictures, bubbles, simple = false }) {
   const material = simple ? new T.MeshPhysicalMaterial({ transparent:true, depthWrite:false, premultipliedAlpha:true }) : new T.MeshPhysicalMaterial({ roughness:.05, metalness:0, ior:1.33, transmission:1, envMapIntensity:0 });
+  if (light.skyReflection) material.defines = { ...material.defines, REFLECT_SKY:1 };
   worn(material, moving, shader => {
     shader.vertexShader = 'varying vec2 vArm;\nvarying vec3 vPlace;\n' + shader.vertexShader.replace('vDeep = deep;', 'vDeep = deep; vArm = armAt;').replace('attribute vec4 deep;', 'attribute vec4 deep; attribute vec2 armAt;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvPlace = (modelMatrix*vec4(transformed, 1.)).xyz;');

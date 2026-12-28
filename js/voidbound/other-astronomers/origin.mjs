@@ -12,7 +12,7 @@ import { heavens } from './heavens.mjs';
 import { ease } from './sea.mjs';
 
 // Seconds of the shot. "Had cooled enough for neutrinos to travel freely" ends at 7.4, "Theirs could" begins at 17.2.
-const cue = { free:3.3, firstStars:9 };
+const cue = { free:3.3, fade:7.05, gone:9.45, firstStars:9 };
 
 /** How far we have come along the way, in the wide spaces before the green planet. */
 const travelled = curve([-.7, 2.5, 3.9, 5.9, 7.9, 9.9, 11.5, 12.8, 13.5], [0, 2.2, 4.4, 13, 27, 44, 58, 75, 82]);
@@ -46,7 +46,7 @@ const lies = [
 export async function createOrigin({ renderer }) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(46, 16/9, .05, 400);
   scene.background = new T.Color(0);
-  scene.userData.look = { shade:0, warmth:.3, vignette:.8 };
+  scene.userData.look = { shade:0, warmth:.3, vignette:.8, clarity:.52 };
   const [fog, web, ...galaxies] = await Promise.all([createFog(), createWeb({ width:.026 }), ...lies.map(({ kind, dusty }) => createGalaxy({ order:3, kind, dusty }))]);
   const [dive, planet] = await Promise.all([createDive(), createPlanet()]), sky = heavens({ renderer });
   await sky.ready;
@@ -85,7 +85,7 @@ export async function createOrigin({ renderer }) {
     if (fineness === drawn) return;
     drawn = fineness;
     for (const { setFineness:set } of [fog, web, planet, dive, ...galaxies]) set(fineness);
-    swarm.cloud.geometry.setDrawRange(0, [3000, 6000, 9000][fineness]);
+    swarm.cloud.geometry.instanceCount = [4500, 9500, 18000][fineness];
     others.geometry.instanceCount = [1500, 3200, 5200][fineness];
   }
 
@@ -108,8 +108,9 @@ export async function createOrigin({ renderer }) {
     const caught = 1-ease(cue.free-.2, cue.free+1, time), beat = (time+.7)*2.3, n = Math.floor(beat), s = beat-n;
     const stop = (i, k) => { const x = Math.sin(i*127.1+k*311.7)*43758.5453; return x-Math.floor(x)-.5; }, walk = k => (stop(n, k)*(1-s)+stop(n+1, k)*s)*caught;
     traveller.position.set(1.1*walk(1), .7*walk(2), -2.2+.7*walk(3)).applyMatrix4(camera.matrixWorld);
-    traveller.material.uniforms.size.value = .055;
-    traveller.material.uniforms.power.value = ease(0, 0.9, time)*(1.6+3.2*(1-ease(3.3, 6.8, time)));
+    const rush = ease(cue.free, cue.fade, time)*(1-ease(cue.fade, cue.gone, time));
+    traveller.material.uniforms.size.value = .055+.036*rush;
+    traveller.material.uniforms.power.value = ease(0, 0.9, time)*(1.6+4*rush+3.2*(1-ease(cue.free, 6.8, time)));
   }
 
   /** The star and the planet are painted before the camera, for no scene could hold them and the galaxies together. */
@@ -143,10 +144,18 @@ export async function createOrigin({ renderer }) {
     fog.uniforms.seconds.value = time+.7;
     fog.uniforms.thick.value = 1.15*Math.pow(1-clear, 1.7)+.0001;
     fog.uniforms.heat.value = 1.05-.93*cooled;
-    const free = ease(cue.free, cue.free+.9, time), since = Math.max(0, time-cue.free);
-    Object.entries({ seconds:time+.7, free, flown:1.6*since*since/(since+1.2), thick:1.1*(1-clear), heat:1-cooled, amount:.9*(1-ease(5.9, 8.3, time)) }).forEach(([name, value]) => { swarm.uniforms[name].value = value; });
-    swarm.uniforms.middle.value.copy(camera.position);
-    swarm.cloud.visible = time < 8.3;
+    swarm.cloud.visible = time < cue.gone;
+    if (swarm.cloud.visible) {
+      // Speed up the film's clock as the collisions stop. Distance and its derivative
+      // give the same flight (including the trails) when playing, seeking or exporting.
+      const since = Math.max(0, time-cue.free), free = ease(0, 1.35, since);
+      const flown = 9*since*since/(since+1.7), speed = 9*(1-(1.7/(since+1.7))**2);
+      const advance = (travelled(time+.01)-travelled(time-.01))*50;
+      const amount = .85*(1-ease(cue.fade, cue.gone, time));
+      const values = { seconds:time+.7, free, flown, speed, advance, thick:1.1*(1-clear), heat:1-cooled, amount };
+      for (const name in values) swarm.uniforms[name].value = values[name];
+      swarm.uniforms.middle.value.copy(camera.position);
+    }
 
     const [gas] = web.uniforms;
     net.visible = time > 6.7;

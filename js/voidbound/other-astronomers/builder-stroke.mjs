@@ -171,6 +171,31 @@ vec3 grown(vec3 p, float arm) {
   return p;
 }
 
+// The blood in the translucent wing follows the same rhythm as the gills.
+float breathPhase() { return 2.16*ownTime + .24*sin(.83*ownTime); }
+
+// The five pairs of gills lie underneath the breast, from z=-.545 to -.321.
+// The first opens a little before the last. Neither shoulder moves with them.
+void breathe(inout vec3 p, inout vec3 n) {
+  if (abs(p.x) >= .16 || p.z >= -.12) return;
+  float centre = 1. - smoothstep(.105, .16, abs(p.x));
+  float chest = centre*smoothstep(-.69, -.53, p.z)*(1. - smoothstep(-.33, -.12, p.z));
+  float phase = breathPhase() - .72*smoothstep(-.545, -.321, p.z);
+  float pulse = chest*sin(phase + .18*sin(phase));
+  vec2 swell = vec2(1.) + pulse*vec2(.036, mix(.085, .029, smoothstep(-.06, .05, p.y)));
+  p.xy *= swell;
+  n.xy /= swell;
+
+  // In a glide the crown samples the current. Keep the head steady at the pane.
+  float neck = centre*(1. - smoothstep(-.79, -.52, p.z))*(1. - max(laid.x, laid.y));
+  vec2 tilt = neck*vec2(.019*sin(1.09*ownTime + .38*sin(.57*ownTime)), .013*sin(phase - .42));
+  p.xy -= tilt*(p.z + .52);
+  p.z += dot(p.xy, tilt);
+  n.xy -= tilt*n.z;
+  n.z += dot(n.xy, tilt);
+  n = normalize(n);
+}
+
 const vec3 shoulderAt = vec3(.225, -.03, -.275);
 void pose(vec3 rest, vec3 straight, out vec3 place, out vec3 facing) {
   ownTime = swim.x;
@@ -180,6 +205,9 @@ void pose(vec3 rest, vec3 straight, out vec3 place, out vec3 facing) {
   // Bone 0 is the body. What the others hold belongs to an arm.
   float arm = clamp(1. - dot(held, 1. - step(.002, bones)), 0., 1.);
   vec3 p = grown(rest, arm), n = straight;
+  #ifndef USE_INSTANCING
+    if (arm == 0.) breathe(p, n);
+  #endif
   if (arm > 0.) {
     ivec4 b = ivec4(bones*255. + .5);
     mat4 m = bonesOf[b.x]*held.x + bonesOf[b.y]*held.y + bonesOf[b.z]*held.z + bonesOf[b.w]*held.w;

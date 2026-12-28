@@ -82,7 +82,8 @@ export function createFilm(host,timeline) {
     const frame=cue(time),previous=transition(frame);
     // While a jump gets its set ready in larger steps, the picture before it stays and the page keeps answering.
     for(const at of [previous?.frame,frame]) if(at){
-      const make=factory.get(at.name), set=await prepare(at.name);
+      const set=await prepare(at.name);
+      if(gone) return;
       if(!opened.has(set)){ opened.add(set); await lensOf.warm(set,[at],rests(24)); }
     }
   }

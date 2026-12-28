@@ -20,11 +20,11 @@ const square = .60, finest = [760, 1250, 1600];
 
 /** What the glass throws at her. BEAM is how far the sheet has gone through the glass, STRONG how bright it is. */
 function glassLight(beam, strong) {
-  const from = -.16+.34*beam, warm = [1.15, .62, .26];
+  const from = -.16+.34*beam, warm = [2.46, 1.03, .30];
   return {
-    direction:[.62, from], key:[2.35, 3.15, 3.9].map(v => v*strong), fill:[.085, .110, .130].map(v => v*(.35+.65*strong)), rim:warm, modelled:1,
+    direction:[.62, from], key:[3.05, 3.64, 4.18].map(v => v*strong), fill:[.165, .122, .107].map(v => v*(.48+.52*strong)), rim:warm, modelled:1,
     // The bright plate with its line of light, as her eyes mirror it.
-    mirrors:{ at:[.30, -.04+.20*beam, .30, .17], look:[.35, .55, -.55, -.16], colour:[.52, .72, .80].map(v => v*strong), world:nothing },
+    mirrors:{ at:[.30, -.04+.20*beam, .30, .17], look:[.35, .55, -.55, -.16], colour:[.74, 1.32, 1.57].map(v => v*strong), world:nothing },
   };
 }
 
@@ -41,8 +41,10 @@ async function reader(world) {
       void main(){
         vec4 c=texture2D(portrait,at); if (c.a < .05) discard; vec3 skin=undeveloped(c.rgb);
         float line=at.y+.10*at.x-mix(.70,.40,beam), side=smoothstep(.50,.66,at.x), rows=.5+.5*sin((at.y*1.3+at.x*.18)*260.), words=.5+.5*sin(at.x*310.+floor((at.y*1.3+at.x*.18)*41.4)*2.4);
-        float thrown=band(line,.055)*(.55+.45*rows*words)+.35*band(line+.012,.012);
-        skin=mix(vec3(dot(skin,vec3(.3,.5,.2)))*vec3(1.,.8,.62),skin,c.a*c.a); skin*=1.75+.55*strong*side*thrown*vec3(.75,1.05,1.15);
+        // The beam spreads over the cheekbone. The finer traces stay near its centre.
+        line+=.022*band(at.x-.59,.064);
+        float thrown=.49*band(line,.062)+band(line+.012,.021)*(.33+.62*rows*words);
+        skin=mix(vec3(dot(skin,vec3(.3,.5,.2)))*vec3(1.,.8,.62),skin,c.a*c.a); skin*=1.88+1.18*strong*side*thrown*vec3(.27,1.13,1.72);
         gl_FragColor=vec4(skin,c.a);
       }` });
   const mesh = new T.Mesh(new T.PlaneGeometry(square, square), material);
@@ -69,7 +71,7 @@ async function workshop(world) {
   room.add(new T.Mesh(parts.room, worn(marks)), new T.Mesh(parts.far, shining(6)));
   room.position.set(.84, .05, -.55);
   room.rotation.y = .16;
-  const warm = new T.PointLight(0xff9a48, 2.4, 3.5, 2), cold = new T.PointLight(0x86c4e6, 1.6, 4, 2);
+  const warm = new T.PointLight(0xff9146, 2.9, 3.5, 2), cold = new T.PointLight(0x62d8ff, 2.3, 4, 2);
   warm.position.set(-.55, .32, -1.45);
   cold.position.set(1.3, .5, -1.6);
   world.add(room, warm, cold);
@@ -87,19 +89,19 @@ export async function createSophia({ renderer }) {
   panes.add(plate.pane);
   sparks.add(plate.sparks);
   for (let i = 0; i < 7; i++) pages.push(plate.write(pageOfSigns(70+i, [-.142, -.142, .142, .142], .0056+.0007*(i%3)), .0070-.0022*i, { ink:[.36, .66, 1] }));
-  plate.look.rim.value.setRGB(.008, .024, .048);
+  plate.look.rim.value.setRGB(.009, .059, .093);
   plate.look.lampFrom.value.set(-.4, .2, -.4);
   plate.look.lampLight.value.setRGB(.004, .0026, .0014);
   const place = new T.Matrix4().compose(new T.Vector3(.222, .030, .285), new T.Quaternion().setFromEuler(new T.Euler(-.05, -.98, .035, 'YXZ')), new T.Vector3(1, 1, 1)), straight = new T.Matrix4();
-  lens.scene.userData.look = { shade:0, haze:0, lampHaze:0 };
+  lens.scene.userData.look = { shade:0, haze:0, lampHaze:0, clarity:.54 };
   function update({ seconds, duration, fineness = 2 }) {
     lens.fineness(fineness);
     plate.thin([.5, .75, 1][fineness]);
-    const progress = seconds/duration, beam = ease(.05, .95, progress), strong = .10+.90*ease(0, 1.5, seconds);
+    const progress = seconds/duration, beam = ease(.05, .95, progress), strong = .46+.54*ease(0, 1.5, seconds);
     expose(progress, beam, strong, fineness);
     plate.look.sheet.value.set(.0072-.0135*beam, .020, .010, .0009);
-    plate.look.sheetLight.value.setRGB(.86, .96, 1).multiplyScalar(3.2*strong);
-    for (const page of pages) page.material.uniforms.flood.value.setScalar(.05*strong);
+    plate.look.sheetLight.value.setRGB(.58, 1.12, 1.2).multiplyScalar(4.1*strong);
+    for (const page of pages) page.material.uniforms.flood.value.setScalar(.082*strong);
     stand(camera, way(seconds), straight);
     plate.stand(place, camera);
   }

@@ -35,18 +35,50 @@ export function track(keys, first, last) {
 const firstEye = track([[0, 8.4,1.2,83], [2.5, 7.6,-1,78.8], [4.4, 7.3,-4.6,76.8], [6, 10.2,-9,75.4], [7.84, 15,-9,73.2]], [0,-.4,-1.7], [0,0,0]);
 const firstTarget = track([[0, .6,11,52], [1.3, 1.2,1.5,50], [3, 2,-6,44], [4.6, 6,-8.4,46], [6.2, 14,-9.4,58], [7.84, 16.9,-9.9,66]], undefined, [0,0,0]);
 // 'spots' and 'window'.
-const eye = track([
+const throughCity = track([
   [7.3, 2.75,-9.6,60.1], [8.6, 2.1,-9.95,58], [10.5, 1.9,-10.25,56.3], [13, 1.7,-10.7,53.4], [15.5, 1.5,-11.2,50.2],
   [18.5, .6,-11.6,44.5], [21.5, -1.7,-10.6,36.4], [24.5, -5.4,-7.6,26.5], [27, -13.4,-1.6,13.5], [29, -15.6,.7,1.2], [30.4, -10.9,1.05,-6.7], [31.6, -9.75,.95,-6.95], [32.7, -9.45,.9,-6.95],
   [33.9, -10.6,-3.1,-4.4], [35.2, -5.4,-6.8,2.2], [36.5, 0,-7.5,5.6]], undefined, [0,-3,0]);
-const target = track([
+const aim = track([
   [7.3, 3.02,-10.5,58], [8.6, 3.05,-10.65,56.7], [10.5, 3,-10.95,55.1], [13, 2.75,-11.45,52.2], [15.5, 1.4,-12.2,47],
   [18.5, -.5,-11.6,36], [21.5, -3.4,-9.4,24], [24.5, -6.4,-4.4,11], [27, -6,-1,2], [29, -4.8,-.1,-1.4], [30.4, -5,.45,-2.2], [31.6, -5.25,.42,-2.35], [32.7, -5.35,.38,-2.4],
-  [33.9, -5.2,-6,-.8], [35.2, -1.6,-12.6,1.2], [36.5, 0,-14.7,3.43]], undefined, [0,-3,0]);
-const child = track([
+  [33.9, -5.2,-6,-.8], [35.2, -1.6,-12.6,1.2], [36.5, 0,-14.7,5.6-7.2*Math.tan(T.MathUtils.degToRad(16.8))]], undefined, [0,-3,0]);
+const swim = track([
   [0, 8,3.4,90], [2, 6.9,.7,80.2], [4, 5.2,-3.2,70.5], [6, 3.9,-7.4,63], [7.5, 3.2,-9.9,59], [9, 3,-10.65,56.7], [11, 2.95,-11,54.6], [13, 2.7,-11.4,52.2], [15.5, 1.5,-12.1,47.2], [18.5, -.6,-12.3,39.4],
   [21.5, -3.3,-10.2,29.6], [24.5, -7.6,-6.2,19], [27, -12.3,-1.4,8], [28.6, -11.2,-.1,.2], [30.1, -7.5,.6,-3.85], [31.4, -6.5,.85,-3.75], [40, -6.5,.85,-3.75]], undefined, [0,0,0]);
 const elder = track([[0, 4.6,3.9,90.5], [1.8, 4.9,1.3,81.5], [3.6, 5.2,-1.8,72], [6, 6.8,-5.8,61.5], [9, 8.8,-9.2,50.4], [12, 12.2,-9.7,43.6], [14, 13.4,-9.95,38], [18, 8.6,-9.2,31.5], [24, 6,-6.4,19]], undefined, [1,.6,-4]);
+
+// Ease the last stroke to rest without letting the spline carry the child
+// through the curved glass. Integrating a smoothstep keeps velocity and
+// acceleration continuous at both ends. The focus follows this same path.
+function settle(s, at, span) {
+  const u = T.MathUtils.clamp((s-at+span)/(2*span), 0, 1);
+  return Math.min(s, at+span) - 2*span*u**3*(1-.5*u);
+}
+const child = s => swim(settle(s, 31.4, .86));
+
+// Dampen the brief vertical recoil of the camera as it pauses to look in.
+// The same filtered eye drives the focus and the streaks on the way down.
+function atWindow(path) {
+  return s => {
+    const mix = ease(28.4,30.9,s)*(1-ease(32.5,34.7,s)), p = path(s);
+    if (!mix) return p;
+    const a = path(s-.88), b = path(s-.44), c = path(s+.44), d = path(s+.88);
+    return p.map((v,i) => v+mix*(a[i]+4*b[i]+4*c[i]+d[i]-10*v)/16);
+  };
+}
+const eye = atWindow(throughCity), target = atWindow(aim);
+
+/** Absorb the edit's rounding during the turn so the dive begins exactly at the cut. */
+export function windowTime(seconds, duration) {
+  const take = starts.window+seconds;
+  return take + (handover-starts.window-duration)*ease(32, 36, take);
+}
+
+/** Velocity for the drifting lights. Use the left derivative at the end of the camera path. */
+export function windowMotion(take) {
+  return new T.Vector3(...eye(take)).sub(new T.Vector3(...eye(take-.001))).multiplyScalar(1000);
+}
 
 const sampled = (path, from, to) => Array.from({ length:25 }, (_, i) => new T.Vector3(...path(from+(to-from)*i/24)));
 const points = list => list.map(place => new T.Vector3(...place)), take = sampled(eye, starts.spots, 30.4);
@@ -63,7 +95,7 @@ const hours = track([[0, .58], [8, .60], [14, .655], [18.5, .725], [21.5, .772],
 export function dayAt(s, opening = false) {
   // The first look at the city has a lower, more golden sun.
   const later = opening ? ease(4.2, 7.8, s) : 1, sun = 1-ease(17, 26, s);
-  return { hour:T.MathUtils.lerp(.645, hours(s)[0], later), sun, light:opening ? T.MathUtils.lerp(2, 1.7, later) : 1+sun, bed:ease(17.5, 28.3, s), lantern:.35+.65*ease(13, 25, s), clear:1-ease(4.5, 8, s), near:s < 7.3 ? 0 : 1-ease(14, 19, s) };
+  return { hour:T.MathUtils.lerp(.645, hours(s)[0], later), sun, light:opening ? T.MathUtils.lerp(2, 1.7, later) : 1+sun, bed:ease(17.5, 28.3, s), lantern:.35+.65*ease(13, 25, s), clear:1-ease(4.5, 8, s), near:opening ? ease(6.6, opened, s) : 1-ease(14, 19, s) };
 }
 
 const here = new T.Vector3(), next = new T.Vector3(), before = new T.Vector3(), way = new T.Euler(0,0,0,'YXZ');
@@ -86,7 +118,7 @@ function against(rise, lie, roll, out) {
 
 const free = new T.Quaternion(), bound = new T.Quaternion(), tilt = new T.Quaternion();
 export function childAt(s, time) {
-  heading(child, Math.min(s, 28.9), free, .8);
+  heading(child, settle(s, 28.9, .32), free, .8);
   // While she looks at the spots the left wing is raised towards us.
   const shown = ease(6.8, 9.2, s)*(1-ease(14, 17, s));
   free.multiply(tilt.setFromAxisAngle(new T.Vector3(0,0,1), 1.0*shown+.07*Math.sin(time*.8)*(1-ease(28,30,s))));

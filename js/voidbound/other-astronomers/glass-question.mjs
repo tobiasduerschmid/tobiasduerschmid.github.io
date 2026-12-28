@@ -61,7 +61,7 @@ export async function question({ renderer, room, world, panes, sparks, camera, l
   light.castShadow = true;
   light.shadow.mapSize.set(1024, 1024);
   light.shadow.bias = -.0005;
-  const back = new T.PointLight(0xffb468, 8, 3, 2);
+  const back = new T.PointLight(0x63ccff, 13.4, 3, 2);
   back.position.set(at[0]+.75, at[1]+.62, at[2]-.35);
   // The one lamp of this picture: low at the left behind the plate. It draws the edge of the glass, and later that of the hand.
   const near = new T.PointLight(0xffa04c, 1.5, 4, 2), shine = globe(0xffa552, 15, .04);
@@ -77,12 +77,12 @@ export async function question({ renderer, room, world, panes, sparks, camera, l
   const drawn = [plate.draw(rows(), { ink:gold, speck:.00055, twinkle:.35 }), plate.draw(frames(), { ink:pale, speck:.00035, twinkle:.2 }), plate.draw(specks(), { ink:[.8, .95, .9], speck:.00022, twinkle:.9 })];
   const words = plate.write(pageOfSigns(400, [-.49, -.272, .49, -.215], .0135), 0, { ink:pale, speck:.0003 }), look = plate.look;
   look.fields.value.set(field.x, field.y, field.half, 0);
-  look.rim.value.setRGB(1.5, 1.05, .48);
+  look.rim.value.setRGB(2.05, 1.17, .38);
   look.lampLight.value.setRGB(.020, .012, .006);
   look.lampFrom.value.set(...lamp).applyMatrix4(place.clone().invert());
-  drawn[0].material.uniforms.flood.value.setScalar(.60);
-  drawn[1].material.uniforms.flood.value.setScalar(.20);
-  words.material.uniforms.flood.value.setScalar(.22);
+  drawn[0].material.uniforms.flood.value.setScalar(.75);
+  drawn[1].material.uniforms.flood.value.setScalar(.49);
+  words.material.uniforms.flood.value.setScalar(.36);
   const warm = new T.Color(1, .55, .2).multiplyScalar(.35), dim = new T.Color(.002, .005, .006), water = new T.Color();
   let shown = false;
   ahead.push(renderer => { if (shown) shadow.draw(renderer); });
@@ -90,15 +90,20 @@ export async function question({ renderer, room, world, panes, sparks, camera, l
 
   function update({ progress, time }) {
     // Towards the end only the glass is left: the room behind it sinks into the dark.
-    room.illuminate(warm, dim, water.setRGB(.006, .038, .100).multiplyScalar(1-.93*ease(.45, .84, progress)));
+    room.illuminate(warm, dim, water.setRGB(.006, .053, .126).multiplyScalar(1-.93*ease(.45, .84, progress)));
     const left = 1-.93*ease(.60, .90, progress);
     // In the end a trace of deep blue is all that hangs in the empty field.
-    look.fieldLight.value.setRGB(.17*left+.015*(1-left), .17*left+.05*(1-left), .115*left+.14*(1-left));
+    look.fieldLight.value.setRGB(.12*left+.012*(1-left), .22*left+.06*(1-left), .31*left+.18*(1-left));
     look.mist.value.setRGB(.030, .034, .026).multiplyScalar(left);
-    drawn[2].material.uniforms.lampGlow.value.setScalar(.55+1.1*ease(.62, .92, progress));
+    drawn[2].material.uniforms.lampGlow.value.setScalar(.50+.98*ease(.62, .92, progress));
     stand(camera, way(progress), place);
     plate.stand(place, camera);
     const [x, y, z, open] = reach(progress), { root } = swimmer;
+    // The warm lamp favours the palm as the fingertips come to rest.
+    // Leave the unmarked half of the plate in cold light as they withdraw.
+    const touch = 1-ease(.075,.22,z);
+    light.intensity = 10+2.25*touch;
+    back.intensity = 13.4-2.15*touch;
     root.visible = progress > .06 && progress < .82;
     palm.set(x, y, z).applyMatrix4(place);
     layHand(root, 'right', palm, [-1, 0, 0], [0, 0, 1]);

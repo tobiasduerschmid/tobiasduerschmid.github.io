@@ -21,13 +21,14 @@
 // vessel.about says where things are: the ring at which the crew holds on, the tanks, the engines, the radius of the hull at every height.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { model } from './assets.mjs';
-import { nacre } from './materials.mjs';
-import { inGroup, tau } from './set.mjs';
+import { bronze, nacre } from './materials.mjs';
+import { copies, inGroup, tau, vector } from './set.mjs';
 import { createCrew } from './vessel-crew.mjs';
 import { createFire } from './vessel-fire.mjs';
 import { createHull } from './vessel-glass.mjs';
 import { createCabinWater } from './vessel-water.mjs';
 import { grownBronze, lampInside } from './vessel-metal.mjs';
+import { createWeavers, weaverScale } from './weaver.mjs';
 
 const warm = [1, .62, .30];
 
@@ -63,6 +64,53 @@ function lantern(material) {
   return material;
 }
 
+/** The shipyard casts the exterior mechanisms as one bay. The thin sheet
+ * edges and buried pipes keep their baked contact shading as the sun moves. */
+function fittings(shape, lamp) {
+  const alloy = new T.MeshStandardMaterial({ metalness:1, side:T.DoubleSide });
+  alloy.onBeforeCompile = shader => {
+    shader.uniforms.cabinLight = lamp.lampLight;
+    shader.vertexShader = 'attribute vec4 tint, surface; varying vec4 trim, enamel;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntrim = surface; enamel = tint;');
+    shader.fragmentShader = 'varying vec4 trim, enamel; uniform vec3 cabinLight;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>', `
+        diffuseColor.rgb *= enamel.rgb*(.34+.66*trim.x);
+        totalEmissiveRadiance = enamel.rgb*trim.a*(1.1+2.8*cabinLight.r);
+      `)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = trim.y;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = trim.z;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        float rim=1.-clamp(dot(normal,geometryViewDir),0.,1.);
+        vec3 bounce=mix(cabinLight*vec3(.105,.09,.11),vec3(.27,.53,.73),rim*rim);
+        reflectedLight.indirectDiffuse+=enamel.rgb*bounce*trim.x;
+        reflectedLight.indirectSpecular*=trim.x;`);
+  };
+  const parts = twelve(shape, alloy);
+  parts.castShadow = false;
+  return parts;
+}
+
+/** Three folded machines hang from the upper rail. The outer two sit
+ * slightly wider than the crew so all three can be seen between the ribs. */
+async function dockWeavers({ height, radius }) {
+  const bays = [-84, -45, -6].map(T.MathUtils.degToRad);
+  const machines = await createWeavers(bays.length, { docked:true }), frame = bronze({ silt:0, wear:1.4 });
+  const rail = vector(0, height + 7.2, radius - .75), dock = vector(0, height + 4.2, radius + .77);
+  const arm = new T.CubicBezierCurve3(rail, rail.clone().add(vector(0, -1.4, 0)),
+    dock.clone().add(vector(0, 1.8, -.48)), dock.clone().add(vector(0, 0, -.25*weaverScale)));
+  copies(machines.root, new T.TubeGeometry(arm, 24, .034, 10), frame, bays.length, (pose, i) => {
+    pose.rotation.y = bays[i];
+  });
+  copies(machines.root, new T.TorusGeometry(weaverScale, .022, 10, 52), frame, bays.length, (pose, i) => {
+    pose.rotation.y = bays[i];
+    pose.position.copy(dock).applyQuaternion(pose.quaternion);
+    machines.pose(i, pose.position, pose.quaternion, { fold:1, pulse:.89 });
+    pose.translateZ(-.44*weaverScale);
+  });
+  machines.finish();
+  return machines.root;
+}
+
 export async function createVessel({ crew:manned = true, looksFrom } = {}) {
   const shapes = await model('vessel'), { about } = shapes, root = new T.Group(), lamp = lampInside();
   const metal = grownBronze(lamp), hull = await createHull(round(about.wall.filter(([y]) => y > about.low + 2).filter((_, i, all) => i % 2 === 0 || i === all.length - 1).map(([y, r]) => [r, y]), 96), lamp), fire = createFire(about.engines);
@@ -72,15 +120,15 @@ export async function createVessel({ crew:manned = true, looksFrom } = {}) {
   const fine = twelve(shapes.frame, metal), light = twelve(shapes.light, metal), shadow = twelve(shapes.light, new T.MeshBasicMaterial({ colorWrite:false, depthWrite:false }));
   const engines = twelve(shapes.engine, metal);
   fine.castShadow = light.castShadow = false;
-  root.add(fine, light, shadow, engines, inside, new T.Mesh(stem(about.bulk), glow), ...hull.meshes, fire.mesh);
+  root.add(fine, light, shadow, engines, fittings(shapes.fittings, lamp), inside, new T.Mesh(stem(about.bulk), glow), ...hull.meshes, fire.mesh);
   for (const tank of about.tanks) root.add(new T.Mesh(egg(tank), shell));
   // Two lamps for whatever is no metal: the crew, and the tanks from between them.
   const cabin = new T.PointLight(new T.Color(...warm), 0, 26, 1.6), below = new T.PointLight(new T.Color(...warm), 0, 22, 1.6);
   cabin.position.set(0, about.crew.height + 1.5, 0);
   below.position.set(0, about.bulk - 1.2, 0);
   inGroup(root).add(cabin, below);
-  const people = manned ? await createCrew(about.crew, lamp.axis, looksFrom) : undefined;
-  if (people) root.add(people.root);
+  const [people, machines] = manned ? await Promise.all([createCrew(about.crew, lamp.axis, looksFrom), dockWeavers(about.crew)]) : [];
+  if (people) root.add(people.root, machines);
   const drifting = createCabinWater(about, hull.uniforms);
   root.add(drifting.mesh);
 

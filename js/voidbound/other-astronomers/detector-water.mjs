@@ -3,20 +3,20 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { sequence } from './sea.mjs';
 import { deepLight, workLamps } from './detector-light.mjs';
 
-/** The glow that hangs in the water round each lamp. LAMPS are { at, size, strength }. It falls off as light does that is scattered once: with the distance, not with its square. */
-export function halos(lamps, { colour = [1, .50, .130] } = {}) {
+/** The glow that hangs in the water round each lamp. LAMPS are { at, size, strength } with an optional hour UNTIL when the lamp goes out. It falls off as light does that is scattered once: with the distance, not with its square. */
+export function halos(lamps, { colour = [1, .50, .130], evening = { value:0 } } = {}) {
   const square = new T.PlaneGeometry(2, 2), shape = new T.InstancedBufferGeometry();
   shape.index = square.index;
   shape.setAttribute('position', square.attributes.position);
   shape.setAttribute('lamp', new T.InstancedBufferAttribute(new Float32Array(lamps.flatMap(({ at, size }) => [...at, size])), 4));
-  shape.setAttribute('strength', new T.InstancedBufferAttribute(new Float32Array(lamps.map(lamp => lamp.strength ?? 1)), 1));
+  shape.setAttribute('burn', new T.InstancedBufferAttribute(new Float32Array(lamps.flatMap(({ strength = 1, until = 1 }) => [strength, until])), 2));
   shape.instanceCount = lamps.length;
   const material = new T.ShaderMaterial({
-    transparent:true, depthWrite:false, blending:T.AdditiveBlending, uniforms:{ colour:{ value:new T.Color(...colour) }, ...workLamps },
+    transparent:true, depthWrite:false, blending:T.AdditiveBlending, uniforms:{ colour:{ value:new T.Color(...colour) }, evening },
     vertexShader:`
-      attribute vec4 lamp; attribute float strength; varying vec2 q; varying float d, power;
+      uniform float evening; attribute vec4 lamp; attribute vec2 burn; varying vec2 q; varying float d, power;
       void main() {
-        q = position.xy; vec4 v = modelViewMatrix*vec4(lamp.xyz,1.); d = length(v.xyz); power = strength*smoothstep(.3,2.5,d);
+        q = position.xy; vec4 v = modelViewMatrix*vec4(lamp.xyz,1.); d = length(v.xyz); power = burn.x*smoothstep(.3,2.5,d)*(1.-smoothstep(burn.y,burn.y+.05,evening));
         v.xy += q*lamp.w; gl_Position = projectionMatrix*v;
       }`,
     fragmentShader:`
@@ -24,7 +24,9 @@ export function halos(lamps, { colour = [1, .50, .130] } = {}) {
       ${deepLight}
       void main() {
         float r = length(q), edge = max(0.,1.-r); 
-        float glow = (.020/(r+.035)+.0016/(r*r+.0016))*edge*edge;
+        // Concentrate the gold at the source. Leave the gaps between the
+        // hanging lamps dark, especially where several halos overlap.
+        float glow = (.017/(r+.035)+.00195/(r*r+.0016))*edge*edge;
         // Water takes the gold out of the light within a few metres. What is left further out is blue.
         gl_FragColor = vec4(mix(colour,vec3(.06,.36,.62),smoothstep(.05,.55,r)*.75)*glow*power*exp(-deepLoss*d-vec3(1.6,.6,.5)*r),1.);
       }`,
@@ -42,11 +44,11 @@ export function snowfall({ count = 5200, extent = 26 } = {}) {
   shape.setAttribute('position', square.attributes.position);
   shape.setAttribute('seed', new T.InstancedBufferAttribute(Float32Array.from({ length:count*4 }, random), 4));
   shape.instanceCount = count;
-  const uniforms = { seconds:{ value:0 }, extent:{ value:extent }, motion:{ value:new T.Vector3() }, screen:{ value:1080 }, ...workLamps };
+  const uniforms = { seconds:{ value:0 }, extent:{ value:extent }, motion:{ value:new T.Vector3() }, screen:{ value:1080 }, strength:{ value:1 }, ...workLamps };
   const material = new T.ShaderMaterial({
     transparent:true, depthWrite:false, blending:T.AdditiveBlending, uniforms,
     vertexShader:`
-      attribute vec4 seed; uniform float seconds, extent, screen; uniform vec3 motion;
+      attribute vec4 seed; uniform float seconds, extent, screen, strength; uniform vec3 motion;
       varying vec2 q; varying vec3 light; varying float long_;
       ${deepLight}
       void main() {
@@ -64,7 +66,7 @@ export function snowfall({ count = 5200, extent = 26 } = {}) {
         vec3 way; light = vec3(0.);
         if (p.y > ${(-322).toFixed(1)}) { float k = floor((-18.-p.y)/20.); way = deepChainWay(p,k); light += deepChainShine(way,k); way = deepChainWay(p,k+1.); light += deepChainShine(way,k+1.); way = deepTopWay(p); light += deepTopShine(way); }
         else { way = deepSpokeWay(p,0.); light += deepSpokeShine(way); way = deepSpokeWay(p,1.); light += deepSpokeShine(way); way = deepKnotWay(p); light += deepKnotShine(way); }
-        light = (light+deepDay(p.y)*4.)*exp(-deepLoss*d)*(size*size)/(wide*wide)/(1.+long_*.6)*smoothstep(.35,1.6,d)*(1.-smoothstep(extent*.36,extent*.5,length(p-cameraPosition)))*.16;
+        light = (light+deepDay(p.y)*4.)*exp(-deepLoss*d)*(size*size)/(wide*wide)/(1.+long_*.6)*smoothstep(.35,1.6,d)*(1.-smoothstep(extent*.36,extent*.5,length(p-cameraPosition)))*.16*strength;
       }`,
     fragmentShader:`
       varying vec2 q; varying vec3 light; varying float long_;
@@ -73,8 +75,16 @@ export function snowfall({ count = 5200, extent = 26 } = {}) {
   const mesh = new T.Mesh(shape, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 5;
-  mesh.onBeforeRender = renderer => { uniforms.screen.value = renderer.getDrawingBufferSize(new T.Vector2()).y; };
-  return { mesh, share(part) { shape.instanceCount = Math.round(count*part); }, fall(seconds, motion) { uniforms.seconds.value = seconds; uniforms.motion.value.copy(motion); } };
+  mesh.onBeforeRender = renderer => { uniforms.screen.value = renderer.getRenderTarget()?.height ?? renderer.domElement.height; };
+  return {
+    mesh,
+    share(part) { shape.instanceCount = Math.round(count*part); },
+    fall(seconds, motion, strength = 1) {
+      uniforms.seconds.value = seconds;
+      uniforms.motion.value.copy(motion);
+      uniforms.strength.value = strength;
+    },
+  };
 }
 
 /** Shafts of light: soft strips that turn to the camera. BEAMS are { at, to, wide, strength, colour }. LOSS is what each metre of the way takes. */

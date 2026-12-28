@@ -59,13 +59,13 @@ function worms(seed) {
 export function settle(homes) {
   const seconds = { value:0 }, group = new T.Group(), random = sequence(9);
   const flesh = deepen(new T.MeshStandardMaterial({ side:T.DoubleSide, roughness:.6, metalness:0 }), {
-    uniforms:{ deepSeconds:seconds }, declareVertex:'attribute float life; varying float deepLife, deepOwn; uniform float deepSeconds;\n', declare:'varying float deepLife, deepOwn;\n',
+    uniforms:{ deepSeconds:seconds }, declareVertex:'attribute float life; varying float deepLife, deepOwn, driftGlow; uniform float deepSeconds;\n', declare:'varying float deepLife, deepOwn, driftGlow;\n',
     vertex:`
       deepLife = life; deepOwn = fract(sin(dot(instanceMatrix[3].xyz,vec3(12.9,78.2,37.7)))*43758.5);
-      { float bend = transformed.y*transformed.y, t = deepSeconds*.55+deepOwn*6.3+instanceMatrix[3].y*.4; transformed.x += bend*(.16*sin(t)+.10); transformed.z += bend*.12*sin(t*.73+1.); }`,
+      { float bend = transformed.y*transformed.y, t = deepSeconds*.55+deepOwn*6.3+instanceMatrix[3].y*.4; driftGlow = .67+.33*sin(t); transformed.x += bend*(.16*sin(t)+.10); transformed.z += bend*.12*sin(t*.73+1.); }`,
     surface:`
-      { vec3 kind = mix(vec3(.42,.34,.24),vec3(.30,.33,.28),deepOwn); diffuseColor.rgb = kind*(.55+.7*deepLife);
-        totalEmissiveRadiance = mix(vec3(.30,.75,.50),vec3(.85,.60,.25),step(.55,deepOwn))*deepLife*deepLife*.10; }`,
+      { vec3 kind = mix(vec3(.18,.32,.30),vec3(.35,.16,.24),deepOwn); diffuseColor.rgb = kind*(.55+.7*deepLife);
+        totalEmissiveRadiance = mix(vec3(.031,.83,.81),vec3(.60,.17,.79),step(.55,deepOwn))*deepLife*deepLife*(.18+.76*driftGlow*deepLife); }`,
   });
   const kinds = [feather(3, 17), feather(8, 17), worms(5), worms(12)], simple = [feather(3, 8), feather(8, 8)], up = new T.Vector3(0, 1, 0), way = new T.Vector3(), pose = new T.Object3D();
   // Each stretch of forty metres is a group of its own, so that what lies behind the camera costs nothing.

@@ -108,17 +108,20 @@ export async function createFog() {
 }
 
 /** The particles. Each goes from one collision to the next until it is FREE, and then for ever straight on. */
-export function createParticles({ count = 9000, room = 13 } = {}) {
-  const random = sequence(7367), shape = new T.BufferGeometry(), numbers = many => new T.Float32BufferAttribute(Float32Array.from({ length:count*many }, random), many);
-  shape.setAttribute('position', numbers(3));
-  shape.setAttribute('own', numbers(4));
-  const uniforms = { seconds:{value:0}, free:{value:0}, flown:{value:0}, middle:{value:new T.Vector3()}, room:{value:room}, thick:{value:1}, heat:{value:1}, amount:{value:1}, pixels:{value:1000} };
-  const cloud = new T.Points(shape, new T.ShaderMaterial({
+export function createParticles({ count = 18000, room = 13 } = {}) {
+  const random = sequence(7367), shape = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(2, 2));
+  for (const name of ['start', 'own']) {
+    shape.setAttribute(name, new T.InstancedBufferAttribute(Float32Array.from({ length:count*4 }, random), 4));
+  }
+  shape.instanceCount = count;
+  const uniforms = { seconds:{value:0}, free:{value:0}, flown:{value:0}, speed:{value:0}, advance:{value:0}, middle:{value:new T.Vector3()}, room:{value:room}, thick:{value:1}, heat:{value:1}, amount:{value:1}, pixels:{value:1000} };
+  const cloud = new T.Mesh(shape, new T.ShaderMaterial({
     glslVersion:T.GLSL3, uniforms, transparent:true, depthWrite:false, depthTest:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneFactor,
     vertexShader:`
-      in vec4 own;
+      in vec4 start, own;
+      out vec3 streak;
       uniform vec3 middle;
-      uniform float seconds, free, flown, room, thick, heat, amount, pixels;
+      uniform float seconds, free, flown, speed, advance, room, thick, heat, amount, pixels;
       out vec3 light;
       vec3 chance(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
       vec3 stop(float n){return chance(vec3(n,own.x*917.,own.y*613.))-.5;}
@@ -127,21 +130,42 @@ export function createParticles({ count = 9000, room = 13 } = {}) {
         float beat=seconds*(1.6+2.2*own.w)+own.z*40., n=floor(beat), s=beat-n;
         vec3 walk=mix(stop(n),stop(n+1.),s)*(.34+.4*own.w);
         vec3 course=normalize(own.xyz-.5+1e-3);
-        vec3 p=position*room+walk*(1.-free)+course*flown*(1.2+own.w);
+        // Two crossing streams make the change of motion visible against the expanding gas.
+        if(start.w<.45) course=normalize(vec3(1.,.17,-.4)+course*.13);
+        if(start.w>.77) course=normalize(vec3(-.89,.28,.71)+course*.10);
+        course*=1.2+own.w;
+        vec3 p=start.xyz*room+walk*(1.-free)+course*flown;
         p=mod(p-middle+.5*room,room)-.5*room;
         float far=length(p);
         vec4 eye=viewMatrix*vec4(p+middle,1.);
+        if(-eye.z<=.12 || far>=.5*room){gl_Position=vec4(0.,0.,2.,1.);return;}
+        float size=pow(own.w,6.), wide=(.010+.020*size)*pixels/-eye.z, shown=clamp(wide,1.5,26.);
+        // Project the velocity relative to the moving camera. A particle coming straight
+        // at the eye stays a point, one crossing close to it leaves a long tapered image.
+        vec3 relative=mat3(viewMatrix)*(course*speed+vec3(0.,0.,advance));
+        vec2 axis=relative.xy-relative.z*eye.xy/eye.z;
+        float rate=length(axis), radius=shown*(-eye.z)/pixels;
+        vec2 along=rate>1e-5?axis/rate:vec2(1.,0.);
+        float tail=min(-eye.z*.47,rate*(.018+.021*size))*free;
+        float x=mix(-tail-radius,radius,uv.x), y=position.y*radius;
+        eye.xy+=along*x+vec2(-along.y,along.x)*y;
         gl_Position=projectionMatrix*eye;
-        float big=.010+.020*pow(own.w,6.), wide=big*pixels/-eye.z, shown=clamp(wide,1.5,26.);
-        gl_PointSize=2.*shown;
+        streak=vec3(x,y,tail)/radius;
         // Gas hides it: in the thick fog only the nearest are seen.
         float seen=exp(-far*thick*.62)*smoothstep(.5*room,.32*room,far)*smoothstep(.12,.55,-eye.z);
-        light=mix(vec3(3.2,1.5,.62),vec3(5.,4.3,3.4),clamp(heat,0.,1.))*amount*seen*(.35+2.4*pow(own.w,5.))*min(1.,wide*wide/(shown*shown));
+        vec3 cold=mix(vec3(.34,1.25,3.2),vec3(1.2,2.8,3.4),start.w);
+        light=mix(cold,vec3(5.,3.9,2.4),heat)*amount*seen*(.35+2.4*pow(own.w,5.))*min(1.,wide*wide/(shown*shown));
       }`,
     fragmentShader:`
-      in vec3 light;
+      in vec3 light, streak;
       out vec4 color;
-      void main(){ vec2 p=gl_PointCoord*2.-1.; float r=dot(p,p); color=vec4(light*max(0.,exp(-14.*r)+.16*exp(-3.5*r)-.005),0.); }`,
+      void main(){
+        float r=dot(streak.xy,streak.xy), y2=streak.y*streak.y;
+        float core=max(0.,exp(-14.*r)+.16*exp(-3.5*r)-.005);
+        float taper=smoothstep(-streak.z-.1,0.,streak.x)*smoothstep(0.,.5,-streak.x);
+        float width=1.+4.*fwidth(streak.y);
+        color=vec4(light*(core+taper*(.16*exp(-42.*y2/width)/sqrt(width)+.018*exp(-6.*y2))),0.);
+      }`,
   }));
   cloud.frustumCulled = false;
   cloud.onBeforeRender = (renderer, _, camera) => {
