@@ -39,12 +39,27 @@ export function signal(time, start, tone, strength = 1, duration = 3) {
 /** SCHOOLSIZE draws many at once from a light model: place each with mesh.setMatrixAt. YOUNG (0 to 1) gives a child its larger head and shorter tail.
  *  It is drawn as finely as the film, unless FINENESS or draw() say otherwise; COARSER steps below that, for those far away.
  *  Half a wing span is 1, forward is -z, up is +y. */
-export function createSwimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness, coarser = 0 } = {}) {
+export function createSwimmer(options = {}) {
+  return swimmer(options, nearby);
+}
+
+/** Only the mirrors need the close-up sculpt. Keep its detailed skin even on a small reflection target. */
+export async function createRecordingSwimmer({ seed = 17 } = {}) {
+  const { operator } = await model('recording-swimmer');
+  operator.boundingSphere = nearby[2].boundingSphere;
+  const holder = swimmer({ seed, fineness:2 }, [nearby[0], nearby[1], operator]);
+  for (const mesh of holder.root.children) {
+    for (const material of [mesh.material, mesh.customDepthMaterial, mesh.customDistanceMaterial]) material.defines = { ...material.defines, HOLD_CAMERA:1 };
+  }
+  return holder;
+}
+
+function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness, coarser = 0 }, close) {
   const self = being(seed, marked, young), limbs = arms(shape.about.bones), skin = livingSkin(limbs.matrices, self, palm);
-  const mesh = schoolSize ? new T.InstancedMesh(distant[2], skin.material, schoolSize) : new T.Mesh(nearby[2], skin.material);
+  const mesh = schoolSize ? new T.InstancedMesh(distant[2], skin.material, schoolSize) : new T.Mesh(close[2], skin.material);
   const voices = schoolSize && new T.InstancedBufferAttribute(new Float32Array(2*schoolSize), 2);
   // Every school has forms of its own, because each of its members has a voice of its own.
-  const forms = schoolSize ? distant.map(form => form.clone().setAttribute('voice', voices)) : nearby;
+  const forms = schoolSize ? distant.map(form => form.clone().setAttribute('voice', voices)) : close;
   mesh.customDepthMaterial = skin.depth;
   mesh.customDistanceMaterial = skin.distance;
   const root = new T.Group();
@@ -70,14 +85,14 @@ export function createSwimmer({ marked = false, seed = 1, schoolSize = 0, young 
    *  lean     a wing laid flat against a pane .6 units ahead of the shoulders, as { left, right }; the body turns aside to do it
    *  speak    how clearly it speaks with its skin. Tone 0 is a calming outward wave, 1 an inward inquiry and 2 a ripple of wonder.
    *  phraseTime seconds since the start of a display, or -1 to follow its own rhythm */
-  function swim(seconds, { energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, speak = 0, tone = 0, phraseTime = -1 } = {}) {
+  function swim(seconds, { energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, speak = 0, tone = 0, phraseTime = -1, grip } = {}) {
     if (follows && drawn !== film.fineness) take(film.fineness);
     const own = start + pace*seconds, laid = both(lean);
     skin.swim.set(own, energy*(1 - glide), bank, look);
     skin.laid.set(laid.left, laid.right);
     skin.voice.set(speak, tone);
     skin.phraseTime.value = phraseTime;
-    limbs.pose(own, { reach:right, spread, point, palm }, { reach:left, spread, point, palm });
+    limbs.pose(own, { reach:right, spread, point, palm }, { reach:left, spread, point, palm }, grip);
   }
   /** How much this computer can draw: 2, 1 or 0, as in frame.fineness. May change at any time. */
   function draw(level) { follows = false; take(level); }

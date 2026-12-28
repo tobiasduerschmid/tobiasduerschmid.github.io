@@ -69,10 +69,14 @@ function atWindow(path) {
 }
 const eye = atWindow(throughCity), target = atWindow(aim);
 
-/** Absorb the edit's rounding during the turn so the dive begins exactly at the cut. */
+/** Ease the camera through the view of the orrery. Keep the swimmer's wing
+ *  beats on the film clock and resume the original velocity before the dive. */
 export function windowTime(seconds, duration) {
-  const take = starts.window+seconds;
-  return take + (handover-starts.window-duration)*ease(32, 36, take);
+  const take = starts.window+seconds, extra = starts.window+duration-handover;
+  // Make a gentle banking pass by the polished bay before the child
+  // reaches the orrery. Both ends match the unaltered track and speed.
+  const bank=1.38*ease(0,7.7,seconds)*(1-ease(7.74,11.14,seconds));
+  return take + bank - extra*ease(29.75, 32.4+extra, take);
 }
 
 /** Velocity for the drifting lights. Use the left derivative at the end of the camera path. */

@@ -1,5 +1,6 @@
 // One little world: a round vessel of glass with a sea in it, a lamp for a sun, a piece of reef, and one builder who swims there.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { inGlass } from './recording-mirror.mjs';
 import { bronze } from './materials.mjs';
 import { copies, tau } from './set.mjs';
 import { sequence } from './sea.mjs';
@@ -69,7 +70,9 @@ const sea = new T.ShaderMaterial({
 });
 
 /** The glass itself: a clear rim, the lamp mirrored in it, and the glow of the neighbours. */
-const glass = new T.ShaderMaterial({
+function glassSurface(operator) {
+  return new T.ShaderMaterial({
+  uniforms:operator ?? {},
   glslVersion:T.GLSL3, transparent:true, depthWrite:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
   vertexShader:`
     out vec3 at, n, eye;
@@ -79,6 +82,7 @@ const glass = new T.ShaderMaterial({
       gl_Position=projectionMatrix*viewMatrix*w;
     }`,
   fragmentShader:`
+    ${operator ? inGlass : ''}
     in vec3 at, n, eye;
     out vec4 color;
     void main(){
@@ -94,9 +98,13 @@ const glass = new T.ShaderMaterial({
       float lower=max(0.,-m.y-.21*m.x), bend=level-.34-.07*m.x;
       vec3 caustic=vec3(.016,.22,.68)*lower*lower*exp(-92.*bend*bend);
       vec3 rim=vec3(.028,.20,.58)*(.48+.40*m.y)+vec3(1.,.47,.11)*pow(max(0.,m.y-.5*m.x),4.)*.66;
+      ${operator ? `vec4 reflected=reflectionOfOperator(at,m);
+      light=light*(1.-reflected.a)+reflected.rgb;` : ''}
       color=vec4(light*f+rim*edge+caustic,edge*.42);
     }`,
-});
+  });
+}
+const distantGlass = glassSurface();
 
 /** Smooth noise on a plane, of many sizes at once, for stone and sand. */
 function relief(x, z, layers) {
@@ -184,9 +192,9 @@ function parts() {
 }
 
 /** A vessel with its swimmer, who has fewer details if it is FAR away. `swim(seconds)` moves everything in it. */
-export function createVessel({ seed = 0, marked = false, far = false } = {}) {
+export function createVessel({ seed = 0, marked = false, far = false, operator } = {}) {
   const { ball, bed, dune, ground, farBall, farGround, soil, leaf, material, metal:near, plain, belt, knot, arch, cap, lamp, sun } = parts(), metal = far ? plain : near, root = new T.Group(), random = sequence(91+seed*37);
-  const water = new T.Mesh(far ? farBall : ball, sea), shell = new T.Mesh(far ? farBall : ball, glass), floor = new T.Mesh(far ? farGround : ground, soil);
+  const water = new T.Mesh(far ? farBall : ball, sea), shell = new T.Mesh(far ? farBall : ball, operator ? glassSurface(operator) : distantGlass), floor = new T.Mesh(far ? farGround : ground, soil);
   shell.renderOrder = 3;
   floor.rotation.y = seed*1.9;
   root.add(water, floor, new T.Mesh(bed, dune), shell, new T.Mesh(belt, metal), new T.Mesh(cap, metal), new T.Mesh(cap, metal).rotateX(Math.PI), new T.Mesh(lamp, sun));

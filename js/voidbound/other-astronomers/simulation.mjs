@@ -1,6 +1,7 @@
 // The thought of the Architects: what one takes for the sea is one vessel among thousands. We are close to a builder in sunlit water, and
 // draw back through the glass, until the vessel is one small light in an endless store of little worlds.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { recordingMirror } from './recording-mirror.mjs';
 import { alongPath } from './cosmos-path.mjs';
 import { RADIUS, createVessel, hours, setHour } from './cosmos-vessel.mjs';
 import { view } from './set.mjs';
@@ -308,7 +309,8 @@ export async function createSimulation({ renderer }) {
   places.sort((a, b) => rank(a)-rank(b) || b[2]-a[2]);
   const upTo = [1, 2, 3].map(next => { const end = places.findIndex(place => rank(place) >= next); return end < 0 ? places.length : end; });
   const others = patterns(), far = store(scene, others.sheet, places, reveal), glow = spill(scene, places, reveal);
-  const ours = createVessel({ seed:0, marked:true }), drift = within(scene);
+  const operator = await recordingMirror(renderer);
+  const ours = createVessel({ seed:0, marked:true, operator:operator.uniforms }), drift = within(scene);
   const [sun, water] = lights();
   // Ours has its sun low behind the swimmer, so that its wings let the light through.
   sun.position.set(-3.4, 3.6, -3.8);
@@ -334,6 +336,8 @@ export async function createSimulation({ renderer }) {
     view(camera, eye, target, lean);
     // Nothing betrays the glass before we pass through it.
     ours.shell.visible = out > RADIUS;
+    const gap = out-RADIUS;
+    operator.update(camera,time,.23*ease(.55,1.75,gap)*(1-ease(6,13,gap)),gap);
     // As long as we are inside, the glass hides all the others.
     const shown = reveal.value = ease(.23, .52, progress);
     far.visible = glow.visible = shown > 0;
@@ -353,5 +357,5 @@ export async function createSimulation({ renderer }) {
     camera.userData.focus = T.MathUtils.lerp(camera.position.distanceTo(ours.swimmer.root.position), out, ease(.2, .34, progress));
     camera.userData.aperture = .48+.12*ease(.16, .34, progress);
   }
-  return { scene, camera, update, dispose() { others.sheet.dispose(); } };
+  return { scene, camera, update, dispose() { others.sheet.dispose(); operator.dispose(); } };
 }

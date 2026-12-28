@@ -1,0 +1,177 @@
+{
+ "handle": {
+  "x_center": 0.596,
+  "depth": 0.23,
+  "radius": 0.052
+ },
+ "meshes": [
+  {
+   "name": "shell",
+   "triangles": 3776,
+   "vertices": 2096,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 0,
+     "count": 2096,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 25152,
+     "count": 2096,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 33536,
+    "count": 11328
+   }
+  },
+  {
+   "name": "brass",
+   "triangles": 18660,
+   "vertices": 10998,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 56192,
+     "count": 10998,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 188168,
+     "count": 10998,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 232160,
+    "count": 55980
+   }
+  },
+  {
+   "name": "black",
+   "triangles": 5920,
+   "vertices": 3600,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 344120,
+     "count": 3600,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 387320,
+     "count": 3600,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 401720,
+    "count": 17760
+   }
+  },
+  {
+   "name": "vanes",
+   "triangles": 360,
+   "vertices": 297,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 437240,
+     "count": 297,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 440804,
+     "count": 297,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 441992,
+    "count": 1080
+   }
+  },
+  {
+   "name": "glass",
+   "triangles": 960,
+   "vertices": 576,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 444152,
+     "count": 576,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 451064,
+     "count": 576,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 453368,
+    "count": 2880
+   }
+  },
+  {
+   "name": "lumens",
+   "triangles": 4096,
+   "vertices": 2304,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 459128,
+     "count": 2304,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 486776,
+     "count": 2304,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 495992,
+    "count": 12288
+   }
+  },
+  {
+   "name": "tally",
+   "triangles": 192,
+   "vertices": 128,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 520568,
+     "count": 128,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 522104,
+     "count": 128,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 522616,
+    "count": 576
+   }
+  }
+ ]
+}

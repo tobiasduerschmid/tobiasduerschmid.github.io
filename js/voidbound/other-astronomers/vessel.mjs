@@ -111,9 +111,9 @@ async function dockWeavers({ height, radius }) {
   return machines.root;
 }
 
-export async function createVessel({ crew:manned = true, looksFrom } = {}) {
+export async function createVessel({ crew:manned = true, looksFrom, operator } = {}) {
   const shapes = await model('vessel'), { about } = shapes, root = new T.Group(), lamp = lampInside();
-  const metal = grownBronze(lamp), hull = await createHull(round(about.wall.filter(([y]) => y > about.low + 2).filter((_, i, all) => i % 2 === 0 || i === all.length - 1).map(([y, r]) => [r, y]), 96), lamp), fire = createFire(about.engines);
+  const metal = grownBronze(lamp), hull = await createHull(round(about.wall.filter(([y]) => y > about.low + 2).filter((_, i, all) => i % 2 === 0 || i === all.length - 1).map(([y, r]) => [r, y]), 96), lamp, operator), fire = createFire(about.engines);
   const inside = new T.Mesh(shapes.inside, metal), glow = new T.MeshBasicMaterial({ color:0xffffff }), shell = lantern(nacre({ glow:.02, scale:2.6, envMapIntensity:.25 }));
   inside.receiveShadow = inside.castShadow = true;
   // The fine ribs are only looked at. Shadows come from the light ones, which small computers see as well.

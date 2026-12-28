@@ -21,10 +21,12 @@ const row = { names:['big', 'little', 'water', 'light'], x:i => -.112+.068*i, y:
 const units = { metre:.000005, strong:1/8000 };
 /** All times in this file and in glass-dive.mjs are those of one clock, on which the two shots begin like this. The film may begin them whenever it wants. */
 const began = { glass:11.39, library:22.49 };
+// Stop down while looking along the inscription. Adjacent rows share
+// the focus band, then the iris opens again for the four index symbols.
 const way = track([
-  [11.30, -.128, .012, .046, -.072, .062, .005, 30, 11, .05],
-  [14.10, -.118, -.040, .050, -.056, .012, .003, 30, 7.5, .02],
-  [16.25, -.118, -.172, .094, -.086, -.114, .001, 30, 5.2, .03],
+  [11.30, -.128, .012, .046, -.072, .062, .005, 30, 7.9, .05],
+  [14.10, -.118, -.040, .050, -.056, .012, .003, 30, 5.4, .02],
+  [16.25, -.118, -.172, .094, -.086, -.114, .001, 30, 4.4, .03],
   [17.75, .040, -.176, .112, .062, -.113, .001, 30, 5.2, .01],
   [18.45, .060, -.190, .230, .026, -.085, .001, 30, 8, .02],
   [19.75, .060, -.060, .600, .030, -.004, 0, 30, 15, 0],
@@ -129,10 +131,10 @@ function waiting(world, shape, { others, turn }) {
 const depthOf = i => .0074-.0016*i;
 function writing(plate) {
   const inner = [-.142, -.142, .142, .142], holes = [[-.145, -.146, .145, -.114]];
-  const pages = Array.from({ length:9 }, (_, i) => plate.write(pageOfSigns(40+i, inner, .0050+.0007*(i%3), holes), depthOf(i), { ink:pale }));
+  const pages = Array.from({ length:9 }, (_, i) => plate.write(pageOfSigns(40+i, inner, .0050+.0007*(i%3), holes), depthOf(i), { ink:pale, roundBokeh:true }));
   const numbers = row.names.map((name, i) => plate.write(new Float32Array(numberAt(pictures[name].number, row.x(i), row.y, .0082, .0046)), 0, { ink:pale, speck:.000057 }));
   // The writing under it goes on in the same small hand.
-  const lines = plate.write(pageOfSigns(61, [-.142, -.146, .142, -.1265], .0062), 0, { ink:pale, speck:.000025 });
+  const lines = plate.write(pageOfSigns(61, [-.142, -.146, .142, -.1265], .0062), 0, { ink:pale, speck:.000025, roundBokeh:true });
   return { pages, numbers, lines };
 }
 
@@ -178,10 +180,14 @@ export async function createGlassBench({ renderer }) {
     // Only the pages in or near the sheet are drawn. In the end two of them stay as a faint trace behind the drawing, on computers that can afford it.
     const fades = 1-.97*ease(17.7, 18.7, time), rich = lens.uniforms.fine.value > 1;
     pages.forEach((page, i) => {
-      const near = Math.abs(depthOf(i)-at) < .0032, { ink, flood } = page.material.uniforms;
-      page.visible = time < 18.7 ? near || opens > .02 : time < 22.7 && rich && i%4 === 1;
-      ink.value.copy(cool).multiplyScalar(fades);
-      flood.value.setScalar(near ? .012*(1-opens) : 0);
+      const gap = Math.abs(depthOf(i)-at), { ink, flood } = page.material.uniforms;
+      // Fade the last spill before culling a layer, including on a backward seek.
+      const spill = 1-ease(.0022,.0032,gap);
+      const retained = rich && i%4 === 1;
+      page.visible = time < 18.7 ? spill > 0 || opens > 0 : time < 22.7 && retained;
+      const visible = retained ? 1-ease(22.45,22.7,time) : 1-ease(18.45,18.7,time);
+      ink.value.copy(cool).multiplyScalar(fades*visible);
+      flood.value.setScalar(.012*(1-opens)*spill);
     });
     lines.material.uniforms.flood.value.setScalar(.45*ease(15.6, 16.4, time));
     picture_.material.uniforms.ink.value.copy(warm).multiplyScalar(9.8*opens);
@@ -207,7 +213,7 @@ export async function createGlassBench({ renderer }) {
     plate.look.within.value = +dived;
     plate.look.nearest.value = camera.near;
     solid.forEach(part => { part.visible = time < 22.88; });
-    Object.assign(look, { bloom:1-flat, vignette:1-flat, warmth:1-flat, grain:1-flat, clarity:(.46+.30*ease(24,25,time))*(1-flat) });
+    Object.assign(look, { bloom:1-flat, vignette:1-flat, warmth:1-flat, grain:ease(17.9,19.5,time)*(1-flat), clarity:(.46+.30*ease(24,25,time))*(1-flat) });
     plate.stand(place, camera);
   }
   function dispose() { lens.dispose(); around.dispose(); moon.dispose(); }

@@ -2,6 +2,7 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { createFaces } from '../film-faces.mjs';
 import { takeOf } from './library/first-word-acting.mjs';
+import { trailing } from '../head-turn.mjs';
 import { model, picture } from './assets.mjs';
 import { film } from './light-fineness.mjs';
 import { rests } from './light-prepare.mjs';
@@ -14,51 +15,101 @@ import { pageOfSigns } from './glass-signs.mjs';
 import { stand, track } from './glass-track.mjs';
 import { ease } from './sea.mjs';
 
-const who = 'hana', nothing = [0, 0, 0, .20];
+const who = 'hana';
 /** The square of a portrait is so wide in metres that a head has its real size. */
-const square = .60, finest = [760, 1250, 1600];
+const square = .60, finest = [896, 1472, 2112];
+
+// She finds the next line in quick glances. The longest return is hidden in her blink.
+const reading = track([
+  [0, .72, .68], [.46, .73, .67], [.54, .99, .80], [.96, 1, .81],
+  [1.07, .63, 1.18], [1.70, .64, 1.16], [1.78, .96, 1.28], [2.24, .97, 1.30],
+  [2.34, .69, .68], [3.30, .70, .67], [3.39, .88, 1.31], [4.29, .89, 1.40],
+]);
+// Her head catches up more slowly and settles when she goes back to check a sign.
+const following = track([
+  [0, .26, .08], [.80, .31, .13], [1.57, .30, .23], [2.18, .34, .28],
+  [2.85, .30, .10], [3.36, .30, .11], [4.29, .32, .25],
+]);
+
+function readingPose(take, seconds) {
+  const clock = take.ends-5.15+seconds, pose = take.pose(clock);
+  const [gazeX, gazeY] = reading(seconds), [turn, nod] = following(seconds);
+  const release = ease(1.94, 2.35, seconds)*(1-ease(2.50, 3.14, seconds));
+  const recognition = ease(2.34, 3.10, seconds)*(1-.35*ease(3.49, 4.29, seconds));
+  const hairLag = [0, 1].map(axis => trailing(t => following(t)[axis], seconds));
+  return {
+    ...pose, clock, gazeX, gazeY, turn, nod, hairLag, follow:.91*gazeY-.03,
+    jaw:pose.jaw+.066*release, mandible:pose.mandible+.042*release, press:pose.press*(1-release),
+    smile:-.07+.28*recognition, asymmetry:.035+.065*recognition,
+    squint:.42*pose.squint+.02, awake:.35*(pose.awake ?? 0), brow:.46*pose.brow-.035, inner:.42*pose.inner,
+  };
+}
 
 /** What the glass throws at her. BEAM is how far the sheet has gone through the glass, STRONG how bright it is. */
 function glassLight(beam, strong) {
-  const from = -.16+.34*beam, warm = [2.46, 1.03, .30];
+  const from = -.37+.15*beam, warm = [2.04, 1.09, .54];
   return {
-    direction:[.62, from], key:[3.05, 3.64, 4.18].map(v => v*strong), fill:[.165, .122, .107].map(v => v*(.48+.52*strong)), rim:warm, modelled:1,
-    // The bright plate with its line of light, as her eyes mirror it.
-    mirrors:{ at:[.30, -.04+.20*beam, .30, .17], look:[.35, .55, -.55, -.16], colour:[.74, 1.32, 1.57].map(v => v*strong), world:nothing },
+    direction:[.69, from], key:[3.17, 3.66, 4.17].map(v => v*strong),
+    fill:[.215, .168, .153].map(v => v*(.65+.35*strong)), rim:warm, modelled:1,
+    eyes:[.075, .085, .103],
+    // The plate moves in the upper cornea, with a fainter reflection of the bench below.
+    mirrors:{ at:[.48, -.23+.11*beam, .175, .12], look:[.38, .43, -.18, -.10], colour:[.56, .73, .84].map(v => v*strong), world:[.025, .023, .022, .30] },
   };
 }
 
 async function reader(world) {
-  const faces = createFaces({ small:film.fineness === 0 }), take = takeOf('Sophia reads the door');
+  const small = film.fineness === 0, faces = createFaces({ small }), take = takeOf('Sophia reads the door');
   await faces.prepare([who], rests());
   const map = new T.CanvasTexture(document.createElement('canvas')), uniforms = { portrait:{ value:map }, beam:{ value:0 }, strong:{ value:0 } };
   map.colorSpace = T.SRGBColorSpace;
   // The portrait comes as a picture for the screen, so it is taken back into light before the lens of the film develops it. Over the cheek that looks at the glass go the pale traces of the writing.
   const material = new T.ShaderMaterial({ uniforms, transparent:true,
-    vertexShader:'varying vec2 at; void main(){ at=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader:`varying vec2 at; uniform sampler2D portrait; uniform float beam,strong; ${filmCurve}
+    vertexShader:`
+      varying vec2 at; varying vec2 depth;
+      void main(){
+        at=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        depth=vec2(gl_Position.w,projectionMatrix[3].z);
+      }`,
+    fragmentShader:`varying vec2 at,depth; uniform sampler2D portrait; uniform float beam,strong; ${filmCurve}
       float band(float x,float wide) { return exp(-x*x/(wide*wide)); }
       void main(){
-        vec4 c=texture2D(portrait,at); if (c.a < .05) discard; vec3 skin=undeveloped(c.rgb);
-        float line=at.y+.10*at.x-mix(.70,.40,beam), side=smoothstep(.50,.66,at.x), rows=.5+.5*sin((at.y*1.3+at.x*.18)*260.), words=.5+.5*sin(at.x*310.+floor((at.y*1.3+at.x*.18)*41.4)*2.4);
-        // The beam spreads over the cheekbone. The finer traces stay near its centre.
-        line+=.022*band(at.x-.59,.064);
-        float thrown=.49*band(line,.062)+band(line+.012,.021)*(.33+.62*rows*words);
-        skin=mix(vec3(dot(skin,vec3(.3,.5,.2)))*vec3(1.,.8,.62),skin,c.a*c.a); skin*=1.88+1.18*strong*side*thrown*vec3(.27,1.13,1.72);
+        // The lens holds on the eyes. The pinned hair and nape fall behind the plane of focus.
+        float back=1.-smoothstep(.25,.49,at.x), neck=1.-smoothstep(.22,.39,at.y);
+        vec4 c=texture2D(portrait,at);
+        if (c.a < .12) discard;
+        // The workshop glimpsed between wisps must keep its blur instead of snapping into focus.
+        float behind=max(.13*back,.081*neck)+.28*(1.-smoothstep(.12,.92,c.a));
+        gl_FragDepth=gl_FragCoord.z+.5*depth.y*(1./(depth.x+behind)-1./depth.x);
+        // Keep the photographed skin texture under the wash of light. Only boost low-contrast detail,
+        // and let the warmer light diffuse a little further into the shadow side.
+        vec4 local=textureLod(portrait,at,log2(float(textureSize(portrait,0).x)*.005));
+        vec3 detail=c.rgb-local.rgb;
+        float flesh=smoothstep(.013,.05,c.r-c.b)*smoothstep(.94,1.,local.a)*(1.-smoothstep(.03,.09,length(detail)));
+        vec3 skin=undeveloped(c.rgb+flesh*detail*vec3(.04,.21,.23));
+        skin*=1.+flesh*vec3(.085,.026,.012)*(1.-smoothstep(.07,.35,local.g));
+        // Roll off the hard white reflection at the crown.
+        skin/=1.+smoothstep(.54,.72,at.y)*.43*max(0.,skin.g-.32);
+        // The bridge intercepts the beam before the cheeks. Only the narrow core carries a trace of the signs.
+        float height=at.y+.10*at.x+.021*band(at.x-.60,.065)+.032*band(at.x-.65,.022)*band(at.y-.47,.048);
+        float line=height-mix(.70,.40,beam), side=smoothstep(.48,.65,at.x);
+        float signs=.5+.5*sin(height*308.)*sin(at.x*267.+2.*sin(height*165.));
+        float thrown=.47*band(line,.071)+band(line+.012,.026)*(.31+.24*signs);
+        skin=mix(vec3(dot(skin,vec3(.3,.5,.2)))*vec3(1.,.8,.62),skin,c.a*c.a);
+        skin*=1.84+.77*strong*side*thrown*vec3(.31,1.06,1.62);
         gl_FragColor=vec4(skin,c.a);
       }` });
   const mesh = new T.Mesh(new T.PlaneGeometry(square, square), material);
   mesh.position.set(-.075, -.035, 0);
   world.add(mesh);
-  let kept, painted;
+  let kept, painted, detail;
   return (progress, beam, strong, fine = 2) => {
     uniforms.beam.value = beam;
     uniforms.strong.value = strong;
-    // Her face is the dearest thing in this picture. A smaller computer paints it anew thirty times a second.
-    const now = take.ends-5.15+4.29*progress, time = fine < 2 ? Math.round(now*30)/30 : now;
-    if (time === painted && kept === map.image.width) return;
-    painted = time;
-    map.image = faces.draw(who, { ...take.pose(time), hairLag:take.hairLag(time), clock:time }, finest[fine]/2, glassLight(beam, strong), 1);
+    // Pose, camera and changing illumination all sample the same instant, including in a 24 fps preview.
+    if (progress === painted && detail === fine) return;
+    painted = progress; detail = fine;
+    const pose = readingPose(take, 4.29*progress);
+    map.image = faces.draw(who, pose, finest[fine]/(small ? 1 : 2), glassLight(beam, strong), 1);
     // The card keeps the size of the first picture, so a smaller one needs a new place there.
     if (kept !== map.image.width) { map.dispose(); kept = map.image.width; }
     map.needsUpdate = true;
@@ -77,7 +128,7 @@ async function workshop(world) {
   world.add(room, warm, cold);
 }
 
-const way = track([[0, .050, -.012, .985, .034, .002, 0, 22, 26, .012], [4.6, .010, .004, .860, .020, .010, 0, 22, 26, .004]]);
+const way = track([[0, .050, -.012, 1.073, .034, .002, 0, 22, 26, .012], [4.6, .010, .004, .955, .020, .010, 0, 22, 26, .004]]);
 
 export async function createSophia({ renderer }) {
   const world = new T.Scene(), panes = new T.Scene(), sparks = new T.Scene(), camera = new T.PerspectiveCamera(22, 16/9, .02, 8);

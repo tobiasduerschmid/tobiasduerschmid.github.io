@@ -1,5 +1,6 @@
 // The second observatory. It hangs under the ice of the pole, in daylight that has come through metres of ice: white where the ice is thin, green where it is thick, dark under drifts of snow.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { inGlass } from './recording-mirror.mjs';
 import { model, picture } from './assets.mjs';
 import { ground } from './detector-ground.mjs';
 import { laid } from './detector-light.mjs';
@@ -260,12 +261,13 @@ function pressureHull(relief) {
 }
 
 /** Sapphire pressure window. The inner and outer edges of the glass catch separate bands of light. */
-function sapphire(optics) {
+function sapphire(optics, operator) {
   return new T.ShaderMaterial({
     transparent:true, depthWrite:true, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-    uniforms:optics,
+    uniforms:{ ...optics, ...operator },
     vertexShader:chamberVertex,
     fragmentShader:`
+      ${inGlass}
       varying vec3 at, n;
       uniform float outerRadius, support, wall;
       uniform sampler2D iceMap;
@@ -303,6 +305,8 @@ function sapphire(optics) {
         float pass = exp(-1.05*path-1.84*glass)*(1.-fresnel);
         float seal = exp(-17.*abs(at.y-(${SEAL_Y.toFixed(2)})));
         vec3 medium = vec3(.001,.013,.062)+vec3(.6,2.84,4.)*glass*glass*(.68+.62*drift);
+        vec4 swimmer = reflectionOfOperator(at,m);
+        sky=sky*(1.-swimmer.a)+swimmer.rgb;
         vec3 colour = medium*(1.-pass-fresnel)+sky*fresnel;
         colour += polarLamp*seal*(.30+.56*pow(ribsAt(at.xz),34.));
         float opacity = max(.001,1.-pass);
@@ -484,7 +488,7 @@ function receivers(radius, optics) {
 }
 
 /** Fit a spherical cap inside the six tapering stays. The sensors and their backing share its centre. */
-function detectionChamber(vessel, metal, iceMap, seconds) {
+function detectionChamber(vessel, metal, iceMap, seconds, operator) {
   const housing = new T.Mesh(vessel, pressureHull(metal));
   housing.position.y = LEVEL+.02;
   const rise = 1.36, radius = (BOWL*BOWL+rise*rise)/(2*rise), offset = radius-rise;
@@ -495,7 +499,7 @@ function detectionChamber(vessel, metal, iceMap, seconds) {
     outerRadius:{ value:radius }, support:{ value:support },
     centreY:{ value:SEAL_Y-offset }, wall:{ value:.048 },
   };
-  const dome = new T.Mesh(windowShape, sapphire(interior));
+  const dome = new T.Mesh(windowShape, sapphire(interior, operator));
   dome.renderOrder = 2;
   const optics = new T.Group();
   optics.position.y = interior.centreY.value;
@@ -674,14 +678,14 @@ function cradleLight() {
   return halos(lamps, { colour:[1,.42,.07] });
 }
 
-export async function createIce(rest) {
+export async function createIce(rest, operator) {
   const [ice, roof, relief, metal] = await Promise.all([model('deep-ice'), ground('deep-ceiling', rest), picture('deep-ice'), picture('deep-metal')]);
   const root = new T.Group(), light = sunShafts(false), front = sunShafts(true), people = tribe();
   const six = Array.from({ length:6 }, (_, k) => pose => { pose.rotation.y = k*Math.PI/3 + .80; });
   const harps = standing(ice.harps, harpGlass(light.seconds), six);
   const pools = airPools(ice.about.air), bronze = frosted(metal, relief);
   harps.renderOrder = 3;
-  const chamber = detectionChamber(ice.vessel, metal, relief, light.seconds);
+  const chamber = detectionChamber(ice.vessel, metal, relief, light.seconds, operator);
   root.add(openWater(), new T.Mesh(roof.shape, iceSkin(relief)), pillars(ice, relief), standing(ice.flower, bronze, six), standing(ice.cradle, bronze, six), cradleLight(), harps, chamber, pools, people.group, light.mesh, front.mesh, motes(light.seconds));
   // The strands behind the threads are drawn before them.
   light.mesh.renderOrder = 1;

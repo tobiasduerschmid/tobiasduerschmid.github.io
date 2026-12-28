@@ -176,15 +176,26 @@ export async function createWeb({ most = [3], width = .021 } = {}) {
   };
 }
 
-/** Lays the gathered matter of WEB as light over a whole picture. FIRE: how soon it turns to gold; ember, the last glow of the beginning, may change with time. */
-export function webSheet(web, { fire = 1, additive = true } = {}) {
-  const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
-    glslVersion:T.GLSL3, transparent:additive, depthTest:false, depthWrite:false,
+/** Project the gathered light onto the inside of each glass wall, or the whole frame in open space. */
+export function webSheet(web, { fire = 1, additive = true, wall } = {}) {
+  const material = new T.ShaderMaterial({
+    glslVersion:T.GLSL3, transparent:additive, depthTest:!!wall, depthWrite:false, side:wall ? T.BackSide : T.FrontSide,
     ...additive ? { blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneFactor } : {},
     uniforms:{ fine:{value:web.fine}, wide:{value:web.wide}, fire:{value:fire}, ember:{value:0}, brightness:{value:1} },
-    vertexShader:'out vec2 at; void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader:`in vec2 at; out vec4 color; ${webLight} void main(){color=webAt(at);}`,
-  }));
+    vertexShader:`out vec4 clip; void main(){
+      clip=${wall ? 'projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.)' : 'vec4(position.xy,0.,1.)'};
+      gl_Position=clip;
+    }`,
+    fragmentShader:`in vec4 clip; out vec4 color; ${webLight} void main(){color=webAt(.5+.5*clip.xy/clip.w);}`,
+  });
+  // One draw keeps the particle gather shared. Opaque swimmers and bronze
+  // fingers now occlude the light, even as the eye moves inside a globe.
+  if (wall) {
+    const shells = new T.InstancedMesh(wall, material, web.clouds.length);
+    web.clouds.forEach((cloud, i) => shells.setMatrixAt(i, new T.Matrix4().makeTranslation(cloud.position)));
+    return shells;
+  }
+  const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), material);
   sheet.frustumCulled = false;
   return sheet;
 }

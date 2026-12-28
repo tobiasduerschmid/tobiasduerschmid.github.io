@@ -226,6 +226,13 @@ void pose(vec3 rest, vec3 straight, out vec3 place, out vec3 facing) {
     vec3 y = normalize(cross(z, x));
     mat3 stiff = mat3(cross(y, z), y, z);
     vec3 hung = base + stiff*(p - o);
+    #ifdef HOLD_CAMERA
+      // The operator braces both wrists. Let the stroke move the shoulder,
+      // tapering its influence to zero before it can pry the fingers loose.
+      float brace = smoothstep(.14, .59, length(p-o));
+      hung = mix(hung, p, brace);
+      stiff = stiff*(1.-brace) + mat3(brace);
+    #endif
     place = arm < .999 ? mix(place, hung, arm) : hung;
     facing = arm < .999 ? normalize(mix(facing, stiff*n, arm)) : stiff*n;
   }

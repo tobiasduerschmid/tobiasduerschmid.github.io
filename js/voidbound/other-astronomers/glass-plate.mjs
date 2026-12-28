@@ -14,11 +14,12 @@ float seesLamp(vec3 p) { vec4 q=toLamp*(modelMatrix*vec4(p,1.)); return textureL
 /** Rays that go through a plate: bent where they enter, thrown back inside at its narrow sides until they find a way out, and greener the longer they have been in it. */
 const paneVertex = `
 varying vec3 here,faces; void main(){ here=position; faces=normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
-const paneFragment = `
+const paneFragment = operator => `
 varying vec3 here,faces;
 uniform vec3 eye,halfOf,mist,rim,lampFrom,lampLight; uniform float ior,worn; uniform vec4 sheet; uniform vec3 sheetLight;
 uniform sampler2D behind,touched; uniform samplerCube around; uniform mat4 toScreen,modelMatrix; uniform vec2 screen; uniform float beyond,clear,fine; uniform vec4 fields; uniform vec3 fieldLight;
 ${seesLamp} ${circleOfConfusion} ${fresnel}
+${operator?.inGlass ?? ''}
 vec3 outWorld(vec3 d) { return normalize((modelMatrix*vec4(d,0.)).xyz); }
 /** What stands behind the glass, seen from Q in the direction D, as unsharp as this lens sees it. Beside the picture there is only what the room has reflected into the lens before. */
 vec3 room(vec3 q,vec3 d,float share) {
@@ -64,7 +65,22 @@ void main() {
   vec4 skin=texture2D(touched,here.xy/(2.*halfOf.xy)*.98+.5);
   n=normalize(n+vec3((skin.g-.5)*.010*face,(skin.a-.5)*.010*face,0.));
   float c=max(.001,-dot(d,n)), back=mirrored(c,ior), smear=skin.g*worn;
-  vec3 light=back*mirror(reflect(d,n),.6+4.*smear*face), left=vec3(1.-back), p=clamp(here,-halfOf,halfOf), way=refract(d,n,1./ior);
+  vec3 reflected=mirror(reflect(d,n),.6+4.*smear*face);
+  vec3 light=back*reflected, left=vec3(1.-back), p=clamp(here,-halfOf,halfOf), way=refract(d,n,1./ior);
+  ${operator ? `
+  // The virtual image is twice as far away as the writing. Sample the aperture
+  // projected halfway to that image and keep the reflection under the inscription.
+  if (silver>0. && face>0.) {
+    vec3 at=(modelMatrix*vec4(here,1.)).xyz, m=outWorld(n);
+    float radius=.18*opening+.003*smear;
+    vec3 u=radius*outWorld(vec3(.93,.37,0.)), v=radius*outWorld(vec3(-.37,.93,0.));
+    vec4 image=.25*(reflectionOfOperator(at+u,m)+reflectionOfOperator(at-u,m)
+                    +reflectionOfOperator(at+v,m)+reflectionOfOperator(at-v,m));
+    // The swimmer displaces some light from the room. The water against
+    // the silica reflects very little at normal incidence.
+    float amount=face*min(.009,mirrored(c,1.46/1.333));
+    light+=amount*(image.rgb-reflected*image.a);
+  }` : ''}
   stretch(p,way,left,light); if (fine > .5 && left.g > .01) { stretch(p,way,left,light); if (fine > 1.5 && left.g > .01) { stretch(p,way,left,light); if (left.g > .01) stretch(p,way,left,light); } }
   // Dust and fingers have left something on the face, and it shows where a lamp grazes it.
   vec3 toLamp=normalize(lampFrom-here); float graze=max(0.,dot(toLamp,n))*.7+.10;
@@ -80,38 +96,87 @@ uniform vec4 sheet; uniform vec3 sheetLight,flood,ink,lampGlow; uniform vec2 scr
 varying vec3 shine; varying vec3 disc; varying vec2 lid;
 const vec4 nowhere=vec4(2.,2.,2.,1.);
 float chance(vec3 p) { p=fract(p*vec3(.1031,.1030,.0973)*7919.); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
+// Keep the focus test and the final projection on the same refracted ray.
+vec4 through(vec3 p,float side,float face,out vec3 way,out vec3 d) {
+  way=meetsFace(p,eye);
+  float t2=way.z*way.z, c=1./sqrt(1.+t2), inside=sqrt(1.-t2*c*c/(ior*ior)), far=(abs(eye.z)-face)/c+(face-side*p.z)/(ior*inside);
+  d=vec3((way.xy-eye.xy)/max(1e-7,length(way.xy-eye.xy))*way.z*c,-side*c);
+  return viewMatrix*modelMatrix*vec4(eye+d*far,1.);
+}
 void spark(vec3 p,float power,vec2 corner) {
+  float side=eye.z < 0. ? -1. : 1., face=min(halfOf.z,abs(eye.z)-1e-6);
+  gl_Position=nowhere;
+  if (side*p.z > face-1e-5) return;
   float from_=(p.z-sheet.x-dot(sheet.yz,p.xy))/sheet.w; vec3 lit=dense*(sheetLight*exp(-from_*from_)+flood+lampGlow*seesLamp(p))*ink*power;
-  gl_Position=nowhere; if (max(lit.r,max(lit.g,lit.b)) < .002) return;
-  vec3 way=meetsFace(p,eye); if (min(halfOf.x-abs(way.x),halfOf.y-abs(way.y)) < .0012) return;
-  float side=eye.z < 0. ? -1. : 1., t2=way.z*way.z, c=1./sqrt(1.+t2), inside=sqrt(1.-t2*c*c/(ior*ior)), face=min(halfOf.z,abs(eye.z)-1e-6), far=(abs(eye.z)-face)/c+(face-side*p.z)/(ior*inside); if (side*p.z > face-1e-5) return;
-  vec3 d=vec3((way.xy-eye.xy)/max(1e-7,length(way.xy-eye.xy))*way.z*c,-side*c);
-  vec4 seen=viewMatrix*modelMatrix*vec4(eye+d*far,1.); float z=-seen.z; if (z < nearest) return;
+  if (max(lit.r,max(lit.g,lit.b)) < .002) return;
+  vec3 way,d;
+  vec4 seen=through(p,side,face,way,d);
+  if (min(halfOf.x-abs(way.x),halfOf.y-abs(way.y)) < .0012) return;
+  float z=-seen.z; if (z < nearest) return;
   vec4 at=projectionMatrix*seen; vec2 flat_=at.xy/at.w;
   // A finger or a clamp before the glass hides it. In the glass it is a picture that hangs before the point.
   vec4 door=face < halfOf.z ? at : projectionMatrix*viewMatrix*modelMatrix*vec4(way.xy,side*face,1.); float solid=textureLod(behindDepth,door.xy/door.w*.5+.5,0.).r; if (door.w > 0. && solid < door.z/door.w*.5+.5-2e-5) return;
-  float seed=chance(p*1e4+3.), own=max(.62,speck*pixels/z), wide=min(abs(confusion(z)),screen.y*.16), r=sqrt(own*own+wide*wide), unit=2.*speck*pixels/z;
+  float own=max(.62,speck*pixels/z), wide=min(abs(confusion(z)),screen.y*.16), r=sqrt(own*own+wide*wide), unit=2.*speck*pixels/z;
+  #ifndef ROUND_BOKEH
   // Each point is a tiny ellipsoid that lies its own way. It flashes when the light, the point and the eye agree.
+  float seed=chance(p*1e4+3.);
   float turn=.5+.5*sin(dot(d,vec3(31.,27.,19.)*(seed-.5)*2.)+seed*43.), glint=mix(1.,.34+2.9*turn*turn*turn*turn,twinkle);
+  lit*=glint*(.55+.9*fract(seed*71.));
+  #endif
   // What comes right before the lens fades, so that nothing ends all at once.
-  shine=lit*glint*(.55+.9*fract(seed*71.))*unit*unit/(r*r)*exp(-z*murk)*smoothstep(1.5,7.,z/nearest);
+  shine=lit*unit*unit/(r*r)*exp(-z*murk)*smoothstep(1.5,7.,z/nearest);
   if (max(shine.r,max(shine.g,shine.b)) < .0004) return;
-  disc=vec3(corner*(r+1.),r); lid=flat_*r*.62;
-  at.xy+=corner*(r+1.)/screen*2.*at.w; gl_Position=at;
+  float extent=r+1.;
+  #ifdef ROUND_BOKEH
+  extent+=.12*r;
+  #endif
+  disc=vec3(corner*extent,r); lid=flat_*r*.62;
+  at.xy+=disc.xy/screen*2.*at.w; gl_Position=at;
 }`;
 const sparkFragment = `
 varying vec3 shine; varying vec3 disc; varying vec2 lid;
 void main() {
-  float l=length(disc.xy), r=disc.z, soft=.75+.05*r, a=1.-smoothstep(r-soft,r+.75,l);
+  float l=length(disc.xy), r=disc.z;
+  #ifdef ROUND_BOKEH
+  // Soften the pupil's edge progressively. The outer rays lose a little
+  // light on their way through the barrel, without cutting a second outline.
+  float blur=smoothstep(1.,4.,r);
+  float a=1.-smoothstep(r-.75-.31*r*blur,r+.75+.12*r*blur,l);
+  a*=1.-blur*(.12+.24*smoothstep(.25*r,1.25*r,length(disc.xy+.32*lid)));
+  #else
+  float soft=.75+.05*r, a=1.-smoothstep(r-soft,r+.75,l);
   // The barrel of the lens cuts the discs towards the corners of the picture, and its glass is a little brighter at their edge.
   a*=1.-smoothstep(r*1.12-soft,r*1.12+.75,length(disc.xy+lid)); a*=1.+.45*smoothstep(4.,12.,r)*(smoothstep(.55,.97,l/r)-.35);
+  #endif
   gl_FragColor=vec4(shine*a,1.);
 }`;
 const corners = `vec2 corner=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1))*2.-1.;`;
 const signVertex = `
 attribute vec4 sign; uniform sampler2D table; uniform float depth;
 ${sparkVertex}
-void main(){ ${corners} vec2 q=texelFetch(table,ivec2(gl_VertexID>>2,int(sign.w)),0).rg; spark(vec3(sign.xy+q*sign.z,depth),1.,corner); }`;
+void main(){
+  ${corners}
+  int point=gl_VertexID>>2;
+  vec4 q=texelFetch(table,ivec2(point,int(sign.w)),0);
+  vec3 p=vec3(sign.xy+q.xy*sign.z,depth);
+  float power=1.;
+  #ifdef ROUND_BOKEH
+  // Transfer an unresolved digit's light to a single disc at its centre.
+  // Every point uses the same depth, so a focus pull never splits the disc.
+  vec3 centre=vec3(sign.xy+q.zw*sign.z,depth), way,d;
+  float face=min(halfOf.z,abs(eye.z)-1e-6);
+  float z=-through(centre,eye.z < 0. ? -1. : 1.,face,way,d).z;
+  float radius=abs(confusion(z)), size=sign.z*pixels/max(z,nearest);
+  // Let a stroke keep its direction while the lens still resolves it.
+  float blend=smoothstep(.08,.66,radius/size)*smoothstep(.8,2.4,radius);
+  float merged=smoothstep(.68,1.,blend);
+  if (merged>=1. && point!=0) { gl_Position=nowhere; return; }
+  p=mix(p,centre,blend);
+  // Undo thinning compensation for the one quad shared by all quality levels.
+  power=mix(1.,point==0 ? ${pointsOfSign}.0/dense : 0.,merged);
+  #endif
+  spark(p,power,corner);
+}`;
 const cloudVertex = `
 attribute vec4 spot; uniform float metre,strong; uniform vec3 offset;
 ${sparkVertex}
@@ -146,7 +211,7 @@ let table;
 function theTable() {
   if (!table) {
     const { rows, values } = signTable();
-    table = new T.DataTexture(values, pointsOfSign, rows, T.RGFormat, T.FloatType);
+    table = new T.DataTexture(values, pointsOfSign, rows, T.RGBAFormat, T.FloatType);
     table.needsUpdate = true;
   }
   return table;
@@ -166,7 +231,7 @@ const own = values => Object.fromEntries(Object.entries(values).map(([name, valu
 export function createPlate({ lens, shape, touched, around, size = plateSize, ior = inAir }) {
   const halfOf = new T.Vector3(size.wide/2, size.high/2, size.thick/2);
   const shared = { ...lens.uniforms, ...own({ eye:new T.Vector3(), halfOf, ior, sheet:new T.Vector4(0, 0, 0, .0004), sheetLight:new T.Color(0, 0, 0), nearest:.0004, shade:unshaded(), toLamp:new T.Matrix4() }) };
-  const pane = new T.Mesh(shape, new T.ShaderMaterial({ vertexShader:paneVertex, fragmentShader:paneFragment, uniforms:{ ...shared, touched:{ value:touched }, around:{ value:around },
+  const pane = new T.Mesh(shape, new T.ShaderMaterial({ vertexShader:paneVertex, fragmentShader:paneFragment(lens.operator), uniforms:{ ...shared, ...lens.operator?.uniforms, touched:{ value:touched }, around:{ value:around },
     ...own({ mist:new T.Color(0, 0, 0), rim:new T.Color(0, 0, 0), lampFrom:new T.Vector3(0, 1, 1), lampLight:new T.Color(0, 0, 0), worn:1, beyond:.4, clear:1, fields:new T.Vector4(0, 0, 0, 0), fieldLight:new T.Color(0, 0, 0) }) } }));
   const sparks = new T.Group(), look = pane.material.uniforms;
   function add(shape, vertexShader, fragmentShader, { ink = [1, 1, 1], speck = .00003, twinkle = 1, ...more }) {
@@ -177,11 +242,13 @@ export function createPlate({ lens, shape, touched, around, size = plateSize, io
     return mesh;
   }
   /** A page of signs in one layer, DEPTH metres before the middle of the glass. */
-  function write(signs, depth, options = {}) {
+  function write(signs, depth, { roundBokeh = false, ...options } = {}) {
     const shape = squares(pointsOfSign);
     shape.setAttribute('sign', new T.InstancedBufferAttribute(signs, 4));
     shape.instanceCount = signs.length/4;
-    return add(shape, signVertex, sparkFragment, { table:theTable(), depth, ...options });
+    const page = add(shape, signVertex, sparkFragment, { table:theTable(), depth, ...options });
+    if (roundBokeh) page.material.defines.ROUND_BOKEH = 1;
+    return page;
   }
   /** Any points: three numbers for the place of each, in units of METRE, and one for its strength in units of 1/STRONG. */
   function draw(spots, options = {}) {

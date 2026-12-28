@@ -5,11 +5,12 @@ import {createSwimmer,signal} from './swimmer.mjs';
 import {ease} from './sea.mjs';
 import {picture} from './assets.mjs';
 import {conditions,openSea,waterlineAt} from './listeners-sea.mjs';
-import {createFan,opening} from './listeners-fan.mjs';
+import {createFan,emergingSpan,opening} from './listeners-fan.mjs';
 import {createField} from './listeners-field.mjs';
 import {createShafts} from './listeners-shafts.mjs';
 import {createBurst} from './listeners-burst.mjs';
 import {wetLens} from './listeners-glass.mjs';
+import {recordingMirror} from './recording-mirror.mjs';
 import {view} from './set.mjs';
 
 // Seconds since the beginning of the take at which each shot starts.
@@ -53,7 +54,8 @@ const unfolds=opening(.9,7.2), folds=opening(21.3,25.1);
 
 export async function createListeners({renderer}={}){
   const scene=new T.Scene(), below=new T.Scene(), camera=new T.PerspectiveCamera(39,16/9,.08,3200), state=conditions();
-  const fan=await createFan({state});
+  const operator=await recordingMirror(renderer);
+  const fan=await createFan({state,operator});
   const field=createField({state,fan}), shafts=createShafts({state,fan});
   scene.add(fan.upright,field.upright,shafts.mesh);
   below.add(fan.mirrored,field.mirrored);
@@ -74,10 +76,12 @@ export async function createListeners({renderer}={}){
 
   function update({name,seconds,time,fineness=2}){
     const s=starts[name]+seconds, at=eye(s), hub=hubHeight(s)[0]+.05*Math.sin(time*.6);
-    const evening=ease(6.2,surfacing+.2,s), under=at[1]<.6, pierced=ease(8.2,9.4,s)*(1-ease(12.4,14.5,s)), out=s-surfacing;
+    const evening=ease(6.2,surfacing+.2,s), under=at[1]<.6, out=s-surfacing;
+    const wake=emergingSpan(hub)*(1-ease(11.8,13.5,s));
     view(camera,at,target(s),.03*Math.sin(s*.31)*ease(0,2,s));
     camera.updateMatrixWorld();
     camera.userData.focus=Math.hypot(at[0],at[1]-hub,at[2]);
+    operator.update(camera,time,ease(0,2,-at[1]),camera.userData.focus);
     camera.userData.aperture=.5;
     waterlineAt(at[1],s,state.waterline.value);
     // Two and two, a long wait, and no answer.
@@ -105,8 +109,9 @@ export async function createListeners({renderer}={}){
     fan.fineness(fineness);
     field.upright.visible=field.mirrored.visible=at[1]>-1;
     sea.update({time,camera,sun:under?T.MathUtils.lerp(.87,.42,evening):.03,gold:.13+.67*evening,sky:evening,air:0,fineness,
-      foam:[.75*ease(6.5,8.5,s)*(1-ease(surfacing,surfacing+1.4,s)),pierced?11.5*pierced:0,out],burst:[x,z],swell:T.MathUtils.lerp(.045+.035*ease(6.5,9,s),.0035,ease(surfacing,surfacing+1.3,s)),fine:T.MathUtils.lerp(.06,.0032,ease(surfacing-.3,surfacing+1.5,s)),glow:1,
+      foam:[.75*ease(6.5,8.5,s)*(1-ease(surfacing,surfacing+1.4,s)),wake,out,hub],burst:[x,z],
+      swell:T.MathUtils.lerp(.045+.018*ease(6.5,9,s),.0035,ease(surfacing,surfacing+1.3,s)),fine:T.MathUtils.lerp(.032,.0032,ease(surfacing-.3,surfacing+1.5,s)),glow:1,
       turn:new T.Quaternion(),starlight:1.08,lastLight:(1.68-.92*ease(11.5,17,s))*(1-ease(17.6,21.4,s)),broken:s<17?[x,z,out]:[11.6,13.9,s-risen]});
   }
-  return {scene,camera,update,dispose(){for(const part of [fan,field,shafts,sea,lens,burst]) part.dispose();}};
+  return {scene,camera,update,dispose(){for(const part of [fan,field,shafts,sea,lens,burst,operator]) part.dispose();}};
 }

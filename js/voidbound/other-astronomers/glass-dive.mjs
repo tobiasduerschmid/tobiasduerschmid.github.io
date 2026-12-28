@@ -3,6 +3,7 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { filmCurve } from './lens.mjs';
 import { pageOfSigns } from './glass-signs.mjs';
 import { track } from './glass-track.mjs';
+import { extraOnMoon } from './edit.mjs';
 import { ease, sequence } from './sea.mjs';
 
 const mm = .001, pale = [.26, .76, 1.14], gold = [1.16, .64, .22];
@@ -18,8 +19,10 @@ const last = { z:-6.0*mm, from:.5*unit/Math.tan(angle*Math.PI/360) };
 // then let them part as the lens travels between the layers of the plate.
 const first = { z:.9, arrive:23.72, leave:25.30 };
 const second = { z:-1.08, arrive:25.70, leave:27.28 };
-const moon = { z:-3.25, light:second.leave-.35, arrive:27.68, leave:28.90, clear:29.22 };
-export const moonVisible = time => time >= moon.light && time < moon.clear;
+// Let the film in the plate continue at normal speed during the longer push.
+const moon = { z:-3.25, light:second.leave-.35, arrive:27.68, leave:28.90+extraOnMoon };
+const clear = moon.leave+.32, full = moon.leave+.53;
+export const moonVisible = time => time >= moon.light && time < clear;
 const large = [
   { name:'glass-flame', at:[1.32, .18], layer:first },
   { name:'glass-house', at:[-1.32, .04], layer:first },
@@ -39,9 +42,9 @@ const depth = track([
   [first.arrive, first.z+1.74, first.z], [first.leave, first.z+1.60, first.z],
   [second.arrive, second.z+1.74, second.z], [second.leave, second.z+1.60, second.z],
   [moon.arrive, moon.z+1.16, moon.z], [moon.leave, moon.z+1.04, moon.z],
-  [29.08, -2.54, -5.4], [29.19, reefDistance(.40), -5.94],
-  [29.27, reefDistance(.68), last.z/mm], [29.38, reefDistance(.91), last.z/mm],
-  [29.47, reefDistance(1), last.z/mm],
+  [moon.leave+.18, -2.54, -5.4], [moon.leave+.29, reefDistance(.40), -5.94],
+  [moon.leave+.37, reefDistance(.68), last.z/mm], [moon.leave+.48, reefDistance(.91), last.z/mm],
+  [moon.leave+.57, reefDistance(1), last.z/mm],
 ]);
 export function wayInside(time) {
   const [z, focus] = depth(time);
@@ -155,7 +158,7 @@ export function createDive({ plate, place, world, leaves, photos, small, moving,
   /** What the dive looks like at a TIME of the film. */
   return (time, fineness) => {
     final.material.uniforms.photo.value = next[fineness];
-    const inside = ease(22.53, 23.02, time), pictures = ease(23.24, first.arrive, time), alone = 1-ease(moon.leave, 29.43, time);
+    const inside = ease(22.53, 23.02, time), pictures = ease(23.24, first.arrive, time), alone = 1-ease(moon.leave, full, time);
     root.visible = time > 23;
     const [eye] = depth(time);
     // Let the camera pass the nearest glyphs before their defocused
@@ -175,13 +178,13 @@ export function createDive({ plate, place, world, leaves, photos, small, moving,
     shown.forEach((one, i) => {
       const { at, layer } = large[i];
       const film = layer === moon;
-      const part = ease(layer.leave, film ? moon.clear : layer.leave+.40, time);
+      const part = ease(layer.leave, film ? clear : layer.leave+.40, time);
       one.position.x = Math.sign(at[0])*unit*part*(film ? 3.2 : 1.5);
       one.material.uniforms.light.value = 1.16*(film ? ease(moon.light, second.leave, time) : pictures);
       one.visible = part < 1;
     });
     // Keep the other prints lit for the first few frames of the push.
-    const wallLight = 1-ease(moon.leave+.12, 29.43, time);
+    const wallLight = 1-ease(moon.leave+.12, full, time);
     wall.material.uniforms.light.value = pictures*wallLight*.8;
     wall.material.uniforms.depth.value = 175;
     wall.visible = wallLight > 0;

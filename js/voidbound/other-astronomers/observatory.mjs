@@ -1,5 +1,6 @@
 // The observatory of the builders at night, where the discovery is made.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { recordingMirror } from './recording-mirror.mjs';
 import { keeper, writers } from './lantern-heads.mjs';
 import { outside } from './lantern-outside.mjs';
 import { nightWatch } from './night-watch.mjs';
@@ -24,10 +25,11 @@ export async function createObservatory({ renderer, rest = async () => {} }) {
   const sea = underWater(scene, { density:.013, snow:.25, light:'deep' }), room = await rotunda(scene, { renderer, rest });
   scene.userData.look = { haze:0, shade:.56, clarity:.78, exposure:1.13, bloom:1.09 };
   await rest();
-  const glass = greatGlass(scene, room);
-  polished(scene, room, glass);
+  const operator = await recordingMirror(renderer);
+  const glass = greatGlass(scene, room, operator.uniforms);
+  const globe = polished(scene, room, glass, operator.uniforms);
   await rest();
-  const other = otherGlass(scene, room);
+  const other = otherGlass(scene, room, operator.uniforms);
   await rest();
   const sky = planetarium(scene), far = outside(scene), heads = writers(scene, room.heads, room.moving), keep = keeper(room.meshes.server, room.meshes['server-plate']);
   await rest();
@@ -38,6 +40,12 @@ export async function createObservatory({ renderer, rest = async () => {} }) {
     sea(frame.time);
     room.turn(frame.time);
     watch(frame);
+    const sphere = camera.position.distanceTo(globe.position);
+    const page = camera.position.z - glassAt;
+    // Keep the lettering clean as the room lights go out.
+    const lit = frame.name === 'meaning' ? 1-T.MathUtils.smoothstep(frame.seconds,2.8,9.4) : 1;
+    const range = T.MathUtils.lerp(sphere,page,T.MathUtils.smoothstep(frame.time,110,114));
+    operator.update(camera, frame.time, lit, range);
   }
-  return { scene, camera, update, dispose:room.dispose };
+  return { scene, camera, update, dispose() { room.dispose(); operator.dispose(); } };
 }

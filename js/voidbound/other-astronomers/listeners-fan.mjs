@@ -5,9 +5,24 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import {model,picture} from './assets.mjs';
 import {ease} from './sea.mjs';
 import {medium} from './listeners-sea.mjs';
+import {inGlass} from './recording-mirror.mjs';
 
 const rays=26, gaps=rays-1, widest=84*Math.PI/180, pinRadius=1.36;
 export const lampGold=new T.Color(1,.56,.20);
+const rayScale=share=>.735+.265*Math.cos(Math.PI*share)**.8;
+
+/** Half the distance between the outermost tips above water while the open fan rises. */
+export function emergingSpan(hub){
+  const rim=share=>pinRadius+11*rayScale(share);
+  if(hub<=-rim(0)) return 0;
+  let inner=0, outer=.5;
+  for(let step=0;step<12;step++){
+    const share=(inner+outer)*.5;
+    if(hub+rim(share)*Math.cos(2*widest*share)>0) inner=share;
+    else outer=share;
+  }
+  return rim(inner)*Math.sin(2*widest*inner);
+}
 
 const unfolding=`
   uniform vec3 hub;
@@ -24,8 +39,7 @@ const unfolding=`
   vec3 lampAt(int i){return onRay(i,11.);}
   vec4 inPicture(vec3 world){
     float level=-dot(world.xz,world.xz)/84000.;
-    // Seen from above, only what stands over the water has an image in it, and from below only what is under it.
-    if(flip>.5) world.y=cameraPosition.y>0.?min(2.*level-world.y,level):max(2.*level-world.y,level);
+    if(flip>.5) world.y=2.*level-world.y;
     return projectionMatrix*viewMatrix*vec4(world,1.);
   }`;
 
@@ -33,6 +47,9 @@ const throughLens=`
   uniform float flip;
   vec3 eyeOf(){return vec3(cameraPosition.x,cameraPosition.y*(1.-2.*flip),cameraPosition.z);}
   vec3 developed(vec3 light,vec3 world){
+    // Only the part of the fan on the viewer's side can be reflected.
+    // Flattening the rest into the surface would put lit tips on the seam.
+    if(flip>.5&&(world.y-levelAt(world.xz))*cameraPosition.y<0.) discard;
     vec3 way=world-eyeOf();
     float far=length(way);
     if(flip<.5&&underWater()) return throughWater(light,way/far,far);
@@ -145,16 +162,30 @@ const webShader=`
     gl_FragColor=vec4(developed(light,at),cover);
   }`;
 
+// Only the submerged face can see the operator. Keep the near-field
+// reflection out of the upside-down fan used by the sea.
+const glassLight=`
+  ${inGlass}
+  vec3 reflectedLight(vec3 at,vec3 n,vec3 v){
+    vec3 field=surroundings(at,reflect(-v,n));
+    if(flip>.5 || silver<=0. || at.y>=levelAt(at.xz)) return field;
+    vec4 image=reflectionOfOperator(at,n);
+    return field*(1.-image.a)+image.rgb*exp(-water.clear*distance(cameraPosition,at));
+  }`;
+
 const lampShader=`
   ${medium}
   ${throughLens}
+  ${glassLight}
   varying vec3 at;
   varying float shining;
   uniform vec3 lampLight;
   void main(){
     vec3 v=normalize(eyeOf()-at), n=normalize(cross(dFdx(at),dFdy(at)));
     float core=pow(abs(dot(n,v)),1.5);
-    gl_FragColor=vec4(developed(lampLight*shining*(2.5+15.*core)+.01,at),1.);
+    vec3 light=lampLight*shining*(2.5+15.*core)+.01;
+    light+=reflectedLight(at,n,v)*(.04+.7*pow(1.-min(abs(dot(n,v)),1.),5.));
+    gl_FragColor=vec4(developed(light,at),1.);
   }`;
 
 // The domes are eyes: dark glass that catches every light around it, with a faint glimmer of its own while the wing is awake.
@@ -162,15 +193,16 @@ const lampShader=`
 const pitShader=`
   ${medium}
   ${throughLens}
+  ${glassLight}
   varying vec3 at, facing; varying float along, side;
   uniform vec3 lampLight;
   uniform float watching, call;     // CALL: metres that the wave of light has run
   void main(){
     vec3 v=normalize(eyeOf()-at), n=normalize(facing), r=reflect(-v,n);
-    float edge=.05+.95*pow(1.-max(dot(n,v),0.),5.);
+    float edge=.05+.95*pow(1.-clamp(dot(n,v),0.,1.),5.);
     float own=fract(sin(floor(along*8.)*12.9+side*78.2)*43758.5);
     float front=(along-call)/.9, wave=exp(-front*front);
-    vec3 light=surroundings(at,r)*edge*2.+vec3(.004,.006,.006)
+    vec3 light=reflectedLight(at,n,v)*edge*2.+vec3(.004,.006,.006)
       +lampLight*(watching*(.045+.56*own*own*own)*(.4+.6*along/11.)+5.*wave)*(.35+.65*pow(max(dot(n,v),0.),2.));
     light+=sunAt(at)*pow(max(dot(r,water.toSun),0.),60.)*4.;
     gl_FragColor=vec4(developed(light,at),1.);
@@ -179,7 +211,8 @@ const pitShader=`
 const paneShader=`
   ${medium}
   ${throughLens}
-  varying vec3 at;
+  ${glassLight}
+  varying vec3 at, facing;
   varying vec2 sheet;
   uniform sampler2D worn;
   uniform vec3 lampLight, middle;
@@ -189,7 +222,9 @@ const paneShader=`
     float grain=texture2D(worn,p.xy*.55).r, layers=texture2D(worn,p.yx*vec2(.21,1.7)).r, r=length(p.xy);
     // Nacre is laid down in thin sheets: fine lines of growth, thicker and thinner places.
     vec3 light=marks>.5?lampLight*shining*9.:lampLight*vec3(1.,.86,.72)*shining*(.24+1.32*exp(-r*r*2.6))*(.10+.9*grain*grain+.55*layers);
-    light+=vec3(.05,.045,.035)*surroundings(at,vec3(0.,.6,.8));
+    vec3 n=normalize(facing);
+    float edge=pow(1.-clamp(abs(dot(n,v)),0.,1.),5.);
+    light+=mix(vec3(.05,.045,.035),vec3(.61),edge)*reflectedLight(at,n,v);
     gl_FragColor=vec4(developed(light,at),1.);
   }`;
 
@@ -249,8 +284,11 @@ const vertex={
       facing=normalize(cross(ds,dr)+vec3(0.,0.,1e-5));
       toLampA=lampAt(i)-p; toLampB=lampAt(i+1)-p; lampsOn=vec2(lampOf[i],lampOf[i+1]);
       fromHub=p; at=p+hub;
-      float turned=mod(strip.x,2.);
-      sheet=vec2(mix(strip.y,1.-strip.y,turned),strip.z/11.);
+      // Different tension in each panel shifts the little tears and veins,
+      // tapering to zero where the cords are fastened to the rays.
+      float u=mix(strip.y,1.-strip.y,mod(strip.x,2.)), v=strip.z/11.;
+      float loose=4.*u*(1.-u)*(1.-smoothstep(.78,.93,v));
+      sheet=vec2(u,v)+loose*vec2(.075*sin(strip.x*4.3+v*24.),.025*cos(strip.x*2.4+v*19.));
       gl_Position=inPicture(at);
     }`,
 };
@@ -281,10 +319,10 @@ function repeated(shape){
 
 const list=make=>Array.from({length:rays},(_,i)=>make(i));
 
-export async function createFan({state}){
+export async function createFan({state,operator}){
   const [parts,worn,web]=await Promise.all([model('listeners-fan'),picture('listeners-metal'),picture('listeners-web',{flip:false})]);
   web.wrapS=web.wrapT=T.ClampToEdgeWrapping;
-  const uniforms={...state,
+  const uniforms={...state,...operator.uniforms,
     hub:{value:new T.Vector3()}, pinOf:{value:list(()=>new T.Vector3())}, wayOf:{value:list(()=>new T.Vector3())}, bowOf:{value:list(()=>new T.Vector3())},
     sizeOf:{value:list(()=>new T.Vector2())}, lampOf:{value:list(()=>1)}, lampLight:{value:lampGold.clone().multiplyScalar(2.6)},
     hubLight:{value:1}, worn:{value:worn}, web:{value:web}, breath:{value:0}, wet:{value:0}, hollow:{value:0}, call:{value:-9}, watching:{value:0},
@@ -340,7 +378,7 @@ export async function createFan({state}){
     for(let i=0;i<rays;i++){
       const share=i/(rays-1)-.5, angle=2*widest*share, k=open(i,0), late=open(i,.28);
       const around=2*Math.PI*((i+.5)/rays-.5), x=Math.sin(around), z=Math.cos(around);
-      const size=.735+.265*Math.cos(Math.PI*share)**.8;
+      const size=rayScale(share);
       const pin=uniforms.pinOf.value[i].set(pinRadius*Math.sin(angle),pinRadius*Math.cos(angle),0);
       const shut=new T.Vector3(.34*x,12.2,.34*z).sub(pin).normalize();
       uniforms.wayOf.value[i].set(Math.sin(angle),Math.cos(angle),0).lerp(shut,1-k).normalize();

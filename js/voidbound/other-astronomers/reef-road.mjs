@@ -11,7 +11,7 @@ const speed = 4.6, groups = 4, up = new T.Vector3(0,1,0);
 /** The middle of the stream as a list of points. WAY is what is drawn now: the road as it was built, or as somebody has steered it. */
 function stream({ line, length }) {
   const built = line.map(p => new T.Vector3(...p)), way = built.map(p => p.clone()), at = new T.Vector3(), ahead = new T.Vector3(), step = line.length-1;
-  const laid = new Float32Array(line.length*3);
+  const laid = new Float32Array(line.length*3), next = new T.Vector3();
   let steered = false;
   return {
     way,
@@ -34,7 +34,9 @@ function stream({ line, length }) {
     on(place) {
       const t = T.MathUtils.clamp(place/length, 0, .9999)*step, i = Math.floor(t);
       at.lerpVectors(way[i], way[i+1], t-i);
-      ahead.subVectors(way[Math.min(step,i+2)], way[Math.max(0,i-1)]).normalize();
+      // Blend the same centred tangents as the cords so banking stays smooth across samples.
+      next.subVectors(way[Math.min(step,i+2)], way[i]);
+      ahead.subVectors(way[i+1], way[Math.max(0,i-1)]).lerp(next, t-i).normalize();
       return { at, ahead };
     },
   };
@@ -117,7 +119,7 @@ function dust(scene, { length, radius }, way, seconds) {
   };
 }
 
-/** Builders that lie in the stream with still wings. */
+/** Builders carried along by the stream. */
 function travellers(scene, on, length) {
   const random = sequence(31), pose = new T.Object3D(), look = new T.Matrix4(), side = new T.Vector3(), away = new T.Vector3(), each = builders/groups;
   const schools = Array.from({ length:groups }, (_, g) => {
@@ -147,7 +149,9 @@ function travellers(scene, on, length) {
         mesh.setMatrixAt(i, pose.matrix);
       });
       mesh.instanceMatrix.needsUpdate = true;
-      swim(time*.35, { energy:.12 });
+      // Stronger strokes while the current is diverted around the rock.
+      if (ride) swim(time*.75, { energy:.4 });
+      else swim(time*.35, { energy:.12 });
     };
   });
   return (time, ride, voice, fineness = 2) => schools.forEach(move => move(time, ride, voice, fineness));

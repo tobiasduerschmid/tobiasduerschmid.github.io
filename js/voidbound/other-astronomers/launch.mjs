@@ -11,6 +11,7 @@ import { createSpray } from './launch-spray.mjs';
 import { createSteam } from './launch-steam.mjs';
 import { heavens } from './heavens.mjs';
 import { surroundings } from './materials.mjs';
+import { recordingMirror } from './recording-mirror.mjs';
 import { ease } from './sea.mjs';
 import { view } from './set.mjs';
 import { createVessel } from './vessel.mjs';
@@ -82,7 +83,9 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(50, 16/9, .3, 2500), wet = new T.Group(), dry = new T.Group();
   const immerse = underWater(scene, { density:.02, surface:0, snow:1 }), ocean = scene.children.filter(one => one.isMesh || one.isPoints);
   const { sun } = scene.userData, surface = ocean.find(one => one.isMesh).material.uniforms, water = clearer(scene);
-  const air = createAir(begin), sea = await createSea(air, heave, begin), sky = heavens({ renderer }), vessel = await createVessel({ looksFrom:-.8 });
+  const air = createAir(begin), sea = await createSea(air, heave, begin), sky = heavens({ renderer });
+  const operator = await recordingMirror(renderer);
+  const vessel = await createVessel({ looksFrom:-.8, operator });
   await sky.ready;
   sky.turn.copy(skyTurn);
   await rest();
@@ -115,13 +118,24 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
   sun.shadow.normalBias = .06;
   sun.shadow.bias = -.0004;
 
-  function update({ seconds:t, fineness = 2 }) {
+  function update({ seconds:t, time = t, fineness = 2 }) {
     const high = heightAt(t), shift = Math.max(0, high - roof), { eye, target, wide } = cameraAt(t), y = high - shift;
     vessel.root.position.y = y;
     if (camera.fov !== wide) { camera.fov = wide; camera.updateProjectionMatrix(); }
     view(camera, [eye[0], eye[1] + y, eye[2]], [target[0], target[1] + y, target[2]]);
     camera.updateMatrixWorld();
     const lens = high + eye[1], under = lens < 0;
+    // The camera passes the curved hull at crew height. Use its nearest
+    // section for the optical distance and fade before the lens surfaces.
+    const fadeAt = 35;
+    let distance = fadeAt;
+    if (under && fineness > 0) {
+      const radius = Math.hypot(eye[0], eye[2]);
+      for (const [height, hullRadius] of vessel.about.wall) {
+        distance = Math.min(distance, Math.hypot(eye[1]-height, radius-hullRadius));
+      }
+    }
+    operator.update(camera, time, (1-ease(18,fadeAt,distance))*ease(0,3,-lens), distance);
     camera.userData.aperture = under ? .8*(1 - ease(2, 5, t)) : 0;
     aim(below);
     immerse(t, hourAt(t));
@@ -168,5 +182,5 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     shade.intensity = 3.25*orbit;
     scene.environmentIntensity = 1 + 2.6*orbit;
   }
-  return { scene, camera, update, dispose() { for (const thing of [air, sky, mirrors, steam]) thing.dispose(); } };
+  return { scene, camera, update, dispose() { for (const thing of [air, sky, mirrors, steam, operator]) thing.dispose(); } };
 }

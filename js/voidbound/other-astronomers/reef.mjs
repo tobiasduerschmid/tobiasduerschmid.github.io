@@ -10,6 +10,7 @@ import { reefGround } from './reef-ground.mjs';
 import { reefLife } from './reef-life.mjs';
 import { cameraAt, childAt, dayAt, elderAt, handover, opened, starts, wayOf, windowMotion, windowTime, yearsLater } from './reef-journey.mjs';
 import { reefLantern } from './reef-lantern.mjs';
+import { recordingMirror } from './recording-mirror.mjs';
 import { withMind } from './reef-mind.mjs';
 import { movingWater } from './reef-road.mjs';
 import { shared } from './reef-surface.mjs';
@@ -189,12 +190,14 @@ function afternoon(town) {
   };
 }
 
-export async function createReef({ rest = async () => {} } = {}) {
+export async function createReef({ renderer, rest = async () => {} } = {}) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(39, 16/9, .1, 260);
   const sea = underWater(scene, { density:.034 }), familyAt = family(scene), town = new T.Group();
   scene.add(town);
   const city = await buildCity(town, rest), beams = afternoon(town), sparks = plankton(town);
-  const [road, lantern, life, ground] = await Promise.all([movingWater(town, city.material, shared.seconds, rest), reefLantern(scene, rest), reefLife(town, rest), reefGround(town, rest)]);
+  const mirror = await recordingMirror(renderer, { close:true });
+  const paneNormal = new T.Vector3(-1,0,.39);
+  const [road, lantern, life, ground] = await Promise.all([movingWater(town, city.material, shared.seconds, rest), reefLantern(scene, rest, mirror.uniforms), reefLife(town, rest), reefGround(town, rest)]);
   // The take ends on the way down into the trench, where the telescope's own set takes over. So the way down is already here.
   const shaft = await createShaft(), drift = diveLights(shaft.root, plankton(shaft.root));
   scene.add(shaft.root);
@@ -280,6 +283,11 @@ export async function createReef({ rest = async () => {} } = {}) {
     }
     const approach = name === 'window' ? T.MathUtils.smoothstep(take,24.9,26.5)*(1-T.MathUtils.smoothstep(take,28.8,30.1)) : 0;
     lantern.update({ time, glow:day.lantern, atPane, approach, old:name === 'child', fineness, camera, way, dive });
+    // Focus a little deeper as the operator crosses the lacquered window.
+    const crossing = name === 'window' ? T.MathUtils.smoothstep(seconds,7.2,8.4)*(1-T.MathUtils.smoothstep(seconds,9.68,10.6)) : 0;
+    camera.userData.aperture *= 1-.59*crossing;
+    const returning = name === 'child' ? .036 : 0;
+    mirror.update(camera, time, crossing || returning, -camera.position.x-7, crossing ? paneNormal : undefined);
     scene.userData.look = {
       exposure:T.MathUtils.lerp(1.3+.2*(day.near ?? 0)-.18*lagoon+.065*atPane, trenchLook.exposure, dive),
       clarity:T.MathUtils.lerp(.45+.55*day.sun+.53*atPane, trenchLook.clarity, dive),
@@ -291,5 +299,5 @@ export async function createReef({ rest = async () => {} } = {}) {
   // before the lights of the first wheel appear.
   // Keep the render resolution constant through the dive.
   const share = ({ name }) => name === 'window' || name === 'child' ? 1 : .85;
-  return withMind({ scene, camera, update, share }, rest);
+  return withMind({ scene, camera, update, share, dispose:mirror.dispose }, rest);
 }

@@ -1,12 +1,11 @@
-// The road of moving water in the shot 'mind': a slab has sunk across it, travellers wait, and then hoop after hoop turns until the stream runs another way.
+// The road of moving water in the shot 'mind'. Travellers approach a fallen slab as the hoops turn to lead them around it.
 // Everything is a function of the seconds of the shot. js/reef-road.mjs calls STEER, RIDE and FLOW.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { builders } from './reef-road.mjs';
 import { stony } from './reef-ground.mjs';
 import { ease, sequence } from './sea.mjs';
-import { createSwimmer } from './swimmer.mjs';
 
-const falls = 8.5, deep = 11.8, speed = 4.6, faster = 9, gathers = 2.8, from = 24, to = 90, block = 47, up = new T.Vector3(0,1,0);
+const falls = 8.5, deep = 11.8, from = 24, to = 90, block = 47, up = new T.Vector3(0,1,0);
 /** The new way between the places FROM and TO. tools/models/mind_net.py leads the last line of light along the same course. */
 const course = [[15,-2.6,61.5],[20,-.4,56.5],[25.5,1.3,51],[29.5,2.3,44],[31,2.4,37],[29.5,1.9,30],[25,.6,23],[18.5,-1.4,15.5]].map(p => new T.Vector3(...p));
 /** Seconds of the shot: when the first hoop turns, how long each takes, and when the first travellers go on. */
@@ -22,51 +21,51 @@ export function newRoad(line, length) {
     const part = (place-from)/(to-from), begins = turns+wave*part, turned = ease(begins, begins+takes, seconds);
     if (!turned) return;
     const t = first+part*(last-first), i = Math.min(parts-1, Math.floor(t));
-    point.lerp(at.lerpVectors(all[i], all[i+1], t-i), turned);
+    // Ease the deflection to zero at both joins. The sharper return needs a second
+    // hoop's length for the swimmers to bank back onto the fixed stretch.
+    const bend = ease(from, from+6, place)*(1-ease(to-12, to, place));
+    point.lerp(at.lerpVectors(all[i], all[i+1], t-i), turned*bend);
   };
 }
 
-/** How the travellers wait: some lie in the hoops and look at the slab, most circle beside them. Then one after the other goes on. */
-export function queue(length, { count = builders, last = count, seed = 77, lined = 8, shift = 0 } = {}) {
-  const random = sequence(seed), here = new T.Vector3(), side = new T.Vector3(), over = new T.Vector3(), way = new T.Vector3(), look = new T.Matrix4(), turn = new T.Quaternion(), none = new T.Vector3();
-  const waits = Array.from({ length:count+20 }, (_, i) => {
-    // LINED of them lie in the hoops, by threes and well apart, and look at the slab.
-    const nth = (i-1)/4, inside = Number.isInteger(nth) && nth < lined, row = Math.floor(nth/3), place = inside ? 42.4-2.7*row : 8+35*Math.pow(random(), .6);
-    return { place, inside, away:inside ? 1.75 : 4.4+random()*5,
-      // Nobody waits at the left, where the child and the grown one come down in the shot before, nor at the right, where the stone stands.
-      angle:inside ? nth*2.094+.7*row : place < 32 ? random()*.9+.8 : -1.2+random()*3.2,
-      radius:1.6+random()*2.2, pace:(random() < .5 ? -1 : 1)*(.22+random()*.16), start:random()*7, bob:random()*7 };
-  });
-  // On the road they swim by threes, one group well behind the other, in the order in which they have waited. Whoever is ahead is a little faster, so the row opens.
-  const moving = waits.map((wait, i) => [wait, i]).filter(([, i]) => i < last && i % 4).map(([wait]) => wait).sort((a, b) => a.place-b.place), groups = Math.ceil(moving.length/3);
-  moving.forEach((wait, i) => { const group = Math.floor(i/3); Object.assign(wait, { slot:4+50*(group+shift)/groups+.9*(i % 3), lane:(i % 3)*2.094+group*1.3, off:1.15+.8*((wait.bob*7.3) % 1), speed:faster*(.72+.42*group/groups) }); });
-  const gone = (speed, t) => speed*(t < gathers ? t*t/(2*gathers) : t-gathers/2);
-  /** ON is the road's own way of finding a place on it. Whoever brings travellers of his own needs it, too. */
-  const ride = (seconds, time) => ({ place, index, pose, on }) => {
-    ride.on = on;
-    // Where he was at the beginning of the shot before, in which the road is already blocked.
-    const load = index >= count, first = (((place-speed*(seconds+since)) % length)+length) % length, wait = waits[index];
-    // Every fourth had passed the slab long ago and is on his way, until he leaves the road at its end. The others wait.
-    if (load ? first > block+4 : index % 4 === 0) { if (first < block+4 || place < first) pose.scale.setScalar(0); return; }
-    const goes = freed-.6+.022*Math.abs(44-wait.place)+.3*(wait.bob % 1), run = Math.max(0, seconds-goes), joins = ease(0, 1.9, run);
-    // On the road he gets faster and faster, with the water.
-    const { at, ahead } = on(load ? Math.min(43, 24+(index-count)*3)+gone(faster*.9, Math.max(0, seconds-freed-.2)) : wait.slot+gone(wait.speed, run));
-    if (load) { pose.position.set(at.x, at.y-.5+.15*Math.sin(time*.5+wait.bob), at.z); turn.setFromUnitVectors(up, way.copy(ahead)); pose.quaternion.copy(turn); return; }
-    const own = pose.quaternion.clone();
-    // His place in the stream, as the road itself would have put him there.
-    side.crossVectors(ahead, up).normalize(); over.crossVectors(side, ahead);
-    const { lane, off } = wait, lies = here.copy(at).addScaledVector(side, Math.cos(lane)*off).addScaledVector(over, Math.sin(lane)*off).clone();
-    look.lookAt(none, way.copy(ahead), up); own.setFromRotationMatrix(look).multiply(turn.setFromAxisAngle(way.set(0,0,1), .5*Math.sin(wait.bob*3)));
-    // His circle beside the road as it was built.
-    const spot = on(wait.place), centre = here.copy(spot.at); side.crossVectors(spot.ahead, up).normalize(); way.copy(spot.ahead);
-    centre.addScaledVector(side, Math.cos(wait.angle)*wait.away).addScaledVector(up, Math.sin(wait.angle)*wait.away*.75+.3*Math.sin(time*.4+wait.bob));
-    const turned = wait.start+wait.pace*time, c = Math.cos(turned), s = Math.sin(turned), sense = Math.sign(wait.pace);
-    if (wait.inside) { look.lookAt(none, way, up); turn.setFromRotationMatrix(look); }
-    else { centre.x += c*wait.radius; centre.z += s*wait.radius; look.lookAt(none, way.set(-s*sense, .06*Math.sin(time*.5+wait.bob), c*sense), up); turn.setFromRotationMatrix(look).multiply(new T.Quaternion().setFromAxisAngle(way.set(0,0,1), -.42*sense)); }
-    pose.position.copy(centre).lerp(lies, joins);
-    pose.quaternion.copy(turn).slerp(own, joins);
+/** Those already past the rock keep going. Upstream, the current runs slowly until
+ *  the hoops clear the rock, then accelerates smoothly along the new channel. */
+function station(index, seconds) {
+  // A stride coprime to 48 mixes the four schools even when each draws only half its members.
+  const load = index >= builders, rank = load ? index-builders : (17*index) % builders;
+  // Split the traffic at the rock. Interleave a load every six builders upstream, four downstream.
+  const beyond = load ? 6 : 3*builders/4, downstream = rank >= beyond;
+  const order = downstream ? rank-beyond : rank, interval = downstream ? 4 : 6;
+  const slot = load ? order*(interval+1)+interval/2 : order+Math.floor((order+interval/2)/interval);
+  if (downstream) return block+7+slot*5.6+4.6*(seconds+since);
+
+  const approach = 1.2, clear = 8.6, ramp = 1.8, t = Math.max(0, seconds-freed);
+  const run = t < ramp ? t*t/(2*ramp) : t-ramp/2;
+  return block-7+approach*(seconds-freed)+(clear-approach)*run-slot*3.8;
+}
+
+export function queue(length) {
+  const side = new T.Vector3(), over = new T.Vector3(), origin = new T.Vector3(), look = new T.Matrix4();
+  return seconds => ({ index, pose, on }) => {
+    const distance = station(index, seconds), place = T.MathUtils.clamp(distance, 0, length);
+    const { at, ahead } = on(place);
+    // Carry the file straight on past either end instead of stacking bodies on the end hoops.
+    pose.position.copy(at).addScaledVector(ahead, distance-place);
+    side.crossVectors(ahead, up).normalize();
+    over.crossVectors(side, ahead);
+    if (index >= builders) {
+      pose.position.addScaledVector(over, -.35);
+      pose.quaternion.setFromUnitVectors(up, ahead);
+      return;
+    }
+    // Drift and bank in the local plane of the hoop. Even with wings fully out, keep
+    // the whole body inside the clear opening as the tunnel swings across the city.
+    const phase = index*2.4, sway = Math.sin(seconds*.63+phase);
+    pose.position.addScaledVector(side, .75*Math.cos(phase+.2*sway)).addScaledVector(over, .8*Math.sin(phase)+.12*sway);
+    pose.scale.setScalar(Math.min(1.16, pose.scale.x));
+    pose.quaternion.setFromRotationMatrix(look.lookAt(origin, ahead, up));
+    pose.rotateZ(.32*Math.sin(phase)+.12*sway);
   };
-  return ride;
 }
 
 /** The lamps of a hoop flare up while it turns, and stay a little brighter on the new way. */
@@ -78,32 +77,12 @@ export const shine = seconds => (place, load) => {
   return 1+3.2*ease(begins, begins+takes*.8, seconds)*(1-.45*ease(begins+takes, begins+takes+3, seconds));
 };
 
-/** Whoever is free to go says so with his skin. */
-export const relief = seconds => ({ place }) => place > to ? 0 : .9*ease(freed-.3+.02*Math.abs(44-place), freed+1.2, seconds);
-
-/** More who wait. The road alone brings too few for the hour at which everybody is on his way. */
-export function others(scene, length, many = 8) {
-  const school = createSwimmer({ schoolSize:many, seed:61 }), pose = new T.Object3D(), ride = queue(length, { count:1000, last:many*4, seed:13, lined:0, shift:.5 });
-  school.mesh.frustumCulled = false;
-  school.root.name = 'mind others';
-  scene.add(school.root);
-  return ({ seconds, time, on, fineness }) => {
-    // A small computer has enough with those of the road.
-    school.root.visible = Boolean(on) && fineness > 0;
-    if (!school.root.visible) return;
-    school.draw(fineness === 2 ? 1 : 0);
-    school.swim(time*.4, { energy:.14 });
-    const place = ride(seconds, time), speaks = relief(seconds)({ place:30 });
-    for (let i = 0; i < many; i++) {
-      pose.scale.setScalar(1.1+.2*((i*.37) % 1));
-      place({ place:0, index:i*4+1, pose, on });
-      pose.updateMatrix();
-      school.mesh.setMatrixAt(i, pose.matrix);
-      school.say(i, speaks);
-    }
-    school.mesh.instanceMatrix.needsUpdate = true;
-  };
-}
+/** The change of colour travels back through the same file as the current returns. */
+export const relief = seconds => ({ index }) => {
+  const place = station(index, seconds);
+  const light = .32*ease(3, 5, seconds)+.58*ease(freed-.3, freed+1.2, seconds-.02*Math.abs(block-place));
+  return light*(1-ease(to-14, to, place));
+};
 
 /** Still water before the slab and behind it, until the stream has found its way. */
 export const stream = seconds => place => {

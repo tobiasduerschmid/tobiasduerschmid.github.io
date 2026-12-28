@@ -5,7 +5,7 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { createGalaxy } from './cosmos-galaxy.mjs';
 import { createGlass } from './cosmos-glass.mjs';
 import { alongPath } from './cosmos-path.mjs';
-import { createWeb, webSheet } from './cosmos-web.mjs';
+import { createWeb } from './cosmos-web.mjs';
 import { bronze, nacre } from './materials.mjs';
 import { ease, plankton } from './sea.mjs';
 import { view } from './set.mjs';
@@ -40,37 +40,15 @@ async function room(scene, rest) {
   };
 }
 
-// High, narrow openings in the lantern roof. Only their curved reflections
-// are visible. Bake them once with the room into the two glass spheres.
-function clerestory(scene) {
-  const lights = new T.Group();
-  for (const [start, arc, height, width, tint] of [
-    [.28, .82, 3.3, .082, [.14, 1.65, 4.25]],
-    [1.72, .71, 3.4, .058, [4.1, 1.88, .34]],
-    [2.49, .25, 3.4, .048, [2.7, 1.16, .18]],
-    [3.36, 1.18, -2.7, .046, [.055, .55, 2.25]],
-  ]) {
-    const slit = new T.TorusGeometry(5.1, width, 8, 32, arc);
-    slit.rotateZ(start).rotateX(Math.PI/2).translate(0, height, 0);
-    lights.add(new T.Mesh(slit, new T.MeshBasicMaterial({ color:new T.Color(...tint) })));
-  }
-  scene.add(lights);
-  return lights;
-}
-
 export async function createModels({ renderer, rest }) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(38, 16/9, .03, 120);
   scene.background = new T.Color(.0009, .009, .035);
-  const current = plankton(scene), openings = clerestory(scene);
-  const [web, galaxy, house] = await Promise.all([createWeb({ most:[2, 1] }), createGalaxy({ order:6 }), room(scene, rest)]);
+  const current = plankton(scene);
+  const [web, galaxy, house] = await Promise.all([createWeb({ most:[2, 1], width:.0105 }), createGalaxy({ order:6 }), room(scene, rest)]);
   await rest?.();
   [bright, dark].forEach((at, i) => { web.clouds[i].position.copy(at); web.clouds[i].scale.setScalar(radius*.985); });
   web.clouds[1].rotation.set(.4, 2.1, .3);
   web.clouds[0].rotation.set(.15, .5, .1);
-  const sheet = webSheet(web);
-  sheet.renderOrder = 5;
-  sheet.onBeforeRender = (card, _, seenBy) => web.gather(card, seenBy);
-  scene.add(sheet);
   galaxy.position.copy(bright);
   scene.add(galaxy);
   const astronomer = createSwimmer({ marked:true, seed:0 });
@@ -84,7 +62,7 @@ export async function createModels({ renderer, rest }) {
   scene.add(glow, mist, night);
   const afterglow = new T.Color(0xffcf88), gold = new T.Color(0xffb449), blue = new T.Color(0x348eff);
   await rest?.();
-  const glass = await createGlass(scene, { radius, bright, dark, astronomer:astronomer.root, web, galaxy });
+  const glass = await createGlass(scene, { renderer, radius, bright, dark, astronomer:astronomer.root, web, galaxy });
   scene.userData.look = { vignette:.8, warmth:.4, clarity:.91, haze:0, lampHaze:0, shade:.8 };
 
   let drawn;
@@ -117,8 +95,8 @@ export async function createModels({ renderer, rest }) {
     galaxy.brightness.value = born*(1.08+.65*swell);
     // Both balls are the lamps of the room: first with the last warmth of their beginning, then the left one with its stars.
     const ember = 1-ease(-3.5, 1.4, time), cold = 1-ease(1, 9, time);
-    sheet.material.uniforms.ember.value = .33*ember;
-    sheet.material.uniforms.brightness.value = 1.22-.19*born;
+    glass.light.ember.value = .33*ember;
+    glass.light.brightness.value = 1.22-.19*born;
     glow.color.copy(afterglow).lerp(gold, run);
     glow.intensity = 43*ember+78*run+39*swell;
     mist.color.copy(blue).lerp(afterglow, .41*ember);
@@ -138,13 +116,13 @@ export async function createModels({ renderer, rest }) {
     // From inside the bright one there is only its own space to see.
     const inside = camera.position.distanceTo(bright);
     const outside = ease(radius-.1, radius+.9, inside);
+    // Bake the same complete room even on a first visit inside the glass.
+    glass.mirror(camera, time);
     glass.close(1-outside);
     // Beyond the ribs the distant plankton resembles a third, fainter sky.
     current(time, .18*outside);
     house.show(inside > radius-.1);
     web.clouds[1].visible = inside > radius-.1;
-    glass.mirror(renderer, time);
-    openings.visible = false;
   }
   return { scene, camera, update, dispose() { web.dispose(); glass.dispose(); } };
 }

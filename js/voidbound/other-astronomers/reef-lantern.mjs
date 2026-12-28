@@ -7,6 +7,7 @@ import { lanternShapes } from './lantern-model.mjs';
 import { bronze, nacre } from './materials.mjs';
 import { inShelf } from './reef-archive.mjs';
 import { keepsakes } from './reef-keepsakes.mjs';
+import { inGlass } from './recording-mirror.mjs';
 import { patched } from './reef-surface.mjs';
 
 const golden = 'vec3(1.,.60,.26)';
@@ -57,7 +58,26 @@ function glowing(material, map, most, lamps, close) {
 }
 
 /** Clear panes: only what they mirror. Their edges are a little green. */
-const clear = () => new T.MeshStandardMaterial({ color:0x0a1614, roughness:.08, metalness:0, transparent:true, opacity:.10, depthWrite:false, side:T.DoubleSide });
+function clear(mirror) {
+  const glass=new T.MeshStandardMaterial({ color:0x0a1614, roughness:.08, metalness:0, transparent:true, opacity:.10, depthWrite:false, side:T.DoubleSide });
+  if (!mirror) return glass;
+  return patched(glass, 'silvered window', {
+    uniforms:mirror, declare:'varying vec3 paneAt;\n', vertex:{begin_vertex:'paneAt=position;'},
+    fragmentDeclare:inGlass,
+    fragment:{ opaque_fragment:`
+      if (silver>0. && gl_FrontFacing) {
+        // The polished bay has a shallow concave backing. Farther around
+        // the tower use the true outside normal of the blown glass.
+        bool silvered=paneAt.x<-6.5 && abs(paneAt.z)<1.83;
+        vec3 m=silvered ? normalize(vec3(-1.,-.033-.018*paneAt.y,.39-.015*paneAt.z))
+                        : inverseTransformDirection(normal,viewMatrix);
+        vec4 image=reflectionOfOperator(paneAt,m);
+        if (!silvered) image*=.17;
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,image.rgb*vec3(.77,.97,1.16),image.a);
+        gl_FragColor.a+=.69*image.a;
+      }` },
+  });
+}
 
 /** A copy of SHAPE without the triangles whose first corner GONE(x, y, z) names. The room of the night watch uses the same shapes, so they stay as they are. */
 function without(shape, gone) {
@@ -203,7 +223,7 @@ function plainHouse(material) {
   return house;
 }
 
-export async function reefLantern(scene, rest) {
+export async function reefLantern(scene, rest, mirror) {
   const [{ outside, inside }, map, { most }, relief] = await Promise.all([lanternShapes(rest), picture('lantern-glow'),
     fetch((fileRoot + 'textures/lantern-glow.json')).then(answer => answer.json()), picture('lantern-metal-relief', { repeat:1/1.6 })]);
   const close = { value:0 };
@@ -239,7 +259,7 @@ export async function reefLantern(scene, rest) {
       totalEmissiveRadiance+=(.094+1.04*daySide)*tint*step(.16,inlay.y)+vec3(4.,1.36,.18)*inlay.x;` },
   });
   const globes = new T.MeshBasicMaterial({ color:0xffffff });
-  const skins = { 'panes-nacre':shell, 'panes-clear':clear(), plates, sky:dark, globes, slits:globes, rope:starlit(seconds) };
+  const skins = { 'panes-nacre':shell, 'panes-clear':clear(mirror), plates, sky:dark, globes, slits:globes, rope:starlit(seconds) };
   // The lit metal is still in view as we tip under the cap. Blend the shaft
   // lighting over the same visible surfaces before switching sets.
   const reflections = new T.Group(), deepMetal = shaftBronze();

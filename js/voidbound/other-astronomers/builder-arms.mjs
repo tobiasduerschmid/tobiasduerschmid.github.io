@@ -76,10 +76,50 @@ export function arms(bones) {
     }
   }
 
+  /** Solve a bent elbow to the wrist, then wrap each finger round the
+   * vertical grip. A joint aims along the tangent to its own pad radius. */
+  function hold({ wrist, pitch, offset, depth, radius }) {
+    function aim(i, slot, direction, back) {
+      const parent = bones[i].parent;
+      if (parent < 0) r.copy(home[i]);
+      else r.setFromRotationMatrix(world[parent]).multiply(home[i]);
+      set(i, lying(direction, back).premultiply(r.invert()), slot, i < 3);
+    }
+    const reach = wrist.clone().sub(new T.Vector3(...bones[0].at));
+    const length = reach.length(), axis = reach.clone().normalize();
+    const along = (length*length + bones[0].long**2 - bones[1].long**2)/(2*length);
+    const out = new T.Vector3(1,-.45,0);
+    out.addScaledVector(axis,-out.dot(axis)).normalize();
+    const upper = axis.multiplyScalar(along).addScaledVector(out, Math.sqrt(bones[0].long**2 - along**2));
+    const fore = reach.sub(upper);
+    aim(0, 2, upper, fore);
+    aim(1, 4, fore, [1,.45,0]);
+    aim(2, 6, Z.clone().negate().applyAxisAngle(X,-pitch), X);
+    for (let i=0; i<FINGERS; i++) {
+      const base = 3+3*i, root = new T.Vector3().setFromMatrixPosition(local[base]);
+      let x = offset + root.y, z = depth - root.z;
+      for (let j=0; j<3; j++) {
+        const pad = radius + (j === 2 ? .009 : .012);
+        const curl = j ? Math.acos(Math.min(1,pad/Math.hypot(x,z))) - Math.atan2(z,x) : 0;
+        const outward = j ? 0 : root.x*2.3;
+        const direction = new T.Vector3(0,Math.sin(outward),-Math.cos(outward)).applyAxisAngle(Y,curl);
+        const back = X.clone().applyAxisAngle(Y,curl);
+        x += direction.x*bones[base+j].long;
+        z += direction.z*bones[base+j].long;
+        aim(base+j, 7+3*i+j, direction.applyAxisAngle(X,-pitch), back.applyAxisAngle(X,-pitch));
+      }
+    }
+  }
+
   /** Poses both arms. The left one is posed as a right arm, too, and mirrored at the end. */
-  function pose(seconds, right, left) {
-    arm(0, seconds, right);
-    arm(SIDE, seconds, left);
+  function pose(seconds, right, left, grip) {
+    if (grip) {
+      hold(grip);
+      for (let i=1; i<SIDE; i++) matrices[SIDE+i].copy(matrices[i]);
+    } else {
+      arm(0, seconds, right);
+      arm(SIDE, seconds, left);
+    }
     for (let i = SIDE; i < 2*SIDE; i++) matrices[i].premultiply(flip).multiply(flip);
     matrices[0].identity();
     matrices[SIDE].identity();

@@ -6,7 +6,7 @@
 //   const sea=await openSea(scene,{state,cast:below,renderer,sunWay}); await sea.ready;     SUNWAY: towards the sun, as one sees it from under the water
 //   sea.update({time,camera,sun,gold,swell,fine,glow,turn,starlight,broken});               in every picture, after the camera has been placed
 // SUN 1 is day and .03 night, GOLD 1 a low sun, STARLIGHT 1 the full night sky and 0 none. SWELL and FINE are slopes: .0035 is dead calm, .045 a light wind.
-// FOAM [on the folds, half the width of what breaks through at z = 0, seconds since a burst at BURST [x,z]]. SKY 1: the blue evening. FINENESS 2, 1 or 0.
+// FOAM [on the folds, half the width of the emerging fan, seconds since a burst at BURST [x,z], height of the joint]. SKY 1: the blue evening. FINENESS 2, 1 or 0.
 // GLOW: the lamps of the city below. LASTLIGHT 1: a band of dusk on the horizon. BROKEN [x,z,seconds]: rings where something came through the surface so long ago, [0,0,-1] for none.
 // BELOW holds what the water has to mirror, turned upside down at the surface; it may stay empty. Set state.waterline.value with waterlineAt().
 // Shaders of things that stand in this sea begin with MEDIUM and end with throughWater() where underWater() is true.
@@ -104,9 +104,8 @@ const surfaceShader=`
   varying vec3 place;
   uniform float seconds, swell, fine, cityGlow;
   uniform float air;          // how much daylight is left over the water
-  uniform vec4 foam;          // lace on the folds, half the width of what breaks through the surface, seconds since the burst
+  uniform vec4 foam;
   uniform vec2 broken;        // where we came out
-  uniform sampler2D lace;
   uniform vec3 rings;         // where something broke the surface, and how long ago
   uniform sampler2D ripples, heavensBelow, lampsBelow;
   uniform vec4 lensOf;        // half the width and the height of the picture and of the picture of the sky
@@ -130,16 +129,36 @@ const surfaceShader=`
     plankton=packet*wakeLife*smoothstep(-.06,.20,c.x+.45*b.y)*(.22+.78*crest*crest);
     return slope+d/max(r,.05)*crest*packet*.16;
   }
-  // Foam is a net of small cells. It lies along the folds, round everything that breaks through, and spreads in a ring from the burst.
+  // The tips lean towards the lens. The bow of the fan sets the position
+  // of the wake, and the passing waves break up its edge.
+  float bowAt(float x){
+    float along=clamp((length(vec2(x,min(foam.w,0.)))-1.36)/11.,0.,1.);
+    return 1.3*along*along;
+  }
+  float contact(vec2 p){
+    float drift=texture2D(ripples,p*.15+seconds*vec2(-.024,.013)).z-.5;
+    float offset=p.y-bowAt(p.x)+drift*1.4;
+    float edge=abs(p.x)+drift*1.7;
+    float span=smoothstep(0.,2.,foam.y)*(1.-smoothstep(foam.y-.8,foam.y+.35,edge));
+    return span*(.68*exp(-offset*offset*9.)+.32*exp(-offset*offset*1.05));
+  }
+  // Wind stretches whitecaps into streaks. Bubbles drift at a different
+  // speed from the wave that made them, leaving small pools of clear water.
+  float froth(vec2 p){
+    vec2 flow=texture2D(ripples,p*.09+seconds*vec2(-.011,.008)).xy-.5;
+    vec2 q=p+flow*.42;
+    float eddy=texture2D(ripples,q*vec2(.44,.8)-seconds*vec2(.043,.06)).z;
+    float bubbles=texture2D(ripples,q.yx*1.8+seconds*vec2(.07,-.11)).z;
+    return smoothstep(.32,.68,.6*eddy+.4*bubbles)+.28*smoothstep(.59,.74,bubbles);
+  }
   float foamAt(vec2 p){
-    float line=foam.y>0.?exp(-p.y*p.y*1.6)*(1.-smoothstep(foam.y,foam.y+1.2,abs(p.x))):0.;
-    float folds=foam.x*smoothstep(.60,.74,texture2D(ripples,p*vec2(.013,.031)+seconds*.0016).z);
-    float r=length(p-broken), ring=foam.z>0.?(exp(-pow((r-.6-foam.z*2.1)/(.45+foam.z*.8),2.))+.45*exp(-r*r/(3.+9.*foam.z)))*exp(-foam.z*.85):0.;
-    float much=max(folds,max(line,ring*1.3));
+    if(foam.x<=0.&&foam.y<=0.&&(foam.z<-.06||foam.z>5.)) return 0.;
+    float folds=foam.x*smoothstep(.65,.82,texture2D(ripples,p*vec2(.013,.031)+seconds*.0016).z);
+    float r=length(p-broken), t=max(0.,foam.z), edge=(r-.6-t*2.1)/(.45+t*.8);
+    float ring=smoothstep(-.06,.12,foam.z)*(exp(-edge*edge)+.45*exp(-r*r/(3.+9.*t)))*exp(-t*.85);
+    float much=max(folds*.54,max(contact(p),ring*1.3));
     if(much<.02) return 0.;
-    vec2 q=p+.5*(texture2D(ripples,p*.07+seconds*.004).xy-.5);
-    float net=texture2D(lace,vec2(q.x*.42,.32+.5*abs(fract(q.y*.05)*2.-1.))).r, fine=texture2D(lace,vec2(q.y*1.1+.3,.32+.5*abs(fract(q.x*.13)*2.-1.))).r;
-    return clamp((net*.8+fine*.55)*much*1.3+max(0.,much-.62)*.9,0.,1.);
+    return clamp(much*(.14+.93*froth(p)),0.,1.);
   }
   float mirrored(float cosine){return .02+.98*pow(1.-clamp(cosine,0.,1.),5.);}
   // The city lies 38 m below. Its lamps reach the surface as dim soft spots of green gold, in groups as its houses are.
@@ -176,6 +195,21 @@ const surfaceShader=`
     float white=foamAt(place.xz);
     return mix(body*(1.-f)+f*(image*(1.-lamps.a)+lamps.rgb),vec3(.010,.017,.034)+air*sky*.6+lamps.rgb*.5+duskLight(vec3(-.72,.0,-.69))*.10,white*.8);
   }
+  // Intersect the reflected sightline with the fan, then project that
+  // point into the mirror. The image stays attached to the waterline.
+  vec3 reflectedFan(vec3 back){
+    vec3 deep=waterLight(0.,vec3(back.x,-abs(back.y),back.z));
+    float beyond=place.z-bowAt(place.x);
+    float range=max(0.,beyond)/max(.025,-back.z);
+    vec3 hit=place+back*range;
+    vec3 view=mat3(viewMatrix)*(vec3(hit.x,-hit.y,hit.z)-cameraPosition);
+    vec2 uv=.5+.5*view.xy/(lensOf.xy*max(.05,-view.z));
+    float border=min(.5-abs(uv.x-.5),.5-abs(uv.y-.5));
+    float valid=smoothstep(0.,.04,border)*smoothstep(-.1,.2,beyond)*smoothstep(0.,.12,-back.z);
+    vec4 fan=texture2D(lampsBelow,uv);
+    vec3 transmission=exp(-water.clear*min(50.,range));
+    return deep*(1.-valid*fan.a)+valid*fan.rgb*transmission*.71;
+  }
   vec3 fromBelow(vec3 way,vec3 normal,float lost){
     // Light from the whole sky comes in through one round window. Outside of it the surface mirrors the deep, and the fan that stands in it.
     float c=dot(way,normal), k=1.-1.7796*(1.-c*c), rough=.17+.20*lost;
@@ -183,16 +217,13 @@ const surfaceShader=`
     // On every wave are smaller ones that no lens can tell apart, so the window and the mirror flow into each other over its slope.
     float inside=smoothstep(-rough,rough*1.9,k)*(1.-mirrored(sqrt(max(k,0.))+.12));
     // Where a crest just lets the light through, it gathers it into a thin line.
-    float crest=exp(-pow((k-.16)/(.030+.05*lost),2.))*(1.-lost);
+    float fold=(k-.16)/(.042+.05*lost), crest=exp(-fold*fold)*(1.-lost);
     vec3 above=openAir(out_)+skyLight(out_)*1.5;
-    vec3 calm=vec3(way.x,-way.y,way.z), moved=mat3(viewMatrix)*(back-calm);
-    vec4 fan=texture2D(lampsBelow,gl_FragCoord.xy/pictureSize+moved.xy*.5/lensOf.xy*vec2(-.8,-1.));
-    vec3 deep=mix(waterLight(0.,vec3(back.x,-abs(back.y),back.z)),fan.rgb*exp(-water.clear*35.),fan.a);
-    vec3 seen=mix(deep,above,inside)+sky*crest*.8;
+    vec3 seen=mix(reflectedFan(back),above,inside)+sky*crest*.48;
     // Drops of light run along the crests, and foam shines through from above.
     vec2 flat_=water.toSun.xz*1.334;
     float towards=max(dot(out_,normalize(vec3(flat_.x,sqrt(max(.02,1.-dot(flat_,flat_))),flat_.y))),0.);
-    float glint=foam.x*smoothstep(.760,.88,texture2D(ripples,place.xz*1.9+seconds*vec2(.09,.05)).z*.55+texture2D(ripples,place.zx*.67-seconds*vec2(.05,.03)).z*.60)*exp(-pow((k-.06)/.16,2.))*(1.-lost);
+    float glint=foam.x*smoothstep(.760,.88,texture2D(ripples,place.xz*1.9+seconds*vec2(.09,.05)).z*.55+texture2D(ripples,place.zx*.67-seconds*vec2(.05,.03)).z*.60)*exp(-39.*(k-.06)*(k-.06))*(1.-lost);
     seen+=(sunlight*vec3(1.5,.95,.36)+sky*.5)*glint*(.25+pow(towards,3.)*1.6);
     return mix(seen,sky*1.5+sunlight*vec3(.50,.36,.18)*(.25+pow(towards,3.)),foamAt(place.xz)*.72);
   }
@@ -215,19 +246,27 @@ const surfaceShader=`
 
 /** CAST is everything that the water has to mirror: a scene of its own, already turned upside down at the surface. */
 export async function openSea(scene,{state,cast,renderer,sunWay}){
-  const [ripples,lace]=await Promise.all([picture('listeners-ripples'),picture('listeners-web')]);
+  const ripples=await picture('listeners-ripples');
   const target=(size,options)=>new T.WebGLRenderTarget(size,size*9/16,{type:T.HalfFloatType,...options});
   const heavensBelow=target(1024,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
-  const lampsBelow=target(1280,{samples:4});
+  const lampsBelow=target(1280,{samples:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const uniforms={...state,
-    seconds:{value:0}, swell:{value:.01}, fine:{value:.01}, cityGlow:{value:1}, air:{value:0}, foam:{value:new T.Vector4()}, broken:{value:new T.Vector2()}, lace:{value:lace}, rings:{value:new T.Vector3(0,0,-1)},
+    seconds:{value:0}, swell:{value:.01}, fine:{value:.01}, cityGlow:{value:1}, air:{value:0}, foam:{value:new T.Vector4()}, broken:{value:new T.Vector2()}, rings:{value:new T.Vector3(0,0,-1)},
     ripples:{value:ripples}, heavensBelow:{value:heavensBelow.texture}, lampsBelow:{value:lampsBelow.texture}, lensOf:{value:new T.Vector4()},
   };
   const shape=disc();
   const material=defines=>new T.ShaderMaterial({defines,uniforms,side:T.DoubleSide,
     vertexShader:`varying vec3 place;
+      uniform sampler2D ripples;
+      uniform float seconds;
+      uniform vec4 foam;
       void main(){
         place=vec3(position.x,-dot(position.xz,position.xz)/${2*radius}.,position.z);
+        // Displace the water around the rising fan without disturbing
+        // the lens crossing farther out or the flat night reflections.
+        float nearFan=1.-smoothstep(11.,17.,length(position.xz));
+        float wave=textureLod(ripples,position.xz*.07+seconds*vec2(-.028,.032),3.).z-.5;
+        place.y+=nearFan*foam.x*wave*.42;
         gl_Position=projectionMatrix*viewMatrix*vec4(place,1.);
       }`,
     fragmentShader:surfaceShader});
@@ -266,7 +305,7 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
     // Sapphire in the shadow of the fan, with the green confined to the shallows.
     const deep=T.MathUtils.smoothstep(-rest[1].position.y,2,19);
     water.veil.b*=1.56+.39*deep;water.veil.g*=.97-.40*deep;water.veil.r*=.30;
-    water.halo.multiplyScalar(1-.28*deep);
+    water.halo.multiplyScalar(.79-.21*deep);
   };
   const dusk=new T.Mesh(dome.geometry,new T.ShaderMaterial({uniforms:state,side:T.BackSide,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:dome.material.vertexShader,fragmentShader:`${medium} varying vec3 way; void main(){gl_FragColor=vec4(duskLight(normalize(way)),1.);}`}));
@@ -324,9 +363,9 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
   return {
     ready:Promise.all([sky.ready,skyBelow.ready]), sky, heavensBelow:heavensBelow.texture,
     /** SUN from 1 at noon to .02 at night, GOLD from 0 to 1 when it stands low. */
-    update({time,camera,sun,gold,swell,fine,glow,turn,starlight,broken,lastLight=0,foam=[0,0,0],burst=[0,0],air=1-starlight,sky:blue=0,fineness=2}){
+    update({time,camera,sun,gold,swell,fine,glow,turn,starlight,broken,lastLight=0,foam=[0,0,0,0],burst=[0,0],air=1-starlight,sky:blue=0,fineness=2}){
       refine(fineness);
-      uniforms.air.value=air;uniforms.foam.value.set(...foam,0);uniforms.broken.value.set(...burst);
+      uniforms.air.value=air;uniforms.foam.value.set(...foam);uniforms.broken.value.set(...burst);
       state.lastLight.value=lastLight;
       dusk.visible=lastLight>0&&camera.position.y>-.6;
       immerse(time,{sun,dusk:gold});

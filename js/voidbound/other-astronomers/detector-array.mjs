@@ -1,5 +1,6 @@
 // The telescope: a net of cables in triangles round a great knot, and from every crossing a taut line of glass eyes, down into the dark.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { inGlass } from './recording-mirror.mjs';
 import { model } from './assets.mjs';
 import { sequence } from './sea.mjs';
 import { NET, knotTurn, spokeLamp, metalwork, deepLight, workLamps } from './detector-light.mjs';
@@ -10,7 +11,7 @@ import { arrayCrew, WORKPLACE } from './detector-crew.mjs';
 const SIDE = 7, REACH = 104, EYES = 30, APART = 3.3, FIRST = 3.4;
 
 /** The eye that comes closest to the camera. */
-const HERO = new T.Vector3(SIDE*Math.sqrt(3)/2, NET.height - FIRST - APART*4, 38.5);
+export const HERO = new T.Vector3(SIDE*Math.sqrt(3)/2, NET.height - FIRST - APART*4, 38.5);
 
 // The camera passes the first of these two eyes and stops at the second. Keep the
 // individual dishes and their cage on both throughout the approach.
@@ -133,16 +134,17 @@ function glints(eyes) {
 }
 
 /** The glass itself: clear in the middle, bright at a flat angle, with the lamps in it, fine scratches, and the picture of the other eyes that the camera of the sphere took. */
-function shell(around) {
+function shell(around, operator) {
   return new T.ShaderMaterial({
     transparent:true, depthWrite:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-    uniforms:{ around, ...workLamps },
+    uniforms:{ around, ...workLamps, ...operator },
     vertexShader:`
       attribute vec4 place; varying vec3 at, n, local; varying float seed;
       void main() { n = normalize(position); local = n; seed = place.w; at = position+place.xyz; gl_Position = projectionMatrix*viewMatrix*vec4(at,1.); }`,
     fragmentShader:`
       varying vec3 at, n, local; varying float seed; uniform samplerCube around;
       ${deepLight}
+      ${operator ? inGlass : ''}
       float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       void main() {
         vec3 eye = normalize(cameraPosition-at), m = normalize(n), mirror = reflect(-eye,m), sum = vec3(0.), way, l; float c = clamp(dot(m,eye),0.,1.);
@@ -165,7 +167,10 @@ function shell(around) {
         float shoulder = smoothstep(-.85,.56,mirror.y);
         sum += vec3(.009,.108,.34)*pow(1.-c,2.6)*(.42+.91*shoulder);
         sum += vec3(.46,.19,.038)*rim*pow(max(0.,dot(mirror,normalize(vec3(-.35,.92,-.20)))),9.);
-        gl_FragColor = vec4(deepWater(sum,distance(cameraPosition,at)),rim*.60+.03);
+        vec4 image=vec4(0.);
+        ${operator ? 'image=reflectionOfOperator(at,m)*(1.-smoothstep(3.5,3.8,distance(cameraPosition,at)));' : ''}
+        sum+=image.rgb*vec3(.51,.77,1.);
+        gl_FragColor = vec4(deepWater(sum,distance(cameraPosition,at)),rim*.60+.03+image.a*.84);
       }`,
   });
 }
@@ -218,7 +223,7 @@ function farLight() {
   return field;
 }
 
-export async function createArray(rest = async () => {}) {
+export async function createArray(rest = async () => {}, operator) {
   const [eye, works] = await Promise.all([model('deep-eye'), model('deep-works')]);
   await rest();
   const dishes = honeycomb(eye.dish, eye.core, eye.about.directions);
@@ -246,8 +251,8 @@ export async function createArray(rest = async () => {}) {
   eyeMetal.onBeforeCompile = (before => function (shader, renderer) { before.call(this, shader, renderer); shader.fragmentShader = 'varying float deepAwake;\n#define deepAwakeHere (.02+deepAwake*1.4)\n' + shader.fragmentShader; })(eyeMetal.onBeforeCompile);
 
   const height = k => NET.height - FIRST - APART*k, exchanged = ({ x, z }, k) => k === WORKPLACE.eye && Math.hypot(x - WORKPLACE.x, z - WORKPLACE.z) < .1;
-  // The eye at which we stop turns its number to us.
-  const turnOf = ({ x, z }, k, chance) => Math.hypot(x - HERO.x, z - HERO.z) < .1 && k === 4 ? .0398 : chance;
+  // Turn the eye so its nearest cage rib passes beside the reflected lens.
+  const turnOf = ({ x, z }, k, chance) => Math.hypot(x - HERO.x, z - HERO.z) < .1 && k === 4 ? .032 : chance;
   const all = Float32Array.from(lines.flatMap(line => Array.from({ length:EYES }, (_, k) => [line.x, height(k), line.z, turnOf(line, k, random()), exchanged(line, k)])).filter(eye => !eye.pop()).flat());
   const crew = await arrayCrew(lines, height);
   root.add(crew.group, farLight());
@@ -274,7 +279,7 @@ export async function createArray(rest = async () => {}) {
   ];
   // Near spheres exist twice, for fast and for slow computers.
   const rich = levels[0].crowds, plain = [crowd(plainDishes, eyeMetal, 40), crowd(eye.cage0, eyeMetal, 40)];
-  const glass = crowd(eye.glass, shell(seen), 1600);
+  const glass = crowd(eye.glass, shell(seen, operator), 1600);
   glass.mesh.renderOrder = 3;
   const crowds = [...levels.flatMap(level => level.crowds), ...plain, glass];
   const sparks = glints(all);

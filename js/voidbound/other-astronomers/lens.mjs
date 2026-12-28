@@ -42,6 +42,7 @@ const numbers = `
   vec4 numbers(vec3 c,float gain,float grain,float moment) {
     c*=gain;
     vec3 s=mix(c*12.92,1.055*pow(max(c,vec3(1e-6)),vec3(1./2.4))-.055,step(vec3(.0031308),c));
+    if (grain<=0.) return vec4(s,1.);
     float t=dot(s,vec3(.3,.6,.1)), a=still(gl_FragCoord.xy+moment*vec2(5.588,3.137)), b=still(gl_FragCoord.yx*1.37+moment*vec2(2.117,7.31));
     return vec4(s+(a+b-1.)*(grain*.030*sqrt(max(t,0.))*(1.-t)+1./255.),1.);
   }`;

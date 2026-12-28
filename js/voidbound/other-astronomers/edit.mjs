@@ -1,15 +1,18 @@
 // Cue the picture from the start of a recorded take, by its number, or from a moment of the music, by its name in the cues of times.mjs. A negative lead lets the eye get there before Sophia.
+// Linger beside the swimmer and recover the time during the open-water dive.
+export const extraAtWindow = 2.8;
+export const extraOnMoon = 1.5;
 const cuts = [
   ['return',1,-3.4,'Back aboard','Two survey pods climb from the library to the Stargazer.'],
   ['sophia',1,3.7,'All eight','Sophia studies a plate in the reflected light of the scanner.'],
   ['glass',2,0,'Through the glass','A narrow beam crosses twelve transparent plates. Their inscriptions separate into layers.'],
-  ['library',4,-.55,'The archive','A sea of writing gives way to photographs. At a wedding, matching waves of gold and turquoise meet across two swimmers’ wings. Two artists shape a flower from glowing plankton as the current carries it away. In the next image, a wing moves.'],
-  ['reef',5,-2,'Their home','Winged swimmers glide through shafts of sunlight toward a golden observatory. Blue towers stretch away into the depths.'],
-  ['mind',6,-.4,'The city thinks','A builder reaches out and touches the stone. Light branches through the whole city. The great hoops turn, and the stream finds a new way.'],
+  ['library',4,-.55,'The archive','A sea of writing gives way to photographs. At a wedding, matching waves of gold and turquoise meet across two swimmers’ wings. Two artists shape a flower from glowing plankton as the current carries it away. In a moving picture a suited swimmer cuts lunar rock with a glowing wire.'],
+  ['reef',5,-2+extraOnMoon,'Their home','Winged swimmers glide through shafts of sunlight toward a golden observatory. Blue towers stretch away into the depths.'],
+  ['mind',6,-.4,'The city thinks','A builder reaches out and touches the stone. Light branches through the whole city. Swimmers follow a tunnel of hoops as it bends around a rock.'],
   ['spots',7,-.7,'Three spots','The small swimmer banks. Three white spots catch the sun on its left wing.'],
-  ['window',9,-1,'The last window','Dusk settles over the reef. The child peers through a golden window. Inside the observatory, fans of engraved glass surround a suspended instrument.'],
-  ['descent',12,-.84,'Below the reef','Cables lead down through a trench. Tiny lights drift like stars beyond the last of the daylight.'],
-  ['detector',14,-.79,'The array','Rows of illuminated sensors hang in the deep ocean.'],
+  ['window',9,-1,'The last window','Dusk settles over the reef. The window reflects another swimmer holding a camera. The child peers inside. Inside the observatory, fans of engraved glass surround a suspended instrument.'],
+  ['descent',12,-.84+extraAtWindow,'Below the reef','Cables lead down through a trench. Tiny lights drift like stars beyond the last of the daylight.'],
+  ['detector',14,-.79,'The array','Rows of illuminated sensors hang in the deep ocean. The camera operator appears again in the curved glass.'],
   ['origin',16,-.65,'An early sky','In a film from the archive, a luminous sea thins and streams of tiny particles travel freely. A single capture registers on an instrument.'],
   ['watch',19,-1.28,'The night watch','The swimmer with three white spots has grown. It spreads its hands over the map.'],
   ['measure',20,-.55,'The map','The points settle into distinct groups.'],
@@ -27,17 +30,17 @@ const cuts = [
   ['tide',40,-1.39,'The Skeptics','The tide sweeps sand into evenly spaced ridges across the sea floor.'],
   ['models',44,-.56,'Initial conditions','Two models start with different amounts of variation in the density of matter.'],
   ['gravity',46,-.75,'Two calculations','One model forms a bright spiral of stars. The other stays dark and diffuse.'],
-  ['record',49,-1.96,'A record for strangers','A swimmer brings three accounts to the archive. The plates fill with marks.'],
-  ['launch',50,-.7,'Out of the sea','A slender glass vessel full of water rises from the deep, breaks through the surface and climbs into the sky on burning hydrogen. Three folded robots hang in cradles above the swimming crew.'],
+  ['record',49,-1.36,'A record for strangers','A swimmer brings three accounts to the archive. The plates fill with marks.'],
+  ['launch',50,-.1,'Out of the sea','A slender glass vessel full of water rises from the deep, breaks through the surface and climbs into the sky on burning hydrogen. Three folded robots hang in cradles above the swimming crew.'],
   ['building','beat1',-3.37,'The builders at work','Sophia and a swimmer in a water-filled suit reach toward each other. Two small robots weld adjacent faces of a bronze girder. Another pair draws a truss from a hub while four more follow the surrounding beams. Rows of triangular mirrors turn toward the star.'],
-  // Stay close for "Generations later, they sent out an invitation".
-  // Cut from the turning mirrors to the whole shell on "to anyone".
-  ['star',52,2.77,'The invitation','In time lapse, tiny lights trace the growing ends of two arches. Mirrors fill the gaps across the face of the star. The star dims twice.'],
+  // The invitation begins on the first weld. Let the orchestra carry the
+  // unfolding mirrors into the wide shot after six seconds of assembly.
+  ['star','beat3',6,'The invitation','In time lapse, tiny lights trace the growing ends of two arches. Mirrors fill the gaps across the face of the star. The star dims twice.'],
   ['child',54,-1.3,'A place at the window','The astronomer’s three white spots turn into the light. The sea pens beside the familiar window have grown. The astronomer makes room for another child.'],
   ['question',56,-1,'Their proposal','A hand with six fingers reaches across two spaces for measurements. Only the first is filled. The other stays empty.'],
 ];
 // How far into a shot its best picture lies, for those who see one held picture of each. Without a number it is a little after the middle.
-const bestMoment = { glass:.86, library:.62, reef:.28, window:.65, watch:.34, count:.83, other:.83, silent:.23, gravity:.36, record:.83, launch:.94, building:.74, star:.17 };
+const bestMoment = { glass:.86, library:.82, reef:.28, window:.65, detector:.98, watch:.34, count:.83, other:.83, silent:.23, gravity:.36, record:.83, launch:.94, building:.74, star:.17 };
 export function plan({length,lines,cues}) {
   const begins = mark => {
     const time = typeof mark === 'number' ? lines[mark-1]?.at : cues?.[mark];

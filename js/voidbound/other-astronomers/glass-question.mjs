@@ -47,7 +47,11 @@ const way = track([
   [.86, field.x, field.y, .36, field.x, field.y, 0, 34, 30, 0], [1, field.x, field.y, .285, field.x, field.y, 0, 34, 42, 0],
 ]);
 /** Where the palm is over the plate, and how open the hand. It comes from the right, rests, and draws back before the camera is there. */
-const reach = track([[.08, 1.10, -.20, .34, .25], [.36, .445, -.004, .085, 1], [.40, .437, -.006, .070, 1], [.58, .432, -.004, .070, 1], [.80, 1.20, -.14, .30, .4]]);
+// Lift the wrist before curling the six fingers on the way back out.
+const reach = track([
+  [.08, 1.10, -.20, .34, .25], [.30, .54, -.03, .20, 1], [.40, .437, -.006, .138, 1],
+  [.58, .432, -.004, .138, 1], [.68, .75, -.06, .255, 1], [.80, 1.20, -.14, .33, .4],
+]);
 
 export async function question({ renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze, swimmer, ahead }) {
   const desk = new T.Group(), place = new T.Matrix4().makeRotationX(-.06).setPosition(...at);
@@ -101,7 +105,7 @@ export async function question({ renderer, room, world, panes, sparks, camera, l
     const [x, y, z, open] = reach(progress), { root } = swimmer;
     // The warm lamp favours the palm as the fingertips come to rest.
     // Leave the unmarked half of the plate in cold light as they withdraw.
-    const touch = 1-ease(.075,.22,z);
+    const touch = 1-ease(.143,.27,z);
     light.intensity = 10+3.8*touch;
     back.intensity = 13.4-1.1*touch;
     // Edge light meets the fingertips and drains away with them. Only the
@@ -112,7 +116,7 @@ export async function question({ renderer, room, world, panes, sparks, camera, l
     root.visible = progress > .06 && progress < .82;
     palm.set(x, y, z).applyMatrix4(place);
     layHand(root, 'right', palm, [-1, 0, 0], [0, 0, 1]);
-    swimmer.swim(time*.6, { energy:.12, glide:.6, left:0, right:open, spread:.72*open });
+    swimmer.swim(time*.6, { energy:.12, glide:.6, left:0, right:open, spread:.72*open, palm:.15 });
     root.updateMatrixWorld(true);
     // How much of the room is still to be seen.
     return .7*(1-.93*ease(.45, .84, progress));

@@ -2,6 +2,7 @@
 // First the points lie as they came, then they are sorted by momentum and form the smooth hill that everybody had expected. What sticks out of the hill,
 // very little, comes in groups of 2, 3, 5, 7 and 11 peaks. The hill sinks into the dark, the groups come forward, one row below the other.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { inGlass } from './recording-mirror.mjs';
 import { sequence, ease } from './sea.mjs';
 import { bowl, front, glassAt, glassRadius, thick } from './rotunda.mjs';
 
@@ -148,8 +149,8 @@ const rows = `
       }`;
 
 /** What the glass itself does: it mirrors the room, takes a little of the light behind it, and glows where light runs in it. */
-function body(light, { radius = glassRadius, lift = 0, own = false } = {}) {
-  const uniforms = { ...light.uniforms, envMap:{ value:light.mirror }, part:{ value:0 }, warm:{ value:[0, 0, 0, 0, 0] }, glow:{ value:1 }, edge:{ value:1 }, dark:{ value:.5 }, shift:{ value:new T.Vector3() }, fit:{ value:1 } };
+function body(light, operator, { radius = glassRadius, lift = 0, own = false } = {}) {
+  const uniforms = { ...light.uniforms, ...operator, envMap:{ value:light.mirror }, part:{ value:0 }, warm:{ value:[0, 0, 0, 0, 0] }, glow:{ value:1 }, edge:{ value:1 }, dark:{ value:.5 }, shift:{ value:new T.Vector3() }, fit:{ value:1 } };
   const sheet = new T.ShaderMaterial({
     uniforms, transparent:true, premultipliedAlpha:true, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor, depthWrite:!own,
     defines:cubeSize(light.mirror),
@@ -159,6 +160,7 @@ function body(light, { radius = glassRadius, lift = 0, own = false } = {}) {
     fragmentShader:`uniform sampler2D envMap; uniform mat3 sources; uniform float part,warm[5],glow,edge,dark; varying vec3 at,n; varying vec2 v;
       #include <common>
       #include <cube_uv_reflection_fragment>
+      ${inGlass}
       ${mixGold}
       vec3 mirrored(vec3 d,float rough) { float b=dot(at,d), c=dot(at,at)-56.; vec3 l=sources*textureCubeUV(envMap,at+d*(-b+sqrt(max(b*b-c,.01))),rough).rgb; float g=dot(l,vec3(.3,.6,.1)); return mix(g*vec3(.30,.85,2.),l,smoothstep(.02,.30,g)); }
       ${rows}
@@ -171,6 +173,10 @@ function body(light, { radius = glassRadius, lift = 0, own = false } = {}) {
         float f=.021+.979*pow(1.-max(dot(-d,m),0.),5.);
         // Old hands: where the glass was wiped, it mirrors a little less clearly.
         vec3 light=mirrored(reflect(d,m),.17)*min(f*1.5,.55)*(1.-.8*${own ? '1.' : 'dark'});
+        // Both plates catch the operator at their own angle. Keep the
+        // coating faint under the five illuminated ridges.
+        vec4 shooter=reflectionOfOperator(at,m);
+        light+=shooter.rgb*min(f,.18)*.21*(1.-.84*dark);
         // A thick lapis rim catches the light of the room. Its inner reflection
         // stays outside all five rows, even on the second plate.
         light+=vec3(.0008,.008,.034)*(1.-.35*v.y/4.5)*min(.3+1.6*edge,1.);
@@ -202,8 +208,8 @@ function body(light, { radius = glassRadius, lift = 0, own = false } = {}) {
 }
 
 /** The great glass. state = { sort, sink, part: from 0 to 1, warm: five numbers from 0 (ice) to 1 (gold), glow, strength, edge, dark: how little of what stands behind it one sees } */
-export function greatGlass(scene, room) {
-  const sheet = body(room.light), cloud = points(particles(3912)), group = new T.Group();
+export function greatGlass(scene, room, operator) {
+  const sheet = body(room.light, operator), cloud = points(particles(3912)), group = new T.Group();
   group.add(sheet.mesh, cloud.mesh); scene.add(group);
   const mean = new T.Color(), warmest = new T.Color();
   return {
@@ -224,8 +230,8 @@ export function greatGlass(scene, room) {
 }
 
 /** The plate of the other observatory: thinner, a little smaller, its points are short strokes, because that instrument catches them in another way. */
-export function otherGlass(scene, room) {
-  const sheet = body(room.light, { radius:4.08, lift:.022, own:true }), cloud = points(particles(77, { smooth:0, each:480 }), { lift:.02, long:1.1 }), group = new T.Group();
+export function otherGlass(scene, room, operator) {
+  const sheet = body(room.light, operator, { radius:4.08, lift:.022, own:true }), cloud = points(particles(77, { smooth:0, each:480 }), { lift:.02, long:1.1 }), group = new T.Group();
   const hoop = new T.Mesh(new T.TorusGeometry(4.09, .018, 10, 200), room.bronze); hoop.position.z = front(4.09, 0) + .022;
   cloud.mesh.renderOrder = 14; group.add(sheet.mesh, cloud.mesh, hoop); scene.add(group);
   cloud.uniforms.sort.value = cloud.uniforms.part.value = sheet.uniforms.part.value = 1; cloud.uniforms.fit.value = sheet.uniforms.fit.value = nearer; sheet.uniforms.glow.value = .55;
@@ -234,14 +240,15 @@ export function otherGlass(scene, room) {
 
 /** A great ball of polished black glass lies in the hoop of the desk at the opening. In it one sees the whole golden glass once more, small and upright:
  *  every ray is thrown back to the glass, and there the rows are asked again. */
-export function polished(scene, room, glass) {
+export function polished(scene, room, glass, operator) {
   const { at, out, radius } = room.mirror, n = new T.Vector3(...out), { part, warm } = glass.rows;
   const sheet = new T.Mesh(new T.SphereGeometry(radius*.98, 64, 48), new T.ShaderMaterial({
-    uniforms:{ ...room.light.uniforms, part, warm, envMap:{ value:room.light.mirror } }, defines:cubeSize(room.light.mirror),
+    uniforms:{ ...room.light.uniforms, ...operator, part, warm, envMap:{ value:room.light.mirror } }, defines:cubeSize(room.light.mirror),
     vertexShader:'varying vec3 at,n; void main(){vec4 p=modelMatrix*vec4(position,1.);at=p.xyz;n=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader:`uniform sampler2D envMap; uniform mat3 sources; uniform float part,warm[5]; varying vec3 at,n;
       #include <common>
       #include <cube_uv_reflection_fragment>
+      ${inGlass}
       ${mixGold}
       ${rows}
       void main(){
@@ -253,8 +260,11 @@ export function polished(scene, room, glass) {
         bool golden=r.z<0.&&t>0.&&dot(w,w)<${(glassRadius**2).toFixed(2)};
         vec3 light=vec3(.0006,.0032,.0095)+mix(g*vec3(.30,.85,2.),room,smoothstep(.1,1.,g))*f*(golden?.03:.7);
         if (golden) light+=part*4.*(thrown(w,0.,2.)+thrown(w,1.,3.)+thrown(w,2.,5.)+thrown(w,3.,7.)+thrown(w,4.,11.));
+        vec4 shooter=reflectionOfOperator(at,m);
+        light=light*(1.-shooter.a*.35)+shooter.rgb*f*.82;
         gl_FragColor=vec4(light,1.);
       }`,
   }));
   sheet.position.set(...at).addScaledVector(n, .10); scene.add(sheet);
+  return sheet;
 }

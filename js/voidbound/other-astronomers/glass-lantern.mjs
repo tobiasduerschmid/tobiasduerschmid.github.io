@@ -10,12 +10,16 @@ import { question } from './glass-question.mjs';
 import { record } from './glass-record.mjs';
 import { rotunda } from './rotunda.mjs';
 import { createSwimmer } from './swimmer.mjs';
+import { inGlass, recordingMirror } from './recording-mirror.mjs';
 
 export async function createGlassLantern(options) {
   const { renderer, rest = async () => {} } = options;
   const world = new T.Scene(), panes = new T.Scene(), sparks = new T.Scene(), camera = new T.PerspectiveCamera(34, 16/9, .02, 40), ahead = [];
   world.background = new T.Color(.0006, .0016, .0018);
   const lens = macroLens({ world, panes, sparks, camera, before:renderer => ahead.forEach(work => work(renderer)) });
+  // Only the images made in the lantern room can catch the swimmer taking the film.
+  const operator = await recordingMirror(renderer);
+  lens.operator = { inGlass, uniforms:operator.uniforms };
   const [room, grown, glass, touched, marks] = await Promise.all([rotunda(world, { renderer, rest }), model('glass-grown'), model('glass-plate'), picture('glass-touched'), picture('glass-metal')]);
   room.illuminate(new T.Color(1, .53, .17).multiplyScalar(.94), new T.Color(.004, .009, .010), new T.Color(.007, .102, .258));
   room.turn(0);
@@ -46,8 +50,13 @@ export async function createGlassLantern(options) {
     swimmer.root.visible = astronomer.root.visible = false;
     for (const [name, shot] of Object.entries(shots)) shot.show(name === frame.name);
     world.backgroundIntensity = shots[frame.name].update(frame) ?? 1;
+    // All three camera tracks focus on the plates. As we enter the empty field
+    // the room goes dark and the reflection slips beyond the depth of field.
+    const distance = camera.userData.focus;
+    const visible = frame.name === 'question' ? .52*T.MathUtils.smoothstep(distance, .95, 1.42) : 1;
+    operator.update(camera, frame.time, visible, distance);
   }
-  function dispose() { lens.dispose(); room.dispose(); backdrop.dispose(); for (const shot of Object.values(shots)) shot.dispose(); }
+  function dispose() { operator.dispose(); lens.dispose(); room.dispose(); backdrop.dispose(); for (const shot of Object.values(shots)) shot.dispose(); }
   const set = { scene:lens.scene, inner:lens.inner, camera, update, dispose };
   const moments = [['check', .3, 0], ['record', .5, 0], ['question', .4, 0], ['check', .3, 2], ['check', .7, 2], ['record', .5, 2], ['question', .4, 2], ['question', .95, 2]];
   await rehearse(set, moments.map(([name, progress, fineness]) => ({ name, progress, fineness, seconds:12*progress, duration:12, time:200 })), options);

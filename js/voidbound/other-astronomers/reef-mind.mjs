@@ -4,9 +4,9 @@ import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { unpacked } from './reef-store.mjs';
 import { ease } from './sea.mjs';
-import { dayAt, track } from './reef-journey.mjs';
+import { dayAt, track, windowTime } from './reef-journey.mjs';
 import { beatAt, follow, lightNearThreads, thinking, thought, when } from './reef-mind-light.mjs';
-import { newRoad, others, queue, relief, shine, slab, stream } from './reef-mind-road.mjs';
+import { newRoad, queue, relief, shine, slab, stream } from './reef-mind-road.mjs';
 import { askingStone } from './reef-mind-stone.mjs';
 import { threads } from './reef-mind-threads.mjs';
 import { createSwimmer } from './swimmer.mjs';
@@ -109,7 +109,7 @@ const dayOf = seconds => Object.fromEntries(Object.keys(shade).map(name => [name
 /** The reef with its mind. In 'reef' the road is already blocked, in 'mind' it finds its new way, and from then on it keeps it. */
 /** REST lets the film draw a picture between two steps of the work. */
 export async function withMind(reef, rest = async () => {}) {
-  const { about } = await unpacked('reef-road', rest), riders = queue(about.length), more = others(reef.scene, about.length);
+  const { about } = await unpacked('reef-road', rest), riders = queue(about.length);
   await rest();
   const city = await createMind(reef.scene, about.line, about.length, rest), way = newRoad(about.line, about.length), { camera } = reef;
   // The seconds count from the beginning of 'mind'. The shot before leads up to it, the shot after it goes on, and then all is long done.
@@ -117,12 +117,11 @@ export async function withMind(reef, rest = async () => {}) {
   function update(frame, options = {}) {
     const { name, time, fineness = 2 } = frame, here = name === 'mind', seconds = count(frame);
     reef.update(frame, {
-      steer:way(seconds), ...seconds < long && { ride:riders(seconds, time), flow:stream(seconds), shine:shine(seconds), voice:relief(seconds) },
+      steer:way(seconds), ...seconds < long && { ride:riders(seconds), flow:stream(seconds), shine:shine(seconds), voice:relief(seconds) },
       ...here && { place(own) { cameraAt(own, seconds); }, day:dayOf(seconds) }, ...options,
     });
-    more({ seconds, time, fineness, on:seconds < long && riders.on });
     // At the end of 'window' the camera looks down into the trench, and the city is no longer there.
-    const seen = name !== 'child' && !(name === 'window' && frame.seconds > 15.4);
+    const seen = name !== 'child' && !(name === 'window' && windowTime(frame.seconds, frame.duration) > 33.96);
     city.mind({ seconds, time, camera, fineness, seen, close:['reef', 'mind', 'spots'].includes(name) });
     if (!here) return;
     const { look } = reef.scene.userData, from = { warmth:1, ...look }, to = { exposure:1.43, warmth:.45, haze:.11 };

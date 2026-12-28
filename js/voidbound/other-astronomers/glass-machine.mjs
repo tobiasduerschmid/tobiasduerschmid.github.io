@@ -90,8 +90,17 @@ function lattice() {
 }
 
 const way = track([[0, -.62, .16, 1.34, -.24, .0, 0, 34, 14, .01], [5.6, -.40, .08, 1.26, -.20, .0, 0, 34, 14, 0], [8.3, .10, .06, 1.42, .05, .0, -.06, 34, 15, 0], [12.4, .26, .04, 1.24, .14, .01, 0, 34, 15, 0]]);
-/** The palm over the first sheet, in its own frame. The fingers lie on the line that they press. */
-const palm = track([[0, -.42, .16, .20], [1.5, -.30, line(2)+.03, .075], ...known.flatMap(([, j, second], i) => [[second-.28, -.275, line(j), .044], [second+.12, -.275, line(j), .036], ...(i < 3 ? [[second+.45, -.285, line(j)-.02, .060]] : [])]), [6.6, -.36, -.12, .13], [8.4, -.95, -.26, .32]]);
+// At this wrist angle the pad of the second finger lies 35 cm ahead of
+// the palm and 9 cm above it. It taps just to the left of each new row.
+const tap = column(2)-.35-.02;
+const palm = track([
+  [0, -.62, .07, .28], [1.5, tap-.025, line(2)-.06, .16],
+  ...known.flatMap(([, j, second], i) => {
+    const y = line(j)-.09, z = [.111, .116, .119, .114][i];
+    return [[second-.28, tap, y, z+.014], [second, tap, y, z], [second+.42, tap-.022, y-.015, z+.048]];
+  }),
+  [6.6, -.57, -.21, .22], [8.4, -.95, -.34, .36],
+]);
 
 export async function check({ renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze, swimmer, ahead }) {
   const place = new T.Matrix4().makeRotationY(.04).setPosition(...at), desk = new T.Group(), { shape, rings } = fibres();
@@ -156,8 +165,8 @@ export async function check({ renderer, room, world, panes, sparks, camera, lens
     const { root } = swimmer, first = sheets[0].matrix;
     root.visible = true;
     hand.set(...palm(seconds)).applyMatrix4(first);
-    layHand(root, 'left', hand, aheadOf.set(1, .02, -.05).transformDirection(first).toArray(), backOf.set(0, .30, .95).transformDirection(first).toArray());
-    swimmer.swim(time*.7, { energy:.15, glide:.5, left:.97, right:0, spread:.35 });
+    layHand(root, 'left', hand, aheadOf.set(1, .02, -.05).transformDirection(first).toArray(), backOf.set(0, .10, 1).transformDirection(first).toArray());
+    swimmer.swim(time*.7, { energy:.15, glide:.5, left:.97, right:0, spread:.35, palm:.24 });
     root.updateMatrixWorld(true);
   }
   const parts = [desk, light, back, running, from, ...glow, ...sheets.flatMap(({ plate }) => [plate.pane, plate.sparks])];

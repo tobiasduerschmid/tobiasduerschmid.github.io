@@ -14,13 +14,22 @@ const at = [-1.2, -.35, 1.6], step = .345, lamp = [-3.0, -.80, 2.2], pale = [.36
 /** Seconds of the shot at which each plate has come to rest, while she says "put all three accounts in the archive". Before that one sees the three alone. */
 const home = [3.35, 4.45, 5.55], drawn = .085;
 /** How far a plate still stands out. It goes down with the hand, and the right one is the first. */
-const lifted = (i, seconds) => drawn*(1-ease(home[2-i]-.95, home[2-i], seconds));
+const slide = [.95, .60, .60];
+const lifted = (i, seconds) => drawn*(1-ease(home[2-i]-slide[2-i], home[2-i], seconds));
 
 const way = track([[0, -.34, .30, 1.90, -.30, .06, 0, 34, 13, .015], [2.7, -.46, .27, 1.74, -.44, .10, 0, 34, 13, .012], [5.4, .02, .17, 1.42, -.10, .05, 0, 34, 13, .005], [8.6, .06, .09, 1.14, .0, .02, 0, 34, 13, 0]]);
 /** The middle of the palm before the rack: it goes from one plate to the next, slides down with it, and leaves to the left. */
-const press = .125, low = press-drawn;
-// Ease into the first contact over nine frames without moving the plate cues.
-const palm = track([[0, -.30, -.40, .34], [1.40, .16, -.30, .28], [2.04, step+.23, .19, .10], [home[0]-.95, step+.13, press, .043], [home[0], step+.13, low, .043], [home[0]+.32, step*.5, .13, .10], [home[1]-.95, .13, press, .043], [home[1], .13, low, .043], [home[1]+.32, -step*.5, .13, .10], [home[2]-.95, .13-step, press, .043], [home[2], .13-step, low, .043], [home[2]+.4, .09-step, low+.02, .07], [8.2, -step-1.2, .10, .30]]);
+// Centre the pads on each plate, with the palm a forefinger's length to
+// the left. Lift the wrist clear of the ribs between successive presses.
+const press = .08, low = press-drawn;
+const palm = track([
+  [0, -.68, -.45, .38], [1.40, -.27, -.34, .32], [2.04, step-.20, .15, .21],
+  ...home.flatMap((end, i) => {
+    const x = (1-i)*step-.30, z = [.137, .129, .125][i];
+    return [[end-slide[i], x, press, z], [end, x, low, z], [end+.25, x-.5*step, press-.012, .192]];
+  }),
+  [8.2, -step-1.2, .10, .32],
+]);
 
 export async function record({ renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze, astronomer, ahead }) {
   const place = new T.Matrix4().makeRotationY(-.10).setPosition(...at), rack = new T.Mesh(grown.rack, bronze), photos = await album('listen', 'simulation', 'tide');
@@ -79,8 +88,8 @@ export async function record({ renderer, room, world, panes, sparks, camera, len
     root.visible = true;
     hand.set(x, y, z).applyMatrix4(place);
     // It comes from the left with its back to us, so the wing with the three spots stands over the plates.
-    layHand(root, 'left', hand, [1, -.06, -.04], [0, .30, .95]);
-    astronomer.swim(time*.7, { energy:.15, glide:.5, left:.97, right:0, spread:.5 });
+    layHand(root, 'left', hand, [1, -.06, -.04], [0, .10, 1]);
+    astronomer.swim(time*.7, { energy:.15, glide:.5, left:.97, right:0, spread:.5, palm:.24 });
     root.updateMatrixWorld(true);
   }
   const parts = [rack, light, glow, shine, from, ...plates.flatMap(({ plate }) => [plate.pane, plate.sparks])];

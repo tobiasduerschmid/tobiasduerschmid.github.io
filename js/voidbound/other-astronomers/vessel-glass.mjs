@@ -2,6 +2,7 @@
 // vessel is a lens: what stands behind it is seen through it turned round and drawn together, and the sun gathers to a bright line on the far side.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
+import { inGlass } from './recording-mirror.mjs';
 
 const shared = /* glsl */`
   uniform mat4 axis; uniform vec3 toSun, sunLight, waterTint; uniform float sea, seconds, running, clearness, through, shine; uniform sampler2D rills;
@@ -56,7 +57,11 @@ const far = uniforms => wall(uniforms, { name:'far', side:T.BackSide, transparen
 });
 
 /** The near wall: what it mirrors, its green edge, fine lines of growth, and the water that runs down it after it has left the sea. */
-const near = uniforms => wall(uniforms, { name:'near', side:T.FrontSide, transparent:true }, shader => {
+const near = (uniforms, operator) => wall(uniforms, { name:operator ? 'near submerged' : 'near', side:T.FrontSide, transparent:true }, shader => {
+  if (operator) {
+    Object.assign(shader.uniforms, operator.uniforms);
+    shader.fragmentShader = inGlass + shader.fragmentShader;
+  }
   shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       float film=0.;
       { float round_=atan(vAt.z,vAt.x)/6.2831853, tall=vAt.y;
@@ -67,20 +72,28 @@ const near = uniforms => wall(uniforms, { name:'near', side:T.FrontSide, transpa
         vec2 slope=(still_.xy-.5)*.030*(1.-smoothstep(.0,.06,fwidth(round_*31.)))+wet*((r.xy-.5)*.55+(r2.xy-.5)*.35);
         normal=normalize(normal+across_*slope.x+up*slope.y*.5); }`)
     .replace('#include <opaque_fragment>', `
-      { float facing=abs(dot(normal,normalize(vViewPosition))), across=1.-facing, a=dry();
+      { float facing=min(abs(dot(normal,normalize(vViewPosition))),1.), across=1.-facing, a=dry();
         float mirrors_=mix(.006,.03,a)+mix(.50,.95,a)*pow(across,5.);
         float hides=mix(.012+.10*across*across*across,.02+.20*across*across*across,a)+film*.10;
         vec3 edge=vec3(.10,.30,.23)*totalDiffuse*hides*2.5;
         outgoingLight=totalSpecular*mix(.35,1.,a)*(1.+film)+edge+film*totalDiffuse*.16;
+        ${operator ? `if (silver>0. && a<1.) {
+          // Replace the water in the reflected ray only. The water-filled
+          // hull transmits the same amount of light from the crew behind it.
+          vec3 outward=transpose(mat3(viewMatrix))*normal;
+          vec4 image=reflectionOfOperator(vWorld,outward);
+          float reflection=(1.-a)*mirrors_;
+          outgoingLight+=reflection*image.rgb*vec3(.56,.84,1.)-.35*(1.-a)*image.a*totalSpecular;
+        }` : ''}
         gl_FragColor=vec4(outgoingLight,1.-(1.-hides)*(1.-mirrors_))*shine; }`);
 });
 
-export async function createHull(shape, lamp) {
+export async function createHull(shape, lamp, operator) {
   const uniforms = {
     ...lamp, toSun:{ value:new T.Vector3(0, 1, 0) }, sunLight:{ value:new T.Color(0) }, waterTint:{ value:new T.Color(.07, .36, .44) },
     sea:{ value:-1e9 }, seconds:{ value:0 }, running:{ value:0 }, clearness:{ value:1 }, through:{ value:0 }, shine:{ value:1 }, rills:{ value:await picture('listeners-ripples') },
   };
-  const back = new T.Mesh(shape, far(uniforms)), front = new T.Mesh(shape, near(uniforms));
+  const back = new T.Mesh(shape, far(uniforms)), front = new T.Mesh(shape, near(uniforms, operator));
   back.renderOrder = -1;
   front.renderOrder = 6;
   return { meshes:[back, front], uniforms, show(share) { uniforms.shine.value = share; front.visible = share > .002; } };

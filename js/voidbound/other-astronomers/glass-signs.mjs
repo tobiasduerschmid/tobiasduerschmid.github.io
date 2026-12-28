@@ -13,7 +13,10 @@ function digit(hour) {
   for (let i = inDot; i < pointsOfSign; i++) { const r = .20+.62*(i-inDot+.5)/(pointsOfSign-inDot); out.push(r*Math.sin(turn), r*Math.cos(turn)); }
   // Every second point comes first, so that half of them still make the whole digit.
   const places = Array.from({ length:pointsOfSign }, (_, i) => i), order = [...places.filter(i => i%2 === 0), ...places.filter(i => i%2)];
-  return order.flatMap(i => [out[2*i], out[2*i+1]]);
+  // The centre of light stays fixed even when a smaller device draws fewer points.
+  let x = 0, y = 0;
+  for (const i of places) { x += out[2*i]; y += out[2*i+1]; }
+  return order.flatMap(i => [out[2*i], out[2*i+1], x/pointsOfSign, y/pointsOfSign]);
 }
 /** Row by row the points of the twelve digits. */
 export const signTable = () => ({ rows:hours, values:new Float32Array(Array.from({ length:hours }, (_, hour) => digit(hour)).flat()) });
