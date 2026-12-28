@@ -21,7 +21,7 @@ const fragmentShader = `
   uniform sampler2D twin, reader;
   uniform mat4 toTwin, toReader;
   uniform vec3 twinAt, readerAt, middle;
-  uniform float shows, wall;
+  uniform float shows, wall, ember;
   ${inGlass}
   vec4 seenIn(sampler2D picture,mat4 to,vec3 there,vec3 from,vec3 way){
     // The place on the ray that is as far away as the thing itself.
@@ -59,19 +59,22 @@ const fragmentShader = `
     vec3 c=textureLod(around,ray,1.5).rgb+roof(from,way);
     // Only the front skin of the glass catches the camera. The reader is
     // nearer to the sphere and can obscure the camera in its reflection.
-    c=c*(1.-operatorLight.a)+operatorLight.rgb;
+    // Both globes illuminate the wings until their first light fades.
+    // Roll off the little red tally lamp without clipping its colour.
+    vec3 reflected=operatorLight.rgb*vec3(1.,1.42,1.85)*(1.+6.*ember);
+    float peak=max(max(reflected.r,reflected.g),reflected.b);
+    c=c*(1.-operatorLight.a)+reflected/(1.+.4*peak);
     if(shows>0.){
       vec4 one=seenIn(twin,toTwin,twinAt,from,way), two=seenIn(reader,toReader,readerAt,from,way);
       c=mix(c+one.rgb*shows*.75,two.rgb*9.,two.a);
     }
     return c;
   }
-  float shine(float level){return .04+.96*pow(1.-level,5.);}
   void main(){
     vec3 way=normalize(at-cameraPosition), n=normalize(outward);
     float level=clamp(-dot(way,n),0.,1.);
-    float f=shine(level);
-    vec3 light=mirrored(at,reflect(way,n),reflectionOfOperator(at,n))*f;
+    float f=wetReflection(level,1.76,.012);
+    vec3 light=mirrored(at,reflect(way,n),reflectionOfOperator(at,n,.006))*f;
     // The far wall is a hollow mirror. What it shows is weaker and stands on its head.
     vec3 in_=way, far=at+in_*2.*level*length(at-middle), m=normalize(middle-far);
     light+=mirrored(far,reflect(in_,m),vec4(0.))*f*.16*(1.-f);
@@ -113,7 +116,7 @@ export async function createGlass(scene, { renderer, radius, bright, dark, astro
   const balls = [bright, dark].map((at, i) => {
     const ball = new T.Mesh(shape, new T.ShaderMaterial({
       glslVersion:T.GLSL3, vertexShader, fragmentShader, transparent:true, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-      uniforms:{ ...shared, ...operator.uniforms, middle:{value:at}, shows:{value:i}, wall:{value:1} },
+      uniforms:{ ...shared, ...operator.uniforms, ember:sheet.material.uniforms.ember, middle:{value:at}, shows:{value:i}, wall:{value:1} },
     }));
     ball.position.copy(at);
     ball.renderOrder = 10;
@@ -135,7 +138,7 @@ export async function createGlass(scene, { renderer, radius, bright, dark, astro
   function mirror(camera, time) {
     const distance = Math.min(camera.position.distanceTo(bright), camera.position.distanceTo(dark))-radius;
     // Taper the faint reflection before the lens enters the model.
-    operator.update(camera, time, .26*T.MathUtils.smoothstep(distance, .55, 1.85), distance);
+    operator.update(camera, time, T.MathUtils.smoothstep(distance, .55, 1.85), distance);
     const target = renderer.getRenderTarget(), hidden = balls;
     for (const ball of hidden) ball.visible = false;
     if (!surrounded) {

@@ -13,8 +13,8 @@ const DESCENT = 9.5 - extraAtWindow;
 
 export async function createDetector({ renderer, rest = async () => {} } = {}) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(39, 16/9, .12, 320);
-  const mirror = await recordingMirror(renderer, { close:true }), toward = new T.Vector3();
-  const [shaft, lantern, array, ice] = await Promise.all([createShaft(rest), lanternAbove(rest), createArray(rest, mirror.uniforms), createIce(rest, mirror.uniforms)]);
+  const mirror = await recordingMirror(renderer, { close:true });
+  const [shaft, lantern, array, ice] = await Promise.all([createShaft(rest), lanternAbove(rest), createArray(rest, mirror), createIce(rest, mirror.uniforms)]);
   const deep = new T.Group();
   deep.add(shaft.root, lantern.root, array.root);
   scene.add(deep, ice.root);
@@ -43,8 +43,9 @@ export async function createDetector({ renderer, rest = async () => {} } = {}) {
     if (shaft.root.visible) shaft.work(seconds);
     // The distant lamps emerge through the water as we approach the net.
     array.work(seconds);
-    array.sort(camera);
-    drift(seconds, diveMotion(Math.max(.02, seconds)).multiplyScalar(speed), drawn);
+    const motion = diveMotion(Math.max(.02, seconds)).multiplyScalar(speed);
+    array.observe(camera,elapsed-DESCENT,HERO,motion.length());
+    drift(seconds, motion, drawn);
   }
   function pole(seconds) {
     // Let the eye adjust as the dark map gives way to sunlit ice.
@@ -55,6 +56,7 @@ export async function createDetector({ renderer, rest = async () => {} } = {}) {
     camera.userData.focus = 14;
     camera.userData.aperture = 0;
     ice.update(seconds);
+    mirror.update(camera,seconds,.36,camera.userData.focus);
     sparks(seconds, 1.15);
   }
   let drawn = 2;
@@ -71,12 +73,6 @@ export async function createDetector({ renderer, rest = async () => {} } = {}) {
     ice.root.visible = !deep.visible;
     if (deep.visible) dive(name === 'descent' ? seconds : seconds + DESCENT);
     else pole(seconds);
-    if (deep.visible) {
-      const range=toward.subVectors(camera.position,HERO).length();
-      mirror.update(camera,seconds,1-T.MathUtils.smoothstep(range,1.50,3.8),range-.21,toward);
-    } else {
-      mirror.update(camera,seconds,.36,camera.userData.focus);
-    }
   }
   return { scene, camera, update, dispose() { array.dispose(); mirror.dispose(); } };
 }

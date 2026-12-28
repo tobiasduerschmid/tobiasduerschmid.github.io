@@ -18,7 +18,8 @@ export async function createGlassLantern(options) {
   world.background = new T.Color(.0006, .0016, .0018);
   const lens = macroLens({ world, panes, sparks, camera, before:renderer => ahead.forEach(work => work(renderer)) });
   // Only the images made in the lantern room can catch the swimmer taking the film.
-  const operator = await recordingMirror(renderer);
+  const operator = await recordingMirror(renderer, { close:true });
+  lens.medium = 1.333;
   lens.operator = { inGlass, uniforms:operator.uniforms };
   const [room, grown, glass, touched, marks] = await Promise.all([rotunda(world, { renderer, rest }), model('glass-grown'), model('glass-plate'), picture('glass-touched'), picture('glass-metal')]);
   room.illuminate(new T.Color(1, .53, .17).multiplyScalar(.94), new T.Color(.004, .009, .010), new T.Color(.007, .102, .258));
@@ -49,12 +50,12 @@ export async function createGlassLantern(options) {
     for (const light of throwing) light.castShadow = fineness > 0;
     swimmer.root.visible = astronomer.root.visible = false;
     for (const [name, shot] of Object.entries(shots)) shot.show(name === frame.name);
-    world.backgroundIntensity = shots[frame.name].update(frame) ?? 1;
-    // All three camera tracks focus on the plates. As we enter the empty field
-    // the room goes dark and the reflection slips beyond the depth of field.
+    const shot = shots[frame.name];
+    world.backgroundIntensity = shot.update(frame) ?? 1;
     const distance = camera.userData.focus;
-    const visible = frame.name === 'question' ? .52*T.MathUtils.smoothstep(distance, .95, 1.42) : 1;
-    operator.update(camera, frame.time, visible, distance);
+    const { strength, span } = shot.reflection?.() ?? {};
+    const visible = strength ?? world.backgroundIntensity*T.MathUtils.smoothstep(distance, .12, .74);
+    operator.update(camera, frame.time, visible, distance, { span });
   }
   function dispose() { operator.dispose(); lens.dispose(); room.dispose(); backdrop.dispose(); for (const shot of Object.values(shots)) shot.dispose(); }
   const set = { scene:lens.scene, inner:lens.inner, camera, update, dispose };

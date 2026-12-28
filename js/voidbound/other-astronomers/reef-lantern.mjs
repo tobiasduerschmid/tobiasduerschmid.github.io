@@ -7,7 +7,7 @@ import { lanternShapes } from './lantern-model.mjs';
 import { bronze, nacre } from './materials.mjs';
 import { inShelf } from './reef-archive.mjs';
 import { keepsakes } from './reef-keepsakes.mjs';
-import { inGlass } from './recording-mirror.mjs';
+import { inGlass, reflectedView } from './recording-mirror.mjs';
 import { patched } from './reef-surface.mjs';
 
 const golden = 'vec3(1.,.60,.26)';
@@ -57,24 +57,124 @@ function glowing(material, map, most, lamps, close) {
   });
 }
 
-/** Clear panes: only what they mirror. Their edges are a little green. */
+/** Swimmers outside the lantern are much nearer the pane than the operator.
+ *  Look back at them from the other side, using their actual skin, joints
+ *  and movements. The keeper inside is already seen through the glass. */
+export function visitorsAtGlass(renderer, { child, astronomer, little }) {
+  const { target, draw } = reflectedView(renderer);
+  const world = new T.Scene(), eye = new T.PerspectiveCamera(40,1,.03,60);
+  const facing = new T.Vector3(), centre = new T.Vector3(), pane = new T.Vector3(-7,0,0);
+  const uniforms = {
+    visitors:{ value:target.texture }, toVisitors:{ value:new T.Matrix4() },
+    visitorPlane:{ value:new T.Vector4() }, visitorLight:{ value:0 },
+  };
+  const glow = new T.DirectionalLight(0xffcb80,2.2);
+  glow.position.set(5,1,3);
+  world.add(glow, new T.HemisphereLight(0x8fceff,0x184679,1.2));
+  // Clones share the original animated materials. Keep their body mesh
+  // in sync when the player changes geometry detail during a shot.
+  const cast = [child,astronomer,little].map(({ root, mesh }) => {
+    const copy = root.clone();
+    world.add(copy);
+    return { root, copy, mesh, body:copy.children[root.children.indexOf(mesh)] };
+  });
+  function update(camera,axis,backing,visible) {
+    uniforms.visitorLight.value = 0;
+    if (!renderer || !visible || !(child.root.visible || astronomer.root.visible)) return;
+    centre.copy(child.root.visible ? child.root.position : astronomer.root.position);
+    const proximity = 1-T.MathUtils.smoothstep(centre.length(),13,17);
+    if (proximity<=0) return;
+    for (const { root, copy, mesh, body } of cast) {
+      copy.visible = root.visible;
+      copy.position.copy(root.position);
+      copy.quaternion.copy(root.quaternion);
+      copy.scale.copy(root.scale);
+      body.geometry = mesh.geometry;
+    }
+    // Mirror the viewpoint about the tangent at the occupied bay. The
+    // fragment shader adds the variable curvature of the shell itself.
+    facing.copy(axis).normalize();
+    const distance = camera.position.dot(facing)-T.MathUtils.lerp(7,pane.dot(facing),backing);
+    eye.position.copy(camera.position).addScaledVector(facing,-2*distance);
+    eye.lookAt(centre);
+    eye.updateMatrixWorld();
+    eye.fov = T.MathUtils.radToDeg(2*Math.atan(3.8/Math.max(.5,eye.position.distanceTo(centre))));
+    eye.updateProjectionMatrix();
+    uniforms.toVisitors.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
+    facing.subVectors(centre,eye.position).normalize();
+    uniforms.visitorPlane.value.set(facing.x,facing.y,facing.z,-centre.dot(facing));
+    uniforms.visitorLight.value = visible*proximity;
+    draw(world,eye);
+  }
+  return { uniforms, update, dispose() { target.dispose(); } };
+}
+
+const nearby = `
+  uniform sampler2D visitors;
+  uniform mat4 toVisitors;
+  uniform vec4 visitorPlane;
+  uniform float visitorLight;
+  vec4 visitorReturn(vec3 at, vec3 ray) {
+    if (visitorLight<=0.) return vec4(0.);
+    float cosine=dot(ray,visitorPlane.xyz);
+    float travel=-dot(vec4(at,1.),visitorPlane)/max(.001,cosine);
+    vec4 p=toVisitors*vec4(at+ray*travel,1.);
+    vec2 uv=.5*p.xy/max(.01,p.w);
+    float edge=1.-smoothstep(.40,.50,max(abs(uv.x),abs(uv.y)));
+    return texture2D(visitors,uv+.5,.55)*edge*visitorLight*smoothstep(0.,.25,travel)*smoothstep(0.,.15,cosine);
+  }
+  vec4 reflectedSwimmers(vec3 eye, vec3 m, float scatter, float illumination) {
+    vec4 image=reflectionOfOperator(paneAt,m,scatter);
+    image*=illumination;
+    image.rgb*=vec3(1.13,1.36,1.48);
+    vec4 local=visitorReturn(paneAt,reflect(-eye,m));
+    return image*(1.-local.a)+local;
+  }
+`;
+
+/** The silvered bay faces the approach. The next bay, thirty degrees
+ *  around the tower, has a much fainter polished lining. */
 function clear(mirror) {
   const glass=new T.MeshStandardMaterial({ color:0x0a1614, roughness:.08, metalness:0, transparent:true, opacity:.10, depthWrite:false, side:T.DoubleSide });
   if (!mirror) return glass;
   return patched(glass, 'silvered window', {
     uniforms:mirror, declare:'varying vec3 paneAt;\n', vertex:{begin_vertex:'paneAt=position;'},
-    fragmentDeclare:inGlass,
+    fragmentDeclare:inGlass+nearby,
     fragment:{ opaque_fragment:`
-      if (silver>0. && gl_FrontFacing) {
-        // The polished bay has a shallow concave backing. Farther around
-        // the tower use the true outside normal of the blown glass.
-        bool silvered=paneAt.x<-6.5 && abs(paneAt.z)<1.83;
-        vec3 m=silvered ? normalize(vec3(-1.,-.033-.018*paneAt.y,.39-.015*paneAt.z))
-                        : inverseTransformDirection(normal,viewMatrix);
-        vec4 image=reflectionOfOperator(paneAt,m);
-        if (!silvered) image*=.17;
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,image.rgb*vec3(.77,.97,1.16),image.a);
-        gl_FragColor.a+=.69*image.a;
+      if (gl_FrontFacing) {
+        vec3 eye=normalize(cameraPosition-paneAt);
+        vec3 outer=inverseTransformDirection(normal,viewMatrix);
+        float bay=step(paneAt.x,-6.5)*(1.-smoothstep(1.72,1.84,abs(paneAt.z)));
+        // The lacquer is shallowly dished, with its own optical axis.
+        vec3 m=bay>0. ? normalize(vec3(-1.,-.033-.018*paneAt.y,.39-.015*paneAt.z)) : outer;
+        // The operator swims out of the pool of light as the brass rib
+        // approaches. Let the reflection fade without dimming the room.
+        float sunlit=smoothstep(1.74,4.48,cameraPosition.z);
+        float illumination=mix(1.,mix(.14,1.,sunlit),bay);
+        vec4 image=reflectedSwimmers(eye,m,mix(.008,.00055,bay),illumination);
+        float cosine=dot(eye,outer);
+        float f=wetReflection(cosine,1.5,.32*bay);
+        // The four lobes of the outer shell each bend the light. A single
+        // smooth inner sheet returns a softer, continuous second image.
+        vec2 radial=normalize(paneAt.xz);
+        float adjacent=smoothstep(.966,.969,dot(radial,vec2(-.8660254,-.5)));
+        if (adjacent>0. && bay==0.) {
+          vec3 lining=normalize(vec3(-1.,-.045+.022*paneAt.y,-.24+.06*(paneAt.z+3.5)));
+          float total=wetReflection(cosine,1.5,.035*adjacent);
+          float share=(total-f)/total;
+          image=mix(image,reflectedSwimmers(eye,lining,.00145,1.),share);
+          m=normalize(mix(m,lining,share));
+          f=total;
+        }
+        vec3 sea=vec3(0.);
+        #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+          sea=getIBLRadiance(normalize(vViewPosition),mat3(viewMatrix)*m,.13);
+        #endif
+        vec3 light=sea*(1.-image.a)+image.rgb;
+        // Normal alpha blending: combine the faint green absorption with
+        // the reflected light once. The view through the pane stays continuous.
+        float opacity=gl_FragColor.a+(1.-gl_FragColor.a)*f;
+        gl_FragColor=vec4((gl_FragColor.rgb*gl_FragColor.a*(1.-f)+light*f)/opacity,opacity);
       }` },
   });
 }

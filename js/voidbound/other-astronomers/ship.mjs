@@ -8,12 +8,14 @@
 // Her frame is the frame of the scene, because her light is made in it: do not turn or move the root.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
+import { fresnel } from './glass-optics.mjs';
 import { squeezedModel } from './ship-file.mjs';
 
 export const golden = new T.Color(1, .47, .13);
 
 /** What everything that flies beside her needs to be lit like her: the star with its hard shadows, the sky above, the golden ground below, and the light that falls out of the hangar. */
 export const shipLight = /* glsl */`
+  ${fresnel}
   uniform vec3 sunWay, sunLight, skyLight, groundLight;
   uniform highp sampler2DShadow shipShadow;
   uniform mat4 shipFromLight;
@@ -167,9 +169,13 @@ const glassShader = /* glsl */`
     float edge=abs(fract(u/1.6)-.5)*1.6, pane=clamp((.71-edge)/max(size,.03)+.5,0.,1.); pane=mix(pane,.86,smoothstep(.6,1.6,size));
     // Far away the rows are thinner than a pixel and shine through it all the same.
     vec3 c=glow*room_*on*pane*(1.+2.2*smoothstep(.45,3.,size));
-    // Outside, the glass mirrors sky and ground.
-    float miss=1.-abs(dot(eye,n)), f=.04+.96*miss*miss*miss*miss*miss; vec3 r=reflect(eye,n);
-    c=c*(1.-f)+f*mix(groundLight,skyLight,smoothstep(-.1,.1,r.y))*pane+vec3(.004)*(1.-pane);
+    // These windows look out on space. A grazing return of the local sky
+    // veils the room, with a soft solar glint only on the sunlit hull.
+    vec3 r=reflect(eye,n), outside=mix(groundLight,skyLight,smoothstep(-.1,.1,r.y));
+    float f=mirrored(abs(dot(eye,n)),1.50);
+    float sun=pow(clamp(dot(r,sunWay),0.,1.),360.)/(1.+size*size);
+    if (sun>.0001 && dot(n,sunWay)>0.) outside+=sunLight*sun*shipShade(place,n);
+    c=c*(1.-f)+f*outside*pane+vec3(.004)*(1.-pane);
     gl_FragColor=vec4(c,1.);
   }`;
 

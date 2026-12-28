@@ -3,6 +3,7 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { NET, crewLamp } from './detector-light.mjs';
 import { createArray } from './detector-array.mjs';
+import { recordingMirror } from './recording-mirror.mjs';
 import { halos, snowfall } from './detector-water.mjs';
 import { wholeScreen } from './cosmos-fog.mjs';
 import { curve } from './cosmos-path.mjs';
@@ -150,8 +151,9 @@ function sleepingEye(root, wanted) {
   return { caught:found, seat:new T.Vector3(Math.cos(a), .1, Math.sin(a)).multiplyScalar(.238).add(found) };
 }
 
-export async function createDive() {
-  const root = new T.Group(), array = await createArray(), snow = snowfall({ count:2600 }), town = city();
+export async function createDive(renderer, rest = async () => {}) {
+  const operator = await recordingMirror(renderer, { close:true });
+  const root = new T.Group(), array = await createArray(rest, operator), snow = snowfall({ count:2600 }), town = city();
   const uniforms = { lens:{value:new T.Vector2()}, toWorld:{value:new T.Matrix3()}, high:{value:0}, seconds:{value:0}, clears:{value:1}, sun:{value:sunWay} };
   const water = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ glslVersion:T.GLSL3, uniforms, vertexShader:wholeScreen, fragmentShader:sea, depthTest:false, depthWrite:false }));
   water.frustumCulled = false;
@@ -159,6 +161,15 @@ export async function createDive() {
   const flash = spark([.62, .86, 1.25]), lamp = spark([1, .50, .145]), traveller = createTraveller();
   const bulb = new T.Mesh(new T.SphereGeometry(.0135, 24, 16), new T.MeshBasicMaterial({ color:0 }));
   const { caught, seat } = sleepingEye(array.root, wanted), sunk = caught.y-wanted.y;
+  // This eye looks back along a different line from the first close-up.
+  // Capture its own surroundings before adding the particle and flash.
+  if (renderer) {
+    const deep = new T.Scene();
+    deep.background = new T.Color(.0008, .0055, .0205);
+    deep.add(array.root);
+    array.work(moments.in-1.6);
+    await array.mirror(renderer,deep,rest,caught);
+  }
   flash.position.copy(caught);
   lamp.position.copy(seat); bulb.position.copy(seat);
   flash.renderOrder = 2;
@@ -187,12 +198,13 @@ export async function createDive() {
     shoal.fish.visible = y > -14;
     if (shoal.fish.visible) shoal.swim(time, y, gate);
     array.root.visible = snow.mesh.visible = y < -40;
+    const speed = (height(time+.02)-height(time-.02))/.04;
     if (array.root.visible) {
       // At these seconds of its work the broad beams of the knot pass far from our eye, which is dark until its own lamp comes on.
       array.work(time-1.6);
-      array.sort(camera);
+      array.observe(camera,time,caught,Math.abs(speed));
     }
-    snow.fall(time, new T.Vector3(0, (height(time+.02)-height(time-.02))/.04, 0).clampLength(0, 60));
+    snow.fall(time, new T.Vector3(0, speed, 0).clampLength(0, 60));
     // It never slows down. While we stay behind, it goes on into the glass.
     const last = ease(16.55, moments.in, time), ahead = new T.Vector3(0, 0, -2.2).applyMatrix4(camera.matrixWorld);
     traveller.position.lerpVectors(ahead, caught, last);
@@ -217,5 +229,5 @@ export async function createDive() {
     snow.mesh.geometry.instanceCount = [700, 1500, 2600][fineness];
     array.refine(fineness);
   }
-  return { root, update, shine, setFineness };
+  return { root, update, shine, setFineness, dispose() { operator.dispose(); array.dispose(); } };
 }

@@ -2,6 +2,7 @@
 // so the lantern of the city, whose glass looks at the city on +z, is turned by half a circle.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
+import { wetGlass } from './glass-optics.mjs';
 import { inRoom, roomLight } from './lantern-light.mjs';
 import { lanternShapes, pieces } from './lantern-model.mjs';
 import { barred, shafts } from './lantern-shafts.mjs';
@@ -56,18 +57,22 @@ const night = `diffuseColor.rgb=vec3(.002,.005,.012); roughnessFactor=.34; metal
 /** Clear panes: nothing but what they mirror. */
 function clear(light) {
   return new T.ShaderMaterial({
-    uniforms:{ ...light.uniforms, envMap:{ value:light.mirror } }, transparent:true, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending,
+    uniforms:{ ...light.uniforms, envMap:{ value:light.mirror } }, transparent:true, depthWrite:false, side:T.DoubleSide,
+    premultipliedAlpha:true,
     defines:{ CUBEUV_TEXEL_WIDTH:1/light.mirror.image.width, CUBEUV_TEXEL_HEIGHT:1/light.mirror.image.height, CUBEUV_MAX_MIP:(Math.log2(light.mirror.image.height) - 2).toFixed(1), ENVMAP_TYPE_CUBE_UV:1 },
     vertexShader:`varying vec3 at,n; varying vec2 v; void main(){vec4 p=modelMatrix*vec4(position,1.);at=p.xyz;n=mat3(modelMatrix)*normal;v=uv;gl_Position=projectionMatrix*viewMatrix*p;}`,
     fragmentShader:`uniform sampler2D envMap; uniform mat3 sources; varying vec3 at,n; varying vec2 v;
       #include <common>
       #include <cube_uv_reflection_fragment>
+      ${wetGlass}
       void main(){
         vec3 d=normalize(at-cameraPosition), m=normalize(n); m=dot(m,d)>0.?-m:m;
-        float f=.02+.98*pow(1.-max(dot(-d,m),0.),5.);
+        float f=wetReflection(dot(-d,m),1.50,0.);
         vec3 r=reflect(d,m); float b=dot(at,r), c=dot(at,at)-56.; r=at+r*(-b+sqrt(max(b*b-c,.01)));
-        vec3 l=sources*textureCubeUV(envMap,r,.12).rgb*min(f*1.6,.6); float g=dot(l,vec3(.3,.6,.1));
-        gl_FragColor=vec4(mix(g*vec3(.30,.85,2.),l,smoothstep(.05,.5,g)),1.);
+        vec3 l=sources*textureCubeUV(envMap,r,.12).rgb;
+        float g=dot(l,vec3(.3,.6,.1));
+        l=mix(g*vec3(.30,.85,2.),l,smoothstep(.05,.5,g));
+        gl_FragColor=vec4(l*f,f);
       }`,
   });
 }

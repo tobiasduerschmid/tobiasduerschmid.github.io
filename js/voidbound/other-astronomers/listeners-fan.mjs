@@ -166,11 +166,16 @@ const webShader=`
 // reflection out of the upside-down fan used by the sea.
 const glassLight=`
   ${inGlass}
-  vec3 reflectedLight(vec3 at,vec3 n,vec3 v){
+  vec3 reflectedLight(vec3 at,vec3 n,vec3 v,float scatter){
     vec3 field=surroundings(at,reflect(-v,n));
-    if(flip>.5 || silver<=0. || at.y>=levelAt(at.xz)) return field;
-    vec4 image=reflectionOfOperator(at,n);
-    return field*(1.-image.a)+image.rgb*exp(-water.clear*distance(cameraPosition,at));
+    if(flip>.5 || silver<=0.) return field;
+    vec4 image=reflectionOfOperator(at,n,scatter);
+    image*=smoothstep(0.,.24,levelAt(at.xz)-at.y);
+    return field*(1.-image.a)+image.rgb*vec3(1.13,1.36,1.48);
+  }
+  float surfaceReturn(vec3 at,float cosine,float coat){
+    float wet=smoothstep(-.04,.04,levelAt(at.xz)-at.y);
+    return mix(mirrored(abs(cosine),1.5),wetReflection(cosine,1.5,coat),wet);
   }`;
 
 const lampShader=`
@@ -184,7 +189,7 @@ const lampShader=`
     vec3 v=normalize(eyeOf()-at), n=normalize(cross(dFdx(at),dFdy(at)));
     float core=pow(abs(dot(n,v)),1.5);
     vec3 light=lampLight*shining*(2.5+15.*core)+.01;
-    light+=reflectedLight(at,n,v)*(.04+.7*pow(1.-min(abs(dot(n,v)),1.),5.));
+    light+=reflectedLight(at,n,v,.014)*surfaceReturn(at,dot(n,v),.008);
     gl_FragColor=vec4(developed(light,at),1.);
   }`;
 
@@ -199,10 +204,10 @@ const pitShader=`
   uniform float watching, call;     // CALL: metres that the wave of light has run
   void main(){
     vec3 v=normalize(eyeOf()-at), n=normalize(facing), r=reflect(-v,n);
-    float edge=.05+.95*pow(1.-clamp(dot(n,v),0.,1.),5.);
+    float edge=surfaceReturn(at,dot(n,v),.030);
     float own=fract(sin(floor(along*8.)*12.9+side*78.2)*43758.5);
     float front=(along-call)/.9, wave=exp(-front*front);
-    vec3 light=reflectedLight(at,n,v)*edge*2.+vec3(.004,.006,.006)
+    vec3 light=reflectedLight(at,n,v,.014)*edge*2.+vec3(.004,.006,.006)
       +lampLight*(watching*(.045+.56*own*own*own)*(.4+.6*along/11.)+5.*wave)*(.35+.65*pow(max(dot(n,v),0.),2.));
     light+=sunAt(at)*pow(max(dot(r,water.toSun),0.),60.)*4.;
     gl_FragColor=vec4(developed(light,at),1.);
@@ -223,8 +228,20 @@ const paneShader=`
     // Nacre is laid down in thin sheets: fine lines of growth, thicker and thinner places.
     vec3 light=marks>.5?lampLight*shining*9.:lampLight*vec3(1.,.86,.72)*shining*(.24+1.32*exp(-r*r*2.6))*(.10+.9*grain*grain+.55*layers);
     vec3 n=normalize(facing);
-    float edge=pow(1.-clamp(abs(dot(n,v)),0.,1.),5.);
-    light+=mix(vec3(.05,.045,.035),vec3(.61),edge)*reflectedLight(at,n,v);
+    // Two rings of nacre behind the face collect light from different
+    // elevations. Their facets sit between the twelve bronze spokes.
+    float pane=(1.-marks)*step(.99,n.z)*step(.25,p.z);
+    float sector=radians(30.);
+    float outer=smoothstep(.96,1.,r);
+    float angle=(floor(atan(p.y,p.x)/sector)+.5)*sector-radians(mix(2.5,11.,outer));
+    float tilt=mix(.338,.84,outer);
+    vec3 facet=normalize(vec3(tilt*vec2(cos(angle),sin(angle)),1.));
+    // The lower scales face the dark water and have a thicker backing.
+    float coat=pane*smoothstep(.0,.24,levelAt(at.xz)-at.y)*mix(.08,.45,smoothstep(-.5,.5,-p.y));
+    float edge=surfaceReturn(at,dot(n,v),.019);
+    float extra=wetReflection(dot(n,v),1.5,.019+coat)-wetReflection(dot(n,v),1.5,.019);
+    light*=1.-extra;
+    light+=vec3(1.,.93,.81)*(min(.61,edge)*reflectedLight(at,n,v,.014)+extra*reflectedLight(at,facet,v,.0007));
     gl_FragColor=vec4(developed(light,at),1.);
   }`;
 

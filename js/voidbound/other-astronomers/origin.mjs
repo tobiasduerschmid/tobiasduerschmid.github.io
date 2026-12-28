@@ -43,12 +43,12 @@ const lies = [
   { at:[-1.2, -4.2, -75.5], size:4.4, turn:[-1.02, .22, 5], from:10.1, kind:'grand', dusty:1 },
 ];
 
-export async function createOrigin({ renderer }) {
+export async function createOrigin({ renderer, rest }) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(46, 16/9, .05, 400);
   scene.background = new T.Color(0);
   scene.userData.look = { shade:0, warmth:.3, vignette:.8, clarity:.52 };
   const [fog, web, ...galaxies] = await Promise.all([createFog(), createWeb({ width:.026 }), ...lies.map(({ kind, dusty }) => createGalaxy({ order:3, kind, dusty }))]);
-  const [dive, planet] = await Promise.all([createDive(), createPlanet()]), sky = heavens({ renderer });
+  const [dive, planet] = await Promise.all([createDive(renderer, rest), createPlanet()]), sky = heavens({ renderer });
   await sky.ready;
   const space = new T.Group(), others = createFarGalaxies({ middle:[0, 0, -105], size:[150, 90, 110] }), star = theirStar();
   others.renderOrder = 2;
@@ -172,5 +172,5 @@ export async function createOrigin({ renderer }) {
       galaxy.rotation.z = turn[2]-.10*(time-11.3);
     });
   }
-  return { scene, camera, update, dispose() { fog.dispose(); web.dispose(); sky.dispose(); } };
+  return { scene, camera, update, dispose() { fog.dispose(); web.dispose(); sky.dispose(); dive.dispose(); } };
 }

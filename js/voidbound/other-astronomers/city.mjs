@@ -2,6 +2,7 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
 import { halos } from './detector-water.mjs';
+import { wetGlass } from './glass-optics.mjs';
 import { shapes } from './reef-store.mjs';
 import { castsForAll, measured, patched, threeWays } from './reef-surface.mjs';
 
@@ -35,6 +36,7 @@ export async function houseSkin(evening) {
       windowLight=float(key>>8u)/16777216.;` },
     fragmentDeclare:`
       uniform sampler2D rockMap,growthMap,petalMap;uniform float evening,day;
+      ${wetGlass}
       ${threeWays}
       vec3 slope,shine;float rough,metal,houseLight;`,
     fragment:{
@@ -110,6 +112,13 @@ export async function houseSkin(evening) {
           float core=exp(-16.*(skinOf.a-.55)*(skinOf.a-.55));
           vec3 amber=mix(vec3(1.,.135,.009),vec3(1.,.24,.021),hours.z);
           shine=mix(amber,vec3(1.,.49,.085),core*thick)*pane*thick*(.88+3.92*core);
+          // The layers scatter a reflection over a wide angle. Only the
+          // surface light and a broad sun streak survive at street scale.
+          vec3 way=normalize(p-cameraPosition), reflected=reflect(way,n);
+          float f=wetReflection(dot(way,n),1.57,.012)*(1.-rough)*open;
+          float band=pow(max(0.,dot(reflected,water.toSun)),12.);
+          vec3 sea=mix(vec3(.006,.018,.08),vec3(.062,.43,.91),smoothstep(-.48,.95,reflected.y));
+          shine=shine*(1.-.32*f)+day*f*(sea+vec3(1.65,.93,.28)*band);
         }
         if(kind>2.5&&kind<3.5){color=vec3(.4,.22,.09);metal=0.;rough=.3;shine=vec3(1.,.36,.055)*14.*houseLight;}
         if(kind>5.5){color=vec3(.05,.04,.025);metal=0.;rough=.9;shine=vec3(1.,.50,.14)*houseLight*(.25+.55*fine.a);}

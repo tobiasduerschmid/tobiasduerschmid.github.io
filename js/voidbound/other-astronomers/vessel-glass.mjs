@@ -2,6 +2,7 @@
 // vessel is a lens: what stands behind it is seen through it turned round and drawn together, and the sun gathers to a bright line on the far side.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
+import { wetGlass } from './glass-optics.mjs';
 import { inGlass } from './recording-mirror.mjs';
 
 const shared = /* glsl */`
@@ -58,10 +59,8 @@ const far = uniforms => wall(uniforms, { name:'far', side:T.BackSide, transparen
 
 /** The near wall: what it mirrors, its green edge, fine lines of growth, and the water that runs down it after it has left the sea. */
 const near = (uniforms, operator) => wall(uniforms, { name:operator ? 'near submerged' : 'near', side:T.FrontSide, transparent:true }, shader => {
-  if (operator) {
-    Object.assign(shader.uniforms, operator.uniforms);
-    shader.fragmentShader = inGlass + shader.fragmentShader;
-  }
+  if (operator) Object.assign(shader.uniforms, operator.uniforms);
+  shader.fragmentShader = (operator ? inGlass : wetGlass) + '\n' + shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       float film=0.;
       { float round_=atan(vAt.z,vAt.x)/6.2831853, tall=vAt.y;
@@ -73,17 +72,28 @@ const near = (uniforms, operator) => wall(uniforms, { name:operator ? 'near subm
         normal=normalize(normal+across_*slope.x+up*slope.y*.5); }`)
     .replace('#include <opaque_fragment>', `
       { float facing=min(abs(dot(normal,normalize(vViewPosition))),1.), across=1.-facing, a=dry();
-        float mirrors_=mix(.006,.03,a)+mix(.50,.95,a)*pow(across,5.);
+        float mirrors_=mix(wetReflection(facing,1.50,0.),mirrored(facing,1.50),a);
         float hides=mix(.012+.10*across*across*across,.02+.20*across*across*across,a)+film*.10;
         vec3 edge=vec3(.10,.30,.23)*totalDiffuse*hides*2.5;
         outgoingLight=totalSpecular*mix(.35,1.,a)*(1.+film)+edge+film*totalDiffuse*.16;
-        ${operator ? `if (silver>0. && a<1.) {
-          // Replace the water in the reflected ray only. The water-filled
-          // hull transmits the same amount of light from the crew behind it.
-          vec3 outward=transpose(mat3(viewMatrix))*normal;
-          vec4 image=reflectionOfOperator(vWorld,outward);
-          float reflection=(1.-a)*mirrors_;
-          outgoingLight+=reflection*image.rgb*vec3(.56,.84,1.)-.35*(1.-a)*image.a*totalSpecular;
+        ${operator ? `if (a<1.) {
+          // The lining wraps the observation deck in twelve broad flutes.
+          // Each is almost flat by its rib and curves away between ribs.
+          float lining=smoothstep(1.,7.,vAt.y)*(1.-smoothstep(21.,28.,vAt.y));
+          float phase=12.*atan(vAt.x,vAt.z);
+          float turn=lining*atan(.93*sin(phase),1.+.93*cos(phase))/6.;
+          vec3 m=normalize(vAxisN);
+          m.xz=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*m.xz;
+          vec3 outward=normalize(transpose(mat3(axis))*m);
+          vec4 image=reflectionOfOperator(vWorld,outward,.00075);
+          float extra=(1.-a)*(wetReflection(facing,1.50,.22*lining)-wetReflection(facing,1.50,0.));
+          vec3 sea=vec3(0.);
+          #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+            sea=getIBLRadiance(normalize(vViewPosition),mat3(viewMatrix)*outward,.10);
+          #endif
+          outgoingLight+=extra*sea*(1.-image.a)-.35*(1.-a)*image.a*totalSpecular;
+          outgoingLight+=(extra+(1.-a)*mirrors_)*image.rgb*vec3(1.13,1.36,1.48);
+          mirrors_+=extra;
         }` : ''}
         gl_FragColor=vec4(outgoingLight,1.-(1.-hides)*(1.-mirrors_))*shine; }`);
 });

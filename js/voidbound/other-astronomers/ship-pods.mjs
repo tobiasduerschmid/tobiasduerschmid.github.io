@@ -103,7 +103,7 @@ const fragmentShader = /* glsl */`
       c+=vec3(1.,.55,.20)*open*rows*1.15*mix(mix(vec3(.05),vec3(1.),m2*m2*miss),s.colour,s.metal)*(1.-.6*s.rough);
     }
     vec3 eye=normalize((vec4(place-cameraPosition,0.)*modelTurn).xyz);
-    if(glass > .01) c+=glass*cabin(eye);
+    if(glass > .01) c+=glass*cabin(eye)*(1.-mirrored(abs(dot(n,toEye)),1.50));
     c+=burner*smoothstep(0.,.25,eye.y)*mix(vec3(.10,.45,1.),vec3(.75,.93,1.),smoothstep(.3,.05,r))*(.4+7.*power)*(.35+1.6*texture2D(colour,flatPlace).g);
     c+=lamps.g*vec3(1.,.46,.09)*lampGlow*3.2+lamps.b*vec3(.85,.93,1.)*lampGlow*5.;
     gl_FragColor=vec4(c,1.);

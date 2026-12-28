@@ -44,7 +44,8 @@ function specks() {
 
 const way = track([
   [0, -.62, .20, 1.62, -.02, -.02, 0, 34, 11, 0], [.30, -.12, .13, 1.40, .06, -.01, 0, 34, 11, 0], [.58, .20, .06, 1.02, .19, .008, 0, 34, 10, 0],
-  [.86, field.x, field.y, .36, field.x, field.y, 0, 34, 30, 0], [1, field.x, field.y, .285, field.x, field.y, 0, 34, 42, 0],
+  // As the hand lifts, pull focus from the inscription to just inside the front face.
+  [.86, field.x, field.y, .36, field.x, field.y, .019, 34, 30, 0], [1, field.x, field.y, .285, field.x, field.y, .019, 34, 42, 0],
 ]);
 /** Where the palm is over the plate, and how open the hand. It comes from the right, rests, and draws back before the camera is there. */
 // Lift the wrist before curling the six fingers on the way back out.
@@ -80,7 +81,9 @@ export async function question({ renderer, room, world, panes, sparks, camera, l
   sparks.add(plate.sparks);
   const drawn = [plate.draw(rows(), { ink:gold, speck:.00055, twinkle:.35 }), plate.draw(frames(), { ink:pale, speck:.00035, twinkle:.2 }), plate.draw(specks(), { ink:[.8, .95, .9], speck:.00022, twinkle:.9 })];
   const words = plate.write(pageOfSigns(400, [-.49, -.272, .49, -.215], .0135), 0, { ink:pale, speck:.0003 }), look = plate.look;
-  look.fields.value.set(field.x, field.y, field.half, 0);
+  // A shallow reflective layer under the right field brings the operator
+  // into view between the fingers. Its optical power is in inverse metres.
+  look.fields.value.set(field.x, field.y, field.half, 2.65);
   look.rim.value.setRGB(2.05, 1.17, .38);
   look.lampLight.value.setRGB(.020, .012, .006);
   look.lampFrom.value.set(...lamp).applyMatrix4(place.clone().invert());
@@ -121,6 +124,15 @@ export async function question({ renderer, room, world, panes, sparks, camera, l
     // How much of the room is still to be seen.
     return .7*(1-.93*ease(.45, .84, progress));
   }
+  // The room behind the page goes dark, but the operator remains lit on
+  // our side. Measure the gap to the front face in the plate's own frame.
+  function reflection() {
+    const gap = look.eye.value.z-size.thick/2;
+    // The wide view and the hand's entrance are clear. Inside 1.15 m
+    // reveal the operator and tighten the view around both grips.
+    const near = 1-ease(.26, 1.15, gap);
+    return { strength:.46*near, span:2.54-.96*near };
+  }
   const parts = [desk, light, back, near, shine, plate.pane, plate.sparks];
-  return { update, show(on) { shown = on; for (const part of parts) part.visible = on; }, dispose() { around.dispose(); shadow.dispose(); } };
+  return { update, reflection, show(on) { shown = on; for (const part of parts) part.visible = on; }, dispose() { around.dispose(); shadow.dispose(); } };
 }

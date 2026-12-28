@@ -127,15 +127,14 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     const lens = high + eye[1], under = lens < 0;
     // The camera passes the curved hull at crew height. Use its nearest
     // section for the optical distance and fade before the lens surfaces.
-    const fadeAt = 35;
-    let distance = fadeAt;
-    if (under && fineness > 0) {
+    let distance = Infinity;
+    if (under) {
       const radius = Math.hypot(eye[0], eye[2]);
       for (const [height, hullRadius] of vessel.about.wall) {
         distance = Math.min(distance, Math.hypot(eye[1]-height, radius-hullRadius));
       }
     }
-    operator.update(camera, time, (1-ease(18,fadeAt,distance))*ease(0,3,-lens), distance);
+    operator.update(camera, time, ease(0,3,-lens), distance);
     camera.userData.aperture = under ? .8*(1 - ease(2, 5, t)) : 0;
     aim(below);
     immerse(t, hourAt(t));

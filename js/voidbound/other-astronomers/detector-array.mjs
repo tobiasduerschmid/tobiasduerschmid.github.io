@@ -144,11 +144,11 @@ function shell(around, operator) {
     fragmentShader:`
       varying vec3 at, n, local; varying float seed; uniform samplerCube around;
       ${deepLight}
-      ${operator ? inGlass : ''}
+      ${inGlass}
       float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       void main() {
         vec3 eye = normalize(cameraPosition-at), m = normalize(n), mirror = reflect(-eye,m), sum = vec3(0.), way, l; float c = clamp(dot(m,eye),0.,1.);
-        float back = .025+.975*pow(1.-c,4.);
+        float back = wetReflection(c,1.76,.006);
         // Scratches of many years lie round the light, as on every polished ball.
         vec2 s = vec2(atan(local.z,local.x)*3.,local.y*3.); float sc = 0.;
         vec2 s1 = mat2(.8,.6,-.6,.8)*s*9., s2 = mat2(.3,.95,-.95,.3)*s*7.;
@@ -159,7 +159,18 @@ function shell(around, operator) {
         sc = min(sc,1.);
         #define LAMP(w, light) { way = w; l = light; vec3 h = normalize(normalize(way)+eye); float k = max(0.,dot(m,h)); sum += l*(pow(k,2600.)*60.+pow(k,220.)*.35+pow(k,14.)*sc*.16)*(.05+back); }
         LAMP(deepSpokeWay(at,0.),deepSpokeShine(way)) LAMP(deepSpokeWay(at,1.),deepSpokeShine(way)) LAMP(deepKnotWay(at),deepKnotShine(way)) LAMP(deepCrew.xyz-at,deepShine(way,deepCrew.w,.8,11.)) LAMP(deepNear.xyz-at,deepShine(way,deepNear.w,.5,7.))
-        sum += textureCube(around,vec3(-mirror.x,mirror.yz)).rgb*(back*3.4+.045);
+        vec3 net=textureCube(around,vec3(-mirror.x,mirror.yz)).rgb;
+        vec4 image=reflectionOfOperator(at,m,.002+.006*sc);
+        // The housing catches blue light from the net even when the
+        // travelling inspection lamp is far away on the other line.
+        vec3 lamp=deepNear.xyz-cameraPosition;
+        float lit=clamp(deepNear.w/(2.+4.*dot(lamp,lamp)),0.,1.);
+        float forward=(mat3(viewMatrix)*eye).z;
+        float nearLight=1.-smoothstep(1.1,3.7,distance(cameraPosition,at));
+        image*=mix(.09,1.,smoothstep(.79,.902,forward))*(1.-.36*sc);
+        float returnLight=(.10+.112*lit)*nearLight*nearLight;
+        sum+=net*(back*3.4+.045)*(1.-image.a);
+        sum+=image.rgb*vec3(.78,1.,1.08)*(back+(1.-back)*returnLight);
         // The thick wall is seen edge on at the rim: it takes a little light away.
         float rim = 1.-smoothstep(.05,.42,c);
         // Reflected blue from the net lies inside a finer line of gold from
@@ -167,10 +178,8 @@ function shell(around, operator) {
         float shoulder = smoothstep(-.85,.56,mirror.y);
         sum += vec3(.009,.108,.34)*pow(1.-c,2.6)*(.42+.91*shoulder);
         sum += vec3(.46,.19,.038)*rim*pow(max(0.,dot(mirror,normalize(vec3(-.35,.92,-.20)))),9.);
-        vec4 image=vec4(0.);
-        ${operator ? 'image=reflectionOfOperator(at,m)*(1.-smoothstep(3.5,3.8,distance(cameraPosition,at)));' : ''}
-        sum+=image.rgb*vec3(.51,.77,1.);
-        gl_FragColor = vec4(deepWater(sum,distance(cameraPosition,at)),rim*.60+.03+image.a*.84);
+        float opacity=1.-(1.-min(.96,rim*.60+back))*(1.-returnLight*image.a);
+        gl_FragColor = vec4(deepWater(sum,distance(cameraPosition,at)),opacity);
       }`,
   });
 }
@@ -279,7 +288,7 @@ export async function createArray(rest = async () => {}, operator) {
   ];
   // Near spheres exist twice, for fast and for slow computers.
   const rich = levels[0].crowds, plain = [crowd(plainDishes, eyeMetal, 40), crowd(eye.cage0, eyeMetal, 40)];
-  const glass = crowd(eye.glass, shell(seen, operator), 1600);
+  const glass = crowd(eye.glass, shell(seen, operator.uniforms), 1600);
   glass.mesh.renderOrder = 3;
   const crowds = [...levels.flatMap(level => level.crowds), ...plain, glass];
   const sparks = glints(all);
@@ -293,6 +302,7 @@ export async function createArray(rest = async () => {}, operator) {
   const add = (crowd, k) => { if (crowd.many < crowd.most) { crowd.place.array.set(all.subarray(k, k + 4), 4*crowd.many++); } };
   /** Gives every eye in the picture the detail that its distance needs. EVERYTHING: also those that the camera does not see. Thousands are asked in every picture, so this is plain counting. */
   function sort(camera, everything = false) {
+    let closest = Infinity;
     if (!everything) frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     here.setFromMatrixPosition(camera.matrixWorld);
     for (const crowd of crowds) crowd.many = 0;
@@ -300,12 +310,27 @@ export async function createArray(rest = async () => {}, operator) {
     eyes: for (let k = 0; k < all.length; k += 4) {
       const x = all[k], y = all[k+1], z = all[k+2], away = (x - here.x)**2 + (y - here.y)**2 + (z - here.z)**2;
       if (away > c) continue;
+      // Include the sphere just outside the frame so the perspective of
+      // the reflected swimmer changes smoothly as it enters or leaves.
+      closest = Math.min(closest,away);
       for (const { normal, constant } of planes) if (normal.x*x + normal.y*y + normal.z*z + constant < -.4) continue eyes;
       const featured = away < 16**2 && closeUp(x, y, z);
       for (const crowd of (featured || away < a ? near : away < b ? middle : far).crowds) add(crowd, k);
       if (featured || away < d) add(glass, k);
     }
     for (const { mesh, place, many } of crowds) { mesh.geometry.instanceCount = many; mesh.visible = many > 0; place.clearUpdateRanges(); place.addUpdateRange(0, many*4); place.needsUpdate = true; }
+    return Math.sqrt(closest)-.21;
+  }
+
+  // Both descents pass many eyes before settling on one. The nearest
+  // glass sets perspective, and a fast pass gives only a brief glint.
+  const toward = new T.Vector3(), axis = new T.Vector3();
+  function observe(camera, time, focus, speed) {
+    const gap = sort(camera);
+    const range = toward.subVectors(camera.position,focus).length();
+    camera.getWorldDirection(axis).negate().lerp(toward.normalize(),1-T.MathUtils.smoothstep(range,2,5));
+    const steady = 1-.92*T.MathUtils.smoothstep(speed,1.2,4);
+    operator.update(camera,time,steady*(1-T.MathUtils.smoothstep(gap,6,11)),gap,{ axis });
   }
 
   // The beams themselves are faint; one sees them mostly by what answers in them.
@@ -323,9 +348,9 @@ export async function createArray(rest = async () => {}, operator) {
   }
 
   /** Takes, once, the picture that the glass reflects at which the camera stops: all the others round it. */
-  async function mirror(renderer, scene, rest) {
+  async function mirror(renderer, scene, rest, focus = HERO) {
     const camera = new T.CubeCamera(.5, 200, around);
-    camera.position.copy(HERO);
+    camera.position.copy(focus);
     camera.updateMatrixWorld();
     sort(camera, true);
     glass.mesh.visible = false;
@@ -341,5 +366,5 @@ export async function createArray(rest = async () => {}, operator) {
     sparks[1].visible = fineness > 0;
     crew.refine(fineness);
   }
-  return { root, sort, mirror, work, refine, dispose() { around.dispose(); nothing.dispose(); } };
+  return { root, observe, mirror, work, refine, dispose() { around.dispose(); nothing.dispose(); } };
 }

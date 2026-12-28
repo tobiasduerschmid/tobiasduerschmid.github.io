@@ -18,8 +18,7 @@ const paneFragment = operator => `
 varying vec3 here,faces;
 uniform vec3 eye,halfOf,mist,rim,lampFrom,lampLight; uniform float ior,worn; uniform vec4 sheet; uniform vec3 sheetLight;
 uniform sampler2D behind,touched; uniform samplerCube around; uniform mat4 toScreen,modelMatrix; uniform vec2 screen; uniform float beyond,clear,fine; uniform vec4 fields; uniform vec3 fieldLight;
-${seesLamp} ${circleOfConfusion} ${fresnel}
-${operator?.inGlass ?? ''}
+${seesLamp} ${circleOfConfusion} ${operator?.inGlass ?? fresnel}
 vec3 outWorld(vec3 d) { return normalize((modelMatrix*vec4(d,0.)).xyz); }
 /** What stands behind the glass, seen from Q in the direction D, as unsharp as this lens sees it. Beside the picture there is only what the room has reflected into the lens before. */
 vec3 room(vec3 q,vec3 d,float share) {
@@ -68,18 +67,30 @@ void main() {
   vec3 reflected=mirror(reflect(d,n),.6+4.*smear*face);
   vec3 light=back*reflected, left=vec3(1.-back), p=clamp(here,-halfOf,halfOf), way=refract(d,n,1./ior);
   ${operator ? `
-  // The virtual image is twice as far away as the writing. Sample the aperture
-  // projected halfway to that image and keep the reflection under the inscription.
-  if (silver>0. && face>0.) {
+  // The virtual image is twice as far away as the writing. Project the
+  // physical aperture onto it, then include the scattering of the worn face.
+  if (silver>0.) {
     vec3 at=(modelMatrix*vec4(here,1.)).xyz, m=outWorld(n);
-    float radius=.18*opening+.003*smear;
-    vec3 u=radius*outWorld(vec3(.93,.37,0.)), v=radius*outWorld(vec3(-.37,.93,0.));
-    vec4 image=.25*(reflectionOfOperator(at+u,m)+reflectionOfOperator(at-u,m)
-                    +reflectionOfOperator(at+v,m)+reflectionOfOperator(at-v,m));
-    // The swimmer displaces some light from the room. The water against
-    // the silica reflects very little at normal incidence.
-    float amount=face*min(.009,mirrored(c,1.46/1.333));
-    light+=amount*(image.rgb-reflected*image.a);
+    float path=max(.01,distance(cameraPosition,at));
+    float spread=opening*abs(2.*path/max(.01,focus)-1.)/path;
+    // The polished writing layer returns a little extra light. Only the
+    // front face replaces the reflected room. The marks keep their contrast.
+    float coverage=face, backing=.014, scatter=.004+.008*smear+spread;
+    if (fields.w>0.) {
+      // The field lens is decentered towards the lower rim. Its convex
+      // reflective layer leaves the transmitted points undistorted.
+      vec2 offset=here.xy-fields.xy;
+      coverage*=1.-smoothstep(.88,1.,max(abs(offset.x),abs(offset.y))/fields.z);
+      // A polished layer under the worn face. Keep the surface marks on
+      // the glass, out of the magnified outline of the lens.
+      m=outWorld(normalize(faces)+vec3((offset+vec2(.16,.41)*fields.z)*fields.w,0.));
+      scatter=.002+min(.006,.085*spread/(1.+path*fields.w));
+      backing=.055;
+    }
+    vec4 image=reflectionOfOperator(at,m,scatter,fields.w>0.);
+    if (fields.w>0.) image.rgb*=vec3(.88,1.36,1.68);
+    float amount=wetReflection(c,ior*1.333,backing);
+    light+=coverage*(amount*image.rgb-back*reflected*image.a);
   }` : ''}
   stretch(p,way,left,light); if (fine > .5 && left.g > .01) { stretch(p,way,left,light); if (fine > 1.5 && left.g > .01) { stretch(p,way,left,light); if (left.g > .01) stretch(p,way,left,light); } }
   // Dust and fingers have left something on the face, and it shows where a lamp grazes it.
@@ -228,7 +239,7 @@ const own = values => Object.fromEntries(Object.entries(values).map(([name, valu
  * A plate with everything that is written in it. LENS is the macro lens that takes the picture, SHAPE the model of the glass, TOUCHED what hands and time have left on it, and AROUND the room as it is reflected.
  * It has a place in two scenes: `pane` belongs to the glass, `sparks` to the points.
  */
-export function createPlate({ lens, shape, touched, around, size = plateSize, ior = inAir }) {
+export function createPlate({ lens, shape, touched, around, size = plateSize, ior = inAir/(lens.medium ?? 1) }) {
   const halfOf = new T.Vector3(size.wide/2, size.high/2, size.thick/2);
   const shared = { ...lens.uniforms, ...own({ eye:new T.Vector3(), halfOf, ior, sheet:new T.Vector4(0, 0, 0, .0004), sheetLight:new T.Color(0, 0, 0), nearest:.0004, shade:unshaded(), toLamp:new T.Matrix4() }) };
   const pane = new T.Mesh(shape, new T.ShaderMaterial({ vertexShader:paneVertex, fragmentShader:paneFragment(lens.operator), uniforms:{ ...shared, ...lens.operator?.uniforms, touched:{ value:touched }, around:{ value:around },

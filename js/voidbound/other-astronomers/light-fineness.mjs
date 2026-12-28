@@ -11,8 +11,8 @@ export const atWork = () => { film.worked = performance.now(); };
 /** Whether the film is running at this moment, so that work beside it has to be careful. */
 export const running = () => performance.now() - film.moved < 300;
 
-const rungs = [[2, 3456], [2, 2880], [2, 2400], [2, 1920], [1, 1600], [0, 1280], [0, 960]];
-const samples = [2, 4, 4], widest = [1280, 1600, 3456];
+const rungs = [[2, 3840], [2, 3456], [2, 2880], [2, 2400], [2, 1920], [1, 1600], [0, 1280], [0, 960]];
+const samples = [2, 4, 4], widest = [1280, 1600, rungs[0][1]];
 
 const work = `
   in vec2 at; out vec4 light; uniform float shift;

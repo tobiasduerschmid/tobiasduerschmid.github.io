@@ -279,7 +279,7 @@ function sapphire(optics, operator) {
       void main() {
         vec3 eye = normalize(cameraPosition-at), m = normalize(n);
         float cosI = clamp(dot(m,eye),0.,1.);
-        float fresnel = .019+.981*pow(1.-cosI,5.);
+        float fresnel = wetReflection(cosI,1.76,0.);
         vec3 reflected = reflect(-eye,m);
         // Seen through water, the sapphire has a low normal reflectance. At a
         // grazing angle it picks up the ice shelf and the crack in the ceiling.
@@ -305,7 +305,7 @@ function sapphire(optics, operator) {
         float pass = exp(-1.05*path-1.84*glass)*(1.-fresnel);
         float seal = exp(-17.*abs(at.y-(${SEAL_Y.toFixed(2)})));
         vec3 medium = vec3(.001,.013,.062)+vec3(.6,2.84,4.)*glass*glass*(.68+.62*drift);
-        vec4 swimmer = reflectionOfOperator(at,m);
+        vec4 swimmer = reflectionOfOperator(at,m,.007);
         sky=sky*(1.-swimmer.a)+swimmer.rgb;
         vec3 colour = medium*(1.-pass-fresnel)+sky*fresnel;
         colour += polarLamp*seal*(.30+.56*pow(ribsAt(at.xz),34.));
