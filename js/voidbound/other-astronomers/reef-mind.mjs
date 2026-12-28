@@ -125,7 +125,7 @@ export async function withMind(reef, rest = async () => {}) {
     const seen = name !== 'child' && !(name === 'window' && frame.seconds > 15.4);
     city.mind({ seconds, time, camera, fineness, seen, close:['reef', 'mind', 'spots'].includes(name) });
     if (!here) return;
-    const { look } = reef.scene.userData, from = { warmth:1, ...look }, to = { exposure:1.43, warmth:.68, haze:.19 };
+    const { look } = reef.scene.userData, from = { warmth:1, ...look }, to = { exposure:1.43, warmth:.45, haze:.11 };
     for (const name in to) look[name] = T.MathUtils.lerp(from[name], to[name], ease(0, 4, seconds));
   }
   return { ...reef, update };

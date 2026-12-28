@@ -105,7 +105,12 @@ function dawn(sun) {
         float far=length(path), depth=-cameraPosition.y-path.y;
         float veil=(1.-across*across)*smoothstep(0.,30.,depth)*(1.-smoothstep(65.,165.,depth));
         float beam=power*veil*veil*smoothstep(15.,50.,far)*exp(-.007*far);
-        gl_FragColor=vec4(mix(vec3(.066,.045,.019),vec3(.013,.046,.067),smoothstep(35.,120.,depth))*beam,1.);
+        // Narrow caustic cores split the broad shafts at dawn. They share
+        // the motion of the wave above, disappearing into blue at depth.
+        float crest=across+.21*sin(6.*power);
+        float focus=exp(-64.*crest*crest)+.42*exp(-142.*(crest-.31)*(crest-.31));
+        vec3 tint=mix(vec3(.094,.054,.016),vec3(.008,.043,.104),smoothstep(30.,112.,depth));
+        gl_FragColor=vec4(tint*beam*(.72+1.85*focus),1.);
       }`,
   });
   const mesh = new T.Mesh(geometry, material);

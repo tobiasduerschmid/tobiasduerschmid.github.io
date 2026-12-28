@@ -42,7 +42,7 @@ export async function createTide({ renderer, rest = rests(), fineness:first = 2 
   scene.getObjectByName('rolling grains').castShadow = false;
   scene.environmentIntensity = .2;
   // Between the crests only the water itself gives light: blue from above, a little gold back from the sand.
-  scene.add(new T.HemisphereLight(new T.Color(.020,.70,1.32), new T.Color(1.03,.54,.20), 1.21));
+  scene.add(new T.HemisphereLight(new T.Color(.028,.48,1.63), new T.Color(1.05,.47,.13), 1.21));
   return {
     scene, camera,
     update({ seconds, fineness = 2 }) {
@@ -50,7 +50,7 @@ export async function createTide({ renderer, rest = rests(), fineness:first = 2 
       // The afternoon goes on: the sun sinks a little, turns more golden, and all shadows grow longer.
       // The beds of sand emerge slowly through the last dim glass worlds.
       scene.userData.look.exposure = .37+.33*ease(.12,2.65,seconds);
-      sea(seconds, { hour:.713 + .039*ease(0, 25, seconds), light:1.58 });
+      sea(seconds, { hour:.713 + .039*ease(0, 25, seconds), light:1.58, lagoon:.48 });
       bed.show(moment*bed.last, towards.copy(sun.position).sub(sun.target.position).normalize(), fineness, handAt(seconds));
       slide(swingAt(seconds), fineness);
       drift(seconds, fineness);

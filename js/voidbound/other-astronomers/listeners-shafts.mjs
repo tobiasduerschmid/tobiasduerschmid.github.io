@@ -11,7 +11,7 @@ const fragmentShader=`
   uniform vec3 hub, eye;
   uniform float spread;       // half the angle of the fan
   // Waves gather the light into strands that all run along the sun's way.
-  float beam(vec3 p){return .12+1.5*max(0.,sunNet(p,.16)-.70);}
+  float beam(vec3 p){return .065+1.83*max(0.,sunNet(p,.16)-.74);}
   float open(vec3 p){
     float far=-p.z/water.toSun.z;
     if(far<0.) return 1.;
@@ -33,8 +33,8 @@ const fragmentShader=`
     vec3 sum=vec3(0.);
     for(int i=0;i<STEPS;i++){
       vec3 p=eye+way*t;
-      // Gold where it enters, jade where it ends.
-      vec3 colour=mix(vec3(.00008,.00052,.00082),vec3(.00140,.00078,.00024),near*(1.-smoothstep(3.,26.,-p.y)));
+      // Warm light through the membrane, blue shafts below the shadow of the hub.
+      vec3 colour=mix(vec3(.000046,.00037,.00116),vec3(.0018,.00091,.00019),near*(1.-smoothstep(3.,24.,-p.y)));
       sum+=colour*beam(p)*open(p)*exp(-t*water.clear)*sunLeft(p);
       t+=step_;
     }

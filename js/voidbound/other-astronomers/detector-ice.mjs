@@ -34,7 +34,7 @@ const polarWater = /* glsl */`
   uniform float polarNow; const vec3 polarCrack = vec3(-6.4,-.5,2.3), polarFall = vec3(.6640,-.7090,-.2375), polarGold = vec3(1.,.60,.36);
   float polarBeam(vec3 p) {
     vec3 q = p-polarCrack; float t = dot(q,polarFall), d = length(q-polarFall*t)/(1.05+.045*t);
-    return polarNow*smoothstep(1.,.25,d)*smoothstep(-.6,.3,t)*exp(-max(0.,t)*.035);
+    return polarNow*(1.-smoothstep(.25,1.,d))*smoothstep(-.6,.3,t)*exp(-max(0.,t)*.035);
   }
 `;
 
@@ -115,6 +115,11 @@ function iceSkin(map, hanging = false) {
         colour += vec3(.09,.40,.55)*rim*(.26+.9*channels.b)*(.36+s.g);` : ''}
         float glint = max(0.,dot(reflect(normalize(eye),rough),normalize(vec3(-.5,-.36,.78))));
         colour += vec3(.47,.79,.96)*pow(glint,38.)*(.09+.58*b.a);
+        // The fracture catches a low amber reflection under its bright lip.
+        // Keep the older ice blue even as the patch of sunlight opens up.
+        float edgeLight = polarNow*exp(-near*near/33.)*(.14+seam+.30*edge);
+        colour = mix(colour*vec3(.76,.88,1.08),colour,smoothstep(.0,.48,edgeLight));
+        colour += vec3(1.55,.55,.066)*edgeLight*(.52+milk);
         gl_FragColor = vec4(polarLoss(colour,cameraPosition,at),1.);
       }`,
   });
@@ -150,7 +155,9 @@ export function chill(material, { flesh = false, surface = '', declare = '', dec
         RE_Direct(day,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
         ${flesh ? `// Backlight grazes the leading edges of the swimmer's wings.
         float rim = pow(1.-saturate(dot(normal,geometryViewDir)),3.);
-        reflectedLight.directDiffuse += vec3(.95,.54,.16)*rim*(.22+.95*max(0.,iceN.y));` : ''}
+        float facingCrack = max(0.,dot(iceN,normalize(polarCrack-iceAt)));
+        reflectedLight.directDiffuse += vec3(1.65,.76,.128)*rim*(.22+.95*facingCrack);
+        reflectedLight.directDiffuse += polarNow*skin.through*(.32+.86*facingCrack)*1.75;` : ''}
         float iceB = pow(1.-saturate(dot(normal,geometryViewDir)),5.);
         vec3 iceSoft = mix(polarSky(iceR),polarSky(normalize(iceN+vec3(0.,.15,0.)))*.7,smoothstep(.15,.8,material.roughness));
         reflectedLight.indirectSpecular += (iceSoft+vec3(.27,.34,.36))*(material.specularColor+(1.-material.specularColor)*iceB*(1.-material.roughness))*iceOpen*.8;
@@ -177,7 +184,7 @@ const frosted = (metal, ice) => chill(new T.MeshStandardMaterial(), {
       metalnessFactor = laidSurface.z*.82*(1.-rime); roughnessFactor = clamp(mix(laidSurface.w+(fine.a-.4)*.2,.72,rime),.05,1.); iceOpen = mix(1.,laidSurface.x,.80);
       // Gold ribs take a warm reflection from the lights set into the housing.
       totalEmissiveRadiance = laidTint*vec3(.13,.17,.19)*(1.-rime)*iceOpen;
-      totalEmissiveRadiance += vec3(.43,.138,.018)*gilt*(.12+.88*iceOpen)*(1.-.76*tarnish);
+      totalEmissiveRadiance += vec3(.70,.201,.022)*gilt*(.12+.88*iceOpen)*(1.-.76*tarnish);
       vec3 toLamp = normalize(vec3(0.,-3.9,0.)-iceAt);
       float glint = pow(saturate(dot(up,normalize(toLamp+normalize(cameraPosition-iceAt)))),24.);
       totalEmissiveRadiance += polarLamp*(.18+1.6*gilt)*glint*iceOpen*(1.-tarnish);

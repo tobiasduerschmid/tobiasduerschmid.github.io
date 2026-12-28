@@ -22,7 +22,7 @@ const roof = 900;
 const pictureSize = new T.Vector2(), toSun = new T.Vector3(), skyTurn = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), 5*Math.PI/180);
 /** It is just before sunrise when the shot begins, and the first gold comes down while the gas rises. */
 const hourAt = t => ({ hour:.224 + .052*ease(0, 6.4, t), light:1.45 });
-const blue = new T.Color(.24, 1.13, 1.56), gold = new T.Color(1.62, .63, .10);
+const blue = new T.Color(.17, 1.04, 1.83), gold = new T.Color(1.62, .63, .10);
 // Where the bright place in the surface stands, seen from below: beside the vessel, not behind it.
 const below = new T.Vector3(-.62, .42, -.66).normalize();
 
@@ -104,7 +104,7 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
   scene.updateMatrixWorld();
   const mirrors = await mirrorsOnTheWay({ renderer, rest, scene, water, air, sea });
   scene.environment = mirrors.texture;
-  const shade = new T.HemisphereLight(0x3a6cff, new T.Color(.046, .37, .59), 0);
+  const shade = new T.HemisphereLight(0x3666ed, new T.Color(.038, .43, .84), 0);
   scene.add(shade);
   scene.userData.ownMirrors = true;
   // Turned a little, so that at the end no rib stands before the lamp.
@@ -164,7 +164,7 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     const orbit = ease(9.6, 11, t);
     // The cabin light reaches the backs of the crew. A blue reflection from
     // the ocean below brings out the markings on the wings turned towards us.
-    vessel.lamps[0].intensity *= 1 + .68*orbit;
+    vessel.lamps[0].intensity *= 1 + 1.10*orbit;
     shade.intensity = 3.25*orbit;
     scene.environmentIntensity = 1 + 2.6*orbit;
   }

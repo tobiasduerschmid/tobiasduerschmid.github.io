@@ -60,11 +60,13 @@ const look = `
     float wide=texture2D(kindMap,p*.083).b, middle=texture2D(kindMap,mat2(.8,.6,-.6,.8)*p*.37).b;
     // Quartz catches the late sun at the top. Heavier dark grains
     // settle in the hollows where the cool light from above dominates.
-    tone*=mix(vec3(.61,.65,.69),vec3(1.13,1.06,.94),smoothstep(-.9,.8,high))*(.71+.35*wide+.27*middle);
+    tone*=mix(vec3(.47,.55,.84),vec3(1.20,1.03,.79),smoothstep(-.9,.8,high))*(.71+.35*wide+.27*middle);
     // Heavy pieces stay where the water is slowest.
     vec2 c=p/${COARSE}; vec4 piece=texture2D(coarseForm,c); float many=.10+.62*smoothstep(.15,.9,low)+.22*(middle-.5);
     float lie=smoothstep(1.-many,1.06-many,piece.b)*step(.06,piece.b);
     tone=mix(tone,texture2D(coarseTone,c).rgb,lie); slope=mix(slope,(piece.xy-.5)*1.7,lie); shine=mix(shine,.35,lie);
+    // The sand just below a crest sees blue skylight but no direct sun.
+    tone*=mix(vec3(.57,.82,1.17),vec3(1.),smoothstep(.06,.91,here.a));
     // Where the water has just swept a crest bare, the grains lie close and wet, and mirror the low sun for a moment.
     float swept=.5+.5*sin(sweeps-9.*wide-1.2*middle); gleam=smoothstep(.05,.7,high)*swept*swept*(1.-lie)*smoothstep(9.,2.,metres);
     slope*=1.-.55*gleam;

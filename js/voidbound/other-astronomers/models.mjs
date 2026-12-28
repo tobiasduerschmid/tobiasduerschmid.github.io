@@ -45,9 +45,10 @@ async function room(scene, rest) {
 function clerestory(scene) {
   const lights = new T.Group();
   for (const [start, arc, height, width, tint] of [
-    [.28, .82, 3.3, .064, [.28, 1.35, 2.35]],
-    [1.72, .71, 3.4, .048, [3.2, 1.62, .48]],
-    [2.49, .25, 3.4, .048, [2.2, 1.05, .28]],
+    [.28, .82, 3.3, .082, [.14, 1.65, 4.25]],
+    [1.72, .71, 3.4, .058, [4.1, 1.88, .34]],
+    [2.49, .25, 3.4, .048, [2.7, 1.16, .18]],
+    [3.36, 1.18, -2.7, .046, [.055, .55, 2.25]],
   ]) {
     const slit = new T.TorusGeometry(5.1, width, 8, 32, arc);
     slit.rotateZ(start).rotateX(Math.PI/2).translate(0, height, 0);
@@ -81,7 +82,7 @@ export async function createModels({ renderer, rest }) {
   glow.position.copy(bright);
   mist.position.copy(dark);
   scene.add(glow, mist, night);
-  const afterglow = new T.Color(0xffdcb4), gold = new T.Color(0xffbe68), blue = new T.Color(0x50ccff);
+  const afterglow = new T.Color(0xffcf88), gold = new T.Color(0xffb449), blue = new T.Color(0x348eff);
   await rest?.();
   const glass = await createGlass(scene, { radius, bright, dark, astronomer:astronomer.root, web, galaxy });
   scene.userData.look = { vignette:.8, warmth:.4, clarity:.91, haze:0, lampHaze:0, shade:.8 };
@@ -120,10 +121,10 @@ export async function createModels({ renderer, rest }) {
     sheet.material.uniforms.brightness.value = 1.22-.19*born;
     glow.color.copy(afterglow).lerp(gold, run);
     glow.intensity = 43*ember+78*run+39*swell;
-    mist.color.copy(blue).lerp(afterglow, ember);
+    mist.color.copy(blue).lerp(afterglow, .41*ember);
     // Once the second sky has faded, only a little blue light through
     // the glass remains on the reader and the bronze supports.
-    mist.intensity = 43*ember+12*cold+12*away;
+    mist.intensity = 45*ember+16*cold+15*away;
     // While we are inside, the astronomer comes closer to the dark one.
     astronomer.root.position.lerpVectors(astronomerAt, readsAt, ease(3, 13, time));
     // Wide open wings are the way in which this people looks.

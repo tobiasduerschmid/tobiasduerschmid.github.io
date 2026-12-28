@@ -37,14 +37,16 @@ async function stone() {
         vec2 front = deepAt.zy*.25, flat_ = deepAt.zx*.25;
         vec3 a = texture2D(deepRock,front).rgb, b = texture2D(deepRock,flat_).rgb, c = mix(a,b,top), f = texture2D(deepRock,mix(front,flat_,step(.5,top))*4.3+.21).rgb;
         float hollow = c.b, mud = smoothstep(.28,.75,up.y+(.5-f.b)*.35)*deepSurface.x;
-        vec3 bed = mix(vec3(.015,.030,.044),vec3(.047,.076,.096),deepSurface.y);
+        vec3 bed = mix(vec3(.010,.027,.070),vec3(.038,.069,.118),deepSurface.y);
         bed *= .55+.9*(1.-hollow); bed *= .8+.4*f.b;
         diffuseColor.rgb = mix(bed,vec3(.105,.103,.092)*(.7+.5*f.b),mud*.8);
         // Growth as thin as paint: pale crusts where water flows past.
         float crust = smoothstep(.62,.86,texture2D(deepRock,front*.37+.6).b+.25*f.b)*(1.-mud);
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.09,.14,.12),crust*.55);
         // The same colonies also follow the damp fractures in the wall.
-        totalEmissiveRadiance += vec3(.004,.105,.154)*deepSurface.x*crust*crust*smoothstep(.60,.77,hollow+.15*f.b);
+        totalEmissiveRadiance += vec3(.004,.151,.32)*deepSurface.x*crust*crust*smoothstep(.60,.77,hollow+.15*f.b);
+        // Broad ledges face the open sea, recesses stay black.
+        totalEmissiveRadiance += vec3(.001,.013,.072)*deepSurface.x*max(0.,up.x)*(.42+.58*hollow);
         deepSeen = deepSurface.zw; roughnessFactor = .62+.3*mud+.2*f.b; deepOpen = mix(1.,deepSurface.x,.95)*(1.-.45*hollow);
         normal = mix(normal,deepCarve(normal,-vViewPosition,mix(front,flat_,step(.5,top)),(c.rg*2.-1.)*1.5+(f.rg*2.-1.)*.7),1.-.5*mud); normal = normalize(normal); }`,
   });

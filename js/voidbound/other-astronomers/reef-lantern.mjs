@@ -287,9 +287,11 @@ export async function reefLantern(scene, rest) {
   reflected.position.set(-7.55, 4.25, -8.8);
   reflected.target.position.set(-6.7, .68, -3.87);
   scene.add(reflected, reflected.target);
-  // Cool skylight from the open water catches the outer wing before it
-  // enters the smaller shaft beside the window.
-  const rim = new T.SpotLight(new T.Color(.12,.63,1),0,16,.86,.66,2);
+  // A fixed gap between the roofs catches the outer wing. The child
+  // swims across this pool and out of it before reaching the window.
+  const rim = new T.SpotLight(new T.Color(.25,.66,1),0,21,1.22,.76,2);
+  rim.position.set(-16,4.1,7);
+  rim.target.position.set(-11.7,-2.2,6.5);
   scene.add(rim,rim.target);
   const ornaments = new T.Group(), tend = keepsakes(ornaments,relief);
   room.push(ornaments);
@@ -299,7 +301,7 @@ export async function reefLantern(scene, rest) {
   let grade;
   return {
     /** GLOW: how brightly the lamps burn, 1 in the evening. */
-    update({ time, glow = 1, atPane = 0, approach = 0, swimmer, old = false, fineness = 2, camera, way, dive = 0 }) {
+    update({ time, glow = 1, atPane = 0, approach = 0, old = false, fineness = 2, camera, way, dive = 0 }) {
       reflections.visible = dive > 0;
       deepMetal.opacity = dive;
       // Use the same roof and instrument for the whole approach.
@@ -312,14 +314,7 @@ export async function reefLantern(scene, rest) {
       for (const mesh of rich) mesh.visible = !simple;
       years(old);
       close.value = Math.max(atPane,approach);
-      if (approach > 0) {
-        rim.target.position.fromArray(swimmer);
-        rim.position.copy(rim.target.position);
-        rim.position.x -= 4.1;
-        rim.position.y += 4.9;
-        rim.position.z -= 2.6;
-      }
-      rim.intensity = 208*approach;
+      rim.intensity = 730*approach;
       rim.visible = approach > 0;
       tend(time,glow*(1-dive),old,close.value);
       seconds.value = time;
@@ -334,8 +329,8 @@ export async function reefLantern(scene, rest) {
       if (old) lamp.intensity = 26;
       lamp.userData.noHaze = old;
       reflected.visible = atPane > 0;
-      reflected.color.setRGB(old ? .18 : .32,.79,1);
-      reflected.intensity = (old ? 194 : 158)*atPane;
+      reflected.color.setRGB(.13,.67,1);
+      reflected.intensity = (old ? 215 : 236)*atPane;
       hoops.forEach((hoop, i) => { hoop.rotation[rings.turnOn[i]] = [.35,1.75,2.1,4,.6][i]+time*[.006,-.004,.020,.034,.066][i]; });
     },
   };

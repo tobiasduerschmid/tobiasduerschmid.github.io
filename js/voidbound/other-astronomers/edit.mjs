@@ -30,12 +30,14 @@ const cuts = [
   ['record',49,-1.96,'A record for strangers','A swimmer brings three accounts to the archive. The plates fill with marks.'],
   ['launch',50,-.7,'Out of the sea','A slender glass vessel full of water rises from the deep, breaks through the surface and climbs into the sky on burning hydrogen. Three folded robots hang in cradles above the swimming crew.'],
   ['building','beat1',-3.37,'The builders at work','Sophia and a swimmer in a water-filled suit reach toward each other. Two small robots weld adjacent faces of a bronze girder. Another pair draws a truss from a hub while four more follow the surrounding beams. Rows of triangular mirrors turn toward the star.'],
-  ['star','swell',0,'The invitation','In time lapse, tiny lights trace the growing ends of two arches. Mirrors fill the gaps across the face of the star. The star dims twice.'],
+  // Stay close for "Generations later, they sent out an invitation".
+  // Cut from the turning mirrors to the whole shell on "to anyone".
+  ['star',52,2.77,'The invitation','In time lapse, tiny lights trace the growing ends of two arches. Mirrors fill the gaps across the face of the star. The star dims twice.'],
   ['child',54,-1.3,'A place at the window','The astronomer’s three white spots turn into the light. The sea pens beside the familiar window have grown. The astronomer makes room for another child.'],
   ['question',56,-1,'Their proposal','A hand with six fingers reaches across two spaces for measurements. Only the first is filled. The other stays empty.'],
 ];
 // How far into a shot its best picture lies, for those who see one held picture of each. Without a number it is a little after the middle.
-const bestMoment = { glass:.86, library:.62, reef:.28, window:.65, watch:.34, count:.83, other:.83, silent:.23, gravity:.36, record:.83, launch:.94, building:.89, star:.15 };
+const bestMoment = { glass:.86, library:.62, reef:.28, window:.65, watch:.34, count:.83, other:.83, silent:.23, gravity:.36, record:.83, launch:.94, building:.74, star:.17 };
 export function plan({length,lines,cues}) {
   const begins = mark => {
     const time = typeof mark === 'number' ? lines[mark-1]?.at : cues?.[mark];

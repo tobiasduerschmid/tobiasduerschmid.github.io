@@ -88,8 +88,13 @@ const glass = new T.ShaderMaterial({
       vec2 a=vec2(atan(r.x,r.z),r.y)*vec2(3.8,6.), cell=abs(fract(a)-.5);
       float others=smoothstep(.30,.05,length(cell))*smoothstep(1.,.5,abs(r.y));
       vec3 light=vec3(.05,.21,.18)*others*.35+vec3(6.,4.6,2.8)*pow(max(0.,dot(r,normalize(vec3(.10,1.,.22)))),2600.)*9.+vec3(.75,.50,.22)*pow(max(0.,r.y),8.);
-      float edge=smoothstep(.34,.0,level);
-      color=vec4(light*f+vec3(.048,.30,.52)*edge*(.50+.49*m.y)+vec3(1.,.45,.13)*edge*pow(max(0.,m.y-.5*m.x),4.)*.54,edge*.42);
+      float edge=1.-smoothstep(.0,.34,level);
+      // The cool reflected caustic follows the spherical wall as the camera
+      // pulls out. The upper rim catches the lamp directly.
+      float lower=max(0.,-m.y-.21*m.x), bend=level-.34-.07*m.x;
+      vec3 caustic=vec3(.016,.22,.68)*lower*lower*exp(-92.*bend*bend);
+      vec3 rim=vec3(.028,.20,.58)*(.48+.40*m.y)+vec3(1.,.47,.11)*pow(max(0.,m.y-.5*m.x),4.)*.66;
+      color=vec4(light*f+rim*edge+caustic,edge*.42);
     }`,
 });
 

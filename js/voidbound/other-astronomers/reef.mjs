@@ -85,7 +85,6 @@ function journey({ camera, move, time, take, name }) {
   if (elder.visible) move('elder', elder.at, elder.turn, adult, { energy:.8, ...signal(take, 2.95, 0, 1.15, 2.6) });
   if (take > 20) onDuty(move, time);
   cameraAt(camera, take, name === 'reef');
-  return small.at;
 }
 
 function secondWindow({ camera, move, time, progress }) {
@@ -178,7 +177,7 @@ function afternoon(town) {
     [1.4, -5, 9, .32], [3.6, -5, 2.2, .32], [4.9, -6, .89, .19], [6.8, -6, 3.3, .18]
   ].map(([x, z, wide, strength]) => ({
     at:[x-6, 45, z-12], to:[x+32, -33, z+61], wide, strength,
-    colour:wide > 5 ? [.13,.86,1] : wide < 1.3 ? [1,.71,.32] : [.55,1,.89],
+    colour:wide > 5 ? [.09,.67,1.5] : wide < 3 ? [1.72,.88,.28] : [.38,.90,1.25],
   })), { loss:[.014,.011,.014] });
   const { ridge, daylight } = islands();
   town.add(sun.mesh,ridge);
@@ -220,7 +219,7 @@ export async function createReef({ rest = async () => {} } = {}) {
   const white = new T.Color(1,.95,.86), throwShadows = followedBySun(sun, 46);
 
   // Pale sand throws the sun back up, so that whoever swims above it is not black from below.
-  const bounce = new T.HemisphereLight(new T.Color(.016,.19,.29), new T.Color(.70,.52,.34), 1);
+  const bounce = new T.HemisphereLight(new T.Color(.022,.24,.62), new T.Color(.65,.45,.32), 1);
   scene.add(bounce);
 
   const view = new T.Frustum(), all = new T.Matrix4();
@@ -236,7 +235,7 @@ export async function createReef({ rest = async () => {} } = {}) {
     shared.seconds.value = time;
     shared.day.value = day.sun;
     shared.relief_.value = [0,.35,1][fineness];
-    const swimmer = name in starts ? journey({ camera, move, time, take, name }) : null;
+    if (name in starts) journey({ camera, move, time, take, name });
     if (name === 'child') secondWindow({ camera, move, time, progress });
     crowd(frame);
     if (name === 'crowd') gathering({ ...frame, camera, move });
@@ -249,7 +248,7 @@ export async function createReef({ rest = async () => {} } = {}) {
     sea(time, { hour:name === 'child' ? .835 : day.hour, light:day.light, lagoon }, .85*day.clear);
     bounce.intensity = (2.85-.91*lagoon)*day.sun;
     // The three spots are ivory, so the sun on them is a little whiter than on the city.
-    sun.color.lerp(white, .28*(day.near ?? 0));
+    sun.color.lerp(white, .19*(day.near ?? 0));
     sun.intensity *= 1+.82*day.sun-.24*lagoon;
     // At night, and on a small computer, one picture of the shadows has to do. At full quality daylight shadows follow each frame of the camera move.
     throwShadows(camera, fineness === 0 ? 'city' : day.hour > .84 || name === 'child' || name === 'crowd' ? 'lantern' : undefined, fineness < 2, time);
@@ -280,12 +279,12 @@ export async function createReef({ rest = async () => {} } = {}) {
       sun.intensity *= 1-dive;
     }
     const approach = name === 'window' ? T.MathUtils.smoothstep(take,24.9,26.5)*(1-T.MathUtils.smoothstep(take,28.8,30.1)) : 0;
-    lantern.update({ time, glow:day.lantern, atPane, approach, swimmer, old:name === 'child', fineness, camera, way, dive });
+    lantern.update({ time, glow:day.lantern, atPane, approach, old:name === 'child', fineness, camera, way, dive });
     scene.userData.look = {
       exposure:T.MathUtils.lerp(1.3+.2*(day.near ?? 0)-.18*lagoon+.065*atPane, trenchLook.exposure, dive),
       clarity:T.MathUtils.lerp(.45+.55*day.sun+.53*atPane, trenchLook.clarity, dive),
-      haze:(.57-.16*day.clear)*(1-.89*lagoon)*(1-dive), lampHaze:(.28-.16*atPane)*(1-dive), shade:1-dive,
-      warmth:1-.68*lagoon-.10*atPane, bloom:1+.16*lagoon-.14*atPane,
+      haze:(.57-.16*day.clear)*(1-.89*lagoon)*(1-dive)*(1-.40*atPane), lampHaze:(.28-.19*atPane)*(1-dive), shade:1-dive,
+      warmth:1-.68*lagoon-.25*atPane, bloom:1+.16*lagoon-.14*atPane,
     };
   }
   // Match the resolution of the descent while the broad rim fills the frame,

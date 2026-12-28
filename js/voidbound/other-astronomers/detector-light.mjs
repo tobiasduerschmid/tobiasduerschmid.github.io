@@ -102,7 +102,7 @@ export function deepen(material, { net = false, flesh = false, vertex = '', surf
         glow += day*(.5+.5*mirror.y); spread += day*(.45+.55*level.y)*3.;
         float bounce = pow(1.-saturate(dot(normal,geometryViewDir)),5.);
         // On the side away from every lamp the open water still gives a thin blue edge.
-        glow += vec3(.002,.031,.082)*(.42+3.4*bounce);
+        glow += vec3(.003,.043,.15)*(.42+3.8*bounce);
         // A polished face shows single lamps, not a general glow.
         glow *= .08+.92*smoothstep(.10,.36,material.roughness);
         reflectedLight.indirectSpecular += glow*(material.specularColor+(1.-material.specularColor)*bounce*(1.-material.roughness))*deepOpen;

@@ -65,7 +65,7 @@ export const medium=`
   vec3 duskLight(vec3 way){
     float up=max(way.y+.032,0.), side=dot(normalize(way.xz+1e-5),normalize(vec2(-.72,-.69)));
     float part=smoothstep(.45,1.,side);
-    vec3 band=vec3(.72,.178,.033)*exp(-up*42.)+vec3(.122,.036,.062)*exp(-up*17.)+vec3(.004,.029,.052)*exp(-up*6.5);
+    vec3 band=vec3(.88,.29,.035)*exp(-up*42.)+vec3(.105,.041,.086)*exp(-up*17.)+vec3(.003,.030,.132)*exp(-up*6.5);
     return lastLight*part*band;
   }
   vec3 sunAt(vec3 place){
@@ -171,7 +171,7 @@ const surfaceShader=`
       +(texture2D(lampsBelow,at+vec2(0.,2.3*smear))+texture2D(lampsBelow,at-vec2(0.,2.3*smear)))*.16;
     float f=mirrored(dot(-way,normal)+.02);
     vec3 down=refract(way,normal,.75);
-    vec3 body=vec3(.0006,.0035,.0062)+waterLight(0.,down)*.6+cityGlow*cityBelow(place.xz+down.xz/max(.2,-down.y)*20.);
+    vec3 body=vec3(.0006,.0035,.014)+waterLight(0.,down)*.6+cityGlow*cityBelow(place.xz+down.xz/max(.2,-down.y)*20.);
     body+=vec3(.012,.74,.93)*plankton;
     float white=foamAt(place.xz);
     return mix(body*(1.-f)+f*(image*(1.-lamps.a)+lamps.rgb),vec3(.010,.017,.034)+air*sky*.6+lamps.rgb*.5+duskLight(vec3(-.72,.0,-.69))*.10,white*.8);
@@ -263,8 +263,10 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
     water.brightness*=.05;
     // The water just under the surface is clearer than in the city.
     water.clear.multiplyScalar(.17);water.down.multiplyScalar(.17);water.veil.multiplyScalar(.62);water.halo.multiplyScalar(.62);
-    // Close to the surface so little is left of the green that the water would turn blue. Their sea is jade.
-    water.veil.b*=1.56;water.veil.g*=.97;water.veil.r*=.30;
+    // Sapphire in the shadow of the fan, with the green confined to the shallows.
+    const deep=T.MathUtils.smoothstep(-rest[1].position.y,2,19);
+    water.veil.b*=1.56+.39*deep;water.veil.g*=.97-.40*deep;water.veil.r*=.30;
+    water.halo.multiplyScalar(1-.28*deep);
   };
   const dusk=new T.Mesh(dome.geometry,new T.ShaderMaterial({uniforms:state,side:T.BackSide,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:dome.material.vertexShader,fragmentShader:`${medium} varying vec3 way; void main(){gl_FragColor=vec4(duskLight(normalize(way)),1.);}`}));
@@ -334,7 +336,7 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
       key.visible=true;
       state.sunlight.value.copy(key.color).multiplyScalar(key.intensity*.35);
       key.intensity*=.03;
-      state.sky.value.setRGB(T.MathUtils.lerp(.44,1.1,gold),T.MathUtils.lerp(1.14,.92,gold),T.MathUtils.lerp(1.26,.74,gold)).lerp(evening,blue).multiplyScalar(.40*Math.max(sun,.45*blue)**.8);
+      state.sky.value.setRGB(T.MathUtils.lerp(.22,1.1,gold),T.MathUtils.lerp(.82,.92,gold),T.MathUtils.lerp(1.44,.74,gold)).lerp(evening,blue).multiplyScalar(.40*Math.max(sun,.45*blue)**.8);
       const crossing=Math.abs(camera.position.y)<.6;
       surfaces[0].visible=!crossing;surfaces[1].visible=crossing;
       dome.visible=camera.position.y<.6;

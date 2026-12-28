@@ -65,7 +65,15 @@ export async function record({ renderer, room, world, panes, sparks, camera, len
       moved.makeTranslation(n*step, up, 0).premultiply(place);
       plate.stand(moved, camera);
       plate.look.lampFrom.value.set(...lamp).applyMatrix4(moved.clone().invert());
-      photo?.material.uniforms.flood.value.setScalar(.86+.46*ease(home[2-i]-.3, home[2-i]+.5, seconds));
+      if (!photo) continue;
+      // A narrow beam crosses the inscriptions as the lower edge couples
+      // to the rack. The bronze contact leaves a warm edge on seated plates.
+      const since = seconds-home[2-i], seat = ease(-.3, .5, since);
+      const scan = ease(-.32, .67, since);
+      plate.look.sheet.value.set((scan-.5)*.061, .026, .14, .0048);
+      plate.look.sheetLight.value.setRGB(.22, 1.52, 3.15).multiplyScalar(4*scan*(1-scan));
+      plate.look.rim.value.setRGB(2.8+1.95*seat, 1.48+.72*seat, .44+.08*seat);
+      photo.material.uniforms.flood.value.setScalar(.86+.46*seat);
     }
     const { root } = astronomer, [x, y, z] = palm(seconds);
     root.visible = true;

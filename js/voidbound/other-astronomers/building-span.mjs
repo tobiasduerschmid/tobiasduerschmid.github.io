@@ -173,17 +173,20 @@ export async function createSpan({ scene, light, shell }) {
   const facing = new T.Quaternion(), sun = vector(-.09,.03,-.94).normalize();
   const eye = vector(-.25,.62,.74).normalize().multiplyScalar(1.23);
   const turns = new T.Quaternion().setFromUnitVectors(sun,eye.clone().normalize().negate());
-  function draw(camera,seconds,part,fineness) {
-    const travel = ease(-.11,.73,part), pull = ease(.55,1.17,part);
+  function draw(camera,seconds,part,fineness,swell) {
+    // The score crests halfway through the stroke. Both heads decelerate
+    // into their receivers before the lens pulls away from the new span.
+    const dock = T.MathUtils.clamp(2*swell,.58,.73);
+    const travel = ease(0,dock,part), pull = ease(.55,1.17,part);
     const along = 1.39+travel*(half-.83-nozzle*size-1.39);
-    cooling.value = 1-ease(.72,.90,part);
+    cooling.value = 1-ease(dock,dock+.17,part);
     indicators.color.setRGB(2.8,1.1,.24).multiplyScalar(.13+.87*cooling.value);
     front.value = along + nozzle*size + .025*rail.section;
     for (let i=0;i<2;i++) {
       const side = 2*i-1, phase = seconds*3+i;
       heads[i].position.x=side*(along+nozzle*size);
       const height = 1.24+.058*Math.sin(phase);
-      const welding = 1-ease(.70,.79,part);
+      const welding = 1-ease(dock-.03,dock+.06,part);
       weavers.pose(i,vector(side*along,0,rail.top+height*size),facing,{
         draw:side*nozzle, wheel:side*along/(size*.102), height,
         tilt:.27+.09*Math.sin(phase), phase, welding, pulse:.55+welding*(.97+.18*Math.cos(phase*1.5)),

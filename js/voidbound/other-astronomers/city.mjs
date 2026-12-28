@@ -46,7 +46,7 @@ export async function houseSkin(evening) {
         // Hours: how bright this house is, when it goes to bed (1 is the end of the evening), and a number of its own.
         houseLight=hours.x*(1.-smoothstep(hours.y,hours.y+.05,evening));
         float own=windowLight;
-        float pane=hours.x*(.025+.82*smoothstep(.25,.95,own))*(1.-smoothstep(0.,.016,evening-hours.y-.05*(own-.5)));
+        float pane=hours.x*(.025+.82*smoothstep(.25,.95,own))*(1.-smoothstep(0.,.075,evening-hours.y-.05*(own-.5)));
         float wide=texture2D(rockMap,p.xz*.047+p.y*.031,2.).b;
         slope=fine.xyz*.35;shine=vec3(0.);
         // Exposed edges polish to amber, sheltered bronze goes blue-green.
@@ -89,7 +89,16 @@ export async function houseSkin(evening) {
           // The shoulder catches the surface of the sea. Under the eaves,
           // only the pearls and the polished lip catch the light of the room.
           float sky=.14+.86*smoothstep(-.38,.64,n.y);
-          shine=day*jewel*(.10+.29*gleam)*(.35+.65*open)*sky;
+          // The blue sky reflected in a petal breaks at a narrow strip of
+          // sunlight. Use its smooth cast normal so these bands span many pixels.
+          vec3 reflected=reflect(normalize(p-cameraPosition),n);
+          float sunward=max(0.,dot(reflected,water.toSun));
+          float gleaming=sunward*sunward;
+          gleaming*=gleaming;
+          gleaming*=gleaming;
+          vec3 shellSky=mix(vec3(.007,.024,.15),vec3(.012,.24,.4),smoothstep(-.12,.96,reflected.y));
+          shine=day*sky*(.35+.65*open)*(jewel*(.12+.33*gleam)
+            +shellSky*(.12+.57*gleam)+vec3(.98,.47,.086)*gleaming*gleaming*(.10+.43*gleam+.47*rim));
           shine+=houseLight*(vec3(1.,.44,.075)*inlay.r*clean*(.16+.32*gleam+.25*rim)+pearl*inlay.b*(.22+.50*hours.z));
         }
         if(kind>1.5&&kind<2.5){
@@ -100,7 +109,7 @@ export async function houseSkin(evening) {
           float thick=.72+.36*smoothstep(.15,.85,crust.a)-.12*layers;
           float core=exp(-16.*(skinOf.a-.55)*(skinOf.a-.55));
           vec3 amber=mix(vec3(1.,.135,.009),vec3(1.,.24,.021),hours.z);
-          shine=mix(amber,vec3(1.,.46,.076),core*thick)*pane*thick*(.72+3.2*core);
+          shine=mix(amber,vec3(1.,.49,.085),core*thick)*pane*thick*(.88+3.92*core);
         }
         if(kind>2.5&&kind<3.5){color=vec3(.4,.22,.09);metal=0.;rough=.3;shine=vec3(1.,.36,.055)*14.*houseLight;}
         if(kind>5.5){color=vec3(.05,.04,.025);metal=0.;rough=.9;shine=vec3(1.,.50,.14)*houseLight*(.25+.55*fine.a);}

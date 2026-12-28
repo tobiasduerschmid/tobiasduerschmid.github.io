@@ -63,21 +63,14 @@ function growing(grown, fineness) {
   return { ...state, sparks:sparks*rest, detail:(1+(detail-1)*rest)*[.45, .75, 1][fineness] };
 }
 
-/** When the last frame has closed, and when the light comes back, before the FIRST dim. */
-const firstTime = first => ({ closed:first-1.95, opens:first-1.8 });
-
-/** How far the mirrors are shut. The first dim comes with the beginning of the sentence, the second with its end. Both are over before the shot is. */
-function shutAt(seconds, duration, from, said) {
-  const counts = countsOf(duration, from, said);
-  // The finished shell shuts for the first time, is dark for a moment, and opens before it begins to count.
-  const { closed, opens } = firstTime(counts[0]), opening = ease(closed-(gentle() ? 1.6 : .7), closed, seconds)*(1-ease(opens, counts[0]-.85, seconds))*(gentle() ? .45 : 1);
+/** The completed shell goes directly into the two counts, timed to the words. */
+function shutAt(seconds, counts) {
   if (gentle()) {
     // Less flicker: a slow shallow wave instead of a dim, as in clip 2.
-    const wave = counts.reduce((sum, at) => { const s = (seconds-at)/1.4+.5; return sum+(s > 0 && s < 1 ? .3*Math.sin(Math.PI*s)**2 : 0); }, 0);
-    return Math.max(opening, wave);
+    return counts.reduce((sum, at) => { const s = (seconds-at)/1.4+.5; return sum+(s > 0 && s < 1 ? .3*Math.sin(Math.PI*s)**2 : 0); }, 0);
   }
   const dim = at => ease(at-.46, at-.06, seconds)*(1-ease(at+.12, at+.60, seconds));
-  return Math.max(opening, .93*(dim(counts[0])+dim(counts[1])));
+  return .93*(dim(counts[0])+dim(counts[1]));
 }
 
 // This is a time lapse of the aggregate work of many assembly lines.
@@ -99,13 +92,14 @@ export async function createStar({ renderer }) {
 
   function update({ seconds, duration, from, fineness = 2 }) {
     planet.setFineness(fineness);
-    // Enter with the hub already in view and hold the construction in
-    // frame. Rejoin the original path before the first dim.
-    const sweep = seconds + 1.01*(1-ease(1,4.7,seconds));
-    const progress = Math.min(1, sweep/duration), view = cameraAt(progress), shut = shutAt(seconds, duration, from, said), near = 1-ease(.1, .5, progress);
-    const counts = countsOf(duration, from, said), { closed, opens } = firstTime(counts[0]), grown = grownAt(sweep/closed);
-    // When the mirrors open for the first time, the light that was shut in breaks out over the arches.
-    const breaks = ease(opens, opens+.7, seconds)*(1-ease(opens+.9, opens+2.6, seconds));
+    // Match the assembly drum, then let the arches finish as we pull back.
+    // The last chord locks before even the gentler, wider dim can begin.
+    const counts = countsOf(duration, from, said), closed = counts[0]-.70;
+    const sweep = seconds + .65*(1-ease(0,closed,seconds));
+    const progress = Math.min(1, sweep/duration), view = cameraAt(progress), shut = shutAt(seconds, counts), near = 1-ease(.1, .5, progress);
+    // Start far enough along for the hub and its feeds to exist on the cut.
+    const grown = grownAt(.18+.82*seconds/closed);
+    const breaks = ease(closed-.88, closed, seconds)*(1-ease(closed, counts[0], seconds));
     shell.paint(3+seconds, { ...view, bridge:assembly(seconds), shut, sky:night, calm:.94, hems:1.12+1.28*near, starGain:.72+.12*breaks, grain:1.3, vignette:.18, exposure:1.05+.12*breaks, corona:.25+.405*breaks, halo:.47*ease(.8, 1, grown)+.47*breaks, glowing:.095+.12*breaks, ribs:1.12+.6*breaks, ...growing(grown, fineness), ember:.37, seams:.21+2.3*near, vague:fineness < 2 });
     camera.fov = 2*Math.atan(450/view.focal)*180/Math.PI;
     camera.updateProjectionMatrix();

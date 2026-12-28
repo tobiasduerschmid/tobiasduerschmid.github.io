@@ -46,7 +46,10 @@ export async function stony({ sandy = true } = {}) {
         vec4 ripple=texture2D(sandMap,p.xz*vec2(.42,.55)+.1*wide.xz);
         float dust=smoothstep(.72,.97,up+.35*(near.a-.5)+.25*(patches-.5))*smoothstep(.80,.42,near.a)*.85;
         float bed=max(smoothstep(.35,.62,openness.b+.45*(near.a-.5)),dust);
-        vec3 grains=mix(vec3(.42,.27,.17),vec3(.64,.44,.29),ripple.b)*(.75+.5*patches);
+        // Broad pools of skylight between the columns. A drift of amber over
+        // blue shell sand stays fixed in the bed while the caustics pass over it.
+        float bank=smoothstep(.32,.68,.68*patches+.32*wide.a);
+        vec3 grains=mix(vec3(.124,.165,.31),vec3(.48,.28,.156),bank)*(.67+.46*ripple.b);
         vec2 crest=1.-2.*ripple.rg;
         color=mix(color,grains,bed);slope=mix(slope,vec3(-crest.x,0.,-crest.y)*.8,bed);rough=mix(rough,.97,bed);` : ''}
         diffuseColor.rgb=color;`,

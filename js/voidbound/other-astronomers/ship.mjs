@@ -110,7 +110,7 @@ const hardware = /* glsl */`
 const deckShader = /* glsl */`
   uniform sampler2D colour, finish, floorLight;
   uniform vec4 hall; // where the first lamp of the ceiling hangs, its height, and the far wall
-  float bar(float x, float period, float half_, float soft){ float d=abs(mod(x+.5*period,period)-.5*period)-half_; return smoothstep(soft,-soft,d); }
+  float bar(float x, float period, float half_, float soft){ float d=abs(mod(x+.5*period,period)-.5*period)-half_; return 1.-smoothstep(-soft,soft,d); }
   void main(){
     vec3 n=vec3(0.,1.,0.), toEye=normalize(cameraPosition-place);
     vec3 kind=texture2D(finish,flatPlace).rgb, fall=texture2D(floorLight,flatPlace).rgb;
@@ -121,8 +121,13 @@ const deckShader = /* glsl */`
     vec3 r=reflect(-toEye,n); vec2 at=place.xz+r.xz*(hall.y-place.y)/max(.02,r.y);
     float soft=.25+9.*kind.r*kind.r*min(4.,1./max(.1,r.y));
     float glare=bar(at.x-hall.x,12.,3.2,soft)*bar(at.y-hall.z,14.,.45,soft)*min(1.,.9/soft)*step(hall.z-7.,at.y)*step(at.y,hall.w);
-    float miss=1.-max(0.,toEye.y);
+    float miss=1.-clamp(toEye.y,0.,1.);
     c+=glare*vec3(1.,.72,.42)*lampPower*9.*(.04+.96*miss*miss*miss*miss*miss);
+    // Cool light admitted between the ribs at the bay mouth. Its footprint
+    // is fixed to the threshold and the pools merge as the light spreads.
+    float inward=max(0.,hall.w+6.-place.z);
+    float bays=bar(place.x-hall.x,12.,3.7,1.+.32*inward);
+    c+=skyLight*(.28+.72*bays)*exp(-.085*inward)*(.16+.62*pow(miss,5.));
     gl_FragColor=vec4(c,1.);
   }`;
 

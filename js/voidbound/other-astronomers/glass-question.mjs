@@ -102,8 +102,13 @@ export async function question({ renderer, room, world, panes, sparks, camera, l
     // The warm lamp favours the palm as the fingertips come to rest.
     // Leave the unmarked half of the plate in cold light as they withdraw.
     const touch = 1-ease(.075,.22,z);
-    light.intensity = 10+2.25*touch;
-    back.intensity = 13.4-2.15*touch;
+    light.intensity = 10+3.8*touch;
+    back.intensity = 13.4-1.1*touch;
+    // Edge light meets the fingertips and drains away with them. Only the
+    // existing engraving catches it, leaving the proposed measurement blank.
+    const reachLight = touch*left;
+    drawn[1].material.uniforms.flood.value.setRGB(.49, .49+.42*reachLight, .49+.94*reachLight);
+    drawn[0].material.uniforms.flood.value.setRGB(.75+.44*reachLight, .75+.19*reachLight, .75);
     root.visible = progress > .06 && progress < .82;
     palm.set(x, y, z).applyMatrix4(place);
     layHand(root, 'right', palm, [-1, 0, 0], [0, 0, 1]);

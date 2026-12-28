@@ -135,6 +135,12 @@ const webShader=`
     float margin=1.-smoothstep(.012,.12,min(sheet.x,1.-sheet.x));
     float grazing=1.-clamp(dot(n,v),0.,1.);
     light+=nacre*(surroundings(at,r)*.70+lamps*.13)*(1.-.6*threads)*(.25+.75*grazing*grazing+.38*margin);
+    // Light trapped between folds returns as a blue crescent below the
+    // amber tips. Anchor it to the web so it folds up with each panel.
+    float arc=sheet.y-.40+.21*(sheet.x-.5)*(sheet.x-.5);
+    float pairLight=.5*(lampsOn.x+lampsOn.y);
+    light+=pairLight*grain*vec3(.006,.042,.135)*exp(-72.*arc*arc)*(.26+margin+.8*threads);
+    light+=pairLight*grain*lampLight*.024*exp(-130.*(arc-.36)*(arc-.36))*(.28+margin+threads);
     light+=lampLight*(lampsOn.x+lampsOn.y)*(.005+.022*sheet.y)*(.16+threads+.46*margin)*grain;
     gl_FragColor=vec4(developed(light,at),cover);
   }`;

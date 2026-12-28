@@ -57,7 +57,7 @@ const eye=p=>[7.5-4*p,-3.2+2*p,37-2.4*p], aim=p=>[2.4-1.4*p,2.2+.7*p,0];
 export function audience(scene){
   let update, evening=false;
   // The whole lantern shines on them, not only the lamps in it: that much light passes through a wing.
-  const glow=new T.PointLight(new T.Color(1,.56,.22),0,0,2);
+  const glow=new T.PointLight(new T.Color(1,.59,.225),0,0,2);
   glow.userData.noHaze=glow.userData.noMirror=true;
   scene.add(glow);
   // The blue hour: the last light above is violet and teal, and the water takes so little from the lantern that its gold arrives as gold.
@@ -65,8 +65,8 @@ export function audience(scene){
   scene.onBeforeRender=function(...drawing){
     sink.apply(this,drawing);
     if(!evening) return;
-    water.clear.set(.037,.034,.039);
-    water.veil.setRGB(.0014,.0145,.0410);
+    water.clear.set(.037,.034,.036);
+    water.veil.setRGB(.0011,.017,.071);
     water.halo.multiplyScalar(.3);
     water.down.set(.034,.022,.017);
     water.toSun.set(-.52,.67,-.53);
@@ -86,7 +86,7 @@ export function audience(scene){
       while(some.length){
         const members=some.splice(0,crew), swimmer=createSwimmer({schoolSize:members.length,seed:60+groups.length,coarser:1});
         // They do not all speak at once: some hold the word, others only answer.
-        members.forEach((_,k)=>swimmer.say(k,.5+1.1*random()**1.5,school));
+        members.forEach((_,k)=>swimmer.say(k,.64+1.22*random()**1.5,school));
         swimmer.mesh.frustumCulled=false;
         groups.push({members,school,looks,swimmer,rank:rank++});
       }
@@ -134,7 +134,7 @@ export function audience(scene){
   const ready=gather();
   return Object.assign(frame=>{
     const here=evening=frame.name==='crowd';
-    glow.intensity=here?1100:0;
+    glow.intensity=here?1310:0;
     update?.(frame,here);
   },{ready});
 }

@@ -75,7 +75,14 @@ function notes(random) {
 }
 
 export const ice = new T.Color(.22, .83, 1), gold = new T.Color(1, .51, .106);
-const mixGold = `vec3 toned(float g) { return mix(vec3(${ice.toArray()}),vec3(${gold.toArray()}),g); }`;
+const mixGold = `
+  vec3 toned(float g) { return mix(vec3(${ice.toArray()}),vec3(${gold.toArray()}),g); }
+  // Light enters the glass on the reader's left. Its front crosses the row
+  // within Sophia's original cue, in both the bubbles and their reflections.
+  float arriving(float warmth, float across) {
+    float delay=.54*clamp(.5+across/6.4,0.,1.);
+    return smoothstep(delay,delay+.46,warmth);
+  }`;
 const shared = { sizeOf:{ value:1 } };
 /** What textureCubeUV has to know about the size of a painted surrounding. */
 const cubeSize = ({ image:{ width, height } }) => ({ CUBEUV_TEXEL_WIDTH:1/width, CUBEUV_TEXEL_HEIGHT:1/height, CUBEUV_MAX_MIP:(Math.log2(height) - 2).toFixed(1), ENVMAP_TYPE_CUBE_UV:1 });
@@ -104,7 +111,7 @@ function points(cloud, { lift = 0, long = 0 } = {}) {
         float glimmer=.55+.9*pow(.5+.5*sin(dot(way,vec3(own.x*2.-1.,own.y*2.-1.,.3))*38.+own.y*40.),3.);
         float metres=own.z<-.5?mix(.0038,.0120,pow(own.y,5.)):mix(.0030,.0078,pow(own.y,4.)), true_=metres*sizeOf/-eye.z, drawn=max(true_,1.35);
         large=drawn; gl_PointSize=drawn*2.4;
-        float all=(warm[0]+warm[1]+warm[2]+warm[3]+warm[4])*.2, g=own.z<-1.5?all:own.z<-.5?0.:warm[int(own.z+.5)];
+        float all=(warm[0]+warm[1]+warm[2]+warm[3]+warm[4])*.2, g=own.z<-1.5?all:own.z<-.5?0.:arriving(warm[int(own.z+.5)],grouped.x);
         // What sticks out of the hill is not brighter than the hill, until the hill sinks.
         float faint=own.z<-1.5?1.5-.95*all:own.z<-.5?mix(1.,.012,sink):mix(1.,mix(.13,1.,sink),a);
         light=mix(toned(g),vec3(.80,.93,1.),own.z<-.5?.55*own.x:0.)*(own.z<-.5?.10+3.2*pow(own.y,5.):.30+2.2*own.y*own.y)*glimmer*faint*strength*min(1.,true_*true_/(drawn*drawn)*3.)*mix(1.,1.25,g);
@@ -136,7 +143,8 @@ const rows = `
         else if (y<=0.) off=-y;
         else off=min(abs(y-top),abs(abs(dx)-${width.toFixed(3)}*sqrt(2.*log(${height.toFixed(2)}/y))));
         float s=.0007+blur*blur, line=exp(-off*off/s)*.20*sqrt(.0007/s)+.08*exp(-abs(off)/.055), under=y>0.&&y<top?.13*y/${height.toFixed(2)}:0.;
-        return toned(warm[int(k)])*(line*mix(.07,1.,smoothstep(.0,.20,y))+under)*ends*mix(1.,1.25,warm[int(k)]);
+        float amber=arriving(warm[int(k)],v.x);
+        return toned(amber)*(line*mix(.07,1.,smoothstep(.0,.20,y))+under)*ends*mix(1.,1.25,amber);
       }`;
 
 /** What the glass itself does: it mirrors the room, takes a little of the light behind it, and glows where light runs in it. */
@@ -165,9 +173,21 @@ function body(light, { radius = glassRadius, lift = 0, own = false } = {}) {
         vec3 light=mirrored(reflect(d,m),.17)*min(f*1.5,.55)*(1.-.8*${own ? '1.' : 'dark'});
         // A thick lapis rim catches the light of the room. Its inner reflection
         // stays outside all five rows, even on the second plate.
-        light+=vec3(.001,.007,.019)*(1.-.35*v.y/4.5)*min(.3+1.6*edge,1.);
-        float bevel=abs(rim-.092);
-        light+=vec3(.012,.16,.21)*edge*exp(-bevel*46.)*(.42+.58*abs(m.y));
+        light+=vec3(.0008,.008,.034)*(1.-.35*v.y/4.5)*min(.3+1.6*edge,1.);
+        // The bronze clamps interrupt the internal reflection at twelve
+        // bearings. The second image sits just inside the polished bevel.
+        float width=max(.013,fwidth(rim));
+        if (rim<.65) {
+          float bearing=atan(v.y,v.x);
+          float arc=.5-.5*cos(12.*bearing);
+          float glint=arc*arc*(.48+.52*cos(2.*bearing+.74));
+          float bevel=abs(rim-.092);
+          float line=exp(-bevel/width)*(.013/width);
+          float reflected=exp(-abs(rim-.156-.04*d.y)*35.);
+          light+=edge*(vec3(.019,.23,.46)*(.38+.55*arc)*exp(-bevel*17.)
+            +nearRow(v.y)*(.24+1.9*glint)*line
+            +vec3(.018,.14,.35)*glint*reflected);
+        }
         light+=nearRow(v.y)*edge*(.20*exp(-rim*4.5)+.016*exp(-rim*.9)+1.1*exp(-rim*26.));
         light+=part*glow*(thrown(w,0.,2.)+thrown(w,1.,3.)+thrown(w,2.,5.)+thrown(w,3.,7.)+thrown(w,4.,11.));
         gl_FragColor=vec4(light,${own ? '.05+.25*exp(-rim*20.)' : 'dark'});

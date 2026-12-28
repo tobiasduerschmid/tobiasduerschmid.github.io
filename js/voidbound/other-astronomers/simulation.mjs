@@ -19,7 +19,7 @@ const path = [
   [1.0, [ 2.40, 1.48, 76.0], [ .00, .00, .00], .02],
 ];
 
-const ourHour = { ...hours.noon, lamp:[2.42, 1.25, .33], upper:[.015, .19, .29], deep:[.0010, .0085, .0230] };
+const ourHour = { ...hours.noon, lamp:[2.68, 1.27, .28], upper:[.012, .158, .39], deep:[.0008, .0085, .0420] };
 const days = ['noon','evening','night','morning','blue','noon','evening','night','morning','night','evening','blue'];
 
 /** A dozen worlds, each with a swimmer and an hour of its own, painted anew for every picture. All the others show one of them. */
@@ -148,8 +148,8 @@ function store(scene, sheet, places, shown) {
         // Cold blue transmission with amber light confined to the upper meniscus.
         vec3 view=texture(worlds,uv).rgb;
         float lit=dot(view,vec3(.23,.68,.09));
-        vec3 water=mix(vec3(.06,.24,.44),vec3(.22,.57,.74),seed.x);
-        vec3 body=mix(view,water*lit,.35)*(.25+.75*smoothstep(-.99,-.31,p.y));
+        vec3 water=mix(vec3(.016,.19,.61),vec3(.084,.58,.87),seed.x);
+        vec3 body=mix(view,water*lit,.44)*(.25+.75*smoothstep(-.99,-.31,p.y));
         body+=water*(.006+.009*max(0.,p.y));
         vec3 source=normalize(vec3(-.65,.84,-.20));
         vec3 r=reflect(d,normal);
@@ -158,8 +158,8 @@ function store(scene, sheet, places, shown) {
         float focus=1./(1.+180.*pixel*pixel);
         float sparkle=pow(reflection,520.*focus)*(7.4*focus)+pow(reflection,29.)*.19;
         float edge=pow(1.-f,2.4);
-        vec3 light=mix(vec3(.12,.51,.95),vec3(.45,.28,.78),seed.x);
-        vec3 sun=vec3(1.,.57,.24);
+        vec3 light=mix(vec3(.052,.48,1.36),vec3(.21,.23,1.02),seed.x);
+        vec3 sun=vec3(1.,.54,.145);
         vec3 rim=light*(.12+.51*max(0.,-arc))*edge+sun*5.6*pow(max(0.,arc),6.)*edge;
         // Other lamps reflected in two broken lines on the glass.
         float row=sin(atan(r.x,r.z)*25.+3.*seed.x);
@@ -169,13 +169,13 @@ function store(scene, sheet, places, shown) {
         // Its blue edge is strongest under the shadow of the seafloor.
         float lower=max(0.,-p.y-.21*p.x);
         float bendLight=f-.34-.07*p.x;
-        rim+=mix(light,vec3(.11,.63,.94),.65)*(.28*lower*lower*exp(-92.*bendLight*bendLight));
+        rim+=mix(light,vec3(.05,.63,1.32),.55)*(.55*lower*lower*exp(-92.*bendLight*bendLight));
         // The far side of the spiral catches the same raking sun as the swimmer.
         float west=smoothstep(-.63,.48,axis.y-.7*axis.x);
         float crown=pow(max(0.,dot(normal,normalize(vec3(-.52,.8,.29)))),12.);
-        vec3 amber=sun*west*(1.25*crown+.24*max(0.,p.y));
+        vec3 amber=sun*west*(1.57*crown+.17*max(0.,p.y));
         vec3 colour=(body*1.72+rim+amber)*power;
-        colour+=vec3(.0005,.003,.014)*(1.-exp(-depth*.019));
+        colour+=vec3(.0004,.003,.020)*(1.-exp(-depth*.019));
         color=vec4(colour,1.);
       }`
   }));
@@ -233,8 +233,8 @@ function spill(scene, places, shown){
         float veil=exp(-.014*d)*smoothstep(6.,17.,d)*smoothstep(0.,gl_PointSize/screen,border);
         float polar=atan(position.y,position.x);
         float shift=sin(3.*polar+.031*position.z);
-        vec3 ink=mix(vec3(.11,.28,1.),vec3(.18,.83,1.),kind.z);
-        vec3 colour=mix(ink,vec3(1.,.48,.116),smoothstep(.59,.77,kind.z));
+        vec3 ink=mix(vec3(.052,.19,.96),vec3(.085,.64,1.35),kind.z);
+        vec3 colour=mix(ink,vec3(1.,.45,.092),smoothstep(.64,.82,kind.z));
         float crest=.5+.5*cos(position.z*.085+clock*1.25-2.*polar);
         float pulse=crest*crest*crest;
         energy=colour*kind.y*veil*shown*(.74+.32*shift)*mix(min(1.,size*size/8.)*(.87+3.7*pulse),1.+.68*pulse,coarse);

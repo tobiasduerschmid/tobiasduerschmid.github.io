@@ -51,9 +51,9 @@ function fibres() {
 
 /** A fibre is nearly nothing until light runs through it: then it shines a little everywhere and most where the pulse is. */
 const thread = around => new T.ShaderMaterial({
-  uniforms:{ around:{ value:around }, thick:{ value:.0011 }, now:{ value:0 }, ready:{ value:0 }, lamp:{ value:new T.Vector3(...lamp) } },
+  uniforms:{ around:{ value:around }, thick:{ value:.0011 }, now:{ value:0 }, ready:{ value:new Float32Array(known.length) }, lamp:{ value:new T.Vector3(...lamp) } },
   vertexShader:`attribute vec3 where; uniform float thick; varying vec3 seen,facing_,way; void main(){ vec4 p=modelMatrix*vec4(position+normal*thick,1.); seen=p.xyz-cameraPosition; facing_=mat3(modelMatrix)*normal; way=where; gl_Position=projectionMatrix*viewMatrix*p; }`,
-  fragmentShader:`uniform samplerCube around; uniform float now,ready; uniform vec3 lamp; varying vec3 seen,facing_,way;
+  fragmentShader:`uniform samplerCube around; uniform float now,ready[${known.length}]; uniform vec3 lamp; varying vec3 seen,facing_,way;
     void main(){
       vec3 d=normalize(seen), n=normalize(facing_); float rim=pow(1.-abs(dot(d,n)),2.); vec3 light=textureLod(around,reflect(d,n),2.).rgb*(.12+.9*rim)+textureLod(around,refract(d,n,.75),2.).rgb*.35+vec3(.0012,.0034,.0036);
       // Along a thin round fibre a lamp shows as one long bright line, wherever it lies at the right angle.
@@ -64,9 +64,10 @@ const thread = around => new T.ShaderMaterial({
         // A narrow white-blue core inside a dimmer sheath. Let the amber
         // of the receiving plate show through as each strand comes to rest.
         float landing=smoothstep(.76,.99,way.x);
-        vec3 sheath=mix(vec3(.055,.52,1.),vec3(1.,.50,.12),landing);
-        light+=vec3(.39,.87,1.)*pulse*4.8+sheath*(.68*exp(-gone*gone*54.)+.37*after);
-        light+=vec3(.16,.80,1.)*ready*.06*(1.-after)*exp(-way.x*9.);
+        vec3 sheath=mix(vec3(.018,.29,1.13),vec3(1.32,.56,.095),landing);
+        light+=vec3(.32,.84,1.)*pulse*4.8+sheath*(.92*exp(-gone*gone*54.)+.48*after);
+        // Charge each fibre from the mark the hand has already pressed.
+        light+=vec3(.034,.46,1.)*ready[int(way.y+.5)]*.29*(1.-after)*exp(-way.x*6.);
       }
       gl_FragColor=vec4(light,1.);
     }`,
@@ -113,8 +114,8 @@ export async function check({ renderer, room, world, panes, sparks, camera, lens
   const sheets = [-1, 1].map(side => {
     const plate = createPlate({ lens, shape:glass.clean.clone().scale(size.wide/.3, size.high/.3, size.thick/.018), touched, around:around.texture, size }), look = plate.look, matrix = frameOf(side).premultiply(place);
     plate.shadeBy(shadow);
-    look.rim.value.setRGB(.96, .68, .31);
-    look.mist.value.setRGB(.025, .060, .095);
+    look.rim.value.setRGB(1.15, .60, .19);
+    look.mist.value.setRGB(.012, .046, .148);
     look.lampLight.value.setRGB(.014, .009, .005);
     look.lampFrom.value.set(...lamp).applyMatrix4(matrix.clone().invert());
     look.worn.value = .5;
@@ -135,12 +136,12 @@ export async function check({ renderer, room, world, panes, sparks, camera, lens
     stand(camera, way(seconds), place);
     const uniforms = threads.material.uniforms;
     uniforms.now.value = (seconds-runs)/takes;
-    uniforms.ready.value = ease(1.8, 6, seconds)*(1-ease(runs, runs+.5, seconds));
     let sum = [0, 0];
     for (const { plate, matrix, rows, right, side } of sheets) {
       plate.stand(matrix, camera);
       known.forEach(([many, , second], i) => {
         const began = side < 0 ? second : answers(i), there = ease(began-.15, began+.30, seconds), fresh = there*(1-ease(began+.3, began+1.6, seconds));
+        if (side < 0) uniforms.ready.value[i] = there;
         rows[i].material.uniforms.flood.value.setScalar(1.34*there+1.0*fresh);
         right[i].material.uniforms.flood.value.setScalar(side < 0 ? 0 : 1.1*ease(began+.32, began+.62, seconds));
         sum[+(side > 0)] += many*there/17;

@@ -145,7 +145,7 @@ function shell(around) {
       ${deepLight}
       float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       void main() {
-        vec3 eye = normalize(cameraPosition-at), m = normalize(n), mirror = reflect(-eye,m), sum = vec3(0.), way, l; float c = max(0.,dot(m,eye));
+        vec3 eye = normalize(cameraPosition-at), m = normalize(n), mirror = reflect(-eye,m), sum = vec3(0.), way, l; float c = clamp(dot(m,eye),0.,1.);
         float back = .025+.975*pow(1.-c,4.);
         // Scratches of many years lie round the light, as on every polished ball.
         vec2 s = vec2(atan(local.z,local.x)*3.,local.y*3.); float sc = 0.;
@@ -159,9 +159,12 @@ function shell(around) {
         LAMP(deepSpokeWay(at,0.),deepSpokeShine(way)) LAMP(deepSpokeWay(at,1.),deepSpokeShine(way)) LAMP(deepKnotWay(at),deepKnotShine(way)) LAMP(deepCrew.xyz-at,deepShine(way,deepCrew.w,.8,11.)) LAMP(deepNear.xyz-at,deepShine(way,deepNear.w,.5,7.))
         sum += textureCube(around,vec3(-mirror.x,mirror.yz)).rgb*(back*3.4+.045);
         // The thick wall is seen edge on at the rim: it takes a little light away.
-        float rim = smoothstep(.42,.05,c);
-        // The side away from the lamps keeps a thin edge of the blue water.
-        sum += vec3(.006,.050,.100)*pow(1.-c,2.6);
+        float rim = 1.-smoothstep(.05,.42,c);
+        // Reflected blue from the net lies inside a finer line of gold from
+        // the lamp overhead. Keep the shoulder bright and the underside dark.
+        float shoulder = smoothstep(-.85,.56,mirror.y);
+        sum += vec3(.009,.108,.34)*pow(1.-c,2.6)*(.42+.91*shoulder);
+        sum += vec3(.46,.19,.038)*rim*pow(max(0.,dot(mirror,normalize(vec3(-.35,.92,-.20)))),9.);
         gl_FragColor = vec4(deepWater(sum,distance(cameraPosition,at)),rim*.60+.03);
       }`,
   });
@@ -186,6 +189,33 @@ function honeycomb(dish, core, directions) {
   }
   for (const [name, values] of Object.entries(made)) whole.setAttribute(name, new T.BufferAttribute(values, values instanceof Uint8Array ? 4 : 3, values instanceof Uint8Array));
   return whole.setIndex(index);
+}
+
+// The light of the far spokes scattered into the open water. Fixed to the
+// net so the camera turns into this glow as it comes below the lamp plane.
+function farLight() {
+  const field = new T.Mesh(new T.SphereGeometry(1,24,12), new T.ShaderMaterial({
+    side:T.BackSide, depthWrite:false, transparent:true, blending:T.AdditiveBlending,
+    vertexShader:`
+      varying vec3 ray;
+      void main() {
+        ray=position;
+        gl_Position=(projectionMatrix*mat4(mat3(viewMatrix))*vec4(ray,1.)).xyww;
+      }`,
+    fragmentShader:`
+      varying vec3 ray;
+      void main() {
+        vec3 d=normalize(ray);
+        float deep=1.-smoothstep(-330.,-275.,cameraPosition.y);
+        float high=smoothstep(-.41,.33,d.y);
+        float arc=dot(d,normalize(vec3(-.24,.11,-1.)));
+        float sheen=pow(max(arc,0.),8.);
+        gl_FragColor=vec4(deep*high*(vec3(.0004,.005,.038)+vec3(.0008,.029,.079)*sheen),1.);
+      }`,
+  }));
+  field.frustumCulled = false;
+  field.renderOrder = -1;
+  return field;
 }
 
 export async function createArray(rest = async () => {}) {
@@ -220,7 +250,7 @@ export async function createArray(rest = async () => {}) {
   const turnOf = ({ x, z }, k, chance) => Math.hypot(x - HERO.x, z - HERO.z) < .1 && k === 4 ? .0398 : chance;
   const all = Float32Array.from(lines.flatMap(line => Array.from({ length:EYES }, (_, k) => [line.x, height(k), line.z, turnOf(line, k, random()), exchanged(line, k)])).filter(eye => !eye.pop()).flat());
   const crew = await arrayCrew(lines, height);
-  root.add(crew.group);
+  root.add(crew.group, farLight());
 
   const twelve = Array.from({ length:12 }, (_, k) => pose => { pose.position.y = NET.height; pose.rotation.y = k*Math.PI/6; });
   const heart = new T.Mesh(works.heart, metal);
