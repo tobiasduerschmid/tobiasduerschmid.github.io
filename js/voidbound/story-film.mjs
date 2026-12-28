@@ -475,6 +475,7 @@ export function storyFilm() {
     giveBack = film.music ? makeWayForFilm() : underFilm();
     title.textContent = film.title;
     // On an upright phone the title page shows a narrow piece of its picture. A film can say how far that lies beside the middle.
+    room.style.setProperty('--film-poster', film.poster ? `url("${film.poster}")` : 'none');
     room.style.setProperty('--cover-shift', film.coverShift ?? '0%');
     // A page from before the title page has only the button.
     for (const part of ['name', 'after', 'about']) room.querySelector('[data-film-' + part + ']')?.replaceChildren(film[part] ?? (part === 'name' ? film.title : ''));

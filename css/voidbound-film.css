@@ -167,6 +167,16 @@
 .film-cover .action { min-width: min(12em, 100%); margin-top: 1.4em; }
 #story-film.is-covered .film-stage { grid-area: 1 / 1 / -1 / -1; }
 #story-film.is-covered .film-picture { width: max(100cqw, 177.778cqh); }
+/* Leave the renderer free to prepare the opening frame under the title. */
+@media screen {
+  #story-film.is-covered .film-picture::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--film-poster, none) center / cover no-repeat;
+    pointer-events: none;
+  }
+}
 #story-film.is-covered .film-bar { z-index: 2; grid-area: 1 / 1; background: none; border: 0; }
 #story-film.is-covered .film-bar h2 { opacity: 0; }
 #story-film.is-covered :is(.film-controls, .film-caption) { display: none; }

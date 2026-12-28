@@ -12,7 +12,8 @@ export const otherAstronomers = {
   about: 'Sophia follows one astronomer through the glass plates and finds three accounts of the same discovery.',
   length: timeline.length,
   scenes,
-  cover: scenes.find(({ name }) => name === 'window').at+7,
+  poster: fileRoot + 'stills/suspended-sensor.jpg',
+  coverShift: 'max(-30%, 50cqw - 50%)',
   lines: timeline.lines.map(line => ({ ...line, speaker:astrophysicist })),
   gentle: true,
   async live(host) {

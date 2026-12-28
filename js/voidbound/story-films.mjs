@@ -63,7 +63,6 @@ export const storyFilms = {
     after: 'After the new instrument',
     about: 'The new instrument has watched a whole count. Now the crew of the Stargazer looks into the shell around the star, and wonders why anybody would build it.',
     cover: 73.6,
-    coverShift: '-10%',
     sound: dialogue('cold-plates'),
     music: file('cold-plates-music.m4a'),
     musicLevel: scoreGain,
@@ -183,6 +182,20 @@ export const storyFilms = {
     effects: file('other-astronomers-effects.m4a'),
   },
 };
+
+// Match the picture by name so edits to the running order keep the same title page.
+const covers = {
+  opening: ['hill.webp', '-16%'],
+  'dead-air': ['clip-rings.webp', '-7%'],
+  'new-instrument': ['cold-plates-13.webp', '-21%'],
+  'keep-watching': ['first-word-09b-no-two-alike.webp', '0%'],
+};
+for (const [id, film] of Object.entries(storyFilms)) {
+  if (!covers[id]) continue;
+  const [picture, shift] = covers[id];
+  film.poster = film.scenes.find(scene => scene.still?.endsWith('/' + picture))?.still;
+  film.coverShift = shift;
+}
 
 /** The scenes after the later missions. The theme of the bridge plays under them. */
 export const passageFilm = name => ({
