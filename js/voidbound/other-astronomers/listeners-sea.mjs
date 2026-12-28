@@ -12,9 +12,13 @@
 // Shaders of things that stand in this sea begin with MEDIUM and end with throughWater() where underWater() is true.
 // By day the scene draws its own sky; openAir(way) in MEDIUM is the light that this water mirrors from there.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import {film,formatOf,opticsSize} from './light-fineness.mjs';
+import {engrave} from './surface-detail.mjs';
 import {heavens} from './heavens.mjs';
 import {picture} from './assets.mjs';
 import {optics,underWater,water} from './water.mjs';
+import {currents} from './listeners-waterlight.mjs';
+import {curtains} from './listeners-aurora.mjs';
 
 /** In metres. Small enough for a horizon that is faintly curved. */
 export const radius=42000;
@@ -28,12 +32,12 @@ export const medium=`
   uniform float lastLight;    // the band of dusk along a part of the horizon
   uniform vec4 waterline;     // where the surface crosses the lens: height at the left, slope, waves in it, clock
   uniform vec2 pictureSize;
-  float lineAt(float x){
+  float waterlineAt(float x){
     return waterline.x+waterline.y*x+waterline.z*(sin(x*9.+waterline.w*3.1)*.5+sin(x*23.-waterline.w*4.3)*.2);
   }
   bool underWater(){
     vec2 q=gl_FragCoord.xy/pictureSize;
-    return q.y<lineAt(q.x);
+    return q.y<waterlineAt(q.x);
   }
   float levelAt(vec2 p){return -dot(p,p)/${(2*radius).toFixed(1)};}
   // Light that the water itself sends from one direction to a place so many metres deep.
@@ -74,14 +78,19 @@ export const medium=`
 
 /** What all shaders of the sea share: one change reaches every one of them. */
 export function conditions(){
-  return {water:{value:water}, sunlight:{value:new T.Color()}, sky:{value:new T.Color()}, lastLight:{value:0}, waterline:{value:new T.Vector4(9,0,0,0)}, pictureSize:{value:new T.Vector2(1,1)}};
+  return {water:{value:water}, sunlight:{value:new T.Color()}, sky:{value:new T.Color()}, lastLight:{value:0},
+    stations:{value:null}, receiverTime:{value:0}, firstSignal:{value:new T.Vector2()}, lastSignal:{value:new T.Vector2()},
+    skimming:{value:new T.Vector3()}, course:{value:new T.Vector2()},
+    waterline:{value:new T.Vector4(9,0,0,0)}, pictureSize:{value:new T.Vector2(1,1)}};
 }
 
-/** The line of the water across the lens for state.waterline: HEIGHT is how far the lens stands over the surface. The glass of a lens is .15 m high. */
-export const waterlineAt=(height,seconds,out)=>out.set(.5-height/.30,.05*Math.sin(seconds*2.1),.05,seconds);
+// The dome and the clinging meniscus span just over half a metre.
+// Their passage determines both the wet image and what runs off the glass.
+const domeHeight=.56;
+export const waterlineAt=(height,seconds,out)=>out.set(.5-height/domeHeight,.05*Math.sin(seconds*2.1),.05,seconds);
 
 function disc(){
-  const rings=96, spokes=160, points=[0,0,0], index=[];
+  const rings=opticsSize(96,320), spokes=opticsSize(160,480), points=[0,0,0], index=[];
   for(let i=1;i<=rings;i++){
     const r=reach*(i/rings)**3;
     for(let j=0;j<spokes;j++){
@@ -107,17 +116,47 @@ const surfaceShader=`
   uniform vec4 foam;
   uniform vec2 broken;        // where we came out
   uniform vec3 rings;         // where something broke the surface, and how long ago
+  uniform vec3 skimming;      // position of the visitor, and the part above water
+  uniform vec2 course;
   uniform sampler2D ripples, heavensBelow, lampsBelow;
+  ${currents}
   uniform vec4 lensOf;        // half the width and the height of the picture and of the picture of the sky
-  vec2 slopes(vec2 p,out float lost,out float plankton){
+  // The shoulders push two narrow crests aside. They lead into the
+  // circular wake left at the point where the swimmer took a breath.
+  vec2 bowWave(vec2 p,vec2 drift,out float plankton){
+    plankton=0.;
+    vec2 to=p-skimming.xy;
+    if(skimming.z<=0. || dot(to,to)>21.) return vec2(0.);
+    vec2 across=vec2(-course.y,course.x);
+    float aft=.73-dot(to,course), side=dot(to,across);
+    float seam=abs(side)-.11-.58*aft+.29*drift.x;
+    float arc=exp(-8.1*seam*seam)*smoothstep(-.07,.33,aft)*(1.-smoothstep(1.33,3.56,aft));
+    float crest=cos(20.*seam-2.53*receiverTime+1.7*drift.y);
+    float push=arc*skimming.z;
+    plankton=push*(.052+.093*max(0.,crest))*smoothstep(-.18,.15,drift.y+.5*drift.x);
+    return (across*sign(side)+.58*course)*push*crest*.036;
+  }
+  vec2 slopes(vec2 p,out float lost,out float plankton,out vec2 drift){
     vec2 a=texture2D(ripples,p*.0137+seconds*vec2(.0021,.0012)).xy-.5;
     vec2 b=texture2D(ripples,p.yx*.071+seconds*vec2(-.0052,.0061)).xy-.5;
     vec2 c=texture2D(ripples,p*.41+seconds*vec2(.021,-.012)).xy-.5;
+    drift=.26*a+.72*b.yx+.42*c;
     float metre=length(fwidth(p));
     lost=smoothstep(.02,1.6,metre);
     vec2 slope=8.*(swell*a+fine*(.8*b.yx+.6*c));
+    ${engrave(`
+    // The capillary waves ride the long swell. Integrate the unresolved
+    // end of their spectrum into the soft reflection, as in the deep sea.
+    vec2 carried=p+.11*a+.024*b;
+    for(int i=0;i<12;i++){
+      float k=11.*exp(.21*float(i)), az=.7+2.17*sin(2.4*float(i));
+      vec2 dir=vec2(cos(az),sin(az));
+      float phase=k*dot(dir,carried)-.5*sqrt(9.81*k+.000073*k*k*k)*seconds;
+      slope-=fine*.24*dir*sin(phase)*exp(-.42*k*k*metre*metre);
+    }
+    `)}
     // A back that came up and went down again leaves rings, which widen and fade.
-    plankton=0.;
+    slope+=bowWave(p,drift,plankton);
     if(rings.z<0.) return slope;
     vec2 d=p-rings.xy;
     float r=length(d), front=rings.z*1.15, ring=(r-front*.62)/(.35+front*.30);
@@ -126,7 +165,7 @@ const surfaceShader=`
     // Small patches of plankton respond to the pressure of the wake.
     // The underlying wave map breaks the light into uneven strands.
     float wakeLife=smoothstep(0.,.38,rings.z)*(1.-smoothstep(2.,5.,rings.z));
-    plankton=packet*wakeLife*smoothstep(-.06,.20,c.x+.45*b.y)*(.22+.78*crest*crest);
+    plankton+=packet*wakeLife*smoothstep(-.06,.20,c.x+.45*b.y)*(.22+.78*crest*crest);
     return slope+d/max(r,.05)*crest*packet*.16;
   }
   // The tips lean towards the lens. The bow of the fan sets the position
@@ -161,19 +200,59 @@ const surfaceShader=`
     return clamp(much*(.14+.93*froth(p)),0.,1.);
   }
   float mirrored(float cosine){return .02+.98*pow(1.-clamp(cosine,0.,1.),5.);}
-  // The city lies 38 m below. Its lamps reach the surface as dim soft spots of green gold, in groups as its houses are.
-  vec3 cityBelow(vec2 p){
-    vec2 cell=floor(p/7.5), in_=fract(p/7.5)-.5;
-    float sum=0.;
+  // The roofs of the submerged city rise from 38 m to 16 m below
+  // the waves. Project through the surface normal into each neighbourhood.
+  vec3 cityBelow(vec2 p,float footprint){
+    vec2 cell=floor(p/6.1), in_=fract(p/6.1)-.5;
+    vec3 sum=vec3(0.);
+    float soften=min(.27,footprint*.07);
     for(int i=0;i<CELLS;i++){
       vec2 o=CELLS==1?vec2(0.):vec2(i%3-1,i/3-1), c=cell+o, r=fract(sin(vec2(dot(c,vec2(12.9,78.2)),dot(c,vec2(39.3,11.1))))*43758.5);
-      vec2 d=in_-o-(r-.5)*(CELLS==1?.3:.8);
-      sum+=r.x*r.x*exp(-dot(d,d)*(CELLS==1?26.:mix(5.,16.,r.y)));
+      vec2 d=in_-o-(r-.5)*(CELLS==1?.21:.85);
+      float power=fract(17.1*r.y+53.3*r.x), gold=smoothstep(.45,.67,fract(12.7*r.y));
+      float room=dot(d,d), blur=.011+soften*soften;
+      vec2 street=vec2(r.y-.48,.49-r.x)*.59;
+      float pane=exp(-room/blur)+.66*exp(-dot(d+street,d+street)/blur)+.4*exp(-dot(d-street,d-street)/blur);
+      float halo=exp(-room*12.)*(1.-smoothstep(.21,.34,room));
+      vec3 lamps=mix(vec3(.013,.162,.189),vec3(.239,.146,.035),gold);
+      sum+=lamps*(.04+power*power)*(.60*halo+1.30*pane*.011/blur);
     }
     float quarters=texture2D(ripples,p*.0042+.31).z*1.5+texture2D(ripples,p*.0011).z-1.08;
-    return vec3(.045,.053,.021)*sum*smoothstep(.0,.42,quarters);
+    return sum*(.08+.92*smoothstep(-.06,.51,quarters))*(1.-smoothstep(.98,6.,footprint));
   }
-  vec3 fromAbove(vec3 way,vec3 normal,float plankton,float lost){
+  // Each wave tilts only the last part of the optical path. A reflection
+  // at the foot of a fan stays at its foot while the rays sway above it.
+  vec4 goldBelow(vec3 way, vec3 reflected, float lost) {
+    vec3 flatWater=normalize(vec3(place.x/${radius}.,1.,place.z/${radius}.));
+    vec3 calm=reflect(way,flatWater);
+    float distanceToWave=distance(place,cameraPosition);
+    float beyond=max(0.,place.z-bowAt(place.x))/max(.05,-calm.z);
+    vec3 hit=place+beyond*calm;
+    float nearFan=(1.-smoothstep(10.,13.,abs(hit.x)))*(1.-smoothstep(13.,16.,hit.y))*smoothstep(-2.,0.,place.z);
+    vec2 toRelay=normalize(relay-cameraPosition.xz);
+    float relayView=smoothstep(.991,.997,dot(normalize(way.xz),toRelay));
+    float high=mix(7.,47.,relayView);
+    float share=mix(high/(high+max(.1,cameraPosition.y)),beyond/(beyond+distanceToWave),nearFan);
+    float stretch=share+.18*smoothstep(0.,.13,share)*(1.-share);
+    vec3 movement=(reflected-calm)*vec3(1.13,-1.42,1.13);
+    // Project the ray into the unshifted camera that drew the mirror.
+    vec3 sight=mat3(viewMatrix)*(way+stretch*movement);
+    vec2 at=.5+.5*sight.xy/(lensOf.xy*max(.05,-sight.z));
+    vec2 pixels=vec2(textureSize(lampsBelow,0));
+    float spread=length(fwidth(at)*pixels);
+    // Each pixel also sees unresolved waves. Integrate their angular
+    // spread with the projected footprint so a lamp crossing the crest
+    // of a ripple can't switch between a pinprick and a broad reflection.
+    float cone=pixels.y*(.0019+.0036*stretch+.0041*lost);
+    float level=.5*log2(1.+cone*cone+.75*spread*spread);
+    float smear=.00067+.0029*stretch+.0031*lost;
+    vec2 shift=vec2(0.,smear);
+    vec4 light=textureLod(lampsBelow,at,level)*.34;
+    light+=(textureLod(lampsBelow,at+shift,level)+textureLod(lampsBelow,at-shift,level))*.216;
+    light+=(textureLod(lampsBelow,at+2.4*shift,level+.66)+textureLod(lampsBelow,at-2.4*shift,level+.66))*.114;
+    return light;
+  }
+  vec3 fromAbove(vec3 way,vec3 normal,float plankton,float lost,vec3 gleam){
     // Where a wave is smaller than a point of the picture, its slope still spreads the mirror image upright.
     vec3 r=reflect(way,normal);
     r.y=max(r.y,.004);
@@ -181,19 +260,20 @@ const surfaceShader=`
     vec2 q=.5+.5*vec2(v.x,-v.y)/max(.05,-v.z)/lensOf.zw;
     float soft=1.2+2.2*lost;
     vec3 image=air*openAir(r)+duskLight(r)+textureLod(heavensBelow,q,soft).rgb*.5+textureLod(heavensBelow,q+vec2(0.,.012*(.3+lost)),soft+.7).rgb*.25+textureLod(heavensBelow,q-vec2(0.,.012*(.3+lost)),soft+.7).rgb*.25;
-    // The mirror images of the fans stand in the picture where the surface shows them, moved by the slope of the wave.
-    vec3 flat_=normalize(vec3(place.xz/${radius}.,1.)).xzy;
-    vec3 calm=reflect(way,flat_), moved=mat3(viewMatrix)*(vec3(r.x,-r.y,r.z)-vec3(calm.x,-calm.y,calm.z));
-    vec2 at=gl_FragCoord.xy/pictureSize+moved.xy*.5/lensOf.xy*vec2(.8,1.);
-    float smear=.0015+.012*lost;
-    vec4 lamps=texture2D(lampsBelow,at)*.28+(texture2D(lampsBelow,at+vec2(0.,smear))+texture2D(lampsBelow,at-vec2(0.,smear)))*.2
-      +(texture2D(lampsBelow,at+vec2(0.,2.3*smear))+texture2D(lampsBelow,at-vec2(0.,2.3*smear)))*.16;
+    vec4 lamps=goldBelow(way,r,lost);
     float f=mirrored(dot(-way,normal)+.02);
     vec3 down=refract(way,normal,.75);
-    vec3 body=vec3(.0006,.0035,.014)+waterLight(0.,down)*.6+cityGlow*cityBelow(place.xz+down.xz/max(.2,-down.y)*20.);
+    vec2 path=down.xz/max(.2,-down.y);
+    float width=length(fwidth(place.xz));
+    vec3 lights=cityBelow(place.xz+path*16.,width);
+    #if CELLS > 1
+      lights+=vec3(.12,.32,.43)*cityBelow(place.xz+path*38.,width+.69);
+    #endif
+    vec3 body=vec3(.0006,.0035,.014)+waterLight(0.,down)*.6+cityGlow*lights;
     body+=vec3(.012,.74,.93)*plankton;
     float white=foamAt(place.xz);
-    return mix(body*(1.-f)+f*(image*(1.-lamps.a)+lamps.rgb),vec3(.010,.017,.034)+air*sky*.6+lamps.rgb*.5+duskLight(vec3(-.72,.0,-.69))*.10,white*.8);
+    float burnish=f+.049*(1.-f);
+    return mix(gleam+body*(1.-f)+f*image*(1.-lamps.a)+burnish*lamps.rgb,vec3(.010,.017,.034)+air*sky*.6+lamps.rgb*.5+duskLight(vec3(-.72,.0,-.69))*.10,white*.8);
   }
   // Intersect the reflected sightline with the fan, then project that
   // point into the mirror. The image stays attached to the waterline.
@@ -235,10 +315,12 @@ const surfaceShader=`
       if(underWater()==gl_FrontFacing) discard;
     #endif
     float lost, plankton;
-    vec2 slope=slopes(place.xz,lost,plankton);
+    vec2 drift, slope=slopes(place.xz,lost,plankton,drift);
     slope*=mix(1.,.55,lost);
+    vec3 gleam=vec3(0.);
+    if(gl_FrontFacing) gleam=waterlight(place.xz,length(fwidth(place.xz)),drift,slope);
     vec3 normal=normalize(vec3(-slope.x+place.x/${radius}.,1.,-slope.y+place.z/${radius}.));
-    if(gl_FrontFacing) gl_FragColor=vec4(fromAbove(way,normal,plankton,lost),1.);
+    if(gl_FrontFacing) gl_FragColor=vec4(fromAbove(way,normal,plankton,lost,gleam),1.);
     else{
       gl_FragColor=vec4(throughWater(fromBelow(way,normal,lost),way,far),1.);
     }
@@ -247,9 +329,11 @@ const surfaceShader=`
 /** CAST is everything that the water has to mirror: a scene of its own, already turned upside down at the surface. */
 export async function openSea(scene,{state,cast,renderer,sunWay}){
   const ripples=await picture('listeners-ripples');
+  const {capture}=formatOf(renderer);
+  const central=capture?.ultra ? new T.PerspectiveCamera() : null;
   const target=(size,options)=>new T.WebGLRenderTarget(size,size*9/16,{type:T.HalfFloatType,...options});
-  const heavensBelow=target(1024,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
-  const lampsBelow=target(1280,{samples:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+  const heavensBelow=target(opticsSize(1024,3072),{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+  const lampsBelow=target(opticsSize(1280,3840),{samples:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const uniforms={...state,
     seconds:{value:0}, swell:{value:.01}, fine:{value:.01}, cityGlow:{value:1}, air:{value:0}, foam:{value:new T.Vector4()}, broken:{value:new T.Vector2()}, rings:{value:new T.Vector3(0,0,-1)},
     ripples:{value:ripples}, heavensBelow:{value:heavensBelow.texture}, lampsBelow:{value:lampsBelow.texture}, lensOf:{value:new T.Vector4()},
@@ -313,6 +397,7 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
   dusk.renderOrder=-95;
   scene.add(dusk);
   const sky=heavens({renderer}), skyBelow=heavens({renderer});
+  const aurora=curtains(sky,skyBelow);
   scene.add(sky,dome);
   const eye=new T.PerspectiveCamera(), size=new T.Vector2(), wide=1.35, right=new T.Vector3(), up=new T.Vector3(), back=new T.Vector3();
 
@@ -329,28 +414,38 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
   }
   eye.matrixAutoUpdate=eye.matrixWorldAutoUpdate=false;
   function mirror(card,_,camera){
+    // The 4x multisampled mirror belongs to the surface. Render it at the
+    // lens centre once, then shift each film sample when looking it up.
+    if(central){
+      if(capture.repeat) return;
+      camera=central;
+    }
     const before=card.getRenderTarget(), lens=camera.projectionMatrix.elements;
     const clear=card.getClearColor(new T.Color()), alpha=card.getClearAlpha(), automatic=card.shadowMap.autoUpdate;
     uniforms.lensOf.value.set(1/lens[0],1/lens[5],wide/lens[0],wide/lens[5]);
-    card.shadowMap.autoUpdate=false;
-    card.setClearColor(0,0);
-    if(camera.position.y>-.5){
-      mirrorSky(camera);
-      card.setRenderTarget(heavensBelow);
-      card.render(skyBelow,eye);
+    try {
+      card.shadowMap.autoUpdate=false;
+      card.setClearColor(0,0);
+      if(camera.position.y>-.5){
+        mirrorSky(camera);
+        card.setRenderTarget(heavensBelow);
+        card.render(skyBelow,eye);
+      }
+      card.setRenderTarget(lampsBelow);
+      card.clear();
+      card.render(cast,camera);
+    } finally {
+      card.setClearColor(clear,alpha);
+      card.shadowMap.autoUpdate=automatic;
+      card.setRenderTarget(before);
     }
-    card.setRenderTarget(lampsBelow);
-    card.clear();
-    card.render(cast,camera);
-    card.setClearColor(clear,alpha);
-    card.shadowMap.autoUpdate=automatic;
-    card.setRenderTarget(before);
   }
   for(const mesh of surfaces) mesh.onBeforeRender=mirror;
   const evening=new T.Color(.10,.34,.86);
   let level=2;
   /** Smaller computers mirror into smaller pictures and see fewer lamps of the city. */
   function refine(fineness){
+    if(film.ultra) return;
     if(fineness===level) return;
     level=fineness;
     heavensBelow.setSize([384,640,1024][level],[216,360,576][level]);
@@ -365,8 +460,11 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
     /** SUN from 1 at noon to .02 at night, GOLD from 0 to 1 when it stands low. */
     update({time,camera,sun,gold,swell,fine,glow,turn,starlight,broken,lastLight=0,foam=[0,0,0,0],burst=[0,0],air=1-starlight,sky:blue=0,fineness=2}){
       refine(fineness);
+      if(central) central.copy(camera,false);
       uniforms.air.value=air;uniforms.foam.value.set(...foam);uniforms.broken.value.set(...burst);
       state.lastLight.value=lastLight;
+      const clock=state.receiverTime.value;
+      aurora.show(clock,starlight*(.32+.68*T.MathUtils.smoothstep(clock,11.5,15.3))*(1-.60*T.MathUtils.smoothstep(clock,17.8,22.8)));
       dusk.visible=lastLight>0&&camera.position.y>-.6;
       immerse(time,{sun,dusk:gold});
       const under=camera.position.y<0, key=scene.userData.sun;
@@ -384,6 +482,6 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
       uniforms.seconds.value=time;uniforms.swell.value=swell;uniforms.fine.value=fine;uniforms.cityGlow.value=glow;
       uniforms.rings.value.set(...broken);
     },
-    dispose(){for(const thing of [heavensBelow,lampsBelow,shape,sky,skyBelow]) thing.dispose();},
+    dispose(){for(const thing of [heavensBelow,lampsBelow,shape,sky,skyBelow,aurora]) thing.dispose();},
   };
 }

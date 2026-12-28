@@ -1,5 +1,6 @@
 // Morning sun that falls through the open fan and hangs in the water: every ray of the fan throws a long shadow into the depth.
 // The fan is flat, so that each point of the water can ask directly which part of it stands before the sun.
+import { formatOf, opticsSize } from './light-fineness.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import {medium} from './listeners-sea.mjs';
 
@@ -55,12 +56,16 @@ export function createShafts({state,fan}){
         // Four neighbours smooth out the grain of the march, whatever the size of the small picture is.
         vec2 o=1.25/vec2(textureSize(light,0));
         vec3 c=texture2D(light,at+o*vec2(.5,1.)).rgb+texture2D(light,at+o*vec2(-1.,.5)).rgb+texture2D(light,at+o*vec2(-.5,-1.)).rgb+texture2D(light,at+o*vec2(1.,-.5)).rgb;
-        gl_FragColor=vec4(underWater()?c*.25:vec3(0.),1.);
+        // The illuminated column shrinks as the lens approaches the surface.
+        float column=smoothstep(.3,2.8,-cameraPosition.y);
+        gl_FragColor=vec4(underWater()?c*(.25*column):vec3(0.),1.);
       }`,
   }));
   mesh.frustumCulled=false;
   mesh.renderOrder=20;
   mesh.onBeforeRender=(renderer,_,view)=>{
+    // Sun rays depend on the eye and focal length, both fixed for this exposure.
+    if(formatOf(renderer).capture?.repeat) return;
     const before=renderer.getRenderTarget(), lens=view.projectionMatrix.elements;
     uniforms.lensOf.value.set(1/lens[0],1/lens[5],0,0);
     uniforms.toWorld.value.copy(view.matrixWorld);
@@ -71,10 +76,11 @@ export function createShafts({state,fan}){
   };
   return {mesh,
     update({half,visible,fineness=2}){
-      const steps=[9,18,30][fineness];
+      const steps=[9,18,opticsSize(30,72)][fineness];
       if(march.material.defines.STEPS!==steps){
         march.material.defines.STEPS=steps;march.material.needsUpdate=true;
-        target.setSize([320,480,640][fineness],[180,270,360][fineness]);
+        const width=[320,480,opticsSize(640,1920)][fineness];
+        target.setSize(width,width*9/16);
       }
       uniforms.spread.value=half;mesh.visible=visible;},
     dispose(){target.dispose();plane.dispose();}};

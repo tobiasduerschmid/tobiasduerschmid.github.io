@@ -5,6 +5,7 @@ import { buildCity } from './city.mjs';
 import { shafts } from './detector-water.mjs';
 import { createShaft, diveLights, trenchLook } from './detector-dive.mjs';
 import { audience, gathering } from './gathering.mjs';
+import { fixedInstances } from './field-of-view.mjs';
 import { lightWater } from './lighting.mjs';
 import { reefGround } from './reef-ground.mjs';
 import { reefLife } from './reef-life.mjs';
@@ -12,8 +13,10 @@ import { cameraAt, childAt, dayAt, elderAt, handover, opened, starts, wayOf, win
 import { reefLantern, visitorsAtGlass } from './reef-lantern.mjs';
 import { recordingMirror } from './recording-mirror.mjs';
 import { withMind } from './reef-mind.mjs';
+import { reflectionOn } from './reef-reflection.mjs';
 import { movingWater } from './reef-road.mjs';
 import { shared } from './reef-surface.mjs';
+import { formatOf } from './light-fineness.mjs';
 import { createSwimmer, signal } from './swimmer.mjs';
 import { plankton, sequence } from './sea.mjs';
 import { underWater, water } from './water.mjs';
@@ -77,7 +80,7 @@ function followedBySun(sun, extent) {
   };
 }
 
-function journey({ camera, move, time, take, name }) {
+function journey({ camera, move, time, take, name, frame }) {
   const small = childAt(take, time), elder = elderAt(take, time);
   // The elder sends a wave, the child tries it one stroke later. At the window a
   // different pattern runs back from the tips as the child studies the instrument.
@@ -86,7 +89,7 @@ function journey({ camera, move, time, take, name }) {
   move('child', small.at, small.turn, child, { energy:T.MathUtils.lerp(.9, .14, Math.max(small.still, .7*small.glide)), reach:.12*small.still, ...reply });
   if (elder.visible) move('elder', elder.at, elder.turn, adult, { energy:.8, ...signal(take, 2.95, 0, 1.15, 2.6) });
   if (take > 20) onDuty(move, time);
-  cameraAt(camera, take, name === 'reef');
+  cameraAt(camera, take, name === 'reef', name === 'window' ? frame : undefined);
 }
 
 function secondWindow({ camera, move, time, progress }) {
@@ -102,7 +105,7 @@ function secondWindow({ camera, move, time, progress }) {
 
 // Across the trench, the little shell houses stand in three banks. Only
 // their silhouettes and the amber slits between their ribs survive the water.
-function islands() {
+function islands(format) {
   const profile = [[2,-82],[1,-10],[.43,-4]];
   for(let i=0;i<3;i++) {
     const y=4.6*i, w=1-.16*i;
@@ -111,12 +114,16 @@ function islands() {
       profile.push([r*w,y+h]);
   }
   profile.push([.30,12.6],[.54,13.3],[.32,13.55],[0,16.8]);
-  const geometry = new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)), 24);
+  const section = profile.map(([r,h])=>new T.Vector2(r,h));
+  const turn = steps => new T.LatheGeometry(section,steps);
+  const forms = (format.capture ? [64] : [12,18,24].slice(0,format.best+1)).map(turn);
   const daylight = { value:1 };
   const material = new T.ShaderMaterial({
     uniforms:{ daylight },
     vertexShader:`
-      varying vec3 detail,sea; flat varying float island;
+      // Use the part of the curved roof inside the pixel. An edge-on rib
+      // can otherwise extrapolate its normal well beyond unit length.
+      centroid varying vec3 detail,sea; flat varying float island;
       void main(){
         vec3 world=(instanceMatrix*vec4(position,1.)).xyz;
         island=instanceMatrix[3].x;
@@ -125,7 +132,7 @@ function islands() {
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader:`
-      uniform float daylight; varying vec3 detail,sea; flat varying float island;
+      uniform float daylight; centroid varying vec3 detail,sea; flat varying float island;
       // Keep the light from a narrow slit as it recedes below a pixel.
       float slit(float offset, float width, float pixel) {
         float feather=max(width*.55, .65*pixel);
@@ -136,7 +143,8 @@ function islands() {
         float high=smoothstep(-36.,18.,sea.y), haze=smoothstep(88.,160.,detail.z);
         vec3 ink=mix(vec3(.0003,.002,.018),vec3(.001,.032,.115),high*high);
         vec3 blue=mix(ink,vec3(.002,.042,.163),haze*.64);
-        float glint=max(0.,sea.x)*max(0.,.8-.6*sea.z);
+        vec2 tilt=clamp(sea.xz,-1.,1.);
+        float glint=max(0.,tilt.x)*(.8-.6*tilt.y);
         blue+=vec3(.005,.045,.084)*glint*(1.-haze);
         // A window straddles a meridian. Both halves, including the join
         // around the back of the tower, belong to the same household.
@@ -156,7 +164,8 @@ function islands() {
       }`
   });
   const random = sequence(231);
-  const ridge = new T.InstancedMesh(geometry,material,54), pose = new T.Object3D();
+  const ridge = new T.InstancedMesh(forms.at(-1),material,54), pose = new T.Object3D();
+  ridge.userData.forms = forms;
   for(let i=0;i<ridge.count;i++){
     const tier=Math.floor(i/18), x=-91+8.4*(i%18)+5*random();
     // The tallest houses stand on the outer shoulders of the basin.
@@ -168,12 +177,12 @@ function islands() {
     ridge.setMatrixAt(i,pose.matrix);
   }
   ridge.userData.throwsShadow=false;
-  return { ridge, daylight };
+  return { ridge, daylight, select:fixedInstances(ridge) };
 }
 
 // Breaks in the swell pick out two paths through the towers in the wide daylight shots.
 // The shaft geometry is shared with the polar set. The city itself cuts off each shaft.
-function afternoon(town) {
+function afternoon(town, format) {
   const sun = shafts([[-31, -11, 12, .38], [-29, -11, 2.6, .37], [-26.5, -10, 1.2, .26],
     [-24.8, -9, 4.2, .33], [-19.4, 2, 7, .16], [-16.8, 1, 1.6, .23], [-16, 1, .74, .11],
     [1.4, -5, 9, .32], [3.6, -5, 2.2, .32], [4.9, -6, .89, .19], [6.8, -6, 3.3, .18]
@@ -181,9 +190,11 @@ function afternoon(town) {
     at:[x-6, 45, z-12], to:[x+32, -33, z+61], wide, strength,
     colour:wide > 5 ? [.09,.67,1.5] : wide < 3 ? [1.72,.88,.28] : [.38,.90,1.25],
   })), { loss:[.014,.011,.014] });
-  const { ridge, daylight } = islands();
+  const { ridge, daylight, select } = islands(format);
   town.add(sun.mesh,ridge);
-  return (time, day) => {
+  return (time, day, { view, fineness }) => {
+    ridge.geometry = ridge.userData.forms[fineness] ?? ridge.userData.forms.at(-1);
+    select(view);
     daylight.value = .12+.88*day.sun*(.36+.64*day.clear);
     sun.seconds.value = time;
     sun.power.value = 1.03*day.clear*day.sun;
@@ -194,13 +205,18 @@ function afternoon(town) {
 export async function createReef({ renderer, rest = async () => {} } = {}) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(39, 16/9, .1, 260);
   const sea = underWater(scene, { density:.034 }), { familyAt, cast } = family(scene), town = new T.Group();
+  // The last lavender patch of sky between the spires, before the child
+  // reaches the brighter pool just outside the observatory window.
+  const dusk = reflectionOn(cast.child.mesh.material, [.31,.58,1], 6.4);
+  dusk.set(-10, 5, 8, 0);
   scene.add(town);
-  const city = await buildCity(town, rest), beams = afternoon(town), sparks = plankton(town);
+  const format = formatOf(renderer);
+  const city = await buildCity(town, rest), beams = afternoon(town,format), sparks = plankton(town);
   const mirror = await recordingMirror(renderer, { close:true });
   const visitors = visitorsAtGlass(renderer, cast);
   const glass = { ...mirror.uniforms, ...visitors.uniforms };
   const paneNormal = new T.Vector3(-1,-.033,.39).normalize(), paneAxis = new T.Vector3();
-  const [road, lantern, life, ground] = await Promise.all([movingWater(town, city.material, shared.seconds, rest), reefLantern(scene, rest, glass), reefLife(town, rest), reefGround(town, rest)]);
+  const [road, lantern, life, ground] = await Promise.all([movingWater(town, city.material, shared.seconds, rest), reefLantern(scene, rest, glass, format), reefLife(town, rest, format), reefGround(town, rest)]);
   // The take ends on the way down into the trench, where the telescope's own set takes over. So the way down is already here.
   const shaft = await createShaft(), drift = diveLights(shaft.root, plankton(shaft.root));
   scene.add(shaft.root);
@@ -234,14 +250,14 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
    *  DAY replaces the hour of the take (dayAt() in reef-journey.mjs). */
   function update(frame, { place, steer, ride, flow, shine, voice, day:other } = {}) {
     const { name, seconds, duration, progress, time, fineness = 2 } = frame, moving = fineness === 2 && (name === 'spots' || name === 'mind'), move = familyAt(time, fineness, moving);
-    const take = name === 'window' ? windowTime(seconds, duration)
+    const take = name === 'window' ? windowTime(frame)
       : name === 'reef' ? seconds/duration*opened : name in starts ? starts[name]+seconds : name === 'mind' ? opened : 31.5;
     const day = other ?? dayAt(take, name === 'reef');
     if (fineness !== level) ground.fine(level = fineness);
     shared.seconds.value = time;
     shared.day.value = day.sun;
     shared.relief_.value = [0,.35,1][fineness];
-    if (name in starts) journey({ camera, move, time, take, name });
+    if (name in starts) journey({ camera, move, time, take, name, frame });
     if (name === 'child') secondWindow({ camera, move, time, progress });
     crowd(frame);
     if (name === 'crowd') gathering({ ...frame, camera, move });
@@ -266,7 +282,7 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
       view.setFromProjectionMatrix(all.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       const seen = { way, view, fineness };
       city.update({ ...seen, evening:day.bed });
-      beams(time, day);
+      beams(time, day, seen);
       // Leave a few distant lights between the silhouettes at the gathering.
       sparks(time, name === 'crowd' ? .40 : (1.3-.35*day.sun)*(1-T.MathUtils.smoothstep(take,26,30)));
       road({ time, light:day.sun, seen, steer, ride, flow, shine, voice });
@@ -279,13 +295,14 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
     trench.material.uniforms.opacity.value = dive;
     if (shaft.root.visible) {
       shaft.refine(fineness);
-      shaft.work(take-handover);
-      drift(take-handover, windowMotion(take), fineness);
+      shaft.work(take-handover,camera);
+      drift(take-handover, windowMotion(frame), fineness);
       camera.userData.aperture *= 1-dive;
       sun.intensity *= 1-dive;
     }
     const approach = name === 'window' ? T.MathUtils.smoothstep(take,24.9,26.5)*(1-T.MathUtils.smoothstep(take,28.8,30.1)) : 0;
-    lantern.update({ time, glow:day.lantern, atPane, approach, old:name === 'child', fineness, camera, way, dive });
+    dusk.w = name === 'window' ? 1.58*T.MathUtils.smoothstep(take,20.8,23.85)*(1-T.MathUtils.smoothstep(take,25,26.55)) : 0;
+    lantern.update({ time, glow:day.lantern, atPane, approach, old:name === 'child', crowd:name === 'crowd', fineness, camera, way, dive });
     // Focus a little deeper as the operator crosses the lacquered window.
     const crossing = name === 'window' ? T.MathUtils.smoothstep(seconds,7.2,8.4)*(1-T.MathUtils.smoothstep(seconds,9.68,10.6)) : 0;
     camera.userData.aperture *= 1-.59*crossing;
@@ -300,6 +317,7 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
     mirror.update(camera, time, visible, nearPane, { axis:paneAxis });
     visitors.update(camera, paneAxis, backing, visible);
     scene.userData.look = {
+      vibrance:name === 'crowd' ? 1 : 0,
       exposure:T.MathUtils.lerp(1.3+.2*(day.near ?? 0)-.18*lagoon+.065*atPane, trenchLook.exposure, dive),
       clarity:T.MathUtils.lerp(.45+.55*day.sun+.53*atPane, trenchLook.clarity, dive),
       haze:(.57-.16*day.clear)*(1-.89*lagoon)*(1-dive)*(1-.40*atPane), lampHaze:(.28-.19*atPane)*(1-dive), shade:1-dive,

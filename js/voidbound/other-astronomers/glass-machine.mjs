@@ -1,10 +1,11 @@
 // The calculating instrument of the Architects. Two sheets of glass stand open like a book. From each of the twelve by twelve places of the first a fibre of glass runs round behind to the same place of the second,
 // and on its way it passes gates that part and join the light. Whatever is known goes in on the left; if the machine is right, the same comes out on the right.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { layHand } from './glass-hand.mjs';
+import { glassLight, workingHand } from './glass-hand.mjs';
 import { roomSeenInTime, shadowOf } from './glass-mirror.mjs';
 import { createPlate } from './glass-plate.mjs';
 import { stand, track } from './glass-track.mjs';
+import { opticsSize } from './light-fineness.mjs';
 import { ease } from './sea.mjs';
 
 /** The numbers of glass_grown.py: half a sheet, how far each is turned, how far from the middle it stands. */
@@ -22,7 +23,7 @@ const marked = ([many, j]) => Array.from({ length:many }, (_, i) => [column(i+2)
 
 /** Fibres as curves: each leaves the back of the first sheet, changes its neighbours twice in the gates, and comes home to the same place. */
 function fibres() {
-  const [left, right] = [-1, 1].map(frameOf), along = 72, round = 5, points = [], facing = [], where = [], start = [], index = [], from = new T.Vector3(), to = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), step = new T.Vector3(), before = new T.Vector3(), side = new T.Vector3(), up = new T.Vector3(), rings = [];
+  const [left, right] = [-1, 1].map(frameOf), along = opticsSize(72,120), round = opticsSize(5,12), points = [], facing = [], where = [], index = [], from = new T.Vector3(), to = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), step = new T.Vector3(), before = new T.Vector3(), side = new T.Vector3(), up = new T.Vector3(), rings = [];
   const lit = new Map(known.flatMap(([many, j], row) => Array.from({ length:many }, (_, i) => [(i+2)+12*j, row])));
   for (let j = 0; j < twelve; j++) for (let i = 0; i < twelve; i++) {
     const place = new T.Vector3(column(i), line(j), -.013), first = points.length/3, row = lit.get(i+12*j) ?? -1;
@@ -52,10 +53,10 @@ function fibres() {
 /** A fibre is nearly nothing until light runs through it: then it shines a little everywhere and most where the pulse is. */
 const thread = around => new T.ShaderMaterial({
   uniforms:{ around:{ value:around }, thick:{ value:.0011 }, now:{ value:0 }, ready:{ value:new Float32Array(known.length) }, lamp:{ value:new T.Vector3(...lamp) } },
-  vertexShader:`attribute vec3 where; uniform float thick; varying vec3 seen,facing_,way; void main(){ vec4 p=modelMatrix*vec4(position+normal*thick,1.); seen=p.xyz-cameraPosition; facing_=mat3(modelMatrix)*normal; way=where; gl_Position=projectionMatrix*viewMatrix*p; }`,
-  fragmentShader:`uniform samplerCube around; uniform float now,ready[${known.length}]; uniform vec3 lamp; varying vec3 seen,facing_,way;
+  vertexShader:`attribute vec3 where; uniform float thick; centroid varying vec3 seen,facing_,way; void main(){ vec4 p=modelMatrix*vec4(position+normal*thick,1.); seen=p.xyz-cameraPosition; facing_=mat3(modelMatrix)*normal; way=where; gl_Position=projectionMatrix*viewMatrix*p; }`,
+  fragmentShader:`uniform samplerCube around; uniform float now,ready[${known.length}]; uniform vec3 lamp; centroid varying vec3 seen,facing_,way;
     void main(){
-      vec3 d=normalize(seen), n=normalize(facing_); float rim=pow(1.-abs(dot(d,n)),2.); vec3 light=textureLod(around,reflect(d,n),2.).rgb*(.12+.9*rim)+textureLod(around,refract(d,n,.75),2.).rgb*.35+vec3(.0012,.0034,.0036);
+      vec3 d=normalize(seen), n=normalize(facing_); float rim=pow(max(0.,1.-abs(dot(d,n))),2.); vec3 light=textureLod(around,reflect(d,n),2.).rgb*(.12+.9*rim)+textureLod(around,refract(d,n,.75),2.).rgb*.35+vec3(.0012,.0034,.0036);
       // Along a thin round fibre a lamp shows as one long bright line, wherever it lies at the right angle.
       vec3 l=normalize(lamp-seen-cameraPosition), h=normalize(l-d); float line=pow(max(0.,dot(n,h)),18.); light+=vec3(1.,.72,.42)*line*.34+vec3(.25,.70,.68)*pow(max(0.,dot(n,normalize(vec3(.3,.75,-.6)-d))),10.)*.10;
       if (way.y > -.5) {
@@ -67,7 +68,7 @@ const thread = around => new T.ShaderMaterial({
         vec3 sheath=mix(vec3(.018,.29,1.13),vec3(1.32,.56,.095),landing);
         light+=vec3(.32,.84,1.)*pulse*4.8+sheath*(.92*exp(-gone*gone*54.)+.48*after);
         // Charge each fibre from the mark the hand has already pressed.
-        light+=vec3(.034,.46,1.)*ready[int(way.y+.5)]*.29*(1.-after)*exp(-way.x*6.);
+        light+=vec3(.034,.46,1.)*ready[int(way.y+.5)]*.29*(1.-after)*exp(-clamp(way.x,0.,1.)*6.);
       }
       gl_FragColor=vec4(light,1.);
     }`,
@@ -89,23 +90,86 @@ function lattice() {
   return new T.InstancedBufferAttribute(new Float32Array(out), 4);
 }
 
-const way = track([[0, -.62, .16, 1.34, -.24, .0, 0, 34, 14, .01], [5.6, -.40, .08, 1.26, -.20, .0, 0, 34, 14, 0], [8.3, .10, .06, 1.42, .05, .0, -.06, 34, 15, 0], [12.4, .26, .04, 1.24, .14, .01, 0, 34, 15, 0]]);
-// At this wrist angle the pad of the second finger lies 35 cm ahead of
-// the palm and 9 cm above it. It taps just to the left of each new row.
-const tap = column(2)-.35-.02;
-const palm = track([
-  [0, -.62, .07, .28], [1.5, tap-.025, line(2)-.06, .16],
-  ...known.flatMap(([, j, second], i) => {
-    const y = line(j)-.09, z = [.111, .116, .119, .114][i];
-    return [[second-.28, tap, y, z+.014], [second, tap, y, z], [second+.42, tap-.022, y-.015, z+.048]];
-  }),
-  [6.6, -.57, -.21, .22], [8.4, -.95, -.34, .36],
+const way = track([
+  [0, -.62, .16, 1.34, -.24, .0, 0, 34, 14, .01],
+  [2.2, -.16, .125, 1.21, -.43, .045, .058, 29, 10, .004],
+  [5.6, -.06, .08, 1.22, -.39, -.005, .062, 29, 10, 0],
+  [8.3, .10, .06, 1.42, .05, .0, -.06, 34, 15, 0],
+  [12.4, .26, .04, 1.24, .14, .01, 0, 34, 15, 0],
 ]);
 
-export async function check({ renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze, swimmer, ahead }) {
+// Brace against the instrument's curved bronze rail (glass_grown.py).
+// Transfer the brace across the palm while the inner digits exchange rows.
+const palm = track([
+  [0, -.76, -.13, .28], [1.45, -.49, .030, .155],
+  [2.2, -.448, .024, .112], [3.4, -.451, .020, .109],
+  [4.6, -.451, .011, .106], [5.8, -.447, .006, .110],
+  [6.25, -.46, -.005, .139], [7.2, -.69, -.26, .22], [8.4, -1.12, -.34, .36],
+]);
+function balance(seconds, high, x,y,z,spread) {
+  const side = high ? 1 : -1;
+  // Brief overlap at the handoff. Each thumb clears the frame before
+  // tucking back and the next stroke plays against the supported palm.
+  const down = high ? 1.93 : 3.67, up = high ? 3.91 : 5.94;
+  const touch = ease(down-.45,down,seconds)*(1-ease(up,up+.34,seconds));
+  const roll = Math.sin(3.5*seconds+side*.93);
+  const around = .120+.036*spread+.022*roll;
+  const height = high ? .154 : -.138, radius = half+.030;
+  const edge = -radius*(1-Math.abs(height/radius)**5)**.2;
+  const band = .0125+.006*Math.abs(Math.sin(2*Math.atan2(height,edge)))**3;
+  return [
+    T.MathUtils.lerp(x+around,edge,touch),
+    T.MathUtils.lerp(y+side*(.125+.064*spread-.014*roll),height,touch),
+    T.MathUtils.lerp(z-.033+.018*roll,band,touch),
+  ];
+}
+
+// Uncurl, find the first cell, draw a short stroke toward the peaks,
+// release the glass, then fold that finger back out of the way.
+const stroke = track([
+  [-.68, 0, -.055, .106], [-.24, .89, -.042, .083],
+  [0, 1, -.031, 0], [.20, 1, -.013, 0], [.43, .65, -.055, .092], [.69, 0, -.06, .096],
+]);
+export function instrumentGesture(seconds) {
+  const wrist = palm(seconds), [x,y,z] = wrist;
+  const release = ease(known[2][2]+.48,known[3][2]-.2,seconds)*(1-ease(6.1,6.7,seconds));
+  const tips = [0,1,2,3,4,5].map(i => {
+    const spread = ease(.32+.08*i,1.32+.09*i,seconds)*(1-ease(6.06+.06*i,6.79+.08*i,seconds));
+    if (i===0 || i===5) return balance(seconds, i===0, x,y,z,spread);
+    const away = [.219,.239,.235,.210][i-1];
+    const a = x+away-.042*(1-spread);
+    const b = y+(2.5-i)*(.039+.027*spread)+[0,.003,.008,.015,0,0][i]*release;
+    const c = z-(.046-.022*spread)+.010*Math.sin(seconds*3.1-i);
+    const [,row,when] = known[i-1], [amount,shift,lift] = stroke(seconds-when);
+    return [
+      T.MathUtils.lerp(a,column(1)+shift,amount),
+      T.MathUtils.lerp(b,line(row),amount),
+      T.MathUtils.lerp(c,size.thick/2+lift,amount),
+    ];
+  });
+  // The resting pair can form a second precision grip while the first
+  // thumb is still supporting the stroke. Unfold before changing sides.
+  for (const [thumb,finger,side,at] of [[5,4,-1,2.32],[0,1,1,4.76]]) {
+    const t = seconds-at;
+    const turn = ease(-.48,0,t)*(1-ease(.28,.76,t));
+    if (!turn) continue;
+    const slide = ease(-.08,.37,t);
+    const pinch = [x+.177+.010*slide, y+side*(.153-.008*slide), z-.079+.007*slide];
+    // The two thumb pads differ slightly in width. Compensate for the
+    // turn of the egg-shaped cap as the two fingertips roll together.
+    const gap = [(side<0 ? .01147 : .01181)-.00036*slide,-side*.0068,.00040];
+    for (let k=0;k<3;k++) {
+      tips[thumb][k] = T.MathUtils.lerp(tips[thumb][k],pinch[k],turn);
+      tips[finger][k] = T.MathUtils.lerp(tips[finger][k],pinch[k]+gap[k],turn);
+    }
+  }
+  return {wrist,tips};
+}
+
+export async function check({ renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze, researcher, ahead }) {
   const place = new T.Matrix4().makeRotationY(.04).setPosition(...at), desk = new T.Group(), { shape, rings } = fibres();
   desk.applyMatrix4(place);
-  const body = new T.Mesh(grown.machine, bronze), eyelet = new T.TorusGeometry(.0034, .0009, 6, 14), gates = new T.InstancedMesh(eyelet, new T.MeshStandardMaterial({ color:0x6e6147, roughness:.35, metalness:1 }), rings.length);
+  const body = new T.Mesh(grown.machine, bronze), eyelet = new T.TorusGeometry(.0034, .0009, opticsSize(6,12), opticsSize(14,24)), gates = new T.InstancedMesh(eyelet, new T.MeshStandardMaterial({ color:0x6e6147, roughness:.35, metalness:1 }), rings.length);
   rings.forEach((matrix, i) => gates.setMatrixAt(i, matrix));
   body.castShadow = body.receiveShadow = true;
   const light = new T.SpotLight(0xffb068, 14, 6, .8, .8, 2), glow = [-1, 1].map(side => { const one = new T.PointLight(0xffb25e, 0, 2, 2); one.position.set(side*.33, .04, .20).applyMatrix4(place); return one; }), running = new T.PointLight(0x62caff, 0, 3, 2), from = new T.PointLight(0xffc48a, 2.6, 3, 2), back = new T.PointLight(0x439eea, 7.45, 4, 2);
@@ -118,10 +182,10 @@ export async function check({ renderer, room, world, panes, sparks, camera, lens
   desk.add(body, gates);
   world.add(desk, light, light.target, back, running, from, ...glow);
   from.position.set(at[0]-.95, at[1]+.40, at[2]+1.05);
-  const around = await roomSeenInTime(renderer, world, [at[0], at[1], at[2]+.5]), threads = new T.Mesh(shape, thread(around.texture)), shadow = shadowOf(swimmer.root, lamp, at, 42);
+  const around = await roomSeenInTime(renderer, world, [at[0], at[1], at[2]+.5]), threads = new T.Mesh(shape, thread(around.texture)), shadow = shadowOf(researcher.root, lamp, at, 42);
   desk.add(threads);
   const sheets = [-1, 1].map(side => {
-    const plate = createPlate({ lens, shape:glass.clean.clone().scale(size.wide/.3, size.high/.3, size.thick/.018), touched, around:around.texture, size }), look = plate.look, matrix = frameOf(side).premultiply(place);
+    const plate = createPlate({ lens, shape:glass.clean.clone().scale(size.wide/.3, size.high/.3, size.thick/.018), touched, around:around.texture, size, contacts:side < 0 ? known.length : 0, fineWriting:true }), look = plate.look, matrix = frameOf(side).premultiply(place);
     plate.shadeBy(shadow);
     look.rim.value.setRGB(1.15, .60, .19);
     look.mist.value.setRGB(.012, .046, .148);
@@ -138,19 +202,25 @@ export async function check({ renderer, room, world, panes, sparks, camera, lens
   });
   let shown = false;
   ahead.push(renderer => { if (shown) shadow.draw(renderer); });
-  const hand = new T.Vector3(), warm = new T.Color(1, .55, .2).multiplyScalar(.9), dim = new T.Color(.004, .009, .010), water = new T.Color(.006, .062, .152), aheadOf = new T.Vector3(), backOf = new T.Vector3();
+  const hand = workingHand(researcher,sheets[0].matrix);
+  glassLight(researcher, sheets[0].matrix, size, 1.16);
+  const warm = new T.Color(1, .55, .2).multiplyScalar(.9), dim = new T.Color(.004, .009, .010), water = new T.Color(.006, .062, .152);
 
   function update({ seconds, time }) {
     room.illuminate(warm, dim, water);
     stand(camera, way(seconds), place);
+    const {wrist,tips} = instrumentGesture(seconds);
     const uniforms = threads.material.uniforms;
     uniforms.now.value = (seconds-runs)/takes;
     let sum = [0, 0];
     for (const { plate, matrix, rows, right, side } of sheets) {
       plate.stand(matrix, camera);
       known.forEach(([many, , second], i) => {
-        const began = side < 0 ? second : answers(i), there = ease(began-.15, began+.30, seconds), fresh = there*(1-ease(began+.3, began+1.6, seconds));
-        if (side < 0) uniforms.ready.value[i] = there;
+        const began = side < 0 ? second : answers(i), there = ease(began, began+.30, seconds), fresh = there*(1-ease(began+.3, began+1.6, seconds));
+        if (side < 0) {
+          uniforms.ready.value[i] = there;
+          plate.contact(i,tips[i+1],seconds-began);
+        }
         rows[i].material.uniforms.flood.value.setScalar(1.34*there+1.0*fresh);
         right[i].material.uniforms.flood.value.setScalar(side < 0 ? 0 : 1.1*ease(began+.32, began+.62, seconds));
         sum[+(side > 0)] += many*there/17;
@@ -162,12 +232,7 @@ export async function check({ renderer, room, world, panes, sparks, camera, lens
     running.intensity = 2.4*fills;
     running.color.setRGB(.125+.80*ease(.77,1,front), .60, 1-.80*ease(.77,1,front));
     running.position.set(-.40+.80*t, .03, -.06-.27*arc).applyMatrix4(place);
-    const { root } = swimmer, first = sheets[0].matrix;
-    root.visible = true;
-    hand.set(...palm(seconds)).applyMatrix4(first);
-    layHand(root, 'left', hand, aheadOf.set(1, .02, -.05).transformDirection(first).toArray(), backOf.set(0, .10, 1).transformDirection(first).toArray());
-    swimmer.swim(time*.7, { energy:.15, glide:.5, left:.97, right:0, spread:.35, palm:.24 });
-    root.updateMatrixWorld(true);
+    hand(time,wrist,tips);
   }
   const parts = [desk, light, back, running, from, ...glow, ...sheets.flatMap(({ plate }) => [plate.pane, plate.sparks])];
   return { update, show(on) { shown = on; for (const part of parts) part.visible = on; }, dispose() { around.dispose(); shadow.dispose(); } };

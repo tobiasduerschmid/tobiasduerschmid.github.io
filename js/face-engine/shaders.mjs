@@ -346,7 +346,10 @@ void main() {
   // One muscle runs from each corner up to the cheekbone, another one down to the
   // jaw and a little outwards. The lips hang between the two corners as an even
   // arc: their middle hardly moves, and the corners do not break off.
-  float bow = min(1.,u*u)*bell(max(0.,abs(u)-1.)/.62)*bell(height/35.);
+  // Blend through the corner. The line must keep its slope where
+  // the pull of the lip gives way to the pad of the cheek.
+  float bow = (isolate ? smoothstep(.0,1.18,abs(u)) : min(1.,u*u))
+    *bell(max(0.,abs(u)-1.)/.62)*bell(height/35.);
   point.x += (4.8*joy-3.9*grin+1.3*droop)*corner*u;
   point.y += 3.3*grin*bell((abs(u)-.68)/.41)*bell(height/25.);
   // The lip corners stay supported as the jaw falls. Opening an A
@@ -414,7 +417,7 @@ void main() {
   float path = abs(u)-1.21-.009*height;
   float pull = (.57*smile+.3*joy+.19*tissue.x+.14*padPull-.19*roundness)
     *bell((height+21.)/41.);
-  float groove = bell(path/.25)*pull*(1.-.36*portrait.y);
+  float groove = bell(path/(isolate ? .32 : .25))*pull*(1.-.36*portrait.y);
   float pad = bell((path-.4)/.52)*pull;
   point.z += 4.4*pad-1.9*groove;
   point.y -= 4.6*pad;
@@ -501,7 +504,7 @@ void main() {
   float contactLine = min(lid.w,waterline-.08*(waterline-follow*span));
   float top = mix(follow*span,contactLine,blink);
   float bottom = mix(waterline,contactLine,blink);
-  relief = vec4((pad*.067-groove*.16)*lowerFace,roll*lowerFace,0.,0.);
+  relief = vec4((pad*.067-groove*.16)*lowerFace*(isolate ? .44 : 1.),roll*lowerFace,0.,0.);
   float slide = 0., depthChange = 0.;
   // The corners have skin inside the opening. Shut lids leave no room
   // for it, so it folds onto the line where they meet.
@@ -1269,6 +1272,9 @@ void main() {
   }
   vec3 skin = texture(plate,uv).rgb;
   vec3 detail = skin-textureLod(plate,uv,1.23).rgb;
+  // The filmed portraits already supply pores, freckles and folds. Leave
+  // a little more of the shared microstructure on the smaller crew sheet.
+  float captured = isolate ? max(softness,lifelike ? .56 : .35) : 0.;
 #ifdef FILMED
   if (knit.x<0. && surface==0.) {
     // The folds between the brows are painted: two upright ones that begin at the inner ends of the brows, and a short one across
@@ -1296,6 +1302,15 @@ void main() {
   vec3 after = onSkull ? skullTurn*before : before;
 
   Nose nose = nasalSurface(onSkull && surface!=1. && surface!=3.);
+  if (isolate && softness>0. && nose.slope>0.) {
+    // The far cheek projects behind the bridge. Light the overlap
+    // from the same gently curved surface on both sides of that edge.
+    vec2 span = (nose.point-nosePlane.xy)/nosePlane.w;
+    float across = smoothstep(-.32,.48,span.x);
+    vec3 bridge = normalize(vec3(.07+.50*across,-.08,1.));
+    before = normalize(mix(before,bridge,nose.slope*across));
+    after = skullTurn*before;
+  }
   float opened = onSkull ? opening : 0.;
   // The screen footprint is continuous across a fold. The derivative
   // of borrowed paint can be many times larger on one triangle.
@@ -1335,7 +1350,7 @@ void main() {
     exposed*=1.-.75*bell(lipCoord.x/.92)*bell((lipCoord.y+43.)/36.);
     // The moving close-up resolves the original fine skin through its
     // soft fill. Keep the cheek texture as the light moves over it.
-    float weight=softness*exposed*(lifelike ? .24 : 1.);
+    float weight=softness*exposed*(lifelike ? .24 : 1.)*(1.-captured);
     vec3 scatter=textureLod(plate,uv,2.24).rgb;
     skin+=weight*(.44*clamp(scatter-skin,-.07,.07)+vec3(.044,.04,.044)+flush*vec3(.045,.006,.016));
     detail*=1.-weight;
@@ -1343,15 +1358,22 @@ void main() {
       // A streak of studio light follows the far slope of the nose.
       // Light that same strip with the smooth skull below. The facets
       // otherwise trace a dark hairline beside the highlight in a turn.
-      noseEdge = bell((st.x-486.+.52*(310.-st.y))/5.)*bell((st.y-306.)/19.);
+      // The bridge and cheek can share a viewing ray but have different
+      // texture coordinates. Sample the same patch along the overlap.
+      vec2 along = mix(st,nose.point,nose.slope);
+      noseEdge = bell((along.x-486.+.52*(310.-along.y))/9.)*bell((along.y-300.)/30.)*(1.-nose.hollow);
       if (noseEdge>.01) {
-        vec3 slope = .5*(atlasBlurred(st-vec2(4.,0.),1.7)+atlasBlurred(st+vec2(4.,0.),1.7));
-        skin += noseEdge*clamp(slope-skin,vec3(-.09),vec3(.055));
+        vec3 slope = .5*(atlasBlurred(along-vec2(3.,0.),1.3)+atlasBlurred(along+vec2(3.,0.),1.3));
+        skin += smoothstep(0.,.65,noseEdge)*clamp(slope-skin,vec3(-.09),vec3(.055));
         detail *= 1.-noseEdge;
       }
     }
   }
-  skin += clamp(.20*detail,-.034,.034);
+  // Filter low-contrast texels where they are magnified. Protect lashes,
+  // mouth edges and highlights, and leave distant shots to the mipmaps.
+  float smoothSkin = captured*muscle*smoothstep(.23,.52,skin.r)
+    *(1.-smoothstep(.018,.065,length(detail)))*(1.-smoothstep(.32,.75,pixel));
+  skin += clamp((.20-.38*smoothSkin)*detail,-.034,.034);
   if (hidden>0.) {
     // The colour comes from below, the pores belong to this place.
     skin=mix(skin,borrowed.rgb/borrowed.a*(1.+.9*poresOn(st,pixel)),hidden);
@@ -1367,7 +1389,7 @@ void main() {
     skin=mix(shade,skin,shaded>0. ? 1.-shaded : 0.);
     detail=vec3(0.);
   } else if (surface!=3. && surface!=1. && surface!=10.) {
-    skin=fibres(skin,st);
+    skin=mix(fibres(skin,st),skin,smoothSkin);
     if (optics.y>0. && surface==0.) {
       // Clean the source fringe from the forehead under the loose
       // groom. Continue clean forehead skin up behind the bangs.
@@ -1385,6 +1407,10 @@ void main() {
     // At contact the opening has the same colour as the adjoining
     // rolls. Reveal the cavity continuously as the margins separate.
     float part=smoothstep(.12,2.6,oral.z);
+    // The red of the inner lip turns into shadow across the rim. Let
+    // the photograph carry the contact colour into the open mouth.
+    float depth=oral.z*min(expression.y,1.-expression.y);
+    part*=1.-.72*captured*(1.-smoothstep(0.,1.18,depth));
     skin=mix(textureLod(plate,uv,0.).rgb,cavity(expression.x,expression.y,oral),part);
   }
 #ifdef ONLY_SURFACE
@@ -1572,6 +1598,9 @@ void main() {
   // Around the lips it would draw their edges as pale lines.
   vec3 worked = (1.-noseEdge)*(1.-nose.hollow)*facing*(n-(onSkull ? skullTurn*original : original));
   float lipsHere = exp2(-lipCoord.y*lipCoord.y/500.)*(1.-smoothstep(1.2,1.7,abs(lipCoord.x)));
+  // The cheek and the lip roll are lit together. High-frequency
+  // changes in triangle slope here otherwise outline the moving patch.
+  if (isolate) worked *= 1.-.78*bell(lipCoord.y/36.)*(1.-smoothstep(.92,1.72,abs(lipCoord.x)));
   vec3 lean = 2.7*reached*(after-before)+(1.-.7*lipsHere)*worked;
   float light = dot(lean,key)*(1.-.63*softness);
   vec3 now = normalize(mix(before,after,reached)+worked);
@@ -1579,7 +1608,8 @@ void main() {
   if (surface!=3. && surface!=1.) {
     vec2 at=st-vec2(423.,263.);
     // The skin that a turn opens up has its pores already.
-    skin=complexion(skin,at,lipCoord,muscle*(1.-softness*(lifelike ? .32 : .65))*(1.-opened),n);
+    float addedDetail = (1.-softness*(lifelike ? .32 : .65))*(1.-captured);
+    skin=complexion(skin,at,lipCoord,muscle*addedDetail*(1.-opened),n);
     // The fold under the brow deepens with a frown. With a lifted brow,
     // the smaller creases in the forehead catch the grazing light.
     float crease = bell((st.y-155.)/32.)*bell((st.x-431.)/87.);
@@ -1601,7 +1631,7 @@ void main() {
       // As they separate that reflection would split into two sharp
       // highlights. Turn the wet edges into the same shadow as the cavity.
       float inside = 1.-smoothstep(.74,1.,abs(lipCoord.x));
-      float shadow = inside*bell(lipCoord.y/1.42);
+      float shadow = inside*bell(lipCoord.y/1.42)*(1.-.44*captured);
       float parted = smoothstep(.01,.19,lips.x);
       skin -= shadow*max(detail,vec3(0.));
       skin = mix(skin,min(skin,vec3(.18,.054,.058)),shadow*(.32+.45*parted));
@@ -1651,7 +1681,7 @@ void main() {
       vec2 local = (st-iris.xy)/iris.zw;
       float below = smoothstep(1.,2.1,local.y);
       float bridge = smoothstep(0.,32.,abs(st.x-ridge.x));
-      float skinLight = muscle*optics.z*bridge*smoothstep(.22,.50,skin.r)*(1.-smoothstep(.81,1.,skin.r));
+      float skinLight = muscle*optics.z*(1.-captured)*bridge*smoothstep(.22,.50,skin.r)*(1.-smoothstep(.81,1.,skin.r));
       float socket = below*bell(local.x/3.35)*bell((local.y-2.25)/1.73);
       float cheek = bell((local.x+.26)/3.8)*bell((local.y-5.)/3.45);
       skin += skinLight*(vec3(.048,.043,.041)*socket+vec3(.059,.017,.030)*cheek);
@@ -1663,7 +1693,7 @@ void main() {
       float border = roll+.64*lipCoord.x*lipCoord.x;
       float pigment = smoothstep(.11,.26,skin.r-skin.g);
       float tint = pigment*(1.-smoothstep(.64,1.15,border))*(1.-smoothstep(.73,1.,abs(lipCoord.x)));
-      skin += muscle*optics.w*tint*vec3(.073,-.009,.029)*(lifelike ? .16 : 1.);
+      skin += muscle*optics.w*tint*vec3(.073,-.009,.029)*(lifelike ? .16 : 1.)*(1.-captured);
       // The dry lip is less saturated away from the contact line.
       if (lifelike) skin += smoothstep(1.5,6.,abs(lipCoord.y))*tint*vec3(-.008,.011,.008);
     }
@@ -1672,7 +1702,7 @@ void main() {
       // freckles, tiny shadows, and the shape of the lower lid.
       vec2 cheek = vec2((abs(st.x-451.)-65.)/46.,(st.y-299.)/43.);
       float bounceLight = muscle*exp2(-dot(cheek,cheek))*smoothstep(.23,.56,skin.r);
-      skin += vec3(.036,.023,.021)*bounceLight*(.81+.34*max(0.,lips.w));
+      skin += vec3(.036,.023,.021)*bounceLight*(.81+.34*max(0.,lips.w))*(1.-captured);
     }
   }
   // Blue instrument bounce and warm key roll across the glass and metal.
@@ -1687,7 +1717,8 @@ void main() {
     // The edge of the lips is a step in the mesh. Lit by its triangles it would be a pale streak over the corner of a smile.
     float lipEdge = lifelike && surface<7. && surface!=1. && surface!=3. ? exp2(-lipCoord.y*lipCoord.y/420.)*(1.-smoothstep(1.25,1.8,abs(lipCoord.x))) : 0.;
     float smoothLight = max(nose.slope,opening);
-    vec3 incident = mix(normalize(form+n-original),roundNormal,max(noseEdge,max(smoothLight,.92*lipEdge)));
+    float smoothFace = max(captured*muscle,max(noseEdge,max(smoothLight,.92*lipEdge)));
+    vec3 incident = mix(normalize(form+n-original),roundNormal,smoothFace);
     vec2 lightPoint = mix(st,nose.point,smoothLight);
     vec2 lightUV = uv+(lightPoint-st)/vec2(724.*region.y,724.);
     // How much of the source this place of the head gets, from 0 behind it to 1.
@@ -1697,13 +1728,10 @@ void main() {
     float live = (lifelike && surface<7. && surface!=1. && surface!=3. ? 1. : 0.)*muscle*smoothstep(.20,.42,skin.r)*smoothstep(.02,.09,skin.r-skin.b)
       *(1.-smoothstep(.80,.95,skin.r))*(1.-(1.-smoothstep(.9,1.15,abs(lipCoord.x)))*(1.-smoothstep(14.,24.,abs(lipCoord.y))));
     if (live>0.) {
-      // Pores and tiny unevenness show most where the light grazes them, and a little in the shade. A smoothed
-      // portrait has lost its own.
-      float grazed = bell((towards-.62)/.30);
-      // Only a smoothed portrait needs them. From the shared map they cost a quarter of those from the painting.
-      float pore = softness>0. && hasDetail ? .42*reliefMap(.025+.45*abs(fract((st-vec2(423.,263.))*.00148+.25)*2.-1.),1.4*pixel) : 0.;
+      // Complexion already supplied the pore relief. Keep only a small,
+      // broader colour variation that follows the moving skin.
       float uneven = strandNoise(skinPlace.xy*vec2(.13,.11))+.6*strandNoise(skinPlace.xy*vec2(.31,.27)+9.)-.8;
-      skin *= 1.+live*(.35+.65*softness)*(pore*(.75+1.2*grazed*min(1.,source))+.05*uneven);
+      skin *= 1.+live*.0175*uneven;
       // A smoothed portrait keeps grey shade on the bridge of the nose. Lit skin has one warm colour.
       skin = mix(skin,dot(skin,luma)*vec3(1.31,.93,.80),.18*live*softness);
       // A raised cheek catches the light above a shallow fold. This
@@ -1714,13 +1742,9 @@ void main() {
       if (softness>0.) {
         // Small variations in colour rise with the skin of the cheek.
         float tone = strandNoise(skinPlace.xy*vec2(.065,.091))+.6*uneven-.5;
-        skin *= 1.+live*softness*(.35+cheek)*tone*vec3(.057,-.035,-.059);
-        // The pad rounds into the fold beside a smile. Let it fade
-        // before it reaches the wing of the nose.
-        float h = lipCoord.y;
-        float arc = abs(lipCoord.x)-1.15-.009*h+.00016*h*h;
-        float fold = bell((h+14.)/25.)*max(0.,lips.w)*live;
-        skin *= 1.+fold*(.075*bell((arc-.25)/.29)-.14*bell(arc/.15));
+        skin *= 1.+live*softness*(.35+cheek)*tone*vec3(.027,-.016,-.025);
+        // The fold already follows the cheek in relief.x. Drawing
+        // another arc in pigment would leave two moving creases.
       }
       // Blood shows through where the skin turns from light to shade.
       skin *= 1.+live*bell((towards-.46)/.20)*min(1.,.5*source)*vec3(.075,-.005,-.030);
@@ -1732,16 +1756,19 @@ void main() {
       float above = surface==2. ? 1. : 0.;
       float surround = (1.-smoothstep(.78,1.48,abs(lipCoord.x)))
         *smoothstep(1.7,6.,abs(lipCoord.y))*(1.-smoothstep(22.,38.,abs(lipCoord.y)));
-      float adjacent = surround*softness*muscle;
+      float adjacent = surround*softness*muscle*(1.-.64*captured);
       float cool = clamp(1.51*skin.g-skin.r,0.,.078);
       float blue = clamp(skin.b-.744*skin.g,0.,.06);
       float skinTone = 1.-smoothstep(.45,.70,(skin.r-skin.g)/max(.05,skin.g));
-      skin += adjacent*(cool*vec3(.70,-.38,-.17)-vec3(0.,0.,blue*.85*skinTone));
+      // The near side stretches into the cheek when she talks. Remove
+      // only its surplus blue, leaving the lip pigment and luminance.
+      float nearSide = 1.-smoothstep(-.6,.3,lipCoord.x);
+      float warmth = surround*softness*muscle*skinTone*(.42+.45*above*nearSide);
+      skin += adjacent*cool*vec3(.70,-.38,-.17)-vec3(0.,0.,blue*warmth);
       // The upper lip thins towards the near corner. Shade the skin
       // turning under its edge without touching the wet seam or teeth.
       float lipTop = 12.5+3.*lipCoord.x-6.*lipCoord.x*lipCoord.x;
       float edge = bell((lipCoord.y+lipTop)/5.);
-      float nearSide = 1.-smoothstep(-.6,.3,lipCoord.x);
       skin *= 1.-above*adjacent*edge*(vec3(.026,.063,.025)+nearSide*vec3(-.026,.081,.016));
       skin.r += above*adjacent*nearSide*.033*bell((lipCoord.y+8.)/7.);
     }
@@ -1754,7 +1781,7 @@ void main() {
       if (softness>0. && hasDetail && neckSkin>0. && pixel<2.) {
         vec2 pores = .025+.45*abs(fract((platePoint-vec2(423.,263.))*.00148+.25)*2.-1.);
         float relief = reliefMap(pores,1.4*pixel);
-        skin *= 1.+.58*neckSkin*softness*clamp(relief,-.085,.085)*(1.-smoothstep(1.,2.,pixel));
+        skin *= 1.+.14*neckSkin*softness*clamp(relief,-.085,.085)*(1.-smoothstep(1.,2.,pixel));
       }
       float fallen = clamp((st.y-425.)/(portrait.z-425.),0.,1.), along = st.x-mix(skullOrigin.x-52.,chinX+4.,fallen);
       float pulled = clamp(-1.7*posture.y,0.,1.)*smoothstep(.05,.3,fallen)*(1.-smoothstep(.80,1.,fallen));

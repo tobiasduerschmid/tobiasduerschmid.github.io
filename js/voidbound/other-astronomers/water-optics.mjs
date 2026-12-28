@@ -4,7 +4,7 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 
 /** What the water is like in the scene that is being drawn. underWater() fills it in just before its scene is drawn. */
 export const water = {
-  here:0, fine:2, clock:0, surface:38, sees:0, brightness:1, lagoon:0,
+  here:0, fine:2, clock:0, surface:38, sees:0, brightness:1, lagoon:0, master:0,
   toSun:new T.Vector3(0, 1, 0), veil:new T.Color(), halo:new T.Color(), clear:new T.Vector3(), down:new T.Vector3(), sunDown:new T.Vector3(),
   net:new T.DataArrayTexture(new Uint8Array([90]), 1, 1, 1),
 };
@@ -15,7 +15,7 @@ export const optics = `
   struct Water {
     float here, fine, clock, surface;      // metres above zero at which the sea ends
     float sees, brightness;          // depth and light at which the surroundings were painted
-    float lagoon;                    // clear afternoon water over the reef
+    float lagoon, master;            // clear afternoon water, recorder optics
     vec3 toSun, veil, halo;          // veil: light that hangs in the water just below the surface; halo: the same round the sun, in its colour
     vec3 clear, down, sunDown;       // what one metre takes: on the way to the eye, from the daylight, from the sun
     highp sampler2DArray net;
@@ -23,9 +23,11 @@ export const optics = `
   uniform Water water;
 
   // Light in the water comes from above and from the side of the sun. Downwards there is almost none.
-  float glow(vec3 v) { float up=.5+.5*v.y; return mix(.03,2.4,up*sqrt(up)); }
+  // A reflected ray can stray a few ulps past the vertical. At the
+  // downward pole a negative square root would poison the water mipmaps.
+  float glow(vec3 v) { float up=clamp(.5+.5*v.y,0.,1.); return mix(.03,2.4,up*sqrt(up)); }
   float roundSun(vec3 v) {
-    float s=max(0.,.5+.5*dot(v,water.toSun)), s2=s*s, s8=s2*s2*s2*s2, s32=s8*s8*s8*s8;
+    float s=clamp(.5+.5*dot(v,water.toSun),0.,1.), s2=s*s, s8=s2*s2*s2*s2, s32=s8*s8*s8*s8;
     return (.22*s2*s2+1.3*s8*s8+3.4*s32*s32)*smoothstep(-.75,.35,v.y);
   }
   // Light that the water itself sends to the eye over a way of S metres from a place DEPTH metres deep.
@@ -39,6 +41,14 @@ export const optics = `
     float t=fract(water.clock/8.+shift)*64., i=floor(t);
     float a=textureLod(water.net,vec3(q,i),lod).r, b=textureLod(water.net,vec3(q,mod(i+1.,64.)),lod).r;
     float root=mix(a,b,t-i);
+    if (water.master>.5) {
+      // Reconstruct irradiance between exposures on the eight-second loop.
+      // Clamping the cubic keeps a bright crossing from inventing a flash.
+      float prev=textureLod(water.net,vec3(q,mod(i+63.,64.)),lod).r;
+      float next=textureLod(water.net,vec3(q,mod(i+2.,64.)),lod).r;
+      float u=t-i;
+      root=clamp(mix(a,b,u*u*(3.-2.*u))+.5*u*(1.-u)*mix(b-prev,a-next,u),min(a,b),max(a,b));
+    }
     return 8.6*root*root;
   }
   // The moving net of sunlight. It is sharp below the surface and dissolves with depth, because the sun is no point.
@@ -49,6 +59,13 @@ export const optics = `
     float fine=netPicture(q/12.,0.,lod);
     if (water.fine<.5) return mix(1.,fine,1./(1.+.026*deep));
     float wide=netPicture(q.yx*vec2(-1.,1.)/31.7,.37,max(lod-1.4,0.));
+    if (water.master>.5 && deep<25.) {
+      // A cross sea focuses the short waves into finer streaks. At depth
+      // the apparent width of the sun erases this last layer entirely.
+      vec2 ripples=mat2(.8,.6,-.6,.8)*q/4.7;
+      float glints=netPicture(ripples,.69,lod+1.35);
+      fine*=1.+.18*(glints-1.)*(1.-smoothstep(4.,25.,deep));
+    }
     return mix(1.,fine*(.35+.65*wide),1./(1.+.026*deep));
   }
   vec3 sunLeft(vec3 p) { return exp(-water.sunDown*max(water.surface-p.y,0.)/max(water.toSun.y,.25)); }

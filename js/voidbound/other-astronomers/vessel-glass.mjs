@@ -1,7 +1,8 @@
 // The clear hull of the vessel and the water in it. In the sea it is hardly there: water stands inside and outside. In air and in space the full
 // vessel is a lens: what stands behind it is seen through it turned round and drawn together, and the sun gathers to a bright line on the far side.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { picture } from './assets.mjs';
+import { masterTexture, picture } from './assets.mjs';
+import { engrave } from './surface-detail.mjs';
 import { wetGlass } from './glass-optics.mjs';
 import { inGlass } from './recording-mirror.mjs';
 
@@ -42,6 +43,17 @@ const far = uniforms => wall(uniforms, { name:'far', side:T.BackSide, transparen
       vec3 behind=vec3(0.);
       #ifdef USE_ENVMAP
         behind=textureCubeUV(envMap,envMapRotation*(transpose(toAxis)*out_),.02).rgb*envMapIntensity;
+        ${engrave(`
+          // Dispersion across a long path in liquid water. The green sample
+          // already taken is the centre ray. Refract red and blue separately.
+          vec2 angles=2.*(asin(side)-asin(side/vec2(1.331,1.339)));
+          vec2 x=way.x*cos(angles)-way.z*sin(angles);
+          vec2 z=way.x*sin(angles)+way.z*cos(angles);
+          vec3 red=transpose(toAxis)*vec3(x.x,way.y,z.x);
+          vec3 blue=transpose(toAxis)*vec3(x.y,way.y,z.y);
+          behind.r=textureCubeUV(envMap,envMapRotation*red,.02).r*envMapIntensity;
+          behind.b=textureCubeUV(envMap,envMapRotation*blue,.02).b*envMapIntensity;
+        `)}
       #endif
       vec3 keep=exp(-vec3(.150,.066,.046)*inside*clearness), sunIn=normalize(toAxis*toSun);
       // Sunlight that the round wall gathers on the side away from the sun.
@@ -69,7 +81,21 @@ const near = (uniforms, operator) => wall(uniforms, { name:operator ? 'near subm
         float wet=running*dry(); film=wet*smoothstep(.40,.72,r.z*.6+r2.z*.4);
         vec3 up=normalize(mat3(viewMatrix)*(transpose(mat3(axis))*vec3(0.,1.,0.))), across_=normalize(cross(up,normal));
         vec2 slope=(still_.xy-.5)*.030*(1.-smoothstep(.0,.06,fwidth(round_*31.)))+wet*((r.xy-.5)*.55+(r2.xy-.5)*.35);
+        ${engrave(`
+          vec2 track=vec2(round_*44.,tall);
+          float phase=track.x*18.+track.y*.6+5.*still_.y;
+          float roll=cos(phase)*(1.-smoothstep(.85,2.94,fwidth(phase)));
+          slope+=vec2(.0017,-.00038)*roll;
+          vec3 drops=texture2D(rills,track*vec2(1.,.30)+vec2(.3,seconds*.94)).xyz;
+          slope+=wet*(drops.xy-.5)*.083*smoothstep(.38,.75,drops.z);
+          ${uniforms.polish.value ? `
+            vec4 finish=texture2D(polish,track*.25);
+            slope+=(finish.rg-vec2(128./255.))*.006;
+            roughnessFactor=clamp(roughnessFactor+.075*finish.b-.011*roll,.03,.17);
+          ` : ''}
+        `)}
         normal=normalize(normal+across_*slope.x+up*slope.y*.5); }`)
+    .replace('#include <common>', '#include <common>\n' + engrave('uniform sampler2D polish;'))
     .replace('#include <opaque_fragment>', `
       { float facing=min(abs(dot(normal,normalize(vViewPosition))),1.), across=1.-facing, a=dry();
         float mirrors_=mix(wetReflection(facing,1.50,0.),mirrored(facing,1.50),a);
@@ -99,9 +125,10 @@ const near = (uniforms, operator) => wall(uniforms, { name:operator ? 'near subm
 });
 
 export async function createHull(shape, lamp, operator) {
+  const [ripples, polish] = await Promise.all([picture('listeners-ripples'), masterTexture('optical-polish')]);
   const uniforms = {
     ...lamp, toSun:{ value:new T.Vector3(0, 1, 0) }, sunLight:{ value:new T.Color(0) }, waterTint:{ value:new T.Color(.07, .36, .44) },
-    sea:{ value:-1e9 }, seconds:{ value:0 }, running:{ value:0 }, clearness:{ value:1 }, through:{ value:0 }, shine:{ value:1 }, rills:{ value:await picture('listeners-ripples') },
+    sea:{ value:-1e9 }, seconds:{ value:0 }, running:{ value:0 }, clearness:{ value:1 }, through:{ value:0 }, shine:{ value:1 }, rills:{ value:ripples }, polish:{ value:polish },
   };
   const back = new T.Mesh(shape, far(uniforms)), front = new T.Mesh(shape, near(uniforms, operator));
   back.renderOrder = -1;

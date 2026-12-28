@@ -23,6 +23,9 @@ const second = { z:-1.08, arrive:25.70, leave:27.28 };
 const moon = { z:-3.25, light:second.leave-.35, arrive:27.68, leave:28.90+extraOnMoon };
 const clear = moon.leave+.32, full = moon.leave+.53;
 export const moonVisible = time => time >= moon.light && time < clear;
+// Before the camera passes the midpoint of the plate the light sheet
+// leaves the last engraving. The moving photograph takes over.
+export const engravingLight = time => 1-ease(second.leave-.24, second.leave+.066, time);
 const large = [
   { name:'glass-flame', at:[1.32, .18], layer:first },
   { name:'glass-house', at:[-1.32, .04], layer:first },
@@ -78,10 +81,14 @@ const photoFragment = `varying vec2 at; varying float bright; varying float far;
   void main(){
     vec3 c=texture2D(photo,at).rgb;
     if(raw < .5) c=undeveloped(c);
+    float cover=1.;
     #ifdef GLASS_PRINT
       c=glint(c);
+      // The first hint of light develops the print. Until then the
+      // unlit emulsion must not cut a black rectangle out of the writing.
+      cover=smoothstep(0.,.08,light);
     #endif
-    gl_FragColor=vec4(c*light*bright*exp(-far*depth),1.);
+    gl_FragColor=vec4(c*light*bright*exp(-far*depth),cover);
   }`;
 const print = photo => new T.ShaderMaterial({ vertexShader:photoVertex, fragmentShader:photoFragment, side:T.DoubleSide, uniforms:{ photo:{ value:photo }, light:{ value:0 }, depth:{ value:0 }, raw:{ value:0 } } });
 
@@ -126,11 +133,11 @@ function scattered(signs, seed) {
 /** Pages and drawings that the camera flies through. In front of the photographs they leave the way free. */
 function streets(plate, leaves) {
   const wide = 5.4*mm, high = 3.2*mm, [x, y] = entry, aisle = [x-2.5*unit, y-1.35*unit, x+2.5*unit, y+1.35*unit], made = [], frame = [x-wide, y-high, x+wide, y+high];
-  for (let i = 0; i < 10; i++) made.push(plate.write(scattered(pageOfSigns(200+i, frame, (.25+.05*(i%3))*mm, i > 6 ? [aisle] : []), i), (7.6-.70*i)*mm, { ink:i%4 === 2 ? gold : pale, speck:3.2e-6, twinkle:.8 }));
-  for (let i = 0; i < 5; i++) made.push(plate.write(scattered(pageOfSigns(300+i, frame, .27*mm, [aisle]), 20+i), (.4-1.2*i)*mm, { ink:pale, speck:3.2e-6, twinkle:.8 }));
+  for (let i = 0; i < 10; i++) made.push(plate.write(scattered(pageOfSigns(200+i, frame, (.25+.05*(i%3))*mm, i > 6 ? [aisle] : []), i), (7.6-.70*i)*mm, { ink:i%4 === 2 ? gold : pale, speck:3.2e-6, roundBokeh:true }));
+  for (let i = 0; i < 5; i++) made.push(plate.write(scattered(pageOfSigns(300+i, frame, .27*mm, [aisle]), 20+i), (.4-1.2*i)*mm, { ink:pale, speck:3.2e-6, roundBokeh:true }));
   const spots = [[.75, .30, 6.9, .85], [-1.15, -.25, 6.1, .8], [1.25, -.35, 5.2, .75], [-.95, .55, 4.4, .8], [1.35, .55, 3.5, .8], [-1.25, -.35, 2.8, .7]];
   leaves.forEach((leaf, i) => {
-    const [a, b, z, size] = spots[i], sheet = plate.draw(leaf, { metre:size*mm/25000, strong:1/8000, ink:gold.map(v => 2.2*v), speck:3.4e-6, twinkle:.4, offset:new T.Vector3(x+a*mm, y+b*mm, z*mm) });
+    const [a, b, z, size] = spots[i], sheet = plate.draw(leaf, { metre:size*mm/25000, strong:1/8000, ink:gold.map(v => 1.8*v), speck:3.4e-6, twinkle:.16, offset:new T.Vector3(x+a*mm, y+b*mm, z*mm) });
     made.push(sheet);
   });
   return made.map(sheet => {
@@ -177,10 +184,10 @@ export function createDive({ plate, place, world, panes, lens, leaves, photos, s
     const pages = ease(22.94, 23.22, time)*(1-ease(23.22, 23.54, time));
     const murk = 105 + 225*ease(22.87, 23.2, time) + 185*pages;
     for (const { sheet, ink, z } of writing) {
-      const transmission = ease(.95, 5.8, eye-z);
+      const transmission = ease(1.85, 6.3, eye-z)*engravingLight(time);
       sheet.visible = time > 22.6 && transmission > 0;
       sheet.material.uniforms.ink.value.copy(ink).multiplyScalar(transmission);
-      sheet.material.uniforms.flood.value.setScalar(.30*inside*alone);
+      sheet.material.uniforms.flood.value.setScalar(.25*inside*alone);
       sheet.material.uniforms.murk.value = murk;
     }
     // The foreground photographs catch the lamp. Distant prints dim through the crystal.

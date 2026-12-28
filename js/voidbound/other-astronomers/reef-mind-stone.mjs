@@ -3,6 +3,7 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { root, thinking, thought } from './reef-mind-light.mjs';
 import { stony } from './reef-ground.mjs';
 import { patched } from './reef-surface.mjs';
+import { film } from './light-fineness.mjs';
 
 /** The middle of the stone at a height, as in mind_stone.py. */
 const middle = (y, { foot, tall }) => [foot[0]+.9*(y/tall)**2, foot[1]+y, foot[2]-.25*Math.sin(y/tall*3)];
@@ -87,7 +88,7 @@ export async function askingStone(scene, { stone, angles, heights }, radii, shel
     },
   });
   const forms = [];
-  for (const [step, rise] of [[5,7], [3,4], [2,3]]) { forms.push(body(all, stone, step, rise)); await rest(); }
+  for (const [step, rise] of [[5,7], [3,4], film.ultra ? [1,1] : [2,3]]) { forms.push(body(all, stone, step, rise)); await rest(); }
   const mesh = new T.Mesh(forms[2], material);
   mesh.name = 'mind stone';
   scene.add(mesh);

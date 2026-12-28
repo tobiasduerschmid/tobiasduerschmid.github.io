@@ -2,7 +2,8 @@ import {sceneAt} from '../film-in-words.mjs';
 import {ease} from './sea.mjs';
 import {lens} from './lens.mjs';
 import {running} from './light-fineness.mjs';
-import {rests,strike} from './light-prepare.mjs';
+import {nextPicture,rests,strike} from './light-prepare.mjs';
+import {modelStream} from './model-stream.mjs';
 
 /** The suits come from another film, whose modules use every quiet moment to prepare the acting of its whole crew: a second in which our pictures stand still. */
 async function withoutIdleWork(load){
@@ -31,11 +32,11 @@ const locations = [
 const factory = new Map(locations.flatMap(([names,create])=>names.split(' ').map(name=>[name,create])));
 const written = new Map(locations.filter(([,,began])=>began!==undefined).flatMap(([names,,began])=>names.split(' ').map((name,i,all)=>[name,{first:all[0],began}])));
 
-export function createFilm(host,timeline) {
+export function createFilm(host,timeline,capture) {
   const shots=timeline.scenes, sets=new Map(), pending=new Map();
-  const lensOf=lens(host);
-  const said=words=>timeline.lines.find(line=>line.words.startsWith(words)).at, two=said('Two. Three.'), seven=said('Seven. Eleven.');
-  const beats=[two+.07,two+1.38,two+2.72,seven+.04,seven+1.92];
+  const files = modelStream();
+  const lensOf=lens(host,capture,shots);
+  const beats=timeline.lines.flatMap(({at,peakOnsets=[]})=>peakOnsets.map(offset=>at+offset));
   const cues=timeline.cues??{};
   const cue = time => {
     const shot=sceneAt(timeline,time);
@@ -47,8 +48,8 @@ export function createFilm(host,timeline) {
   // own it can say "await rest()" often: that costs nothing while little time has passed, and otherwise lets the film draw a picture first.
   function prepare(name) {
     const make=factory.get(name);
-    if(!pending.has(make)) pending.set(make,make({renderer:lensOf.renderer,rest:rests(),fineness:lensOf.fineness}).then(set=>{
-      if(gone) strike(set,[]); else sets.set(make,set);
+    if(!pending.has(make)) pending.set(make,make({renderer:lensOf.renderer,rest:rests(),fineness:lensOf.best,capture}).then(set=>{
+      sets.set(make,set);
       return set;
     }));
     return pending.get(make);
@@ -67,7 +68,7 @@ export function createFilm(host,timeline) {
   let displayed = 0;
   function show(time){
     const frame=cue(time), set=sets.get(factory.get(frame.name));
-    if(!set) return false;
+    if(gone||!set) return false;
     const gain=ease(0,1.6,time)*(1-ease(timeline.length-4.4,timeline.length-.35,time));
     const outgoing=transition(frame);
     if(outgoing){
@@ -78,13 +79,27 @@ export function createFilm(host,timeline) {
     displayed=time;
     return true;
   }
-  async function open(time){
+  // Skip and replay can arrive while another set is building a cube map or
+  // uploading geometry. Release its targets before disposing the WebGL renderer.
+  const draws = new Set();
+  async function drawing(task) {
+    if(gone) return;
+    const work=task();
+    draws.add(work);
+    try { return await work; } finally { draws.delete(work); }
+  }
+  let requested=0;
+  function open(time) {
+    requested++;
+    return drawing(()=>openAt(time));
+  }
+  async function openAt(time){
     const frame=cue(time),previous=transition(frame);
     // While a jump gets its set ready in larger steps, the picture before it stays and the page keeps answering.
-    for(const at of [previous?.frame,frame]) if(at){
+    for(const at of [previous?.frame,frame]) if(at&&!gone){
       const set=await prepare(at.name);
       if(gone) return;
-      if(!opened.has(set)){ opened.add(set); await lensOf.warm(set,[at],rests(24)); }
+      if(!opened.has(set)){ opened.add(set); await lensOf.warm(set,[at],rests(24),()=>gone); }
     }
   }
   async function still(time){
@@ -105,47 +120,83 @@ export function createFilm(host,timeline) {
     return runs;
   }
   async function makeReady({make,shots}){
+    const ticket=requested;
+    const stale=()=>gone || ticket!==requested;
+    if (running()) await nextPicture();
+    if (stale() || (running() && factory.get(cue(displayed).name) === make)) return;
     const set=await prepare(shots[0].name);
-    if(!gone) await lensOf.warm(set,shots.flatMap(shot=>Array.from({length:Math.ceil(shot.duration)+1},(_,i)=>cue(Math.min(shot.from+.02+i,shot.from+shot.duration-.02)))));
+    // While playing, never advance the active set to a speculative time.
+    // Get the next set ready in idle slices, leaving trial draws for a still.
+    const stop=()=>stale()||running();
+    if (stop()) return;
+    const frames = shots.flatMap(shot=>Array.from({length:Math.ceil(shot.duration)+1},(_,i)=>cue(Math.min(shot.from+.02+i,shot.from+shot.duration-.02))));
+    await lensOf.warm(set,frames,rests(),stop);
+    if (!stop()) ready.add(shots.at(-1).name);
   }
-  // A computer with enough memory and a good card keeps the whole film once it is there.
-  // It is decided once: a fall in fineness on the way must not throw away what is ready.
-  const room=lensOf.fineness===2&&(navigator.deviceMemory??8)>=8, roomy=()=>room;
-  /** Frees what is over, and begins with what comes next if nothing is being made ready.  Returns the work, or nothing when all is done.
-   *  SOON: only what begins within so many seconds, so that the work beside the running film is spread over all of it. */
-  function goOn(time,soon=Infinity){
-    if(working||gone) return working;
-    const ahead=roomy()?Infinity:lensOf.fineness?5:4, comes=runsFrom(time-1.5), needed=new Set(comes.slice(0,ahead).map(run=>run.make));
-    if(lensOf.fineness) for(const {make} of comes) if(lasting.has(make)&&sets.has(make)) needed.add(make);
-    if(!roomy()) for(const [make,set] of sets) if(!needed.has(make)){
+  // A quiet preview can keep more sets than a player already falling behind.
+  // An unknown memory limit is not a reason to keep the entire film on the card.
+  const roomy=()=>!capture && lensOf.fineness===2 && navigator.deviceMemory>=8;
+  function keepSets(needed) {
+    if (draws.size) return;
+    for(const [make,set] of sets) if(!needed.has(make)){
       sets.delete(make); pending.delete(make);
       for(const name of ready) if(factory.get(name)===make) ready.delete(name);
       lensOf.forget(set);
       strike(set,sets.values());
     }
-    const next=runsFrom(time).slice(0,ahead).find(run=>!ready.has(run.shots.at(-1).name)&&run.shots[0].from<time+soon);
+  }
+  /** Offline, retire a set after its last exposure, including a dissolve. */
+  function discard(time) {
+    if (!capture || gone) return;
+    const frame = cue(time), outgoing = transition(frame);
+    const needed = new Set([factory.get(frame.name)]);
+    if (outgoing) needed.add(factory.get(outgoing.frame.name));
+    keepSets(needed);
+  }
+  /** Frees what is over, and begins with what comes next if nothing is being made ready.  Returns the work, or nothing when all is done.
+   *  SOON: only what begins within so many seconds, so that the work beside the running film is spread over all of it. */
+  function goOn(time,soon=Infinity){
+    if(gone || capture) return;
+    const ahead=[2,3,4][lensOf.fineness], comes=runsFrom(time);
+    const upcoming=comes[1];
+    files.ahead(upcoming && !sets.has(upcoming.make) && upcoming.shots[0].from-time <= 16
+      ? upcoming.shots[0].name : undefined);
+    if(working) return working;
+    const needed=new Set(comes.slice(0,ahead).map(run=>run.make));
+    const previous=transition(cue(time));
+    if(previous) needed.add(factory.get(previous.frame.name));
+    if(lensOf.fineness===2) for(const {make} of comes) if(lasting.has(make)&&sets.has(make)) needed.add(make);
+    if(!roomy()) keepSets(needed);
+    const next=comes.slice(0,ahead).find((run,i)=> (!running() || (i===1&&!sets.has(run.make))) &&
+      !ready.has(run.shots.at(-1).name)&&run.shots[0].from<time+soon);
     if(!next) return;
-    ready.add(next.shots.at(-1).name);
     // Whatever goes wrong here shows itself again, and is reported, when the set is needed.
-    return working=makeReady(next).catch(error=>{pending.delete(next.make);console.error(error);}).finally(()=>{working=undefined;});
+    return working=drawing(()=>makeReady(next)).catch(error=>{
+      ready.add(next.shots.at(-1).name);
+      if(!sets.has(next.make)) pending.delete(next.make);
+      console.error(error);
+    }).finally(()=>{working=undefined;});
   }
   function anticipate(time){
     if(Math.abs(time-looked)<.5) return;
     looked=time;
-    void goOn(time,running()?55:Infinity);
+    void goOn(time,running()?10:Infinity);
   }
   /** Behind the title page: gets everything ready that this computer has room for, until SIGNAL says that the film begins. */
   async function settle(signal){
-    for(const shot of shots.slice(0,3)) if(!signal?.aborted&&!gone) await open(shot.from);
-    while(!signal?.aborted&&!gone){ const work=goOn(0); if(!work) return; await work; }
+    for(const shot of shots.slice(0,3)) if(!signal?.aborted&&!gone&&!running()) await open(shot.from);
+    while(!signal?.aborted&&!gone&&!running()){ const work=goOn(0); if(!work) return; await work; }
   }
   function rest(){ anticipate(displayed); }
-  function dispose(){
+  async function dispose(){
+    if(gone) return;
     gone=true;
+    files.cancel();
+    if(draws.size) await Promise.allSettled(draws);
     for(const set of sets.values()) strike(set,[]);
     pending.clear();
     sets.clear();
     lensOf.dispose();
   }
-  return {shots,open,show,still,anticipate,settle,rest,dispose,lens:lensOf,cover:timeline.cover};
+  return {shots,open,show,still,anticipate,settle,rest,discard,dispose,lens:lensOf,cover:timeline.cover};
 }

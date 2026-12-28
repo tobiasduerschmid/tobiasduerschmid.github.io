@@ -1,5 +1,7 @@
 // The two balls of glass that hold the universes. Glass is seen by what it mirrors: its rim, the bronze around it, and in the dark one
 // the bright one and the astronomer, small and bent, as a round mirror shows them.
+import { film, opticsSize } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { createWeb, webSheet } from './cosmos-web.mjs';
 import { bronze } from './materials.mjs';
@@ -66,7 +68,7 @@ const fragmentShader = `
     c=c*(1.-operatorLight.a)+reflected/(1.+.4*peak);
     if(shows>0.){
       vec4 one=seenIn(twin,toTwin,twinAt,from,way), two=seenIn(reader,toReader,readerAt,from,way);
-      c=mix(c+one.rgb*shows*.75,two.rgb*9.,two.a);
+      c=(c+one.rgb*shows*.72)*(1.-two.a)+two.rgb*12.;
     }
     return c;
   }
@@ -75,19 +77,33 @@ const fragmentShader = `
     float level=clamp(-dot(way,n),0.,1.);
     float f=wetReflection(level,1.76,.012);
     vec3 light=mirrored(at,reflect(way,n),reflectionOfOperator(at,n,.006))*f;
+    ${engrave(`
+    // Trace the return from the inner polish of the near wall through
+    // sapphire. The thin glass picks up the room but not another operator.
+    float radius=length(at-middle), inside=radius-.013;
+    vec3 ray=refract(way,n,1.333/1.76);
+    float chord=-radius*dot(n,ray);
+    vec3 hit=at-middle+ray*(chord-sqrt(max(0.,chord*chord+inside*inside-radius*radius)));
+    vec3 bounce=reflect(ray,normalize(hit));
+    float outwards=dot(hit,bounce);
+    vec3 face=hit+bounce*(sqrt(outwards*outwards+radius*radius-inside*inside)-outwards);
+    vec3 back=refract(bounce,-normalize(face),1.76/1.333);
+    vec3 safeRay=dot(back,back)>.1 ? back : reflect(way,n);
+    light+=mirrored(middle+face,safeRay,vec4(0.))*vec3(.08,.109,.12)*f*(1.-f);
+    `)}
     // The far wall is a hollow mirror. What it shows is weaker and stands on its head.
     vec3 in_=way, far=at+in_*2.*level*length(at-middle), m=normalize(middle-far);
     light+=mirrored(far,reflect(in_,m),vec4(0.))*f*.16*(1.-f);
     // Towards the rim one looks through more and more glass. It is a little green, and dims what lies behind.
     float through=1.-smoothstep(.0,.40,level), body=wall*(1.-level);
-    light+=vec3(.0025,.0085,.0150)*pow(1.-level,2.5);
+    light+=vec3(.003,.0145,.033)*pow(1.-level,2.5);
     color=vec4(light,clamp(.55*through*through+f*.8+.03*body,0.,.96));
   }`;
 
 /** A bronze hand of twelve fingers above and below each ball, and the stems that hold them. */
 function holders(scene, radius, places) {
   const metal = bronze(), finger = new T.CatmullRomCurve3([.10, .22, .36, .50].map((a, i) => new T.Vector3(Math.sin(a)*(radius+.045-.01*i), -Math.cos(a)*(radius+.045-.01*i), 0)));
-  const claw = new T.TubeGeometry(finger, 20, .021, 8), pad = new T.SphereGeometry(.042, 16, 10).translate(Math.sin(.50)*(radius+.020), -Math.cos(.50)*(radius+.020), 0);
+  const claw = new T.TubeGeometry(finger, opticsSize(20,84), .021, opticsSize(8,32)), pad = new T.SphereGeometry(.042, opticsSize(16,64), opticsSize(10,40)).translate(Math.sin(.50)*(radius+.020), -Math.cos(.50)*(radius+.020), 0);
   const dish = new T.LatheGeometry([[.0,.02],[.20,.02],[.30,.045],[.34,.075],[.33,.105],[.24,.10],[.17,.13],[.10,.20],[.055,.34],[.05,.9],[.075,.93],[.075,.98],[.045,1.01],[.045,2.1]].map(([r, y]) => new T.Vector2(r, -(radius+y))), 64);
   const band = new T.TorusGeometry(Math.sin(.36)*(radius+.06), .016, 8, 96).rotateX(Math.PI/2).translate(0, -Math.cos(.36)*(radius+.06), 0);
   const upside = [0, Math.PI], count = places.length*2;
@@ -100,15 +116,19 @@ function holders(scene, radius, places) {
 export async function createGlass(scene, { renderer, radius, bright, dark, astronomer, web, galaxy }) {
   const operator = await recordingMirror(renderer);
   holders(scene, radius, [bright, dark]);
-  const around = new T.WebGLCubeRenderTarget(512, { type:T.HalfFloatType, generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter });
-  const all = new T.CubeCamera(.1, 40, around), twin = new T.WebGLRenderTarget(640, 640, { type:T.HalfFloatType, samples:4 }), reader = new T.WebGLRenderTarget(512, 512, { type:T.HalfFloatType, samples:4 });
+  const around = new T.WebGLCubeRenderTarget(opticsSize(512,1024), { type:T.HalfFloatType, generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter });
+  const all = new T.CubeCamera(.1, 40, around);
+  const reflected = size => new T.WebGLRenderTarget(size,size,{
+    type:T.HalfFloatType, samples:4, generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter,
+  });
+  const twin = reflected(640), reader = reflected(512);
   const toTwin = new T.PerspectiveCamera(50, 1, .1, 20), toReader = new T.PerspectiveCamera(44, 1, .1, 20);
   toTwin.position.copy(dark); toTwin.lookAt(bright);
   toReader.position.copy(dark);
   toTwin.updateMatrixWorld();
   const matrixOf = eye => new T.Matrix4().multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
   const shared = { around:{value:around.texture}, twin:{value:twin.texture}, reader:{value:reader.texture}, toTwin:{value:matrixOf(toTwin)}, toReader:{value:matrixOf(toReader)}, twinAt:{value:bright}, readerAt:{value:astronomer.position} };
-  const shape = new T.SphereGeometry(radius, 128, 80);
+  const shape = new T.SphereGeometry(radius, opticsSize(128,384), opticsSize(80,240));
   const sheet = webSheet(web, { wall:shape });
   sheet.renderOrder = 5;
   sheet.onBeforeRender = (card, _, seenBy) => web.gather(card, seenBy);
@@ -164,8 +184,9 @@ export async function createGlass(scene, { renderer, radius, bright, dark, astro
     // What stands in the mirror is small and slow. Smaller computers paint it anew only so many times in a second.
     // Seeking back to the unlit globes must not retain the later reflections.
     balls[1].material.uniforms.shows.value = time > 10 ? 1 : 0;
-    if (time > 10 && Math.floor(time*often) !== painted) {
-      painted = Math.floor(time*often);
+    const moment = film.ultra ? time : Math.floor(time*often);
+    if (time > 10 && moment !== painted) {
+      painted = moment;
       const [from] = web.uniforms, [to] = own.uniforms;
       for (const name of ['growth','ignite','hollow']) to[name].value = from[name].value;
       to.slice.value.set(dark.distanceTo(bright), radius*.5);
@@ -204,11 +225,11 @@ export async function createGlass(scene, { renderer, radius, bright, dark, astro
     /** SHUT 1: of the room nothing at all is seen through the bright one any more. */
     close(shut) { balls[0].userData.inside.opacity = .965+.035*shut; },
     setFineness(fineness) {
-      own.setFineness(Math.max(0, fineness-1));
+      own.setFineness(film.ultra ? 2 : Math.max(0, fineness-1));
       often = [10, 20, 60][fineness];
       painted = undefined;
-      twin.setSize(...Array(2).fill([256, 420, 640][fineness]));
-      reader.setSize(...Array(2).fill([192, 320, 512][fineness]));
+      twin.setSize(...Array(2).fill([256, 420, opticsSize(640,1536)][fineness]));
+      reader.setSize(...Array(2).fill([192, 320, opticsSize(512,1280)][fineness]));
     },
     dispose() { for (const it of [around, twin, reader]) it.dispose(); own.dispose(); operator.dispose(); },
   };

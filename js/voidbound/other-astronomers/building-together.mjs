@@ -3,7 +3,8 @@
 // one of their vessels. First the light lies on her side only: a great mirror far away covers the other half of the star, and then it turns away.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { model } from './assets.mjs';
-import { createHuman } from './building-human.mjs';
+import { createHuman, rail } from './building-human.mjs';
+import { broadSun } from './building-light.mjs';
 import { farPicture, turningMirror } from './building-things.mjs';
 import { alongPath } from './cosmos-path.mjs';
 import { bronze } from './materials.mjs';
@@ -15,7 +16,7 @@ import { createSuited } from './suit.mjs';
 import { createVessel } from './vessel.mjs';
 
 // Both hands stay on the rail as they drift. The two upper fingertips meet above the shadow line.
-const touch = 1.44, humanScale = 1.08;
+const { touch, humanScale } = rail;
 const palm = vector(-.057, touch, .076);
 const grip = vector(.082, touch - .079, .090);
 const course = [
@@ -28,10 +29,10 @@ export async function createTogether({ scene, renderer, light, shell }) {
   const ours = { way:vector(.62,.06,-.78).normalize() };
   const theirStar = { way:vector(-.62,.06,-.78).normalize(), skyReflection:true, wide:.20, colour:full.clone() };
   const [parts, human, builder, vessel, ship] = await Promise.all([
-    model('building-girder'), createHuman({ star:ours, hand:[.70, (touch - .10)/humanScale, 0] }), createSuited({ seed:3, star:theirStar }), createVessel({ crew:false }),
+    model('building-girder'), createHuman({ star:ours, hand:rail.hand }), createSuited({ seed:3, star:theirStar }), createVessel({ crew:false }),
     stargazer({ renderer, sunWay:vector(.55,.20,-.60).normalize(), sunLight:new T.Color(5.2,3.6,2.1), skyLight:new T.Color(.010,.014,.030), groundLight:new T.Color(.03,.018,.008) }),
   ]);
-  const girder = copies(root, parts.slim, bronze({ silt:0, wear:1.3, scale:.25 }), 29, (pose, i) => pose.position.set(0, (i - 12)*.21, 0));
+  const girder = copies(root, parts.slim, broadSun(bronze({ silt:0, wear:1.3, scale:.25 })), 29, (pose, i) => pose.position.set(0, (i - 12)*.21, 0));
   girder.scale.set(.87, 1, .87);
   girder.castShadow = girder.receiveShadow = true;
   girder.name = 'girder';

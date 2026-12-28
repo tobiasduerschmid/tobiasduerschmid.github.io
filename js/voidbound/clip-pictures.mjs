@@ -2,7 +2,10 @@ import { createCloseups } from './closeup.mjs';
 import { carryOver, dimming, lightLost } from './count.mjs';
 import { sceneTime, timing } from './edit.mjs';
 import { dawnWatch, portraitWeight } from './film-angles.mjs';
+import { filmPlayback } from './film-playback.mjs';
+import { reelWork } from './film-work.mjs';
 import { createGuide } from './opening-guides.mjs';
+import { constrainedDevice } from './render-budget.mjs';
 import { cutAt } from './story-reel.mjs';
 
 // The pictures of a film that is told in shots, drawn live for any moment of it: the scenery by the game's camera (vista.mjs), and before it whoever speaks.
@@ -42,6 +45,11 @@ function fit(canvas, width, height) {
 export async function createClipPictures(host, view, reel) {
   if (!view) throw new Error('This computer has no camera for the film');
   const { cuts, cover, darkens } = reel, shots = [...new Set(cuts.map(({ pictured }) => pictured))];
+  const adjustable = !view.recordWidth && view.filmTarget;
+  const small = adjustable && constrainedDevice();
+  const playback = adjustable
+    ? filmPlayback(view.filmTarget,reelWork(reel,id => small ? 0 : timing(id).dissolve/1000),small ? 1 : 2)
+    : undefined;
   const scenery = document.createElement('div');
   scenery.className = 'clip-scenery';
   host.append(scenery);
@@ -66,7 +74,7 @@ export async function createClipPictures(host, view, reel) {
     const { shot, pictured, scene } = cut, voice = time-cut.voice, plates = carries && shot === cuts[0].shot ? carries(voice) : dimming(shot, voice);
     return {
       shot, scene, voice, elapsed:time-cut.from, seconds:sceneTime(pictured.id, time-cut.camera), receiver:portraits?.receiver(shot, voice),
-      count:{ plates, light:lightLost(shot, plates), watch:dawnWatch(shot, voice) },
+      count:{ plates, light:lightLost(shot, plates), watch:dawnWatch(shot, voice), filmWidth:playback?.width },
     };
   }
 
@@ -74,12 +82,16 @@ export async function createClipPictures(host, view, reel) {
     if (view.needsFallback()) throw new Error('The camera of the film has stopped');
     if (waiting && time === cover.time) return true;
     waiting = false;
+    const cut = cutAt(reel,time);
+    return playback ? playback.show(cut,time,draw) : draw(time,cut);
+  }
+  function draw(time,cut) {
     // The count of the cover goes on only as long as the film simply runs on from there.
     if (shown > time+.5) carries = waited = undefined;
-    const cut = cutAt(reel, time), place = cuts.indexOf(cut), melts = !place || cut.runsOn ? 0 : timing(cut.shot.id).dissolve/1000;
+    const place = cuts.indexOf(cut), melts = !place || cut.runsOn ? 0 : timing(cut.shot.id).dissolve/1000;
     if (waited !== undefined && cover.counts && !carries && time < 1) carries = carryOver(waited, cut.shot, time-cut.voice);
     const now = momentOf(cut, time);
-    const width = Math.round(host.clientWidth*Math.min(devicePixelRatio, 2)), height = Math.round(width*9/16);
+    const width = view.recordWidth ?? Math.round(host.clientWidth*Math.min(devicePixelRatio, 2)), height = Math.round(width*9/16);
     const fromDark = darkens && Math.abs(cut.from-darkens.until) < .001;
     view.refresh(performance.now());
     const previous = now.elapsed < melts && !fromDark ? cuts[place-1] : undefined;
@@ -87,11 +99,11 @@ export async function createClipPictures(host, view, reel) {
     let outgoing;
     if (previous) {
       fit(before, width, height);
-      const context = before.getContext('2d'), live = view.overlaps();
+      const context = before.getContext('2d'), live = playback?.level !== 0 && view.overlaps();
       // A seek may have skipped the outgoing scene altogether. Load it
       // before asking for the next one. Small cards keep a single exposure
       // at the start of the dissolve, independent of the frame rate.
-      if (exposure !== cut && !view.overlaps(previous.scene)) {
+      if (exposure !== cut && (!live || !view.overlaps(previous.scene))) {
         const last = momentOf(previous, live ? time : cut.from);
         if (!view(scenery, last.scene, last.seconds, last.count, undefined, last.receiver, 1000/60, last.voice)) return false;
         context.globalCompositeOperation = 'copy';
@@ -112,7 +124,7 @@ export async function createClipPictures(host, view, reel) {
     people.style.opacity = opacity.portrait;
     portraits?.(people.getContext('2d'), now.shot, now.voice, layout, true, portraitWeight(now.shot, now.voice), stays ? layout : undefined);
     guide(now.shot, now.voice);
-    if (now.elapsed > settled) readyAfter(place);
+    if (!view.recordWidth && now.elapsed > settled) readyAfter(place);
     shown = time;
     return true;
   }
@@ -120,7 +132,7 @@ export async function createClipPictures(host, view, reel) {
     const next = cuts[place+1];
     if (!next || readying === next || next.scene === cuts[place].scene) return;
     readying = next;
-    void view.prepare(next.scene);
+    void view.prepare(next.scene,undefined,playback?.idle);
   }
 
   /** The picture of the cover lives until the film begins. */
@@ -156,6 +168,7 @@ export async function createClipPictures(host, view, reel) {
     },
     dispose() {
       gone = true;
+      playback?.dispose();
       portraits?.park?.();
       for (const one of [scenery, before, dark, people]) one.remove();
       guide.remove();

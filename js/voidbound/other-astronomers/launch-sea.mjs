@@ -3,6 +3,8 @@
 // The sea of the Listeners ends after two kilometres and stays flat, so this one is its own; both take their waves from the same picture.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
+import { film, opticsSize } from './light-fineness.mjs';
+import { reflectedHull, vesselReflection } from './launch-reflection.mjs';
 import { airOf, radius, skyOf } from './launch-air.mjs';
 import { wholeScreen } from './cosmos-fog.mjs';
 import { cells, gas as turbulence } from './launch-gas.mjs';
@@ -33,19 +35,33 @@ const seaLight = /* glsl */`
       vec2 s=textureLod(ripples,q+seconds*pace[i]*vec2(.8,.6),lod).xy+textureLod(ripples,q.yx*1.31-seconds*pace[i]*vec2(.5,.9),lod).xy-1.;
       sum+=mat2(cos(a),-sin(a),sin(a),cos(a))*s*high_[i]*1.6; rough+=high_[i]*high_[i]*.11*(1.-kept*.85);
     }
+    #ifdef CAPTURE_HULL
+      // Small capillaries advect with the swell. Unresolved peaks broaden the sun.
+      float kept=1.-smoothstep(.007,.075,foot);
+      if(kept>0.) {
+        vec2 crest=p*1.68+sum*.18+seconds*vec2(.12,-.08);
+        vec2 fringe=textureLod(ripples,crest,log2(max(foot*860.,1.))).xy-.5;
+        sum+=fringe*.049*kept;
+      }
+      rough+=.00024*(1.-kept);
+    #endif
     return sum;
   }
   // The vessel and the light in it, as the water shows them turned upside down.
+  #ifdef CAPTURE_HULL
+  ${reflectedHull}
+  #else
   vec4 vesselIn(vec3 place,vec3 way,float rough){
     if(vesselAt>400.) return vec4(0.);
     float flat_=max(dot(way.xz,way.xz),1e-4), t=max(-dot(place.xz,way.xz)/flat_,0.); vec3 q=place+way*t; float y=(q.y-vesselAt)/45., soft=1.5+t*sqrt(rough)*.9;
     float wide=7.2*sqrt(max(1.-y*y,0.)), in_=(1.-smoothstep(wide-soft,wide+soft,length(q.xz)))*smoothstep(1.05,.9,abs(y))*step(.01,t)*min(1.,8./(6.+soft));
     return vec4(mix(vec3(.05,.10,.075),vec3(.52,.30,.13),smoothstep(-.2,.5,y)*.8)*.6*in_,in_*.85);
   }
+  #endif
   vec3 seaColour(vec3 place,vec3 way,vec2 bent,float foam,float foot){
     float rough; vec2 slope=bent+waves(place.xz,foot,rough); vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
     float cosv=max(dot(n,-way),.02); n=normalize(n-way*max(0.,.04-dot(n,-way))); vec3 r=reflect(way,n); r.y=max(r.y,.006+.35*sqrt(rough)*(1.-cosv)); r=normalize(r);
-    float f=.02+.98*pow(1.-max(dot(n,-way),.0),5.)/(1.+9.*rough);
+    float f=.02+.98*pow(1.-clamp(dot(n,-way),0.,1.),5.)/(1.+9.*rough);
     vec3 sun=sunHere(.004,toSun.y), above=airAt(vec3(0.,1.,0.)), sky=.55*airAt(r)+.45*airAt(normalize(r+vec3(0.,.16,0.))); vec4 ship=vesselIn(place,r,rough); sky=sky*(1.-ship.a)+ship.rgb;
     // The mirror image of the sun, broken by all the slopes that are too small to be seen.
     vec3 h=normalize(toSun-way); vec2 s=-h.xz/max(h.y,.05)-slope; float spread=rough*2., glint=exp(-dot(s,s)/spread)/(3.14159*spread);
@@ -70,10 +86,21 @@ const weather = /* glsl */`
   uniform float octaves; uniform vec3 elsewhere;
   // How much cloud stands over a place of the planet. GRAIN is the size of a point of the picture there, the planet being 1.
   float weather(vec3 p,float grain){
-    vec3 q=wound(p)+elsewhere; vec2 bend=textureLod(gas,q*.9+.3,0.).rg-.5; q+=.05*vec3(bend.x,bend.y*.6,-bend.x);
+    vec3 q=wound(p)+elsewhere; vec2 bend=textureLod(gas,q*.9+.3,0.).rg-.5;
+    #ifdef CAPTURE_HULL
+      bend.y+=.35*(textureLod(gas,q.zxy*1.73+.67,0.).r-.5);
+    #endif
+    q+=.05*vec3(bend.x,bend.y*.6,-bend.x);
     float f=2.1, w=.60, sum=0.; vec3 s=vec3(1.,1.6,1.);
     for(int i=0;i<11;i++){
+      #ifdef CAPTURE_HULL
+      // Power in the advected gas lies mostly in the first six modes.
+      // Taper these before the bank shrinks to a single pixel at the limb.
+      float kept=1.-smoothstep(.22,.87,f*grain*2.16);
+      if(kept<=0.||float(i)>=octaves) break;
+      #else
       float kept=1.-smoothstep(.10,.45,f*grain); if(kept<=0.||float(i)>=octaves) break;
+      #endif
       // Read so that the large waves show no edges of the cells of the picture.
       vec3 c=(q*s*f*.36+float(i)*.137)*${cells}.-.5, part=fract(c); part=part*part*(3.-2.*part);
       sum+=(textureLod(gas,(floor(c)+part+.5)/${cells}.,0.).r-.5)*w*kept; f*=2.35; w*=i<6?.67:.60;
@@ -84,6 +111,9 @@ const weather = /* glsl */`
 const world = `
   in vec2 at; out vec4 color;
   uniform vec2 lens; uniform mat3 toWorld; uniform vec3 eye; uniform float pixel, disc, skinned;
+  #ifdef CAPTURE_HULL
+  uniform vec2 lensOffset;
+  #endif
   ${seaLight}
   ${weather}
   const float cloudLow=1.5, cloudHigh=2.3;
@@ -97,6 +127,14 @@ const world = `
     if(high<cloudLow){ if(hit>0.) return vec4(0.,0.,0.,1.); from=toShell(cloudLow,way.y,true); to=toShell(cloudHigh,way.y,true); }
     else if(high<cloudHigh){ from=0.; to=hit>0.?toShell(cloudLow,way.y,false):toShell(cloudHigh,way.y,true); if(to<0.) to=toShell(cloudHigh,way.y,true); }
     else { from=toShell(cloudHigh,way.y,false); if(from<0.) return vec4(0.,0.,0.,1.); to=hit>0.?toShell(cloudLow,way.y,false):toShell(cloudHigh,way.y,true); }
+    #ifdef CAPTURE_HULL
+      // The sight line can miss the sea but still go through both cloud
+      // decks. Stop at the underside of the near one, before the clear air.
+      if(high>cloudHigh){
+        float underside=toShell(cloudLow,way.y,false);
+        if(underside>from) to=min(to,underside);
+      }
+    #endif
     float path=max(to-from,0.), t=from+min(path*.35,1.2);
     vec3 n=normalize((vec3(eye.x*.001,R+high,eye.z*.001)+way*t)/(R+(cloudLow+cloudHigh)*.5));
     float facing=max(abs(dot(n,way)),.01), grain=max(pixel*t/pow(facing,mix(.5,1.,smoothstep(20.,150.,high)))/R,2e-6);
@@ -104,6 +142,42 @@ const world = `
     float near=exp(-round_*round_/90000.), cover=smoothstep(.10+.14*near,.50+.16*near,w)*smoothstep(.02,.14,abs(dot(n,way)));
     float before=octaves<9.?w-.10:weather(normalize(n+(toSun-n*dot(n,toSun))*max(.0025,grain*2.)),max(grain,.005));
     float relief=clamp(.75+2.4*(w-before),.19,1.6), thick=cover*path*3.4, up=dot(n,toSun);
+    #ifdef CAPTURE_HULL
+      // Integrate the free top and bottom of a bank along the slant of the
+      // sight line. A single sample stretches into a sharp stripe at the limb.
+      if(high>10.&&facing<.42){
+        vec3 centre=vec3(eye.x*.001,R+high,eye.z*.001);
+        float mass=0.;
+        for(int j=0;j<7;j++){
+          float v=(float(j)+.5)/7.;
+          vec3 highAt=normalize(centre+way*mix(from,to,v));
+          float parcel=weather(highAt,grain);
+          float crown=.08+.17*pow(abs(v-.62)*1.55,2.);
+          mass+=smoothstep(crown,.49,parcel)*(.66+.34*sin(v*3.141593));
+        }
+        float bank=mass/7.*min(path,11.)*2.65;
+        bank*=smoothstep(.035,.17,facing);
+        thick=mix(thick,bank,smoothstep(10.,60.,high)*(1.-smoothstep(.22,.42,facing)));
+      }
+      // The low sun picks out folds on each cloud crown inside the broad shadow.
+      vec3 toward=toSun-n*up;
+      float nearby=weather(normalize(n+toward*max(.00019,grain)),grain);
+      float distant=weather(normalize(n+toward*max(.006,grain*3.)),max(grain,.002));
+      relief*=clamp(1.+1.3*(w-nearby),.65,1.26)*exp(-.64*max(distant-w,0.));
+      // A separate band of wind-sheared cirrus above the water clouds.
+      // Project it at its own altitude to keep the parallax through ascent.
+      if(high>24.){
+        float upper=toShell(9.,way.y,false);
+        vec3 cirrus=normalize(vec3(eye.x*.001,R+high,eye.z*.001)+way*upper);
+        vec3 radial=cirrus*vec3(11.,25.,22.);
+        float wind=textureLod(gas,radial,0.).r;
+        float fray=textureLod(gas,radial*3.6+wind*.62,0.).r;
+        float opal=smoothstep(.52,.96,.62*wind+.38*fray)*smoothstep(.035,.18,abs(dot(cirrus,way)));
+        float altitude=smoothstep(24.,110.,high);
+        thick+=opal*.52*altitude;
+        relief*=1.+altitude*(fray-.5)*.34;
+      }
+    #endif
     float seen=1.-exp(-min(thick,24.));
     // The eye gets used to the dark up there: the last red light on the clouds looks golden to it.
     vec3 sun=sunHere(2.,up); sun=mix(sun,vec3(1.,.60,.27)*dot(sun,vec3(.55,.40,.05))*1.5,.75*smoothstep(15.,80.,high)); float c=dot(way,toSun), ahead=(1.-.55)/pow(1.56-1.5*c,1.5);
@@ -115,11 +189,15 @@ const world = `
     return vec4(light*seen,1.-seen);
   }
   void main(){
+    #ifdef CAPTURE_HULL
+    vec3 way=normalize(toWorld*vec3((at*2.-1.+lensOffset)*lens,-1.));
+    #else
     vec3 way=normalize(toWorld*vec3((at*2.-1.)*lens,-1.));
+    #endif
     float hit=toSea(high,way.y); vec3 air=airAt(way), left_=leftAt(way), behind=vec3(0.); float solid=0.;
     vec4 cloud=clouds(way,hit);
     if(hit>0.){
-      vec3 n=normalize(vec3(eye.x*.001,R+high,eye.z*.001)+way*hit); float facing=max(-dot(n,way),.0), up=dot(n,toSun);
+      vec3 n=normalize(vec3(eye.x*.001,R+high,eye.z*.001)+way*hit); float facing=clamp(-dot(n,way),0.,1.), up=dot(n,toSun);
       // Round the vessel the skin of water lies over this and is drawn after it.
       if(hit<60.&&(skinned<.5||length(eye.xz+way.xz*hit*1000.)>1450.)) behind=seaColour(vec3(eye.x+way.x*hit*1000.,0.,eye.z+way.z*hit*1000.),way,vec2(0.),0.,pixel*hit*1000./sqrt(max(facing,.02)));
       if(hit>30.){
@@ -173,16 +251,19 @@ function disc(reach, rings, spokes) {
 /** HEAVE is GLSL with two functions of a place in metres round the axis: heave(vec2), how high the water stands there, and foamAt(vec2), how white it is. */
 export async function createSea(air, heave, fineness = 2) {
   const [ripples, gas] = await Promise.all([picture('listeners-ripples'), turbulence()]);
+  const mirror = film.ultra ? vesselReflection() : null, defines = mirror ? { CAPTURE_HULL:1 } : {};
   const uniforms = {
+    ...mirror?.uniforms,
+    lensOffset:{ value:new T.Vector2() },
     ...air.uniforms, ripples:{ value:ripples }, gas:{ value:gas }, seconds:{ value:0 }, vesselAt:{ value:0 },
     lens:{ value:new T.Vector2() }, toWorld:{ value:new T.Matrix3() }, eye:{ value:new T.Vector3() }, pixel:{ value:.001 }, disc:{ value:1 }, skinned:{ value:0 }, octaves:{ value:11 }, elsewhere:{ value:new T.Vector3(.94, .67, .13) }, shift:{ value:0 },
   };
   const all = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
-    glslVersion:T.GLSL3, uniforms, vertexShader:wholeScreen, fragmentShader:world, depthTest:false, depthWrite:false,
+    glslVersion:T.GLSL3, defines, uniforms, vertexShader:wholeScreen, fragmentShader:world, depthTest:false, depthWrite:false,
     blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
   }));
-  const skin = new T.Mesh(disc(1500, ...[[70, 140], [90, 200], [130, 300]][fineness]), new T.ShaderMaterial({
-    glslVersion:T.GLSL3, uniforms, vertexShader:skinVertex(heave), fragmentShader:`
+  const skin = new T.Mesh(disc(1500, ...opticsSize([[70, 140], [90, 200], [130, 300]][fineness], [512, 832])), new T.ShaderMaterial({
+    glslVersion:T.GLSL3, defines, uniforms, vertexShader:skinVertex(heave), fragmentShader:`
       in vec3 place; in vec2 bent; out vec4 color; uniform vec3 eye; uniform float pixel;
       ${seaLight}
       ${heave}
@@ -201,9 +282,10 @@ export async function createSea(air, heave, fineness = 2) {
     const lens = camera.projectionMatrix.elements;
     renderer.getCurrentViewport(size);
     uniforms.lens.value.set(1/lens[0], 1/lens[5]);
+    if (mirror) uniforms.lensOffset.value.set(lens[8],lens[9]);
     uniforms.toWorld.value.setFromMatrix4(camera.matrixWorld);
     uniforms.pixel.value = 2/lens[5]/size.w;
     all.material.uniformsNeedUpdate = true;
   };
-  return { all, skin, uniforms };
+  return { all, skin, uniforms, mirror, dispose() { mirror?.dispose(); } };
 }

@@ -28,11 +28,13 @@ export function patched(material, name, { uniforms = {}, declare = '', vertexDec
 /** The measured light of the attribute "light". Lamplight has the colour LAMP (linear) and is as strong as the expression GLOW says. */
 export function measured(material, { glow = '0.', lamp = [1,.60,.26] } = {}) {
   return patched(material, 'measured ' + glow + lamp, {
-    declare:'varying vec4 openness;\n', vertexDeclare:'attribute vec4 light;\n',
+    // Thin edges can cover an MSAA sample without covering the pixel
+    // centre. Read the baked light from inside the triangle in that case.
+    declare:'centroid varying vec4 openness;\n', vertexDeclare:'attribute vec4 light;\n',
     vertex:{ begin_vertex:'openness=light;' },
     // Across a very thin cord the directions of both sides can cancel out. Such a point would be no number at all, and the lens would spread it as a black spot.
     fragment:{ normal_fragment_begin:'if(dot(vNormal,vNormal)<1e-6) normal=vec3(0.,0.,1.);',
-      opaque_fragment:'if(any(isnan(gl_FragColor.rgb))||any(isinf(gl_FragColor.rgb))) gl_FragColor.rgb=vec3(0.); gl_FragColor.rgb=min(gl_FragColor.rgb,vec3(80.));',
+      opaque_fragment:'if(any(isnan(gl_FragColor.rgb))||any(isinf(gl_FragColor.rgb))) gl_FragColor.rgb=vec3(0.); gl_FragColor.rgb=clamp(gl_FragColor.rgb,vec3(0.),vec3(80.));',
       lights_fragment_begin:`
       float daylightHere=mix(openness.r*openness.r,openness.g,.65);
       irradiance*=daylightHere;

@@ -3,6 +3,8 @@
 // very little, comes in groups of 2, 3, 5, 7 and 11 peaks. The hill sinks into the dark, the groups come forward, one row below the other.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { wetGlass } from './glass-optics.mjs';
+import { opticsSize } from './light-fineness.mjs';
+import { engrave, finishFor } from './surface-detail.mjs';
 import { sequence, ease } from './sea.mjs';
 import { bowl, front, glassAt, glassRadius, thick } from './rotunda.mjs';
 
@@ -109,7 +111,7 @@ function points(cloud, { lift = 0, long = 0 } = {}) {
         gl_Position=projectionMatrix*eye;
         // A bubble throws its light to one side more than to the other, so it glimmers when one moves past it.
         vec3 way=normalize(place-cameraPosition);
-        float glimmer=.55+.9*pow(.5+.5*sin(dot(way,vec3(own.x*2.-1.,own.y*2.-1.,.3))*38.+own.y*40.),3.);
+        float glimmer=.55+.9*pow(clamp(.5+.5*sin(dot(way,vec3(own.x*2.-1.,own.y*2.-1.,.3))*38.+own.y*40.),0.,1.),3.);
         float metres=own.z<-.5?mix(.0038,.0120,pow(own.y,5.)):mix(.0030,.0078,pow(own.y,4.)), true_=metres*sizeOf/-eye.z, drawn=max(true_,1.35);
         large=drawn; gl_PointSize=drawn*2.4;
         float all=(warm[0]+warm[1]+warm[2]+warm[3]+warm[4])*.2, g=own.z<-1.5?all:own.z<-.5?0.:arriving(warm[int(own.z+.5)],grouped.x);
@@ -125,6 +127,14 @@ function points(cloud, { lift = 0, long = 0 } = {}) {
         float d=length(q), body=1.-smoothstep(.25,1.,d);
         // From near one sees the bubble: a bright rim on the side from which the light comes.
         float rim=smoothstep(.45,.75,d)*(1.-smoothstep(.75,.95,d))*(.35+.65*smoothstep(-.4,.8,q.y))*2.2+.25*body;
+        ${engrave(`
+        // Resolve the meniscus and its small internal return. Each still
+        // represents exactly one measured particle in the same position.
+        float angle=atan(q.y,q.x);
+        float line=exp(-abs(d-.78)*21.);
+        float spot=exp(-154.*dot(q-vec2(-.36,.41),q-vec2(-.36,.41)));
+        rim=mix(rim,.77*rim+line*(.97+.62*sin(angle))+.68*spot,smoothstep(3.,9.,large));
+        `)}
         gl_FragColor=vec4(light*mix(body,rim,smoothstep(5.,14.,large)),1.);
       }`,
   });
@@ -168,6 +178,7 @@ function body(light, { radius = glassRadius, lift = 0, own = false } = {}) {
       #include <cube_uv_reflection_fragment>
       ${wetGlass}
       ${mixGold}
+      ${finishFor()}
       vec3 mirrored(vec3 d,float rough) { float b=dot(at,d), c=dot(at,at)-56.; vec3 l=sources*textureCubeUV(envMap,at+d*(-b+sqrt(max(b*b-c,.01))),rough).rgb; float g=dot(l,vec3(.3,.6,.1)); return mix(g*vec3(.30,.85,2.),l,smoothstep(.02,.30,g)); }
       ${rows}
       // The edge takes the colour of the row that lies at its height.
@@ -179,6 +190,16 @@ function body(light, { radius = glassRadius, lift = 0, own = false } = {}) {
         float f=wetReflection(dot(-d,m),1.50,.014);
         // Old hands: where the glass was wiped, it mirrors a little less clearly.
         vec3 room=mirrored(reflect(d,m),.17);
+        ${engrave(`
+        // Reflection at the rear surface of the bowl. Its normal changes
+        // along the refracted ray, so the virtual images separate at a slant.
+        vec3 ray=refract(d,m,1.333/1.50);
+        float through=${own ? '.025' : thick.toFixed(4)}/max(.08,-dot(ray,m));
+        vec3 inner=normalize(m-vec3(ray.xy,0.)*through*${2*bowl/(glassRadius**2)});
+        vec3 returnRay=refract(reflect(ray,inner),-m,1.50/1.333);
+        float polish=.18+.073*mineral(vec3(v*5.4,1.));
+        if(dot(returnRay,returnRay)>.01) room=mix(room,mirrored(returnRay,polish),.36);
+        `)}
         // Both maps carry just the room light so every peak is legible.
         vec3 light=room*min(f*1.5,.55)*(1.-.8*${own ? '1.' : 'dark'});
         // A thick lapis rim catches the light of the room. Its inner reflection
@@ -194,6 +215,12 @@ function body(light, { radius = glassRadius, lift = 0, own = false } = {}) {
           float bevel=abs(rim-.092);
           float line=exp(-bevel/width)*(.013/width);
           float reflected=exp(-abs(rim-.156-.04*d.y)*35.);
+          ${engrave(`
+          // Tooling just within the three polished lips.
+          float turn=lineAt(775.*rim+sin(bearing*11.));
+          float ribs=lineAt(144.*bearing);
+          glint*=1.+.14*turn+.07*ribs;
+          reflected*=1.+.43*turn;`)}
           light+=edge*(vec3(.019,.23,.46)*(.38+.55*arc)*exp(-bevel*17.)
             +nearRow(v.y)*(.24+1.9*glint)*line
             +vec3(.018,.14,.35)*glint*reflected);
@@ -203,7 +230,7 @@ function body(light, { radius = glassRadius, lift = 0, own = false } = {}) {
         gl_FragColor=vec4(light,${own ? '.05+.25*exp(-rim*20.)' : 'dark'});
       }`,
   });
-  const rings = 40, around = 144, shape = new T.BufferGeometry();
+  const rings = opticsSize(40,112), around = opticsSize(144,448), shape = new T.BufferGeometry();
   const at = [], index = [];
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= around; j++) { const r = radius*i/rings, a = 2*Math.PI*j/around, x = r*Math.cos(a), y = r*Math.sin(a); at.push(x, y, front(x, y) + lift); if (i < rings && j < around) { const p = i*(around + 1) + j; index.push(p, p + around + 1, p + 1, p + 1, p + around + 1, p + around + 2); } }
   shape.setIndex(index); shape.setAttribute('position', new T.Float32BufferAttribute(at, 3));
@@ -236,7 +263,7 @@ export function greatGlass(scene, room) {
 /** The plate of the other observatory: thinner, a little smaller, its points are short strokes, because that instrument catches them in another way. */
 export function otherGlass(scene, room) {
   const sheet = body(room.light, { radius:4.08, lift:.022, own:true }), cloud = points(particles(77, { smooth:0, each:480 }), { lift:.02, long:1.1 }), group = new T.Group();
-  const hoop = new T.Mesh(new T.TorusGeometry(4.09, .018, 10, 200), room.bronze); hoop.position.z = front(4.09, 0) + .022;
+  const hoop = new T.Mesh(new T.TorusGeometry(4.09, .018, opticsSize(10,32), opticsSize(200,640)), room.bronze); hoop.position.z = front(4.09, 0) + .022;
   cloud.mesh.renderOrder = 14; group.add(sheet.mesh, cloud.mesh, hoop); scene.add(group);
   cloud.uniforms.sort.value = cloud.uniforms.part.value = sheet.uniforms.part.value = 1; cloud.uniforms.fit.value = sheet.uniforms.fit.value = nearer; sheet.uniforms.glow.value = .55;
   return { group, move(x, y, z) { for (const { uniforms } of [sheet, cloud]) uniforms.shift.value.set(x, y, z); hoop.position.set(x, y, front(4.09, 0) + .022 + z); }, brightness(value) { cloud.uniforms.strength.value = value; sheet.uniforms.glow.value = .55*value; sheet.uniforms.edge.value = .10*value; } };
@@ -246,7 +273,7 @@ export function otherGlass(scene, room) {
  *  every ray is thrown back to the glass, and there the rows are asked again. */
 export function polished(scene, room, glass) {
   const { at, out, radius } = room.mirror, n = new T.Vector3(...out), { part, warm } = glass.rows;
-  const sheet = new T.Mesh(new T.SphereGeometry(radius*.98, 64, 48), new T.ShaderMaterial({
+  const sheet = new T.Mesh(new T.SphereGeometry(radius*.98, opticsSize(64,192), opticsSize(48,120)), new T.ShaderMaterial({
     uniforms:{ ...room.light.uniforms, part, warm, envMap:{ value:room.light.mirror } }, defines:cubeSize(room.light.mirror),
     vertexShader:'varying vec3 at,n; void main(){vec4 p=modelMatrix*vec4(position,1.);at=p.xyz;n=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader:`uniform sampler2D envMap; uniform mat3 sources; uniform float part,warm[5]; varying vec3 at,n;

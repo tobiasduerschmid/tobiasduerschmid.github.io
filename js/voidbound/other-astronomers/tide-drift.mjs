@@ -1,5 +1,7 @@
 // What the water moves over the bed: a thin veil of sand that leaves the crests whenever the flow turns, and single grains that roll to and fro.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { opticsSize } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 import { patched } from './reef-surface.mjs';
 import { sequence } from './sea.mjs';
 import { land } from './tide-bed.mjs';
@@ -22,8 +24,8 @@ const veilMoves = `
     float half_=seconds/${(SWING/2).toFixed(3)}+.25+.22*(own.z-.5), number=floor(half_), t=fract(half_), way=mod(number,2.)<.5?1.:-1.;
     vec2 p=(vec2(lot(vec3(own.xy*91.,number)),lot(vec3(own.yx*57.,number+7.)))-.5)*vec2(9.,8.)*(.35+.65*own.w)+vec2(.0,-.4);
     // Uphill to the nearest crest: only there the water takes sand along.
-    for (int i=0;i<5;i++) { vec4 b=textureLod(bed,bedPlace(p),2.5); p+=clamp(b.gb*.10,-.03,.03); }
-    vec4 crest=textureLod(bed,bedPlace(p),1.); float proud=clamp((crest.r-textureLod(bed,bedPlace(p),5.5).r)/.016,0.,1.);
+    for (int i=0;i<5;i++) { vec4 b=textureLod(bed,bedPlace(p),bedLod(2.5)); p+=clamp(b.gb*.10,-.03,.03); }
+    vec4 crest=textureLod(bed,bedPlace(p),bedLod(1.)); float proud=clamp((crest.r-textureLod(bed,bedPlace(p),bedLod(5.5)).r)/.016,0.,1.);
     // The eddy behind the crest lifts it, the returning water carries it back over the crest and lets it fall.
     float up=sin(3.14159*pow(t,.6));
     vec3 at=vec3(p.x+way*(.045-.24*t*t*(1.+.5*own.w))+.015*sin(6.*t+own.z*20.),0.,p.y+.05*(own.w-.5)*t);
@@ -48,6 +50,11 @@ const veilLooks = `
     vec2 q=(gl_PointCoord-.5)*2.; float round_=max(1.-dot(q,q),0.);
     float c=cos(turn),s=sin(turn), wisps=texture2D(cloud,mat2(c,s,-s,c)*q*.13+turn*.31).b;
     float a=light.a*round_*round_*smoothstep(.25,.75,wisps+.25*round_);
+    ${engrave(`
+    // Fine suspended grains are most visible in the thin lee of the eddy.
+    float fines=texture2D(cloud,mat2(c,s,-s,c)*q*.72+turn).b;
+    a*=.5*mix(.62,1.38,smoothstep(.26,.73,fines));
+    `)}
     gl_FragColor=vec4(light.rgb*a,a*.55);
   }`;
 
@@ -74,7 +81,7 @@ function veil(scene, bed, shared, cloud, count) {
 
 /** Loose grains near the lens. Each rolls as far as the water takes it, turning as a ball of its size has to, and hops a little. */
 function rolling(scene, bed, shared, count) {
-  const random = sequence(23), shape = new T.IcosahedronGeometry(1, 1), at = shape.attributes.position;
+  const random = sequence(23), shape = new T.IcosahedronGeometry(1, opticsSize(1,3)), at = shape.attributes.position;
   for (let i = 0; i < at.count; i++) {
     const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)], r = 1 - .22*Math.max(0, x*.8 + y*.5 - .45) - .30*Math.max(0, -z*.9 + y*.3 - .5) - .2*Math.max(0, -x*.7 + z*.6 - .5);
     at.setXYZ(i, x*r*1.2, y*r*.9, z*r);
@@ -99,7 +106,7 @@ function rolling(scene, bed, shared, count) {
   const grains = new T.InstancedMesh(shape, material, count), pose = new T.Matrix4(), color = new T.Color();
   const tones = [[.58,.46,.30],[.66,.58,.44],[.42,.27,.13],[.10,.08,.06],[.72,.68,.58]];
   for (let i = 0; i < count; i++) {
-    const a = random()*2*Math.PI, r = 1.5*Math.sqrt(random())*random()**.35, size = .0004 + .0009*random()**3;
+    const a = random()*2*Math.PI, r = 1.5*Math.sqrt(random())*random()**.35, size = (.0004 + .0009*random()**3)*(i<4600?1:.48);
     grains.setMatrixAt(i, pose.makeScale(size, size, size).setPosition(-.3 + r*Math.cos(a), 0, .75 + r*Math.sin(a)));
     grains.setColorAt(i, color.setRGB(...tones[Math.floor(random()**1.4*tones.length)]).multiplyScalar(.75 + .5*random()));
   }
@@ -111,7 +118,7 @@ function rolling(scene, bed, shared, count) {
 
 export function createDrift(scene, bed, cloud) {
   const shared = { seconds:{ value:0 } };
-  const veils = veil(scene, bed, shared, cloud, 15000), grains = rolling(scene, bed, shared, 4600);
+  const veils = veil(scene, bed, shared, cloud, opticsSize(15000,30000)), grains = rolling(scene, bed, shared, opticsSize(4600,9400));
   return (seconds, fineness) => {
     shared.seconds.value = seconds;
     veils([.3, .6, 1][fineness]);

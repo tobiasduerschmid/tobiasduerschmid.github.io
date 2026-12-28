@@ -1,0 +1,119 @@
+// Every neutrino in the flight has the same light profile. Its pulse is
+// a tracking cue, with no claim about a physical glow, radius or frequency.
+import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { curve } from './cosmos-path.mjs';
+import { ease } from './sea.mjs';
+
+// Both the swarm and the tracking shot use distance on this clock. After
+// the last collision, the film accelerates gradually into free flight.
+export function flight(since) {
+  const t = Math.max(0,since);
+  return { free:ease(0,1.35,t), flown:9*t*t/(t+1.7), speed:9*(1-(1.7/(t+1.7))**2) };
+}
+
+// Streak coordinates and length are in units of the projected radius.
+// The light travels along the same projected velocity as the particle.
+export const trail = `
+  out vec3 streak;
+  out vec2 direction;
+  out float phase, power;
+  void trace(inout vec4 eye, float radius, vec2 velocity, float exposure) {
+    float rate=length(velocity), tail=min(-eye.z*.47, rate*exposure);
+    direction=rate>1e-5 ? velocity/rate : vec2(1.,0.);
+    float x=mix(-tail-radius,radius,uv.x), y=position.y*radius;
+    eye.xy+=direction*x+vec2(-direction.y,direction.x)*y;
+    streak=vec3(x,y,tail)/radius;
+    gl_Position=projectionMatrix*eye;
+  }`;
+
+// The two folds of light are visible on every nearby particle. As the
+// image shrinks to a pinpoint their light merges into one cool glint.
+export const neutrino = `
+  in vec3 streak;
+  in vec2 direction;
+  in float phase, power;
+  uniform float motion;
+  out vec4 colour;
+  float bell(float x) { return exp(-x*x); }
+  void main() {
+    float pixel=length(dFdx(streak.xy)), r=length(streak.xy);
+    float t=phase*6.2831853, pulse=.5+.5*cos(t), age=fract(phase);
+    float taper=smoothstep(-streak.z-.01,0.,streak.x)*smoothstep(0.,.29,-streak.x);
+    float thin=sqrt(.004+.16*pixel*pixel);
+    vec3 light=vec3(.08,.39,.72)*taper*bell(streak.y/thin)*(.063/thin);
+    float shade=0.;
+    if (r<1.) {
+      float spread=.096+.032*pulse*motion;
+      float width=sqrt(spread*spread+.17*pixel*pixel);
+      vec3 head=vec3(3.,4.,4.5)*bell(r/width)*spread*spread/(width*width);
+      head+=vec3(.06,.48,1.35)*bell(r/(spread*1.87));
+      head+=vec3(.04,.10,.22)*bell(r/.41);
+      float clear=1.-smoothstep(.06,.30,pixel);
+      if (clear>0.) {
+        vec2 q=mat2(direction,vec2(-direction.y,direction.x))*streak.xy;
+        float angle=.5+.84*sin(.19*t), s=sin(angle), c=cos(angle);
+        vec2 p=mat2(c,s,-s,c)*q;
+        p.y+=.38*p.x*p.x*sin(t*.32);
+        float d=length(p*vec2(.91,1.25)), front=.15+.61*age;
+        float band=.027+.032*age+.28*pixel;
+        float wave=bell((d-front)/band)*.035/band+.27*bell((d-front+.07)/.119);
+        vec2 axis=vec2(sin(d*4.+t*.24),cos(d*4.+t*.24));
+        float fold=dot(axis,p)/max(.06,length(p)), crest=pow(abs(fold),3.);
+        vec3 tint=mix(vec3(.27,.25,1.4),vec3(.02,1.,1.),smoothstep(-.4,.4,fold));
+        head+=clear*tint*((.08+.80*crest)*wave*(1.-pulse)*motion
+          +(.31+.29*motion*pulse)*crest*crest*bell((d-.29)/.19));
+        float offset=dot(p,vec2(axis.y,-axis.x)), fine=.009+.46*pixel*(1.+3.*d);
+        float silk=bell(offset/fine)+.52*bell((offset+.041)/fine);
+        head+=clear*mix(tint,vec3(1.),.42)*(.008/fine)*silk*bell((d-.28)/.18);
+      }
+      light+=head*(1.-smoothstep(.77,1.,r));
+      shade=.78*bell(pow(r/.565,2.));
+    }
+    colour=vec4(light*power,shade*min(1.,power));
+  }`;
+
+// The camera changes reference frame only once the very last peer has gone.
+// Carry the actual position, projected velocity, tail, phase and diameter of
+// the surviving instance into the close pass. The blend also has a velocity.
+export const followLast = `
+  uniform float since, release, gain;
+  uniform vec3 target;
+  uniform vec2 velocity;
+  void follow(inout vec4 eye, inout float radius, inout vec2 axis, inout float exposure) {
+    if (since <= 0.) return;
+    vec2 rate = axis/(-eye.z);
+    float carry = exp(-since/.16);
+    vec2 incoming = eye.xy/(-eye.z) + .16*(1.-carry)*rate;
+    vec2 outgoing = target.xy/(-target.z);
+    float t = min(since/.82, 1.), blend = t*t*(3.-2.*t);
+    float depth = mix(-eye.z,-target.z,blend);
+    vec2 tracking = mix(rate*carry,velocity,blend) + 6.*t*(1.-t)/.82*(outgoing-incoming);
+    radius = depth*mix(radius/(-eye.z), release, blend);
+    eye = vec4(depth*mix(incoming,outgoing,blend),-depth,1.);
+    axis = depth*tracking;
+    power = mix(power,gain,blend);
+    exposure = mix(exposure,.106,blend);
+  }`;
+
+// Framing offsets in picture heights along the free flight after isolation.
+export function soloCamera(cue, contact) {
+  const marks = [6.15,6.4,8.22,9.13,10.13,11.56,12.15,13.04,13.48].map(t => flight(t).flown);
+  const x = curve(marks,[.34,.32,-.18,.04,.39,-.12,-.18,.12,.10]);
+  const y = curve(marks,[.085,.085,.02,.095,-.11,.01,.10,-.09,.04]);
+  const target = new T.Vector3(), velocity = new T.Vector2(), point = new T.Vector3();
+  const uniforms = { target:{value:target}, velocity:{value:velocity}, since:{value:0}, release:{value:0}, gain:{value:0} };
+  function follow(camera, time) {
+    const since = uniforms.since.value = time-cue.gone;
+    const left = contact.time-time;
+    if (since<=0 || left<=0) return;
+    const high = 2/camera.projectionMatrix.elements[5], reach = ease(0,.47,left);
+    const flown = flight(time-cue.free).flown, before = flight(time-cue.free-.01).flown;
+    const depth = left<1 ? Math.min(1.3,camera.position.distanceTo(contact.point)*.66) : 1.3;
+    target.set(x(flown)*high*depth,y(flown)*high*depth,-depth);
+    if (reach<1) target.lerp(point.copy(contact.point).applyMatrix4(camera.matrixWorldInverse),1-reach);
+    velocity.set(x(flown)-x(before),y(flown)-y(before)).multiplyScalar(high*reach/.01);
+    uniforms.release.value = (.064/1.3)*(.58+.42*ease(0,.16,left));
+    uniforms.gain.value = ease(0,.034,left)*1.18;
+  }
+  return { uniforms, follow };
+}

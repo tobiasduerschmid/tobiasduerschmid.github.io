@@ -36,9 +36,9 @@ export async function createGlassLantern(options) {
   room.shafts(0, 0);
   world.background = backdrop.texture;
   room.root.visible = false;
-  const swimmer = createSwimmer({ marked:false, seed:5 }), astronomer = createSwimmer({ marked:true, seed:0 });
-  world.add(swimmer.root, astronomer.root);
-  const kit = { renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze:worn(marks, { envMapIntensity:1 }), swimmer, astronomer, ahead };
+  const swimmer = createSwimmer({ seed:5 }), researcher = createSwimmer({ seed:5, braced:true }), astronomer = createSwimmer({ marked:true, seed:0, braced:true });
+  world.add(swimmer.root, researcher.root, astronomer.root);
+  const kit = { renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze:worn(marks, { rails:true }), swimmer, researcher, astronomer, ahead };
   const shots = {};
   for (const [name, make] of Object.entries({ question, record, check })) { await rest(); shots[name] = await make(kit); }
   lens.scene.userData.look = { shade:0, haze:0, lampHaze:0, exposure:1.24, clarity:.94, bloom:1.18 };
@@ -48,7 +48,7 @@ export async function createGlassLantern(options) {
     const { fineness = 2 } = frame;
     lens.fineness(fineness);
     for (const light of throwing) light.castShadow = fineness > 0;
-    swimmer.root.visible = astronomer.root.visible = false;
+    swimmer.root.visible = researcher.root.visible = astronomer.root.visible = false;
     for (const [name, shot] of Object.entries(shots)) shot.show(name === frame.name);
     const shot = shots[frame.name];
     world.backgroundIntensity = shot.update(frame) ?? 1;

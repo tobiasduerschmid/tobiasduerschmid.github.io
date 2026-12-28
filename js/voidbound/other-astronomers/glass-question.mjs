@@ -1,6 +1,6 @@
 // The last page: a proposal of the Architects. On the left a universe as it was found, with the rows 2, 3, 5 and 7. On the right the place for another one, which is empty and stays so.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { layHand } from './glass-hand.mjs';
+import { glassLight, layHand } from './glass-hand.mjs';
 import { globe } from './glass-metal.mjs';
 import { roomSeenInTime, shadowOf } from './glass-mirror.mjs';
 import { createPlate } from './glass-plate.mjs';
@@ -94,6 +94,7 @@ export async function question({ renderer, room, world, panes, sparks, camera, l
   let shown = false;
   ahead.push(renderer => { if (shown) shadow.draw(renderer); });
   const palm = new T.Vector3();
+  glassLight(swimmer, place, size, .80);
 
   function update({ progress, time }) {
     // Towards the end only the glass is left: the room behind it sinks into the dark.
@@ -131,7 +132,7 @@ export async function question({ renderer, room, world, panes, sparks, camera, l
     // The wide view and the hand's entrance are clear. Inside 1.15 m
     // reveal the operator and tighten the view around both grips.
     const near = 1-ease(.26, 1.15, gap);
-    return { strength:.46*near, span:2.54-.96*near };
+    return { strength:(.46+.09*near)*near, span:2.54-.96*near };
   }
   const parts = [desk, light, back, near, shine, plate.pane, plate.sparks];
   return { update, reflection, show(on) { shown = on; for (const part of parts) part.visible = on; }, dispose() { around.dispose(); shadow.dispose(); } };

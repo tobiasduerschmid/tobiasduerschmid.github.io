@@ -3,6 +3,8 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { tau } from './set.mjs';
 import { picture } from './assets.mjs';
 import { createSwimmer } from './swimmer.mjs';
+import { film } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 
 const grown = 1.25;
 
@@ -19,6 +21,12 @@ function underNets(material, { axis, seconds, rills }) {
         float net(vec3 inView) {
           vec3 p=(netAxis*vec4(cameraPosition+(vec4(inView,0.)*viewMatrix).xyz,1.)).xyz; vec2 q=vec2(p.x+p.z*.6,p.y+p.z*.35)*.115;
           float a=texture2D(netRills,q+netSeconds*vec2(.011,.017)).z, b=texture2D(netRills,q*1.43+vec2(.4,.1)-netSeconds*vec2(.015,.009)).z;
+          ${engrave(`
+            // A second set of smaller, shearing folds breaks up the bright seams.
+            vec2 rip=texture2D(netRills,q*3.7-netSeconds*vec2(.028,.016)).xy-.5;
+            a+=rip.x*.11;
+            b+=rip.y*.10;
+          `)}
           return .50+2.3*pow(1.-min(abs(a-b)*3.4,1.),5.);
         }`)
       .replace('#include <lights_fragment_begin>', T.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
@@ -39,7 +47,7 @@ export async function createCrew({ height, radius }, axis, looksFrom) {
     place.updateMatrix();
     return { place, a, i };
   }).sort((one, other) => looksFrom === undefined ? 0 : Math.cos(one.a - looksFrom) - Math.cos(other.a - looksFrom));
-  const hidden = looksFrom === undefined ? 0 : 5, far = createSwimmer({ seed:31, schoolSize:12 });
+  const hidden = film.ultra || looksFrom === undefined ? 0 : 5, far = createSwimmer({ seed:31, schoolSize:12 });
   places.forEach(({ place }, k) => far.mesh.setMatrixAt(k, place.matrix));
   far.mesh.frustumCulled = false;
   const people = places.slice(hidden).map(({ place, i }) => {

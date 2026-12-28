@@ -129,9 +129,16 @@ function portraitPass(gl, program, columns, material) {
     gl.uniform1f(at.dental,pose.dental ?? 0);
     gl.uniform1f(at.tongue,pose.tongue ?? 0);
     gl.uniform4f(at.shaping,pose.pucker ?? pose.round,pose.funnel ?? 0,pose.dimple ?? 0,pose.compression ?? 0);
-    gl.uniform4f(at.lips,pose.jaw,pose.wide,pose.round,pose.smile);
+    // A gesture can land on top of an already smiling performance.
+    // Once the cheek is high, the corner has little travel left or the
+    // skin buckles under the nose. Keep its small movements unscaled.
+    const pull = view.isolate ? Math.max(0,pose.smile-.27) : 0;
+    const room = face.sideLit ? .37 : .53;
+    const smile = pose.smile-pull+room*Math.tanh(pull/room);
+    const asymmetry = (pose.asymmetry ?? 0)/(1+.86*pull);
+    gl.uniform4f(at.lips,pose.jaw,pose.wide,pose.round,smile);
     gl.uniform3f(at.mandible,pose.mandible ?? pose.jaw,pose.lateral ?? 0,pose.forward ?? 0);
-    gl.uniform4f(at.tissue,pose.raise ?? 0,pose.depress ?? 0,pose.asymmetry ?? 0,pose.cheekPull ?? pose.wide);
+    gl.uniform4f(at.tissue,pose.raise ?? 0,pose.depress ?? 0,asymmetry,pose.cheekPull ?? pose.wide);
     gl.uniform4f(at.orbit,pose.squint ?? 0,pose.arch ?? 0,pose.tilt ?? 0,gaze.lid);
     gl.uniform3f(at.mood,pose.inner ?? 0,pose.press ?? 0,pose.incline ?? 0);
     gl.uniform4f(at.look,...gaze.look,pose.blink,pose.brow);

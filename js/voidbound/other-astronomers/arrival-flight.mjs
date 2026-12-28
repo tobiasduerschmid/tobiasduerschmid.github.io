@@ -6,6 +6,7 @@ import { heavens } from './heavens.mjs';
 import { ease } from './sea.mjs';
 import { stargazer } from './ship.mjs';
 import { surveyPods } from './ship-pods.mjs';
+import { formatOf } from './light-fineness.mjs';
 
 const degrees = Math.PI/180;
 /** Compass and height to a direction. The compass counts from the bow to starboard. */
@@ -36,7 +37,7 @@ function wayLeft(fast, slow, from, to, when, left) {
 export async function flight(scene, renderer, able = 2) {
   // The blue side of the ship catches the Milky Way. The underside sees the amber floor of the library.
   const ship = await stargazer({
-    renderer, sunWay:towards(3,13), sunLight:new T.Color(13.6,6.85,2.20),
+    renderer, boarding:true, sunWay:towards(3,13), sunLight:new T.Color(13.6,6.85,2.20),
     skyLight:new T.Color(.029,.145,.43), groundLight:new T.Color(.092,.044,.014), lampPower:1.13,
   });
   const { mouth } = ship.about, sky = heavens({ renderer, brightness:1.23, turn:new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-62*degrees) }), pods = await surveyPods(ship);
@@ -51,6 +52,7 @@ export async function flight(scene, renderer, able = 2) {
   for (const mesh of ship.root.children) if (mesh.userData.port) mesh.layers.set(1);
   await sky.ready;
 
+  const view = new T.Frustum(), clip = new T.Matrix4();
   function podAt(i, t) {
     const far = podWay[i](t), at = road(far), next = road(far-3), before = road(far+9), aside = i ? new T.Vector3(11,-3.5,13) : new T.Vector3();
     const { root } = pods[i], nose = next.sub(at).normalize(), turning = before.sub(at).normalize().add(nose).dot(new T.Vector3(0,1,0));
@@ -59,7 +61,7 @@ export async function flight(scene, renderer, able = 2) {
     root.lookAt(root.position.clone().addScaledVector(nose,-1));
     const drive = 1-.5*ease(2.9+.7*i,4.1+.7*i,t), brakes = ease(3.5,4.2,t)*(1-ease(6.2,6.9,t)), pulse = k => Math.max(0,Math.sin(t*2.1+k*1.9+i))**3;
     pods[i].burn(drive,[0,1,2,3].map(k => brakes*(.35+.65*pulse(k))+4*Math.max(0,Math.abs(turning)-.02)*pulse(k+1)).map(v => .7*v));
-    pods[i].shadow(renderer);
+    pods[i].shadow(renderer,view);
   }
 
   /** Puts the CAMERA where it flies at the second T. We are outboard of the lane, so near that the first pod fills the picture when it overtakes us. */
@@ -75,25 +77,28 @@ export async function flight(scene, renderer, able = 2) {
   // A new picture of the crater whenever we have turned by seven degrees, and at least one for each second. A fast computer
   // draws it anew for every picture until the ship covers most of it.
   const moments = [], last = 7.6, step = .02, ahead = t => towards(...looks(t)), wider = 1.32;
-  for (let t = able < 2 ? 0 : 2.9; t <= last+step; t += step) {
+  const { capture } = formatOf(renderer);
+  for (let t = able < 2 ? 0 : 2.9; !capture && t <= last+step; t += step) {
     const before = moments.at(-1)?.seconds;
     if (before !== undefined && t < last && t-before < 1 && ahead(t).angleTo(ahead(before)) < 7*degrees) continue;
     const camera = new T.PerspectiveCamera(42,16/9,.5,4000);
     fly(camera,t); camera.fov *= wider; camera.updateProjectionMatrix();
     moments.push({ camera, seconds:t, reached:reachedAt(t) });
   }
-  crater.measure([1024,1600,2560][able]);
+  crater.measure([800,1280,2240][able]);
   await crater.remember(renderer,moments);
-  crater.measure([1024,1600,1920][able]);
+  crater.measure(capture ? capture.width : [800,1280,1920][able]);
 
   return Object.assign((camera, t, fineness = 2) => {
     ship.fine(fineness);
-    pods.forEach((pod,i) => { pod.fine(fineness); podAt(i,t); });
     fly(camera,t);
+    view.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    pods.forEach((_,i) => podAt(i,t));
     // While we look down into the crater, there is no sky to see.
     const [,height,,wide] = looks(t);
     sky.visible = height+.5*wide > -9;
     camera.userData.focus = 30; camera.userData.aperture = 0;
-    crater.draw(camera,t,reachedAt(t),ease(2.6,4.6,t));
+    const draw = () => crater.draw(camera,t,reachedAt(t),ease(2.6,4.6,t));
+    if (!capture?.beforeSample?.(draw)) draw();
   },{ sky, ship, crater, dispose() { sky.dispose(); ship.dispose(); crater.dispose(); pods.forEach(pod => pod.dispose()); } });
 }

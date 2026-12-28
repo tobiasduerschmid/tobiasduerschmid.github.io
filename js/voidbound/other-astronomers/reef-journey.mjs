@@ -2,6 +2,7 @@
 // Everything is a function of the seconds since the take began. tools/models/reef_plan.py keeps the city out of this way.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { ease } from './sea.mjs';
+import { travel } from './dive-timing.mjs';
 
 /** Seconds of the take at which its shots begin. */
 export const starts = { reef:0, spots:7.3, window:18.56 }, handover = 36.5;
@@ -69,19 +70,38 @@ function atWindow(path) {
 }
 const eye = atWindow(throughCity), target = atWindow(aim);
 
-/** Ease the camera through the view of the orrery. Keep the swimmer's wing
- *  beats on the film clock and resume the original velocity before the dive. */
-export function windowTime(seconds, duration) {
-  const take = starts.window+seconds, extra = starts.window+duration-handover;
-  // Make a gentle banking pass by the polished bay before the child
-  // reaches the orrery. Both ends match the unaltered track and speed.
-  const bank=1.38*ease(0,7.7,seconds)*(1-ease(7.74,11.14,seconds));
-  return take + bank - extra*ease(29.75, 32.4+extra, take);
+// Ease into the window, start sinking on “then I realized”, and turn
+// toward the trench on “deep down”.
+// The swimmer and the planets keep running on the film clock.
+export function windowTime({seconds, duration, dropAt, tiltAt}) {
+  const take = starts.window+seconds;
+  const enter = 29.75, beside = 32, sill = 33.6;
+  if (take < enter) return take + 1.38*ease(0,7.7,seconds)*(1-ease(7.74,11.14,seconds));
+  if (seconds < dropAt) {
+    return enter + travel(take-enter, starts.window+dropAt-enter, beside-enter, 1,.3,2,1.1);
+  }
+  if (seconds < tiltAt) {
+    return beside + travel(seconds-dropAt, tiltAt-dropAt, sill-beside, .3,.68,.6,1.12);
+  }
+  return sill + travel(seconds-tiltAt, duration-tiltAt, handover-sill, .68,1,.65,.57);
 }
 
-/** Velocity for the drifting lights. Use the left derivative at the end of the camera path. */
-export function windowMotion(take) {
-  return new T.Vector3(...eye(take)).sub(new T.Vector3(...eye(take-.001))).multiplyScalar(1000);
+// Dolly obliquely along the glass. The near wing slips aside as
+// the orrery comes into focus. Rejoin the old path below the sill.
+function peek(s) {
+  return ease(30.86,32.16,s)*(1-ease(32.48,34.1,s));
+}
+function windowEye(s) {
+  const p = eye(s), inwards = peek(s);
+  p[0] += .95*inwards;
+  p[2] += 2.36*inwards;
+  return p;
+}
+
+/** Use the velocity of the retimed camera, including the approach to the cut. */
+export function windowMotion(frame) {
+  const here = windowTime(frame), before = windowTime({...frame,seconds:frame.seconds-.001});
+  return new T.Vector3(...windowEye(here)).sub(new T.Vector3(...windowEye(before))).multiplyScalar(1000);
 }
 
 const sampled = (path, from, to) => Array.from({ length:25 }, (_, i) => new T.Vector3(...path(from+(to-from)*i/24)));
@@ -152,17 +172,36 @@ export function elderAt(s, time) {
 }
 
 /** OPENING: the shot 'reef', which has a way of its own. */
-export function cameraAt(camera, s, opening = false) {
-  camera.position.set(...(opening ? firstEye : eye)(s));
+export function cameraAt(camera, s, opening = false, windowFrame) {
+  const inwards = windowFrame ? peek(s) : 0;
+  camera.position.set(...(opening ? firstEye : windowFrame ? windowEye : eye)(s));
   camera.up.set(0,1,0);
   here.set(...(opening ? firstTarget : target)(s));
+  if (windowFrame) {
+    // Track the sill with the eye still level. Only the look direction
+    // tips over the edge. Keep the yaw and return to the original lens path.
+    const { seconds, tiltAt } = windowFrame;
+    here.x += .84*inwards;
+    here.z += .61*inwards;
+    const level = ease(31.8,32.12,s)*(1-ease(0,1.28,seconds-tiltAt));
+    const range = Math.hypot(here.x-camera.position.x,here.z-camera.position.z);
+    here.y = T.MathUtils.lerp(here.y, camera.position.y-range*Math.tan(4.22*Math.PI/180), level);
+  }
+  here.y -= .28*inwards;
   camera.lookAt(here);
   camera.rotateZ(.018*Math.sin(s*.45)*(1-(opening ? ease(5, 7.8, s) : ease(33, 36, s))));
   camera.updateMatrixWorld();
   const near = here.set(...child(s)).distanceTo(camera.position), pull = opening ? 0 : 1-ease(33, 34.5, s);
   // It begins with a wide look up into the sun. The nearer the child, the longer the lens.
-  const wide = opening ? T.MathUtils.lerp(38, 50, 1-ease(1.5, 7.4, s)) : 39;
+  const wide = opening ? T.MathUtils.lerp(38, 50, 1-ease(1.5, 7.4, s)) : 39-6.4*inwards;
   if (camera.fov !== wide) { camera.fov = wide; camera.updateProjectionMatrix(); }
   camera.userData.focus = T.MathUtils.lerp(opening ? T.MathUtils.lerp(16, 7.6, ease(5.5, 7.6, s)) : 14, near, pull);
   camera.userData.aperture = T.MathUtils.lerp(.18, .9, opening ? 0 : 1-ease(15, 19, s))+.35*ease(29,31,s)*(1-ease(32,34,s));
+  if (windowFrame) {
+    // Pull the lens in dioptres from the child to the engraved dials.
+    const inside = ease(31.16,31.9,s)*(1-ease(32.65,34.38,s));
+    const distance = camera.position.distanceTo(here.set(-4.25,-.48,-1.45));
+    camera.userData.focus = 1/T.MathUtils.lerp(1/camera.userData.focus,1/distance,inside);
+    camera.userData.aperture += .49*inside;
+  }
 }

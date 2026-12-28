@@ -1,5 +1,7 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { optics, water } from './water-optics.mjs';
+import { opticsSize } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 
 export const ease = (lo,hi,t) => T.MathUtils.smoothstep(t,lo,hi);
 export function sequence(seed) {
@@ -26,8 +28,10 @@ export function plankton(parent) {
       uniform float seconds,power,screen;
       attribute vec2 kind;
       varying vec3 glow;
+      ${engrave('varying float spin;')}
       void main() {
         float phase=kind.x*77.+seconds*(.51+kind.y*.17);
+        ${engrave('spin=6.28*kind.x+seconds*.12*kind.y;')}
         vec3 p=position+vec3(.09*seconds+.46*sin(phase*.43),.22*cos(phase*.66)-seconds*.038,.43*sin(phase*.38));
         vec3 way=mod(p-cameraPosition+108.,216.)-108.;
         float d=length(way);
@@ -44,10 +48,18 @@ export function plankton(parent) {
       }`,
     fragmentShader:`
       varying vec3 glow;
+      ${engrave('varying float spin;')}
       void main() {
         vec2 q=gl_PointCoord-.5;
         float r=dot(q,q);
-        gl_FragColor=vec4(glow*(exp(-84.*r)+.066*exp(-17.*r)),1.);
+        float light=exp(-84.*r)+.066*exp(-17.*r);
+        ${engrave(`
+        // A pair of light organs in larger colonies, inside a common halo.
+        vec2 offset=.062*vec2(cos(spin),sin(spin));
+        float pair=exp(-151.*dot(q-offset,q-offset))+exp(-151.*dot(q+offset,q+offset));
+        light=mix(light,.86*pair+.074*exp(-17.*r),1.-smoothstep(.072,.19,fwidth(q.x)));
+        `)}
+        gl_FragColor=vec4(glow*light,1.);
       }`
   });
   const field = new T.Points(volume,material);
@@ -100,13 +112,20 @@ export function marineSnow(scene,{extent=40,count=3200}={}) {
         gl_PointSize=min(drawn*1.15,140.);
         vec3 way=normalize(p-cameraPosition);
         float ahead=dot(way,water.toSun);
-        light=water.here>.5?sun*sunInWater(p)*(.12+.5*pow(.5+.5*ahead,5.)):vec3(0.);
+        light=water.here>.5?sun*sunInWater(p)*(.12+.5*pow(clamp(.5+.5*ahead,0.,1.),5.)):vec3(0.);
         for (int i=0;i<8;i++) {
           vec3 d=lamps[i].xyz-p; float d2=dot(d,d)+.05;
-          light+=lampLight[i]*(1./d2)*exp(-lampTakes()*sqrt(d2))*(.25+.75*pow(.5+.5*dot(way,d)/sqrt(d2),4.));
+          light+=lampLight[i]*(1./d2)*exp(-lampTakes()*sqrt(d2))*(.25+.75*pow(clamp(.5+.5*dot(way,d)/sqrt(d2),0.,1.),4.));
         }
         light+=water.here>.5?between(water.surface-p.y,vec3(0.,1.,0.),60.)*.8:vec3(.02);
         light*=exp(-water.clear*metres)*(seen*seen)/(drawn*drawn)*(.35+.9*kind.z)*smoothstep(.12,.5,z)*(1.-smoothstep(.38,.5,metres/extent));
+        // A point sprite disappears as soon as its centre leaves the frame.
+        // A large, defocused flake can cross a corner in a single frame.
+        // Ease it out over its own footprint, in the pixel units of this lens.
+        vec2 gap=1.-abs(gl_Position.xy)/z;
+        float aspect=projectionMatrix[1][1]/projectionMatrix[0][0];
+        float edge=.5*height*min(gap.x*aspect,gap.y);
+        light*=smoothstep(.5*gl_PointSize,2.*gl_PointSize,edge);
         form=vec4(kind.zw*6.28318,disc/wide,0.);
       }`,
     fragmentShader:`
@@ -117,6 +136,12 @@ export function marineSnow(scene,{extent=40,count=3200}={}) {
         float r=mix(length(q),length(p),form.z);
         // A grain in focus is a soft speck, one out of focus an even disc.
         float a=mix(1.-smoothstep(.1,1.05,r),(1.-smoothstep(.86,1.02,r))*(.75+.25*r*r),form.z);
+        ${engrave(`
+        float sharp=(1.-form.z)*(1.-smoothstep(.15,.56,fwidth(r)));
+        float husk=exp(-abs(r-.54)*13.);
+        float ribs=cos(18.*q.y+form.y+5.*q.x*q.x);
+        a*=1.+sharp*(.31*husk+.17*ribs-.065);
+        `)}
         gl_FragColor=vec4(light*a*1.7,1.);
       }`,
   });
@@ -157,9 +182,9 @@ export function halo(color,size,strength=1) {
 let falloff;
 function lamp(){
   if (falloff) return falloff;
-  const width=128, pixels=new Uint8Array(width*width*4);
+  const width=opticsSize(128,512), pixels=new Uint8Array(width*width*4);
   for(let i=0; i<width*width; i++){
-    const d=Math.hypot(i%width-63.5,Math.floor(i/width)-63.5)/64;
+    const d=Math.hypot(i%width+.5-width/2,Math.floor(i/width)+.5-width/2)/(width/2);
     pixels.set([255,255,255,Math.round(255*Math.max(0,1-d)**3/(1+35*d*d))],i*4);
   }
   falloff=new T.DataTexture(pixels,width,width);

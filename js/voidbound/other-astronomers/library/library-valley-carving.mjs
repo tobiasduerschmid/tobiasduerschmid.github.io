@@ -11,10 +11,12 @@ export const signNumbers = {
 export const digits = Array.from({ length:12 }, (_, hour) => 100+hour);
 
 const f = x => x.toFixed(4);
-/** Six fingers, each with a knuckle at which it bends a little towards the others. No two are equally long. */
-const fingers = [[-1.08, .175, .26], [-.66, .245, .13], [-.23, .290, .04], [.20, .298, -.05], [.63, .262, -.13], [1.07, .195, -.26]].map(([a, long, bends]) => {
-  const from = ([x, y], angle, r) => [x+r*Math.cos(angle), y+r*Math.sin(angle)], root = from([0, 0], a, .050), knuckle = from(root, a, .5*long);
-  return [root, knuckle, from(knuckle, a+bends, .5*long)].map(([x, y]) => `vec2(${f(x)},${f(y)})`);
+/** Four fine fingers flanked by shorter thumbs sweeping in from the heel. */
+const fingers = [[-1.25, .175, .48], [-.66, .245, .13], [-.23, .290, .04], [.20, .298, -.05], [.63, .262, -.13], [1.24, .185, -.48]].map(([a, long, bends],i) => {
+  const thumb = i===0 || i===5;
+  const from = ([x, y], angle, r) => [x+r*Math.cos(angle), y+r*Math.sin(angle)], root = from([thumb ? -.022 : 0, 0], a, .050), knuckle = from(root, a, .5*long);
+  const points = [root, knuckle, from(knuckle, a+bends, .5*long)];
+  return { points:points.map(([x, y]) => `vec2(${f(x)},${f(y)})`), thumb };
 });
 
 /** The smallest parts, of which everything else is made. A loop in a shader makes what is hidden behind a surface as dear as what one sees, so fingers and rays are written out. */
@@ -33,8 +35,11 @@ export const swimmerShape = `
 // A hand. Q from its palm, X the way the arm points. Between the fingers stands thin skin, as between the rays of the wings: it reaches a little less than halfway up, and hangs lower in the middle.
 float hand(vec2 q) {
   float r=length(q), turn=atan(q.y,q.x), between=abs(fract((turn+1.08)/.43)-.5)*2.;
-  float d=grown(.080-length(q*vec2(1.,.90)),.058-length(q-vec2(-.055,0.)),.05), skin=abs(turn) < 1.10 ? min(.0035,.125+.060*between*between-r) : -1.;
-${fingers.map(([root, knuckle, tip]) => `  d=max(d,max(limb(q,${root},${knuckle},vec2(.0270,.0205)),limb(q,${knuckle},${tip},vec2(.0235,.0085))));`).join('\n')}
+  float d=grown(.080-length(q*vec2(1.,.90)),.058-length(q-vec2(-.055,0.)),.05), skin=abs(turn) < 1.28 ? min(.0035,.125+.060*between*between-.072*smoothstep(.67,1.24,abs(turn))-r) : -1.;
+${fingers.map(({points:[root, knuckle, tip],thumb}) => {
+  const base = thumb ? '.0320,.0250' : '.0270,.0205', pad = thumb ? '.0270,.0130' : '.0235,.0085';
+  return `  d=max(d,max(limb(q,${root},${knuckle},vec2(${base})),limb(q,${knuckle},${tip},vec2(${pad}))));`;
+}).join('\n')}
   return max(d,skin);
 }
 // P from its middle and in its own length, X where it swims to. Lines are cut along the rays of its wings and around its body. ARMS says how far these are stretched out, and at 0 they lie under the

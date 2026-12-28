@@ -2,6 +2,7 @@
 // lamps (red), of the great glass (green) and of the water outside (blue) reaches every place. Here each of the three gets its colour and strength.
 // What the metal mirrors comes from the same three, painted once from the middle of the room.
 import { fileRoot } from './file-root.mjs';
+import { opticsSize } from './light-fineness.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
 
@@ -86,7 +87,7 @@ function painted(renderer, pieces, uniforms, eye) {
     const copy = new T.Mesh(mesh.geometry, dull);
     mesh.updateWorldMatrix(true, false); copy.matrixAutoUpdate = false; copy.matrix.copy(mesh.matrixWorld); scene.add(copy); made.push(dull);
   }
-  const painter = new T.PMREMGenerator(renderer), result = painter.fromScene(scene, 0, .05, 40, { size:256, position:eye });
+  const painter = new T.PMREMGenerator(renderer), result = painter.fromScene(scene, 0, .05, 40, { size:opticsSize(256,512), position:eye });
   painter.dispose(); made.forEach(material => material.dispose());
   return result;
 }

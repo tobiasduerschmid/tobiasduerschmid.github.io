@@ -152,6 +152,12 @@ vec3 dentalArc(vec3 ray, vec3 origin, vec3 behind, float bite, bool upper, float
           height -= incisorWear*wear*(1.-smoothstep(1.,5.,height));
         }
         if (upper && rank==1) height -= incisorWear*(.61+.27*s+.12*x)*(1.-smoothstep(2.,6.,height));
+        if (upper && isolate) {
+          // Round the outside shoulder into the next, shorter incisor.
+          // Leave both contacts and the centre of the bite in place.
+          float shoulder = smoothstep(.23,1.,x)*(.79+.16*s);
+          height -= (shoulder+.26*edge)*(1.-smoothstep(0.,4.,height));
+        }
 #endif
         tooth = toothMap(s*(float(rank)+t),height,upper,oralPixel);
         coverage = tooth.g*smoothstep(-.5,.5,margin);
@@ -175,6 +181,14 @@ vec3 dentalArc(vec3 ray, vec3 origin, vec3 behind, float bite, bool upper, float
         // The relief map supplies the enamel texture. Let the light roll
         // across the convex face and through its cooler, translucent edge.
         ivory *= (1.+.24*(lit-turnedTo))*mix(vec3(1.),vec3(.88,.94,.99),bevel);
+        if (upper && isolate) {
+          // Broad light rolls across the enamel. A narrow, cooler tip
+          // transmits light from the inside of the mouth.
+          float crown = bell((s*x+.32-.21*ray.x)/.64);
+          float thin = 1.-smoothstep(.2,3.6,inside+.25*x);
+          ivory *= (.85+.16*crown-.079*edge)*mix(vec3(1.),vec3(.86,.94,1.01),thin);
+          ivory += vec3(.044,.046,.05)*gleam*(1.-bevel);
+        }
 #endif
       }
 #endif
@@ -235,8 +249,8 @@ vec3 cavity(float u, float v, vec3 aperture) {
   // their cutting edges. The raised tongue on L stays behind the teeth.
   vec2 contact = origin.xy+ray.xy*9.-vec2(0.,upper);
   float reach = smoothstep(.67,1.,tongue);
-  float tip = reach*smoothstep(-4.7,-2.5,contact.y-.013*contact.x*contact.x);
-  shade = mix(shade,vec3(.47,.185,.17),tip*.72);
+  float tip = reach*smoothstep(-3.9,-1.5,contact.y-.026*contact.x*contact.x);
+  shade = mix(shade,vec3(.41,.154,.14),tip*.61);
   shade *= .67+.33*max(tip,smoothstep(-.4,4.7,contact.y));
   vec3 under = dentalArc(ray,origin-vec3(6.8*mandible.y,0.,-4.9*mandible.z),shade,lower,false,1.);
   shade = mix(under,shade,smoothstep(.18,.85,tongue));
@@ -260,11 +274,19 @@ vec3 cavity(float u, float v, vec3 aperture) {
   // stands out over them, and even a narrow gap shows them in full light.
   float bared = smoothstep(.12,.6,lips.w)*(1.-lips.z)*smoothstep(1.2,4.5,span);
   exposed = mix(exposed,.94,.8*bared);
+#ifdef LIFELIKE
+  // Keep the shadow of the upper lip as it lifts. The curved edge of
+  // the lip moves over the teeth, including during a broad smile.
+  if (isolate) exposed *= mix(.70,1.,smoothstep(.1,5.8,top+.42*u));
+#endif
   shade = mix(dentalArc(ray,origin,shade,upper,true,exposed),shade,tip);
 #ifndef RECEIVER
   // Soft light from the front falls on the bared teeth as on the face.
   // Even a lifted lip casts a soft shadow on the roots of the incisors.
   float fill = lifelike ? .34+.23*smoothstep(.3,5.,top) : .7;
+  // The upper lip still occludes the root in a broad smile. Lose
+  // progressively more fill as the tooth row turns behind the cheek.
+  if (lifelike && isolate) fill *= .56*smoothstep(.0,4.8,top)*(1.-.56*abs(u));
   shade *= 1.+fill*optics.z*bared;
 #endif
   // The light reaches farther under a raised lip on F/V and recedes

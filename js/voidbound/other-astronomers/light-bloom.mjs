@@ -1,11 +1,12 @@
 // The light that a lamp spreads inside a lens: six steps down and six up. Only what is brighter than white takes part.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { canvas, pass } from './light-pass.mjs';
+import { canvas, finiteLight, pass } from './light-pass.mjs';
 
 const steps = 6;
 
 const pick = `
   in vec2 at; out vec4 light; uniform sampler2D picture,far,near; uniform vec2 grain; uniform float blurred,exposure,near_by;
+  ${finiteLight}
   vec3 seen(vec2 p) {
     vec4 h=texture(picture,p); if (blurred<.5) return h.rgb;
     vec4 n=texture(near,p);
@@ -14,12 +15,16 @@ const pick = `
   void main(){
     vec3 sum=vec3(0.); float all=0.;
     for (int i=0;i<4;i++) {
-      vec3 c=min(seen(at+(vec2(i&1,i>>1)-.5)*grain*near_by)*exposure,vec3(60.));
+      // A single non-finite sample would spread through six levels of
+      // filtering. Renormalise the remaining light before reducing it.
+      vec3 c=seen(at+(vec2(i&1,i>>1)-.5)*grain*near_by)*exposure;
+      if(!finiteLight(c)) continue;
+      c=clamp(c,vec3(0.),vec3(60.));
       float top=max(c.r,max(c.g,c.b)), over=max(top-.9,0.); over=over*over/(over+.8);
       c*=over/max(top,1e-4);
       float w=1./(1.+.12*top); sum+=c*w; all+=w;
     }
-    light=vec4(sum/all,1.);
+    light=vec4(sum/max(all,.000001),1.);
   }`;
 
 const down = `

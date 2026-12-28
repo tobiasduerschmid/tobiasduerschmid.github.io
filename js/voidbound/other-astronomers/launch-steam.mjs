@@ -7,16 +7,19 @@ import { airOf, skyOf } from './launch-air.mjs';
 import { heightAt, moments } from './launch-path.mjs';
 import { canvas, pass, still } from './light-pass.mjs';
 import { starLight } from './launch-sea.mjs';
+import { opticsSize } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 
-const rows = 256, tallest = 12000, gone = 5500;
+const tallest = 12000, gone = 5500;
 
 /** When the foot of the vessel passed a height: the column is older the lower one looks. Heights are counted by their logarithm. */
-function passing() {
+function passing(rows) {
   const data = new Float32Array(rows);
+  const dt = opticsSize(.002, .0005);
   let t = moments.nose;
   for (let i = 0; i < rows; i++) {
     const high = 20*(Math.exp(i/(rows - 1)*Math.log(1 + tallest/20)) - 1);
-    while (heightAt(t) - 45 < high && t < 13) t += .002;
+    while (heightAt(t) - 45 < high && t < 13) t += dt;
     data[i] = t;
   }
   const map = new T.DataTexture(data, rows, 1, T.RedFormat, T.FloatType);
@@ -24,7 +27,7 @@ function passing() {
   return map;
 }
 
-const march = `
+const march = rows => `
   precision highp sampler3D;
   in vec2 at; layout(location=0) out vec4 behind; layout(location=1) out vec4 before;
   uniform vec2 opening; uniform mat3 toWorld; uniform vec3 eye; uniform float seconds, vesselHigh, power, steps;
@@ -34,7 +37,7 @@ const march = `
   ${still}
   const float nose=${moments.nose.toFixed(4)}, foot=${moments.foot.toFixed(4)};
   float passedAt(float y){
-    float x=log(1.+max(y,0.)/20.)/${Math.log(1 + tallest/20).toFixed(5)}*${(rows - 1).toFixed(1)}, i=floor(x);
+    float x=log(1.+max(y,0.)/20.)/${Math.log(1 + tallest/20).toFixed(5)}*${(rows - 1).toFixed(1)}, i=min(floor(x),${rows - 1}.);
     return mix(texelFetch(passed,ivec2(int(i),0),0).r,texelFetch(passed,ivec2(min(int(i)+1,${rows - 1}),0),0).r,x-i);
   }
   float billow(vec3 q){ return textureLod(gas,q,0.).r*.62+textureLod(gas,q*2.7+.31,0.).r*.27+textureLod(gas,q*7.1+.77,0.).r*.13; }
@@ -56,7 +59,13 @@ const march = `
     float age, d=body(p,age); if(d<=0.) return 0.;
     float large=1.+age*.8; vec3 q=p*vec3(1.,.9,1.)/(46.*sqrt(large)); q.y-=.10*age; q.xz-=normalize(p.xz+1e-4)*.16*age;
     // The column is torn finer than the ring, because it is thinner.
-    float n=billow(q)*.6+billow(q*2.3+.4)*.4; return clamp((d*1.25+n*1.5-1.13)*2.4,0.,1.)*mix(.30,.13,clamp(age*.4,0.,1.));
+    float n=billow(q)*.6+billow(q*2.3+.4)*.4;
+    ${engrave(`
+      // Smaller curls peel from the turbulent edge and dissipate first.
+      vec3 eddy=q*14.7+vec3(.68,-.16*age,.33)+.06*n;
+      n+=(textureLod(gas,eddy,0.).r-.5)*.095*exp(-.45*age);
+    `)}
+    return clamp((d*1.25+n*1.5-1.13)*2.4,0.,1.)*mix(.30,.13,clamp(age*.4,0.,1.));
   }
   void main(){
     vec3 way=normalize(toWorld*vec3((at*2.-1.)*opening,-1.)); behind=before=vec4(0.,0.,0.,1.);
@@ -69,7 +78,7 @@ const march = `
     vec3 sun=sunLight*${starLight.toFixed(1)}*sunLeftAt(max(vesselHigh*.0004,.02),toSun.y), above=airAt(vec3(0.,1.,0.)), side=airAt(normalize(vec3(toSun.x,.2,toSun.z)))*.35;
     float phase=.075*(1.-.36)/pow(1.36-1.2*cosine,1.5)+.10;
     vec3 sum=vec3(0.); float left_=1., firstLeft=1.; vec3 first=vec3(0.); bool split=false;
-    for(int i=0;i<40;i++){
+    for(int i=0;i<${opticsSize(40,80)};i++){
       if(float(i)>=steps) break;
       // The column is thin and the ring is wide: the steps are shortest where the ray passes the axis.
       float x=(float(i)+jitter)/steps*2.-1., half_=x<0.?axis_-from:to-axis_, t=axis_+half_*x*(.16+.84*x*x), step_=half_*(.16+2.52*x*x)*2./steps; vec3 p=eye+way*t;
@@ -77,6 +86,9 @@ const march = `
       if(left_*firstLeft<.01) continue;
       float k=thick(p); if(k<.002) continue;
       float shade=thick(p+toSun*4.)*6.; if(steps>20.) shade+=thick(p+toSun*14.+vec3(0.,2.,0.))*15.; else shade*=2.;
+      ${engrave(`
+        shade=.76*shade+thick(p+toSun*1.2)*2.+thick(p+toSun*8.8)*3.1;
+      `)}
       float part=1.-exp(-k*step_), low=clamp(p.y/16.,0.,1.);
       // Light goes into a cloud, is thrown about in it and comes out again: the shade is never black.
       vec3 light=sun*(phase*exp(-shade*.9)+.17*exp(-shade*.16))+above*mix(.35,.70,low)+side;
@@ -89,9 +101,10 @@ const march = `
 
 export async function createSteam({ uniforms:world }) {
   const target = canvas({ count:2 }), finenesses = [[256, 144, 14], [400, 225, 20], [640, 360, 30]];
-  const inputs = { gas:await gas(), passed:passing(), opening:new T.Vector2(), toWorld:new T.Matrix3(), eye:null, seconds:0, vesselHigh:0, power:0, steps:34, airLight:null, airLeft:null, high:0, toSun:null, sunLight:null };
+  const rows = opticsSize(256,1024);
+  const inputs = { gas:await gas(), passed:passing(rows), opening:new T.Vector2(), toWorld:new T.Matrix3(), eye:null, seconds:0, vesselHigh:0, power:0, steps:34, airLight:null, airLeft:null, high:0, toSun:null, sunLight:null };
   // From high above the column is only a thread under the vessel.
-  const faint = { value:0 }, drawing = pass(march, inputs), sheet = (map, options) => {
+  const faint = { value:0 }, drawing = pass(march(rows), inputs), sheet = (map, options) => {
     const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
       glslVersion:T.GLSL3, uniforms:{ map:{ value:map }, faint }, vertexShader:wholeScreen, depthTest:false, depthWrite:false,
       blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.SrcAlphaFactor, ...options,
@@ -115,7 +128,7 @@ export async function createSteam({ uniforms:world }) {
       faint.value = T.MathUtils.smoothstep(high, 2500, gone);
       if (!root.visible) return;
       // The mist of the falling water is thin and needs less than the steam.
-      const [width, height, many] = finenesses[fineness], steps = seconds < moments.foot ? Math.round(many*.6) : many;
+      const [width, height, many] = opticsSize(finenesses[fineness],[1920,1080,80]), steps = seconds < moments.foot ? Math.round(many*.6) : many;
       target.setSize(width, height);
       const lens = camera.projectionMatrix.elements, output = renderer.getRenderTarget();
       drawing.draw(renderer, target, {

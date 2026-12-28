@@ -33,7 +33,7 @@ export async function createTide({ renderer, rest = rests(), fineness:first = 2 
   const sea = underWater(scene, { density:.040, surface:6 });
   const { sun } = scene.userData;
   sun.position.copy(toSun).multiplyScalar(20);
-  scene.userData.look = { exposure:.74, reach:.3, haze:.59, clarity:.94 };
+  scene.userData.look = { exposure:.74, reach:.3, haze:.59, clarity:.94, vibrance:.27 };
   const towards = new T.Vector3(), bed = await createBed(renderer, { stones:hollows, leave:first ? 0 : 1, rest });
   const slide = await createSand(scene, bed, { middle:[-.2,.7], rest });
   const drift = createDrift(scene, bed, await picture('stuff-sand-kind')), watch = createWatcher(scene), sway = await createThings(scene);

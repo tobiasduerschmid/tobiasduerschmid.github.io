@@ -36,8 +36,8 @@ const look = `
       vec3 side=dir-v*dot(dir,v), axis=normalize(cross(side,v)), m=n-axis*dot(n,axis);
       float size=length(m)+1e-5, cn=clamp(dot(m,v)/size,-1.,1.), angle=sign(dot(side,m))*acos(cn), sn=sin(angle);
       float low0=cos(angle+1.5707963), low1=cos(angle-1.5707963), h0=low0, h1=low1;
-      for (int i=0;i<4;i++) {
-        float x=(float(i)+shift)*.25; vec2 step_=dir.xy*vec2(opening.y/opening.x,1.)*(x*sqrt(x)*r+grain.y*1.2);
+      for (int i=0;i<STEPS;i++) {
+        float x=(float(i)+shift)/float(STEPS); vec2 step_=dir.xy*vec2(opening.y/opening.x,1.)*(x*sqrt(x)*r+grain.y*1.2);
         vec3 f=place(at+step_)-p, b=place(at-step_)-p; float lf=length(f), lb=length(b);
         h0=max(h0,mix(low0,dot(f,v)/lf,clamp(1.6-1.6*lf*lf/(reach*reach),0.,1.)));
         h1=max(h1,mix(low1,dot(b,v)/lb,clamp(1.6-1.6*lb*lb/(reach*reach),0.,1.)));
@@ -60,11 +60,11 @@ const smooth_ = `
     result=vec4(sum/all,here.g,0.,1.);
   }`;
 
-export function corners() {
+export function corners(master = false) {
   const distances = canvas({ type:T.FloatType, format:T.RedFormat, minFilter:T.NearestFilter, magFilter:T.NearestFilter });
   const first = canvas({ format:T.RGFormat }), second = canvas({ format:T.RGFormat });
   const meter = pass(measure, { depth:null, range:new T.Vector2(), flat_:0 });
-  const looking = [1, 2].map(SLICES => pass(look, { distances:distances.texture, opening:new T.Vector2(), grain:new T.Vector2(), reach:1 }, { SLICES }));
+  const looking = [1, master ? 5 : 2].map(SLICES => pass(look, { distances:distances.texture, opening:new T.Vector2(), grain:new T.Vector2(), reach:1 }, { SLICES, STEPS:master ? 9 : 4 }));
   const even = pass(smooth_, { rough:null, along:new T.Vector2() });
   return {
     distances:distances.texture, texture:first.texture,

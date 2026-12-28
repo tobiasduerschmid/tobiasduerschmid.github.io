@@ -1,6 +1,8 @@
 // The builders' planet from space: one ocean without land, jade, under white weather, with a thin blue edge of air.
 // It is drawn for every point of the picture, so it stays sharp from a dot in the sky to the last kilometres above the water.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { opticsSize } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 import { turbulence, wholeScreen } from './cosmos-fog.mjs';
 
 const fragmentShader = `
@@ -53,26 +55,60 @@ const fragmentShader = `
     if(solid<=0.){color=vec4(rim*brightness,0.);return;}
     float t=b-sqrt(max(0.,1.-off*off));
     vec3 n=normalize(d*t-centre), p=toPlanet*n;
-    float facing=max(0.,-dot(n,d)), grain=px*t/max(.25,facing);
+    float facing=clamp(-dot(n,d),0.,1.), grain=px*t/max(.25,facing);
     float day=dot(n,sun), light=smoothstep(-.10,.45,day)*max(.0,day*.9+.1);
     float w=weather(p,grain), cover=smoothstep(-.06,.30,w), thick=smoothstep(.08,.62,w);
     // Clouds stand above the sea and throw shadows on it and on each other.
     vec3 toSun=toPlanet*normalize(sun-n*day+1e-4);
     float before=weather(normalize(p+toSun*(.006+.02*(1.-max(0.,day)))),max(grain,.004));
     float shade=1.-.62*smoothstep(.0,.40,before)*(1.-.5*cover), relief=clamp(.86+.85*(w-before),.5,1.2);
+    ${engrave(`
+    // Trace the solar path through the bank at several altitudes. High
+    // cloud casts a longer shadow towards the terminator. Convection
+    // above dense cores keeps a bright crest on the sunward side.
+    float path=.012+.023*(1.-max(0.,day)), extinction=0.;
+    for(int layer=1;layer<=6;layer++){
+      float h=float(layer)/6.;
+      float amount=weather(normalize(p+toSun*(h*path)),max(grain,h*.002));
+      extinction+=smoothstep(.0,.31,amount-.36*h);
+    }
+    shade=mix(shade,exp(-.266*extinction*(1.-.47*cover)),.52);
+    relief*=1.+.21*(.35-extinction/6.)*thick;
+    `)}
     vec3 warm=mix(vec3(1.,.42,.16),vec3(1.,.95,.86),smoothstep(-.05,.42,day));
     vec3 halfWay=normalize(sun-d);
     float gleam=pow(max(0.,dot(n,halfWay)),120.)*(.16+.14*textureLod(gas,p*9.,0.).r)+pow(max(0.,dot(n,halfWay)),18.)*.022;
     vec3 sea=jade*(1.0+1.5*pow(1.-facing,3.))*light*shade*1.5+warm*gleam*shade*light*.8;
     sea+=jade*.35*light*(wisps(p*3.1,1.)+wisps(p*9.,.7));
     vec3 cloud=vec3(.80,.86,.88)*light*relief*(.55+.45*thick);
+    ${engrave(`
+    float highCloud=weather(normalize(p+.0045*(toPlanet*d)),grain);
+    float veil=smoothstep(.16,.27,highCloud-w)*.19;
+    sea=mix(sea,vec3(.75,.78,.81)*light,veil);
+    cloud+=vec3(.43,.34,.25)*veil*light;
+    `)}
     vec3 rgb=mix(sea,cloud,cover*(.55+.42*thick))*mix(vec3(1.),warm,.75);
     // Looking through more air towards the edge.
     rgb=mix(rgb,vec3(.022,.135,.170)*light,pow(1.-facing,3.2)*.72);
     rgb+=rim*.45*pow(1.-facing,6.);
-    // Close above the water there is only light left: first that of the clouds which we fall through, then that of the sea.
-    rgb=mix(mix(rgb,vec3(.62,.70,.70),cloudy*smoothstep(-.5,.8,textureLod(gas,vec3(d.xy*.40,high*9.),0.).r+.35*textureLod(gas,vec3(d.xy*1.2,high*14.),0.).r-.45)*1.2),vec3(.034,.185,.155),haze);
-    color=vec4(rgb*brightness*solid+rim*brightness*(1.-solid),solid);
+    // The cloud we enter provides its own matte. The existing light under
+    // the water appears first through thin patches, then through the bank.
+    // Cross one coherent bank. Advancing through a repeating noise cube
+    // by the full orbital distance would replace whole clouds every frame.
+    // As the air thickens the same eddies expand around the flight path.
+    float entry=1.-smoothstep(-3.6,1.16,log(max(high,.0001)));
+    vec3 air=vec3(d.xy*mix(.45,.18,entry),.61+.063*entry);
+    float bank=textureLod(gas,air,.42).r;
+    float detail=textureLod(gas,2.37*air+vec3(.32,.15,.27),.7).r;
+    float cloudPath=smoothstep(.16,.86,.74*bank+.26*detail);
+    // Diffuse light in the mist lifts dark gaps and softens the sunlit
+    // crests before they reach us. Cooler shadows lead into the water.
+    vec3 scattered=mix(vec3(.059,.133,.149),vec3(.315,.40,.402),cloudPath);
+    float inside=smoothstep(.0,.62,entry);
+    rgb=mix(rgb,scattered,inside*(.71+.23*cloudPath));
+    rgb=mix(rgb,vec3(.15,.27,.25),cloudy*.75);
+    float opacity=(1.-haze)*(1.+(cloudPath-.5)*.83*haze);
+    color=vec4(rgb*brightness*solid+rim*brightness*(1.-solid),solid)*opacity;
   }`;
 
 /** PLACE it with `centre` in front of the camera and `sun`, the way to the sun, both in the camera's own frame. */
@@ -88,6 +124,6 @@ export async function createPlanet() {
     mesh.material.uniformsNeedUpdate = true;
   };
   /** How finely the weather is drawn: 2, 1 or 0. */
-  const setFineness = fineness => { uniforms.layers.value = [4, 6, 8][fineness]; };
+  const setFineness = fineness => { uniforms.layers.value = opticsSize([4, 6, 8][fineness],10); };
   return Object.assign(mesh, { uniforms, setFineness });
 }

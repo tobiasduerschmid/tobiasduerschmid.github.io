@@ -2,7 +2,11 @@
 // sends towards us, and thick gas hides what is behind it. The particles in it bounce and cannot get away until the fog thins.
 import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { formatOf, opticsSize } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 import { sequence } from './sea.mjs';
+import { gentle } from '../gentle-light.mjs';
+import { followLast, neutrino, soloCamera, trail } from './cosmos-traveller.mjs';
 
 let loading;
 /** A cube of turbulent gas that repeats without a seam. Red: how dense, green: how hot. */
@@ -45,6 +49,13 @@ const fragmentShader = `
     vec3 bent=q*2.7+vec3(.09,-.06,.05)*(wide.g-.5)*3.+seconds*vec3(.006,-.013,.004);
     vec2 fine=textureLod(gas,bent,0.).rg, small=textureLod(gas,bent*3.1-seconds*vec3(.011,.02,-.008),0.).rg;
     hot=wide.g*.44+fine.g*.34+small.g*.22;
+    ${engrave(`
+    // Shear the fourth octave across the hot folds, carrying heat and
+    // density together. Keep the same column density through the cloud.
+    vec2 filaments=textureLod(gas,bent*7.1+vec3(small.yx,small.y)*.086,0.).rg;
+    hot+=.073*(filaments.g-.5);
+    small.r+=.31*(filaments.r-.5);
+    `)}
     return wide.r*.55+fine.r*.30+small.r*.15;
   }
   void main(){
@@ -60,6 +71,11 @@ const fragmentShader = `
       // Towards the hot side a fold is bright, away from it it is in its own shade.
       float side=textureLod(gas,q+vec3(.022,.034,-.014),0.).r;
       float lit=clamp(.55+2.4*(d-side),.06,1.4);
+      ${engrave(`
+      float shade=textureLod(gas,q+vec3(.010,.015,-.006),0.).r;
+      float broad=textureLod(gas,q+vec3(.047,.072,-.030),0.).r;
+      lit*=clamp(1.+.66*(side-.57*shade-.43*broad),.73,1.28);
+      `)}
       float k=thick*(.10+2.6*body);
       float part=1.-exp(-k*s);
       light+=through*part*fire(heat*(.16+.92*smoothstep(.26,.84,hot))*mix(.50,1.22,lit));
@@ -69,7 +85,7 @@ const fragmentShader = `
     color=vec4(light,1.-through);
   }`;
 
-/** The volume, marched on a sheet of half the size or less and laid over the scene. */
+/** The volume is integrated on its own sheet, at full size for the master. */
 export async function createFog() {
   const small = new T.WebGLRenderTarget(16, 9, { type:T.HalfFloatType, depthBuffer:false }), size = new T.Vector2();
   const uniforms = { gas:{value:await turbulence()}, toWorld:{value:new T.Matrix4()}, lens:{value:new T.Vector2()}, eye:{value:new T.Vector3()}, seconds:{value:0}, thick:{value:1}, heat:{value:1}, place:{value:new T.Vector3(.26, .74, .22)}, steps:{value:60}, stride:{value:1} };
@@ -87,6 +103,9 @@ export async function createFog() {
   }));
   sheet.frustumCulled = false;
   sheet.onBeforeRender = (renderer, _, camera) => {
+    // This full-resolution march uses the eye and focal length only.
+    // Subpixel offsets affect the particles, never the fog behind them.
+    if (formatOf(renderer).capture?.repeat) return;
     const target = renderer.getRenderTarget();
     target ? size.set(target.width, target.height) : renderer.getDrawingBufferSize(size);
     const w = Math.round(size.x/shrink), h = Math.round(size.y/shrink);
@@ -100,29 +119,41 @@ export async function createFog() {
   };
   /** How finely it is marched: 2, 1 or 0. */
   function setFineness(fineness) {
-    shrink = [4, 3, 2][fineness];
-    uniforms.steps.value = [16, 32, 60][fineness];
-    uniforms.stride.value = [2.9, 1.75, 1][fineness];
+    shrink = opticsSize([4, 3, 2][fineness],1);
+    uniforms.steps.value = opticsSize([16, 32, 60][fineness],120);
+    // Two geometric steps must reach exactly as far as one online step.
+    uniforms.stride.value = opticsSize([2.9, 1.75, 1][fineness],(Math.sqrt(1.048)-1)/.048);
   }
   return { sheet, uniforms, setFineness, dispose() { small.dispose(); } };
 }
 
 /** The particles. Each goes from one collision to the next until it is FREE, and then for ever straight on. */
-export function createParticles({ count = 18000, room = 13 } = {}) {
+export function createParticles(cue, contact) {
+  const count = 18000, room = 13;
   const random = sequence(7367), shape = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(2, 2));
+  // The seeded stream already has a left-to-right crossing at cue.gone.
+  // Move its complete pair of attributes to the front so all quality tiers
+  // retain that same ordinary member as the population dwindles to one.
+  const last = 14610;
   for (const name of ['start', 'own']) {
-    shape.setAttribute(name, new T.InstancedBufferAttribute(Float32Array.from({ length:count*4 }, random), 4));
+    const data = Float32Array.from({ length:count*4 }, random);
+    const first = data.slice(0,4);
+    data.copyWithin(0,4*last,4*last+4);
+    data.set(first,4*last);
+    shape.setAttribute(name, new T.InstancedBufferAttribute(data, 4));
   }
   shape.instanceCount = count;
-  const uniforms = { seconds:{value:0}, free:{value:0}, flown:{value:0}, speed:{value:0}, advance:{value:0}, middle:{value:new T.Vector3()}, room:{value:room}, thick:{value:1}, heat:{value:1}, amount:{value:1}, pixels:{value:1000} };
+  const solo = soloCamera(cue, contact);
+  const uniforms = { ...solo.uniforms, seconds:{value:0}, free:{value:0}, flown:{value:0}, speed:{value:0}, advance:{value:0}, middle:{value:new T.Vector3()}, observer:{value:new T.Matrix4()}, room:{value:room}, thick:{value:1}, motion:{value:1}, remaining:{value:1}, pixels:{value:1000} };
   const cloud = new T.Mesh(shape, new T.ShaderMaterial({
-    glslVersion:T.GLSL3, uniforms, transparent:true, depthWrite:false, depthTest:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneFactor,
+    glslVersion:T.GLSL3, uniforms, transparent:true, depthWrite:false, depthTest:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
     vertexShader:`
       in vec4 start, own;
-      out vec3 streak;
+      ${trail}
+      ${followLast}
+      uniform mat4 observer;
       uniform vec3 middle;
-      uniform float seconds, free, flown, speed, advance, room, thick, heat, amount, pixels;
-      out vec3 light;
+      uniform float seconds, free, flown, speed, advance, room, thick, remaining, pixels;
       vec3 chance(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
       vec3 stop(float n){return chance(vec3(n,own.x*917.,own.y*613.))-.5;}
       void main(){
@@ -137,40 +168,44 @@ export function createParticles({ count = 18000, room = 13 } = {}) {
         vec3 p=start.xyz*room+walk*(1.-free)+course*flown;
         p=mod(p-middle+.5*room,room)-.5*room;
         float far=length(p);
-        vec4 eye=viewMatrix*vec4(p+middle,1.);
+        vec4 eye=observer*vec4(p+middle,1.);
         if(-eye.z<=.12 || far>=.5*room){gl_Position=vec4(0.,0.,2.,1.);return;}
-        float size=pow(own.w,6.), wide=(.010+.020*size)*pixels/-eye.z, shown=clamp(wide,1.5,26.);
+        float size=pow(own.w,6.), wide=(.018+.046*size)*pixels/-eye.z, shown=clamp(wide,3.5,.054*pixels);
         // Project the velocity relative to the moving camera. A particle coming straight
         // at the eye stays a point, one crossing close to it leaves a long tapered image.
-        vec3 relative=mat3(viewMatrix)*(course*speed+vec3(0.,0.,advance));
+        vec3 relative=mat3(observer)*(course*speed+vec3(0.,0.,advance));
         vec2 axis=relative.xy-relative.z*eye.xy/eye.z;
-        float rate=length(axis), radius=shown*(-eye.z)/pixels;
-        vec2 along=rate>1e-5?axis/rate:vec2(1.,0.);
-        float tail=min(-eye.z*.47,rate*(.018+.021*size))*free;
-        float x=mix(-tail-radius,radius,uv.x), y=position.y*radius;
-        eye.xy+=along*x+vec2(-along.y,along.x)*y;
-        gl_Position=projectionMatrix*eye;
-        streak=vec3(x,y,tail)/radius;
         // Gas hides it: in the thick fog only the nearest are seen.
-        float seen=exp(-far*thick*.62)*smoothstep(.5*room,.32*room,far)*smoothstep(.12,.55,-eye.z);
-        vec3 cold=mix(vec3(.34,1.25,3.2),vec3(1.2,2.8,3.4),start.w);
-        light=mix(cold,vec3(5.,3.9,2.4),heat)*amount*seen*(.35+2.4*pow(own.w,5.))*min(1.,wide*wide/(shown*shown));
+        float seen=exp(-far*thick*.62)*(1.-smoothstep(.32*room,.5*room,far))*smoothstep(.12,.55,-eye.z);
+        phase=seconds/.96+own.y;
+        float density=1.-smoothstep(.5*remaining,remaining,float(gl_InstanceID));
+        power=.85*density*seen*(.14+1.05*pow(own.w,4.))*min(1.,wide*wide/(shown*shown));
+        float radius=shown*(-eye.z)/pixels, exposure=(.018+.021*size)*free;
+        follow(eye,radius,axis,exposure);
+        trace(eye,radius,axis,exposure);
       }`,
-    fragmentShader:`
-      in vec3 light, streak;
-      out vec4 color;
-      void main(){
-        float r=dot(streak.xy,streak.xy), y2=streak.y*streak.y;
-        float core=max(0.,exp(-14.*r)+.16*exp(-3.5*r)-.005);
-        float taper=smoothstep(-streak.z-.1,0.,streak.x)*smoothstep(0.,.5,-streak.x);
-        float width=1.+4.*fwidth(streak.y);
-        color=vec4(light*(core+taper*(.16*exp(-42.*y2/width)/sqrt(width)+.018*exp(-6.*y2))),0.);
-      }`,
+    fragmentShader:neutrino,
   }));
   cloud.frustumCulled = false;
   cloud.onBeforeRender = (renderer, _, camera) => {
+    uniforms.motion.value = gentle() ? .25 : 1;
     uniforms.pixels.value = renderer.getCurrentViewport(new T.Vector4()).w*camera.projectionMatrix.elements[5]*.5;
     cloud.material.uniformsNeedUpdate = true;
   };
-  return { cloud, uniforms };
+  function draw(camera, group, time, level, fade, values) {
+    cloud.visible = time < contact.time;
+    if (!cloud.visible) return;
+    const limit = [4500, 9500, count][level];
+    const remaining = 1 + 2*limit*(1-fade);
+    shape.instanceCount = Math.min(limit, Math.ceil(remaining));
+    uniforms.remaining.value = remaining;
+    uniforms.middle.value.copy(group.position);
+    uniforms.observer.value.copy(group.matrixWorldInverse);
+    uniforms.seconds.value = time+.7;
+    for (const name in values) uniforms[name].value = values[name];
+    cloud.renderOrder = time >= cue.gone ? 7 : 2;
+    cloud.material.depthTest = time >= cue.gone;
+    solo.follow(camera,time);
+  }
+  return { cloud, draw };
 }

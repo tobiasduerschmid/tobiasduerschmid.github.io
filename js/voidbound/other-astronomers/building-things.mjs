@@ -1,10 +1,24 @@
 // Small things round the builders in space: the line that holds them, the breath of their nozzles, mirrors that turn before the star, and pictures of ships that are far away.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { build, rests } from './light-prepare.mjs';
+import { film, opticsSize } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 
 /** A line from the back of one to another place. It hangs in no direction, because nothing pulls it; it keeps slow bends of its own. */
 export function tether() {
   const mesh = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ color:0xb89a6c, roughness:.55, metalness:.2 })), out = new T.Vector3();
+  if (film.ultra) {
+    mesh.material.defines={ USE_UV:'' };
+    mesh.material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+        // Two lays of counter-wound cord cross one another round the cable.
+        float roll=vUv.y*37.69911, run=vUv.x*848.23;
+        float weave=cos(run+roll)+cos(run-roll);
+        float visible=1.-smoothstep(.9,3.12,fwidth(run)+fwidth(roll));
+        diffuseColor.rgb*=1.+.145*weave*visible;
+      `);
+    };
+  }
   mesh.frustumCulled = false;
   mesh.castShadow = true;
   function lay(who, end, seconds) {
@@ -14,14 +28,14 @@ export function tether() {
     const [a, b] = [[0,.30,.40], [0,.45,1.1]].map(way => out.set(...way).applyQuaternion(who.root.getWorldQuaternion(new T.Quaternion())).add(start).clone());
     const between = [.35, .7].map((k, i) => b.clone().lerp(end, k).add(out.set(.3*Math.sin(2.1*i + .22*seconds), .35*Math.cos(1.7*i + .17*seconds), .2)));
     mesh.geometry.dispose();
-    mesh.geometry = new T.TubeGeometry(new T.CatmullRomCurve3([start, a, b, ...between, end], false, 'centripetal'), 120, .0065, 7);
+    mesh.geometry = new T.TubeGeometry(new T.CatmullRomCurve3([start, a, b, ...between, end], false, 'centripetal'), opticsSize(120,360), .0065, opticsSize(7,24));
   }
   return { mesh, lay };
 }
 
-const many = 900;
 /** Steam that freezes as it leaves the nozzle: a short cone of ice dust that flies on for ever, thinner and thinner. */
 export function breathOfIce(star) {
+  const many = opticsSize(900,3600);
   const shape = new T.BufferGeometry(), lots = Float32Array.from({ length:many*4 }, (_, i) => { const x = Math.sin(i*91.7 + 3.1)*43758.5453; return x - Math.floor(x); });
   shape.setAttribute('position', new T.BufferAttribute(new Float32Array(many*3), 3));
   shape.setAttribute('lot', new T.BufferAttribute(lots, 4));
@@ -37,15 +51,23 @@ export function breathOfIce(star) {
         vec3 p = vec3(side*.215,-.10,-.43) + way*max(t,0.)*(.55 + 1.5*lot.w);
         vec4 e = modelViewMatrix*vec4(p,1.); gl_Position = projectionMatrix*e;
         // They tumble, and each flashes when a face of it turns to the star.
-        float flash = pow(.5 + .5*sin(t*(5. + 14.*lot.w) + lot.z*40.), 12.);
+        float flash = pow(clamp(.5 + .5*sin(t*(5. + 14.*lot.w) + lot.z*40.), 0., 1.), 12.);
         shines = t < 0. ? 0. : (.10 + 1.6*flash)*exp(-t*1.5)*smoothstep(0.,.04,t);
         gl_PointSize = t < 0. ? 0. : clamp(high*.0032/-e.z, 1.2, 4.5)*(1. + .6*flash);
+        ${engrave(`
+          shines*=.25;
+          gl_PointSize*=.82+.33*lot.w;
+        `)}
       }`,
     fragmentShader:`
       uniform vec3 starColour; varying float shines;
       void main() { vec2 q = gl_PointCoord*2. - 1.; gl_FragColor = vec4(starColour*vec3(.6,.72,.9)*shines*exp(-dot(q,q)*3.)*.5, 1.); }`,
   }));
   mesh.frustumCulled = false;
+  if (film.ultra) mesh.onBeforeRender = renderer => {
+    uniforms.high.value=renderer.getRenderTarget()?.height ?? 2160;
+    mesh.material.uniformsNeedUpdate=true;
+  };
   /** A breath that WHO has given at the moment BEGAN. */
   function blow(who, seconds, began) {
     who.root.updateWorldMatrix(true, false);
@@ -134,6 +156,7 @@ export async function farPicture(renderer, thing, { eye, lights, environment, tu
     half.max(new T.Vector2(Math.abs(corner.x/corner.z), Math.abs(corner.y/corner.z)));
   }
   half.multiplyScalar(1.04);
+  if (film.ultra) wide = Math.min(wide*2,Math.floor(4096*Math.min(1,half.x/half.y)));
   Object.assign(looks, { fov:2*Math.atan(half.y)*180/Math.PI, aspect:half.x/half.y, near:far*.2, far:far*3 });
   looks.updateProjectionMatrix();
   const picture = new T.WebGLRenderTarget(wide, Math.max(16, Math.round(wide*half.y/half.x)), { type:T.HalfFloatType, samples:4, generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter });

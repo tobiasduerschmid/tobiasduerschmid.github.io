@@ -4,10 +4,11 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { wetGlass } from './glass-optics.mjs';
 import { createRecordingSwimmer } from './swimmer.mjs';
 import { recordingCamera } from './recording-camera.mjs';
+import { formatOf } from './light-fineness.mjs';
 
 const vector = (...xyz) => new T.Vector3(...xyz);
-async function operator() {
-  const rig = recordingCamera(), swimmer = await createRecordingSwimmer({ seed:17 });
+async function operator(format) {
+  const rig = recordingCamera(), swimmer = await createRecordingSwimmer({ seed:17, best:format.best });
   const {root} = swimmer, pivot=vector(), scale=1.18;
   const {x_center, depth, radius} = rig.userData.handle;
   // The luminous collars throw a little light across the curled fingers.
@@ -29,6 +30,7 @@ async function operator() {
     // Pivot on the handles as each wingstroke lifts the swimmer.
     root.position.set(0,0,wristDepth).sub(pivot.copy(wrist).setX(0).applyQuaternion(root.quaternion).multiplyScalar(scale));
     grip.pitch = pitch;
+    swimmer.draw(format.level);
     swimmer.swim(t,{ grip, energy:.44, look:.39, speak:.55, tone:1 });
     rig.userData.tally.emissiveIntensity=4.6+.7*Math.sin(t*3);
   }
@@ -94,11 +96,16 @@ export const inGlass = `
  *  shot may itself be inside another render pass. */
 export function reflectedView(renderer, samples = 2) {
   const colour = new T.Color();
-  const target = new T.WebGLRenderTarget(512,512,{
+  const format = formatOf(renderer);
+  const target = new T.WebGLRenderTarget(1,1,{
     type:T.HalfFloatType, samples, generateMipmaps:true,
     magFilter:T.LinearFilter, minFilter:T.LinearMipmapLinearFilter,
   });
-  function draw(scene,eye) {
+  function draw(scene,eye,size) {
+    const count = format.capture ? 4 : Math.min(samples, [0,2,4][format.level]);
+    if (target.samples !== count) { target.dispose(); target.samples = count; }
+    const side = size ?? (format.capture ? 1536 : [320,448,512][format.level]);
+    target.setSize(side,side);
     const last=renderer.getRenderTarget(), alpha=renderer.getClearAlpha(), clear=renderer.autoClear;
     renderer.getClearColor(colour);
     try {
@@ -122,7 +129,8 @@ export async function recordingMirror(renderer, { close = false } = {}) {
   const { target, draw } = reflectedView(renderer, close ? 4 : 2);
   const uniforms = {operatorImage:{value:target.texture},toOperator:{value:new T.Matrix3()},silver:{value:0},operatorSpan:{value:3.6}};
   const reflected = new T.Scene(), eye = new T.PerspectiveCamera(40,1,.04,90);
-  const {rig,operate} = await operator();
+  const format = formatOf(renderer);
+  const {rig,operate} = await operator(format);
   reflected.add(rig,new T.HemisphereLight(0xc6faff,0x496fa6,1.05));
   for (const [colour, power, place] of [[0xffc06b,4.2,[-2,3,-2]],[0x53c6ff,4.7,[2,-1,-1]],[0x74daff,6,[0,2,3]]]) {
     const light = new T.DirectionalLight(colour,power);
@@ -137,11 +145,9 @@ export async function recordingMirror(renderer, { close = false } = {}) {
     if (axis) normal.copy(axis).normalize();
     else camera.getWorldDirection(normal).negate();
     uniforms.silver.value=Number(active)*(1-T.MathUtils.smoothstep(meters,18,32));
-    if (close) {
-      const width=renderer.domElement.width;
-      const size=width>2304 ? 2048 : width>1280 ? 1536 : 768;
-      target.setSize(size,size);
-    }
+    const width=renderer.domElement.width;
+    const size=width>2304 ? 2048 : width>1280 ? 1536 : 768;
+    const side=format.capture ? 3072 : Math.min(size,[512,768,2048][format.level]);
     const distance=Math.max(.14,meters);
     eye.position.copy(eyePoint).addScaledVector(normal,-2*distance);
     eye.lookAt(eyePoint);
@@ -155,7 +161,7 @@ export async function recordingMirror(renderer, { close = false } = {}) {
     rig.position.copy(eyePoint);
     rig.quaternion.copy(camera.quaternion);
     operate(t);
-    draw(reflected,eye);
+    draw(reflected,eye,close ? side : undefined);
   }
   function dispose(){
     target.dispose();

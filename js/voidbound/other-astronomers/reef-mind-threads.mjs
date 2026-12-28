@@ -2,6 +2,7 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { root, thinking, thought } from './reef-mind-light.mjs';
 import { water } from './water-optics.mjs';
+import { engrave } from './surface-detail.mjs';
 
 /** POINTS and NUMBERS of all branches one after the other. STARTS says where each begins. The thick ones come first, so that a weak computer can leave out the last. */
 async function bands(points, numbers, starts, rest) {
@@ -64,6 +65,13 @@ export async function threads(scene, points, numbers, starts, rest) {
         // Grown glass is thicker here and thinner there.
         float girth=.55+.9*mix(lump(at*9.),lump(at*2.6),smoothstep(4.,7.,own.x*${root.toFixed(1)}));
         float core=exp(-across*across*3.4/(girth*girth))*mix(.30,1.,open), soft=exp(-across*across*.32)*mix(.40,.30,open)*smoothstep(4.,3.,abs(across));
+        ${engrave(`
+        // Grown filaments lie either side of the bright heart beneath
+        // one glass jacket. They merge on the distant side of the city.
+        float visible=1.-smoothstep(.14,.72,fwidth(across)/girth);
+        float edge=abs(across)/girth-.43-.056*sin(own.x*152.+chance*7.);
+        float braid=exp(-edge*edge*65.)*mix(.30,1.,open);
+        core=mix(core,.88*core+.275*braid,visible);`)}
         // The head of a pulse is round.
         vec3 light=thoughtAt(vec3(own.x+.0009*across*across,own.yz),chance);
         vec3 c=light*vec3(1.,.88,.62)*lost*(core*1.7*girth+soft*vec3(1.25,1.,.62))*bare;

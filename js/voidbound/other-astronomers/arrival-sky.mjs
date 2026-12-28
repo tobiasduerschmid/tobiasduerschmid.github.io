@@ -59,11 +59,18 @@ export async function createCrater(parent, { heading, above, small }) {
   function expose(camera, seconds, reached) {
     const m = camera.matrixWorld.elements, at = camera.position, eye = toCrater([at.x/1000,at.y/1000,at.z/1000]).map((v,i) => v+above[i]);
     const look = [0,4,8].flatMap(i => toCrater([m[i],m[i+1],m[i+2]])), open = gl.clearColor;
+    // The valley consumes three basis vectors, not a projection matrix.
+    // Fold the off-centre lens into the two projected dot products.
+    const p = camera.projectionMatrix.elements;
+    for (let i = 0; i < 3; i++) {
+      look[i] += look[i+6]*p[8]/p[0];
+      look[i+3] += look[i+6]*p[9]/p[5];
+    }
     gl.clearColor = (r,g,b) => open.call(gl,r,g,b,0);
     library.draw(seconds,{},{
       camera:{ eye, look, focal:450*camera.projectionMatrix.elements[5] },
-      plates:[0,.44,1], dawn:[.62,-.785,-5+14*ease(-.18,1.13,reached),5.5], returned:.17+.09*reached, rake:[.42,.48,-.77], deep:2.3, golden:.8,
-      night:.79, star:.22, stars:0, shines:.16, falls:0,
+      plates:[0,.338,1], dawn:[.62,-.785,-5+14*ease(-.18,1.13,reached),5.5], returned:.17+.09*reached, rake:[.42,.48,-.77], deep:2.3, golden:.8,
+      night:.86, star:.22, stars:0, shines:.16, falls:0,
     });
     delete gl.clearColor;
     image.needsUpdate = true;

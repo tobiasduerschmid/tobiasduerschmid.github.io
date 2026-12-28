@@ -1,32 +1,40 @@
 // Gets a set ready while the film runs: shaders are built beside it, pictures and shapes go to the card in small portions between two pictures.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { idleWindow } from '../frame-clock.mjs';
 import { atWork, film, running } from './light-fineness.mjs';
 
 const alone = 1 << 30, portion = 1.2e6;
 
-/**
- * A rest that costs nothing while little time has been used, and otherwise waits for the next picture. It says whether it has waited. Where pictures
- * take long anyway, work may take more of the time between them, or the next scene would never be ready.
- */
-export function rests(most = 5) {
-  let began = performance.now(), gap = 16;
-  return async () => {
-    const now = performance.now(), used = now - began;
-    if (used < (running() ? Math.max(most, Math.min(gap*.35, film.fineness ? 9 : 40)) : 24)) return false;
-    if (used > 40) globalThis.heldUp?.(began, now, new Error().stack); // /lab/light-play.html listens
-    await nextPicture();
-    began = performance.now();
-    gap = .6*gap + .4*(began - now);
-    return true;
-  };
+// The player owns the main thread and the graphics queue. Offer preparation a
+// small slice only after a completed picture and when the browser has idle time.
+// A paused picture or a requested seek is allowed to prepare at full speed.
+let sliceEnds = 0, lastPicture;
+const spare = () => !film.quiet && (!film.spare || film.spare());
+export async function nextPicture() {
+  for (;;) {
+    const left = running() ? await idleWindow(spare) : await new Promise(done => setTimeout(done,0,0));
+    if (!running()) break;
+    if (document.hidden || left < 4 || film.moved === lastPicture || !spare()) continue;
+    const now = performance.now();
+    // Concurrent loaders share a single slice. Leave at least two ms of
+    // the browser's estimate for input, layout and the next animation tick.
+    lastPicture = film.moved;
+    sliceEnds = now + Math.min(2,left-2);
+    break;
+  }
+  atWork();
 }
 
-/** Lets the running film draw its next picture. Where it stands, only the page takes a breath. */
-export async function nextPicture() {
-  atWork();
-  do await new Promise(done => document.hidden || !running() ? setTimeout(done) : requestAnimationFrame(() => setTimeout(done)));
-  while (film.quiet && running());
-  atWork();
+export function rests(most = 5) {
+  let began = performance.now();
+  return async () => {
+    const now = performance.now(), used = now-began;
+    if (running() ? now < sliceEnds && !film.quiet : used < Math.max(most,24)) return false;
+    if (used > 40) globalThis.heldUp?.(began,now,new Error().stack);
+    await nextPicture();
+    began = performance.now();
+    return true;
+  };
 }
 
 const drawn = item => item.isMesh || item.isPoints || item.isLine || item.isSprite;
@@ -81,11 +89,17 @@ function drawAlone(renderer, scene, camera, items, target) {
  * Sends what is visible in SCENE now to the card: pictures, then programs, which the card builds beside the film, then shapes. LIKE is a small target
  * of the same kind as the one that the scene will be drawn into. BEEN remembers what is there already. MOMENT puts the scene back to its moment.
  */
-export async function build(renderer, scene, camera, like, rest, been = new Set(), moment = () => {}) {
+export async function build(renderer, scene, camera, like, rest, been = new Set(), moment = () => {}, stop = () => false) {
+  const gl = renderer.getContext(), interrupted = () => stop() || gl.isContextLost();
+  if (interrupted()) return;
   // With another number of lamps every material needs another program, so what has been built is remembered for each set of lamps.
   const all = seen(scene), light = lampsIn(scene), fresh = all.filter(item => !been.has(item)), programs = new Set();
   const wholeNew = thing => !been.has(thing) && been.add(thing);
-  for (const item of fresh) for (const material of materialsOf(item)) for (const texture of texturesOf(material)) if (wholeNew(texture)) { renderer.initTexture(texture); await rest(); }
+  for (const item of fresh) for (const material of materialsOf(item)) for (const texture of texturesOf(material)) if (wholeNew(texture)) {
+    renderer.initTexture(texture);
+    await rest();
+    if (interrupted()) return;
+  }
   for (const item of been.has(light) ? fresh : all) {
     // The same material can need another program on another kind of thing.
     const kind = [light, item.isInstancedMesh, item.isPoints, !!item.geometry?.attributes.color].join(), material = item.material;
@@ -95,10 +109,12 @@ export async function build(renderer, scene, camera, like, rest, been = new Set(
     renderer.setRenderTarget(null);
     for (const one of built) for (const program of renderer.properties.get(one).programs?.values() ?? []) if (wholeNew(program)) programs.add(program);
     await rest();
+    if (interrupted()) return;
   }
   been.add(light);
   // Asking a finished program for the places of its inputs takes a while too, so that is done one by one.
   while (programs.size) {
+    if (interrupted()) return;
     for (const program of programs) {
       // A material can be released during a yield. Three clears the handle on
       // destruction, but isReady() still closes over the deleted WebGLProgram.
@@ -108,6 +124,7 @@ export async function build(renderer, scene, camera, like, rest, been = new Set(
       program.getUniforms();
       program.getAttributes();
       await rest();
+      if (interrupted()) return;
     }
     if (programs.size) await new Promise(done => setTimeout(done, 12));
   }
@@ -119,6 +136,7 @@ export async function build(renderer, scene, camera, like, rest, been = new Set(
     if (moved) moment();
     drawAlone(renderer, scene, camera, some, like);
     moved = await rest();
+    if (interrupted()) return;
   }
 }
 
@@ -126,14 +144,17 @@ export async function build(renderer, scene, camera, like, rest, been = new Set(
 const sent = new WeakMap();
 
 /** FRAMES are moments in which the set will be seen. */
-export async function warm(renderer, set, frames, like, rest) {
+export async function warm(renderer, set, frames, like, rest, stop) {
   if (sent.get(set)?.fineness !== film.fineness) sent.set(set, { fineness:film.fineness, been:new Set() });
   const { been } = sent.get(set);
   for (const frame of frames) {
+    if (stop()) return;
     const moment = () => set.update(frame);
     moment();
     await rest();
-    await build(renderer, set.scene, set.camera, like, rest, been, moment);
+    if (stop()) return;
+    await build(renderer, set.scene, set.camera, like, rest, been, moment, stop);
+    if (stop()) return;
     // Once as a whole at the beginning of a shot: glass and water that show what is behind them need more than their parts.
     const whole = 'whole ' + frame.name;
     if (been.has(whole)) continue;
@@ -148,13 +169,22 @@ export async function warm(renderer, set, frames, like, rest) {
 
 /** Frees what SET alone has on the card. What OTHERS use stays. */
 export function strike(set, others) {
-  const kept = new Set();
+  const kept = new Set(), retired = new Set();
   const things = (scene, take) => scene.traverse(item => {
+    // These own GPU buffers in addition to their geometry and materials.
+    if (item.isBatchedMesh || item.isInstancedMesh) take(item);
     if (item.geometry) take(item.geometry);
+    item.userData.forms?.forEach(take);
     for (const material of materialsOf(item)) { take(material); texturesOf(material).forEach(take); }
     if (item.shadow) take(item.shadow);
   });
-  for (const { scene } of others) things(scene, thing => kept.add(thing));
+  // A macro lens shows a single sheet. Its world, glass and sparks are
+  // independent scenes and own most of the buffers used for that picture.
+  function collect({scene,inner=[]},into) {
+    for (const layer of new Set([scene,...inner])) things(layer, thing => into.add(thing));
+  }
+  for (const other of others) collect(other,kept);
+  collect(set,retired);
   set.dispose?.();
-  things(set.scene, thing => { if (!kept.has(thing)) thing.dispose?.(); });
+  for (const thing of retired) if (!kept.has(thing)) thing.dispose?.();
 }

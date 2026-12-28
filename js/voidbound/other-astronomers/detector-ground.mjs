@@ -1,9 +1,11 @@
 // Large bent surfaces, the wall of the trench and the ice of the pole, as tools/models/deep_grid.py stores them: a grid and what the bending changed.
 import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { fetchAsset } from './model-stream.mjs';
+import { masterModel, sculptFor } from './assets.mjs';
 
 const answer = async url => {
-  const response = await fetch(url);
+  const response = await fetchAsset(url);
   if (!response.ok) throw Error(url + ' answered ' + response.status);
   return response;
 };
@@ -22,6 +24,9 @@ function triangles(rows, columns, step) {
 
 /** Gives { shape, about, coarse(yes) }: the surface, and a switch to a quarter of its triangles. REST lets the film go on in between. */
 export async function ground(name, rest = async () => {}) {
+  const master = await masterModel(name);
+  if (master) return { shape:master.shape, about:master.about, coarse() {} };
+  const sculpt = sculptFor(name);
   const [about, bytes] = await Promise.all([answer((fileRoot + 'models/') + name + '.json').then(r => r.json()), answer((fileRoot + 'models/') + name + '.bin').then(r => r.arrayBuffer())]);
   const { rows, columns, fields } = about, many = rows.places.length, wide = columns.places.length, count = many*wide, position = new Float32Array(3*count);
   const shifts = fields.map(({ axis, low, high }, i) => ({ axis, low, scale:(high - low)/65535, values:new Uint16Array(bytes, 2*count*i, count) }));
@@ -42,6 +47,7 @@ export async function ground(name, rest = async () => {}) {
   await rest();
   const rough = triangles(many, wide, 2);
   shape.setIndex(fine);
+  await sculpt({ shape },rest);
   shape.computeBoundingSphere();
   return { shape, about, coarse(yes) { shape.setIndex(yes ? rough : fine); } };
 }

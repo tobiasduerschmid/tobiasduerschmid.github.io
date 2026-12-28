@@ -1,4 +1,5 @@
 // "launch": from the bottom of the sea to the stars in one take. The vessel stands in the middle of the scene; its height above the sea comes from launch-path.mjs.
+import { opticsSize } from './light-fineness.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { createAir } from './launch-air.mjs';
 import { createCrossing } from './launch-crossing.mjs';
@@ -65,7 +66,7 @@ async function mirrorsOnTheWay({ renderer, rest, scene, water, air, sea }) {
     uniforms.disc.value = uniforms.skinned.value = 0;
     uniforms.vesselAt.value = 1e6;
     stars.brightness = ease(8, 60, high);
-    const target = painter.fromScene(alone, 0, .1, 100, { size:128 });
+    const target = painter.fromScene(alone, 0, .1, 100, { size:opticsSize(128,512) });
     uniforms.disc.value = 1;
     return target;
   };
@@ -156,7 +157,7 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
       sun.intensity = starLight;
     }
     const { uniforms } = sea;
-    uniforms.octaves.value = [8, 7, 9][fineness];
+    uniforms.octaves.value = opticsSize([8, 7, 9][fineness],11);
     uniforms.eye.value.set(camera.position.x, lens, camera.position.z);
     uniforms.seconds.value = t;
     uniforms.shift.value = shift;
@@ -180,6 +181,7 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     vessel.lamps[0].intensity *= 1 + 1.10*orbit;
     shade.intensity = 3.25*orbit;
     scene.environmentIntensity = 1 + 2.6*orbit;
+    if (!under) sea.mirror?.draw(renderer, scene, camera, high, [dry, splashOnLens.mesh]);
   }
-  return { scene, camera, update, dispose() { for (const thing of [air, sky, mirrors, steam, operator]) thing.dispose(); } };
+  return { scene, camera, update, dispose() { for (const thing of [air, sea, sky, mirrors, steam, operator]) thing.dispose(); } };
 }

@@ -3,6 +3,7 @@
 import { compile } from '../shader-program.mjs';
 import { archEnds } from '../cathedral-shape.mjs';
 import { reached } from './building-shell.mjs';
+import { engrave } from './surface-detail.mjs';
 
 const each = 420, head = '#version 300 es\nprecision highp float;\nprecision highp int;\n';
 
@@ -57,12 +58,22 @@ void main() {
   light = mix(vec3(3.2,1.9,.85),vec3(1.5,2.2,2.3),step(.80,own.y)*step(own.w,.72))*bright*there*min(1.,.30+true_*true_/(r*r))*(1.4+1.6*own.w);
   projectLight(e,r);
 }`;
-const surface = head + `
+const surface = () => head + `
 in vec2 q; in vec3 light; out vec4 color;
-void main() { float r = dot(q,q); color = vec4(light*exp(-r*5.)*(1.-smoothstep(.6,1.,r)),0.); }`;
+void main() {
+  float r = dot(q,q);
+  color = vec4(light*exp(-r*5.)*(1.-smoothstep(.6,1.,r)),0.);
+  ${engrave(`
+    // A tight hot core and a softer halo emerge once a weld is resolved.
+    float sharp=1.-smoothstep(.16,.68,length(fwidth(q)));
+    vec3 centre=mix(light,vec3(dot(light,vec3(.26,.64,.10))),.24);
+    vec3 arc=centre*1.72*exp(-r*14.)+light*.24*exp(-r*3.05);
+    color.rgb=mix(color.rgb,arc*(1.-smoothstep(.7,1.,r)),sharp);
+  `)}
+}`;
 
 export function sparkLights(gl, { arch }) {
-  const pass = compile(gl, surface, corners()), count = arch.length*each, data = new Float32Array(count*13);
+  const pass = compile(gl, surface(), corners()), count = arch.length*each, data = new Float32Array(count*13);
   if (!pass) throw Error('The lights of the builders could not be made ready.');
   const chance = n => { const v = Math.sin(n*127.1 + 311.7)*43758.5453; return v - Math.floor(v); };
   arch.forEach(({ place }, a) => {

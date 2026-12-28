@@ -6,7 +6,8 @@ import { wetGlass } from './glass-optics.mjs';
 import { inRoom, roomLight } from './lantern-light.mjs';
 import { lanternShapes, pieces } from './lantern-model.mjs';
 import { barred, shafts } from './lantern-shafts.mjs';
-import { bronze, nacre } from './materials.mjs';
+import { bronze, nacre, rock } from './materials.mjs';
+import { engrave, finishFor } from './surface-detail.mjs';
 
 export const glassAt = -3.4, glassRadius = 4.5, bowl = .30, thick = .12;
 /** Front of the great glass at a distance R from its middle. */
@@ -65,8 +66,13 @@ function clear(light) {
       #include <common>
       #include <cube_uv_reflection_fragment>
       ${wetGlass}
+      ${finishFor()}
       void main(){
         vec3 d=normalize(at-cameraPosition), m=normalize(n); m=dot(m,d)>0.?-m:m;
+        ${engrave(`
+          float cut=lineAt(at.y*815.+sin(36.*at.x));
+          float striae=lineAt(203.*at.y+cos(11.*at.x)+sin(14.*at.z));
+          m=normalize(m+vec3(.0007*cut,.0013*striae,.00021*cut));`)}
         float f=wetReflection(dot(-d,m),1.50,0.);
         vec3 r=reflect(d,m); float b=dot(at,r), c=dot(at,at)-56.; r=at+r*(-b+sqrt(max(b*b-c,.01)));
         vec3 l=sources*textureCubeUV(envMap,r,.12).rgb;
@@ -123,7 +129,7 @@ export async function rotunda(scene, { renderer, rest = async () => {} } = {}) {
   const kinds = {
     'panes-nacre':() => inRoom(nacre({ normalMap:shellRelief, side:T.DoubleSide, emissive:0 }), light, { skin:shell, uniforms:{ tone:{ value:shellTone } } }),
     'panes-clear':() => clear(light), plates:() => inRoom(new T.MeshStandardMaterial({ side:T.DoubleSide }), light, { skin:plate }),
-    stone:() => inRoom(new T.MeshStandardMaterial({ normalMap:relief, normalScale:new T.Vector2(1.2, 1.2) }), light, { skin:stone, uniforms:{ tone:{ value:tone } } }),
+    stone:() => inRoom(rock({ normalMap:relief, normalScale:new T.Vector2(1.2, 1.2) }), light, { skin:stone, uniforms:{ tone:{ value:tone } } }),
     'server-plate':() => inRoom(new T.MeshStandardMaterial({ side:T.DoubleSide }), light, { baked:false, skin:plate }), server:() => moving,
     sky:() => inRoom(new T.MeshStandardMaterial({ side:T.DoubleSide }), light, { baked:false, takes:.16, skin:night }), globes:() => shining(light, 0, 9), slits:() => shining(light, 1, 6),
   };

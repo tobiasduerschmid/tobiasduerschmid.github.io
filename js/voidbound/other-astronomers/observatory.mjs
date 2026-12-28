@@ -4,9 +4,10 @@ import { keeper, writers } from './lantern-heads.mjs';
 import { outside } from './lantern-outside.mjs';
 import { nightWatch } from './night-watch.mjs';
 import { planetarium } from './planetarium.mjs';
+import { reflectionOn } from './reef-reflection.mjs';
 import { glassAt, rotunda } from './rotunda.mjs';
 import { inGroup } from './set.mjs';
-import { greatGlass, otherGlass, polished } from './spectrum.mjs';
+import { greatGlass, ice, otherGlass, polished } from './spectrum.mjs';
 import { createSwimmer } from './swimmer.mjs';
 import { underWater } from './water.mjs';
 
@@ -14,7 +15,13 @@ import { underWater } from './water.mjs';
 function astronomer(scene) {
   const self = createSwimmer({ marked:true, seed:0 }), mirrored = createSwimmer({ marked:true, seed:0 }), behind = inGroup(scene, [0, 0, 2*(glassAt + .06)]);
   behind.scale.z = -1; behind.add(mirrored.root); scene.add(self.root); self.root.traverse(part => { part.castShadow = part.receiveShadow = true; });
-  return { fineness(level) { behind.visible = level > 0; }, pose(time, at, turn, pose) {
+  const [hand, image] = [self, mirrored].map(one => reflectionOn(one.mesh.material, ice.toArray(), .54));
+  function glassLight(x, y, z, power) {
+    hand.set(x, y, z, power);
+    // The second image is seen through the illuminated layer of the glass.
+    image.set(x, y, behind.position.z-z, .28*power);
+  }
+  return { glassLight, fineness(level) { behind.visible = level > 0; }, pose(time, at, turn, pose) {
     for (const { root, swim } of [self, mirrored]) { root.position.set(...at); root.rotation.set(...turn, 'YXZ'); root.scale.setScalar(1.25); swim(time, pose); }
   } };
 }
@@ -31,7 +38,7 @@ export async function createObservatory({ renderer, rest = async () => {} }) {
   await rest();
   const sky = planetarium(scene), far = outside(scene), heads = writers(scene, room.heads, room.moving), keep = keeper(room.meshes.server, room.meshes['server-plate']);
   await rest();
-  const watcher = astronomer(scene), watch = nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer:watcher.pose, renderer });
+  const watcher = astronomer(scene), watch = nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer:watcher.pose, glassLight:watcher.glassLight, renderer });
   let fine;
   function update(frame) {
     if (fine !== (fine = frame.fineness ?? 2)) for (const part of [room, glass, sky, watcher]) part.fineness(fine);

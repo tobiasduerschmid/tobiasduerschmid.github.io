@@ -1,6 +1,8 @@
 // The moment in which we leave the sea: sheets of water rush off the lens, a crown of drops hangs in the air and falls back,
 // and what the great wing has lifted out of the sea runs off its rays. Every drop flies the way that gravity gives it, for any second.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import {opticsSize} from './light-fineness.mjs';
+import {engrave} from './surface-detail.mjs';
 import {medium} from './listeners-sea.mjs';
 import {lampGold} from './listeners-fan.mjs';
 import {sequence} from './sea.mjs';
@@ -22,12 +24,12 @@ const dropVertex=`
     seen.xy+=ahead*position.y*(size+long_)+side*position.x*size;
     metres=-seen.z;
     on=position.xy;
-    left=step(0.,t)*smoothstep(-.05,.10,now.y)*smoothstep(.25,.8,metres);
+    left=smoothstep(0.,.032,t)*smoothstep(-.05,.10,now.y)*smoothstep(.25,.8,metres);
     gl_Position=projectionMatrix*seen;
     screen=gl_Position.xy/gl_Position.w*.5+.5;
     if(left<=0.) gl_Position=vec4(2.,2.,2.,1.);
   }`;
-const dropFragment=`
+const dropFragment=`${medium}
   uniform sampler2D heavensBelow; uniform vec3 gold;
   varying vec2 on; varying float left, metres; varying vec2 screen;
   void main(){
@@ -36,7 +38,15 @@ const dropFragment=`
     // The last light and the lamps of the wing stand on the left of us: that edge of each drop is gold.
     float edge=smoothstep(.15,.85,-on.x*.9+on.y*.25)*body, spark=exp(-dot(on-vec2(-.38,.30),on-vec2(-.38,.30))*26.);
     vec3 light=view*1.6*body+gold*(.75*edge+5.*spark)+vec3(.10,.26,.55)*.45*smoothstep(.1,.8,on.x)*body;
-    gl_FragColor=vec4(light,body*.55)*left;
+    ${engrave(`
+    // Total internal reflection brightens a narrow crescent at the edge.
+    vec3 n=normalize(vec3(on,sqrt(max(.0001,1.-r*r))));
+    vec3 turn=reflect(vec3(0.,0.,-1.),n);
+    vec3 atRim=textureLod(heavensBelow,.5+.49*turn.xy,2.).rgb;
+    light+=body*pow(1.-n.z,2.)*(2.*atRim+.64*gold);
+    `)}
+    float exposed=smoothstep(-.02,.05,screen.y-waterlineAt(screen.x));
+    gl_FragColor=vec4(light,body*.55)*left*exposed;
   }`;
 
 const sheetShader=`${medium}
@@ -56,14 +66,17 @@ const sheetShader=`${medium}
     vec3 view=textureLod(heavensBelow,clamp(vec2(at.x,.96-at.y*.8)+bend*.35,.02,.98),3.2).rgb;
     float shine=pow(clamp(-bend.x*1.4+bend.y*.5,0.,1.),2.2), blue=pow(clamp(bend.x*1.2,0.,1.),2.);
     vec3 light=view*1.15+gold*shine*1.25*(1.1-at.x*.7)+vec3(.05,.13,.27)*blue*.8+vec3(.004,.012,.022);
-    float seen=cover*(1.-smoothstep(.80,1.15,since))*smoothstep(-.03,.0,since);
+    // Let the film of water peel off the lens from the top, on the same
+    // moving boundary as the sea and the airborne drops.
+    float seen=cover*(1.-smoothstep(.80,1.15,since))*smoothstep(-.02,.05,at.y-waterlineAt(at.x));
     gl_FragColor=vec4(light,.90)*seen;
   }`;
 
 /** OUT: where the lens comes out of the water, [x, z]. FAN(i, share): a place on a ray of the open wing, over its joint. */
 export function createBurst({state,heavensBelow,ripples,out,fan}){
   const random=sequence(88), plane=new T.PlaneGeometry(2,2), shape=new T.InstancedBufferGeometry(), from=[], speed=[], when=[];
-  for(let i=0;i<many[2];i++){
+  const count=opticsSize(many[2],3100);
+  for(let i=0;i<count;i++){
     if(i%5<3){
       // The crown: it stands up round the place where we broke through, higher in front of us than beside us.
       const a=(random()-.5)*3.0, r=1.5+4.6*random()**.8, up=5.6+4.6*random()**1.2, wide=.2+1.5*random();
@@ -77,6 +90,8 @@ export function createBurst({state,heavensBelow,ripples,out,fan}){
       speed.push(0,-.4*random(),.2*random());
       when.push(.05+3.6*random()**2.2,.010+.016*random()**2);
     }
+    // Fine spray between the crown drops, with the same ballistic arc.
+    if(i>=many[2]) when[when.length-1]*=.24;
   }
   shape.setIndex(plane.index);
   shape.setAttribute('position',plane.attributes.position);
@@ -93,9 +108,9 @@ export function createBurst({state,heavensBelow,ripples,out,fan}){
   return {group,
     update(since,fineness){
       uniforms.since.value=since;
-      drops.visible=since>0&&since<5.5;
-      sheet.visible=since>-.03&&since<1.16;
-      shape.instanceCount=many[fineness];
+      drops.visible=since>-.1&&since<5.5;
+      sheet.visible=since>-.1&&since<1.16;
+      shape.instanceCount=opticsSize(many[fineness],count);
     },
     dispose(){plane.dispose();shape.dispose();}};
 }

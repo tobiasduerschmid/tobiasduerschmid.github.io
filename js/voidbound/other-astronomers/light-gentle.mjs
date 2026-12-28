@@ -36,6 +36,7 @@ export function gentleLight() {
   const following = pass(follow, { present:present.texture, last:null, step_:0, anew:1 });
   let at, set;
   return {
+    get history() { return kept[0]; },
     /** The picture of brightness changes for this moment of the film. PLACE is the set on the screen: with another one everything begins anew. */
     draw(renderer, time, place, dissolves, sides) {
       looking.draw(renderer, first, sides);

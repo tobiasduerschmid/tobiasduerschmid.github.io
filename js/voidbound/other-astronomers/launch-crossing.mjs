@@ -2,6 +2,7 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { wholeScreen } from './cosmos-fog.mjs';
 import { cameraAt, heightAt } from './launch-path.mjs';
+import { engrave } from './surface-detail.mjs';
 
 /** The second in which the lens passes the surface. */
 export const crossing = (() => {
@@ -29,6 +30,27 @@ export function createCrossing(ripples) {
         float bright=.35+.75*foam+.25*(c.x-.5), side=smoothstep(.6,-.6,p.x);
         vec3 light=mix(vec3(.01,.05,.09),mix(vec3(.20,.34,.40),vec3(1.15,.66,.24),side),bright*bright*1.2);
         light=mix(light,vec3(.16,.26,.27)+vec3(.75,.48,.22)*side*smoothstep(.55,.9,run),step(amount,.001));
+        ${engrave(`
+          // Droplets cling to the drawing-out water. Larger ones slip first.
+          for(int i=0;i<2;i++){
+            float scale=24.+float(i)*47.;
+            vec2 q=p*scale;
+            q.y+=max(s,0.)*max(s,0.)*scale*(.94-.41*float(i));
+            vec2 k=floor(q);
+            vec3 seed=fract(k.xyx*vec3(.1031,.1030,.0973));
+            seed+=dot(seed,seed.yzx+33.33);
+            vec3 roll=fract((seed.xxy+seed.yzz)*seed.zyx);
+            vec2 bead=fract(q)-.5-(roll.xy-.5)*.66;
+            bead.y/=1.+s*roll.z;
+            float r=length(bead)/(.045+.105*fract(roll.z*113.)), pixel=max(fwidth(r),.07);
+            float mask=smoothstep(.67,.92,roll.z)*smoothstep(.02,.085,s)*(1.-smoothstep(.23,.65,s));
+            mask*=smoothstep(.29,.69,run)*(1.-smoothstep(.65,1.6,pixel));
+            mask*=1.-smoothstep(1.-pixel,1.+pixel,r);
+            float edge=smoothstep(.56,.96,r)*smoothstep(-.13,.16,bead.y-bead.x);
+            light=mix(light,mix(vec3(.13,.25,.29),vec3(1.,.68,.33),edge),mask);
+            a_=max(a_,mask*(.17+.29*edge));
+          }
+        `)}
         color=vec4(light*a_*.72,a_);
       }`,
   }));

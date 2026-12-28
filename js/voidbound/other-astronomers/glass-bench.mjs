@@ -3,7 +3,7 @@ import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { pictures } from './library/library-valley-pictures.mjs';
 import { model, picture } from './assets.mjs';
-import { angle, createDive, entry, moonVisible, photographs, wayInside } from './glass-dive.mjs';
+import { angle, createDive, engravingLight, entry, moonVisible, photographs, wayInside } from './glass-dive.mjs';
 import { macroLens } from './glass-lens.mjs';
 import { shining, worn } from './glass-metal.mjs';
 import { createMoon } from './glass-moon.mjs';
@@ -138,11 +138,11 @@ function writing(plate) {
   return { pages, numbers, lines };
 }
 
-export async function createGlassBench({ renderer }) {
+export async function createGlassBench({ renderer, rest }) {
   const world = new T.Scene(), panes = new T.Scene(), sparks = new T.Scene(), camera = new T.PerspectiveCamera(30, 16/9, .004, 8);
   world.background = new T.Color(.0006, .0009, .0014);
   let now = 0;
-  const moon = await createMoon({ renderer }), lens = macroLens({ world, panes, sparks, camera, before() { if (moonVisible(now)) moon.draw(now-26, lens.uniforms.fine.value); } });
+  const moon = await createMoon({ renderer, rest }), lens = macroLens({ world, panes, sparks, camera, before() { if (moonVisible(now)) moon.draw(now-26, lens.uniforms.fine.value); } });
   const [{ parts, lamp, slit, about }, glass, touched, great] = await Promise.all([bench(world), model('glass-plate'), picture('glass-touched'), drawing()]);
   waiting(world, glass.clean, about);
   const [drawn, large, taken] = await Promise.all([leaves(), album(...photographs), album('reef-0', 'reef-1', 'reef', 'small')]), solid = [...world.children];
@@ -190,7 +190,8 @@ export async function createGlassBench({ renderer }) {
       flood.value.setScalar(.012*(1-opens)*spill);
     });
     lines.material.uniforms.flood.value.setScalar(.45*ease(15.6, 16.4, time));
-    picture_.material.uniforms.ink.value.copy(warm).multiplyScalar(9.8*opens);
+    const drawingLight = 9.8*opens*(1-.76*ease(23.24, 23.74, time))*engravingLight(time);
+    picture_.material.uniforms.ink.value.copy(warm).multiplyScalar(drawingLight);
     row.names.forEach((_, i) => {
       const matched = ease(16.30+.42*i, 16.62+.42*i, time);
       numbers[i].material.uniforms.ink.value.copy(cool).lerp(found, matched);
@@ -217,5 +218,5 @@ export async function createGlassBench({ renderer }) {
     plate.stand(place, camera);
   }
   function dispose() { lens.dispose(); around.dispose(); moon.dispose(); }
-  return { scene, inner:lens.inner, camera, update, dispose };
+  return { scene, inner:[...lens.inner, moon.scene], camera, update, dispose };
 }

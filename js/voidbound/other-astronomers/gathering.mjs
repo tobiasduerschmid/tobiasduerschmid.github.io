@@ -7,7 +7,8 @@ import {createSwimmer} from './swimmer.mjs';
 import {ease,sequence} from './sea.mjs';
 import {view} from './set.mjs';
 import {water} from './water.mjs';
-import {lanternShafts} from './gathering-light.mjs';
+import {lanternShafts,balconyLights} from './gathering-light.mjs';
+import {nightCity} from './gathering-city.mjs';
 
 const crew=12, near=11, mostNear=2;
 
@@ -23,18 +24,35 @@ async function minutes(){
 
 /** Where builder number I is and how it lies, SECONDS after the shot has begun. */
 function followed({many,moments,rate,places,turns}){
-  const at=new T.Vector3(), turn=new T.Quaternion(), next=new T.Quaternion();
+  const at=new T.Vector3(), turn=new T.Quaternion();
   return (i,seconds)=>{
     const time=T.MathUtils.clamp(seconds*rate,0,moments-1.001), k=Math.floor(time), f=time-k;
-    const place=(m,axis)=>places[(T.MathUtils.clamp(m,0,moments-1)*many+i)*3+axis]/100;
-    const smooth=axis=>{
-      const [a,b,c,d]=[-1,0,1,2].map(step=>place(k+step,axis));
-      return .5*(2*b+(c-a)*f+(2*a-5*b+4*c-d)*f*f+(3*b-a-3*c+d)*f**3);
+    const b=k*many+i, a=k?b-many:b, c=b+many, d=k+2<moments?c+many:c;
+    const position=axis=>{
+      const w=places[a*3+axis],x=places[b*3+axis],y=places[c*3+axis],z=places[d*3+axis];
+      return (2*x+(y-w)*f+(2*w-5*x+4*y-z)*f*f+(3*x-w-3*y+z)*f**3)/200;
     };
-    turn.fromArray(turns,(k*many+i)*4).normalize();
-    next.fromArray(turns,((k+1)*many+i)*4).normalize();
-    return {at:at.set(smooth(0),smooth(1),smooth(2)),turn:turn.slerp(next,f)};
+    // The recorded quaternions keep a consistent sign. A cubic B-spline
+    // smooths their 8-bit steps without a change in speed at every tenth
+    // of a second. Normalisation removes the common weight and scale.
+    const wa=(1-f)**3, wb=4-6*f*f+3*f**3, wd=f**3, wc=6-wa-wb-wd;
+    const angle=q=>wa*turns[a*4+q]+wb*turns[b*4+q]+wc*turns[c*4+q]+wd*turns[d*4+q];
+    turn.set(angle(0),angle(1),angle(2),angle(3)).normalize();
+    return {at:at.set(position(0),position(1),position(2)),turn};
   };
+}
+
+// The archived paths avoid a round lantern. In the close-up the two
+// projecting bronze caps are wider than the glass. Start turning away
+// before a wing brushes the rim, easing back as the school clears it.
+function aroundLantern(at,size){
+  const height=Math.abs(at.y), distance=Math.hypot(at.x,at.z);
+  const cap=Math.exp(-.38*(height-4.08)**2);
+  const clearance=7.35+1.8*cap+1.3*size-distance;
+  if(clearance<=-1) return;
+  const shift=clearance>=1?clearance:(1+clearance)**2*.25;
+  at.x+=at.x*shift/distance;
+  at.z+=at.z*shift/distance;
 }
 
 /** The numbers of all that the lens sees at some moment of the shot. Nobody has to draw the others. */
@@ -57,9 +75,15 @@ const eye=p=>[7.5-4*p,-3.2+2*p,37-2.4*p], aim=p=>[2.4-1.4*p,2.2+.7*p,0];
 export function audience(scene){
   let update, evening=false;
   // The whole lantern shines on them, not only the lamps in it: that much light passes through a wing.
-  const glow=new T.PointLight(new T.Color(1,.59,.225),0,0,2);
+  const glow=new T.PointLight(new T.Color(1.105,.565,.151),0,0,2);
   glow.userData.noHaze=glow.userData.noMirror=true;
   scene.add(glow);
+  // Two neighbouring balconies light the edges of the meeting. Keep the
+  // sources out of the frame and let the lamp itself own the middle.
+  const banks=balconyLights();
+  const {group:skyline,ready:cityReady}=nightCity(banks);
+  scene.add(skyline);
+  scene.add(banks);
   // The blue hour: the last light above is violet and teal, and the water takes so little from the lantern that its gold arrives as gold.
   const sink=scene.onBeforeRender;
   scene.onBeforeRender=function(...drawing){
@@ -91,55 +115,73 @@ export function audience(scene){
         groups.push({members,school,looks,swimmer,rank:rank++});
       }
     }
-    const shafts=lanternShafts(scene,all.length), order=new Map(all.map((i,k)=>[i,k]));
-    for(const {swimmer} of [...single,...groups]) swimmer.mesh.renderOrder=902;
+    const shafts=lanternShafts(scene,all.length,banks);
+    const company=[...single,...groups];
+    for(const {swimmer} of company){
+      swimmer.mesh.renderOrder=902;
+      swimmer.mesh.material.defines.COUNCIL=1;
+      swimmer.mesh.castShadow=false;
+    }
     scene.add(...single.map(one=>one.swimmer.root),...groups.map(group=>group.swimmer.root));
     // Three answers propagate out from the lamp as the crowd parts.
     const manner=(school,looks,s,rank=0)=>({
       energy:looks?.22+.6*ease(1.6,4,s):.85,look:looks?1-ease(1.4,3.6,s):0,
       speak:1.2,tone:school,phraseTime:Math.max(0,s-.39*school-.23*rank),
     });
+    let density;
     update=({time,seconds:s,fineness=2},here)=>{
-      // The sun is down: nobody throws a shadow that one could see.
-      for(const {swimmer:{root,mesh}} of [...single,...groups]){root.visible=here;mesh.castShadow=false;}
-      for(const {light,swimmer} of single) swimmer.root.visible=here&&light===+(fineness<2);
-      for(const {members,rank,swimmer:{root,mesh}} of groups){
-        root.visible=here&&rank<[1,2,3][fineness];
-        mesh.count=Math.min(members.length,[6,8,crew][fineness]);
-      }
+      // A slower frame may lower the detail of a body. Keep everybody
+      // who arrived in the shot until they have actually swum out of it.
       shafts.mesh.visible=here;
-      if(!here) return;
+      if(!here){
+        for(const {swimmer} of company) swimmer.root.visible=false;
+        density=undefined;
+        return;
+      }
+      density??=fineness;
       shafts.refine(fineness);
+      let count=0;
+      const place=i=>{
+        const pose=where(i,s);
+        aroundLantern(pose.at,cast.size[i]);
+        shafts.place(count++,pose.at,pose.turn,cast.size[i]);
+        return pose;
+      };
       for(const {i,light,swimmer:{root,mesh,swim,say}} of single){
+        root.visible=light===+(density<2);
+        if(!root.visible) continue;
         if(light){mesh.setMatrixAt(0,still);mesh.instanceMatrix.needsUpdate=true;say(0,1.2,cast.school[i]);}
-        const {at,turn}=where(i,s);
-        shafts.place(order.get(i),at,turn,cast.size[i]);
+        const {at,turn}=place(i);
         root.position.copy(at);root.quaternion.copy(turn);root.scale.setScalar(cast.size[i]);
         swim(time,manner(cast.school[i],cast.looks[i],s));
       }
-      for(const {members,school,looks,rank,swimmer:{mesh,swim}} of groups){
-        members.forEach((i,k)=>{
-          const {at,turn}=where(i,s);
-          shafts.place(order.get(i),at,turn,cast.size[i]);
+      for(const {members,school,looks,rank,swimmer:{root,mesh,swim}} of groups){
+        root.visible=rank<=density;
+        if(!root.visible) continue;
+        mesh.count=Math.min(members.length,[6,8,crew][density]);
+        for(let k=0;k<mesh.count;k++){
+          const i=members[k], {at,turn}=place(i);
           pose.position.copy(at);pose.quaternion.copy(turn);pose.scale.setScalar(cast.size[i]);
           pose.updateMatrix();
           mesh.setMatrixAt(k,pose.matrix);
-        });
+        }
         mesh.instanceMatrix.needsUpdate=true;
         swim(time,manner(school,looks,s,rank));
       }
-      shafts.placed();
+      shafts.placed(count);
     };
   }
-  const ready=gather();
+  const ready=Promise.all([gather(),cityReady]);
   return Object.assign(frame=>{
     const here=evening=frame.name==='crowd';
     glow.intensity=here?1310:0;
+    banks.visible=skyline.visible=here;
     update?.(frame,here);
   },{ready});
 }
 
 export function gathering({camera,progress:p}){
+  if(camera.fov!==39){camera.fov=39;camera.updateProjectionMatrix();}
   view(camera,eye(p),aim(p),-.03+.05*p);
   camera.userData.aperture=.55;
 }

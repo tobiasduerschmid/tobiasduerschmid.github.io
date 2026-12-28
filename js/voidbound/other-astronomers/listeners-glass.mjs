@@ -1,5 +1,6 @@
 // What the sea leaves on the glass of the lens: the bright edge of the water while it crosses the picture, and the last drops that run off.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import {engrave} from './surface-detail.mjs';
 import {medium} from './listeners-sea.mjs';
 import {sequence} from './sea.mjs';
 
@@ -9,8 +10,10 @@ const edgeShader=`${medium}
   varying vec2 at;
   void main(){
     // Water climbs a little up the glass. This curved edge gathers light from below and hides what is behind it.
-    float line=lineAt(at.x), y=(at.y-line)*1000.;
-    float dark=smoothstep(26.,9.,y)*smoothstep(-5.,5.,y), bright=exp(-pow((y+5.)/5.5,2.))+.35*exp(-pow((y+24.)/15.,2.));
+    float line=waterlineAt(at.x), y=(at.y-line)*1000.;
+    float dark=(1.-smoothstep(9.,26.,y))*smoothstep(-5.,5.,y);
+    float crest=(y+5.)/5.5, skirt=(y+24.)/15.;
+    float bright=exp(-crest*crest)+.35*exp(-skirt*skirt);
     vec3 light=vec3(.030,.062,.058)*bright*(.7+.3*sin(at.x*31.+line*40.));
     gl_FragColor=vec4(light,clamp(dark*.72+bright*.30,0.,1.));
   }`;
@@ -36,6 +39,16 @@ const dropFragment=`
     // A drop is a tiny lens that shows the whole view upside down, too near to be sharp.
     vec3 view=textureLod(heavensBelow,.5+on*vec2(-.42,.42)*(.6+.5*r),4.5).rgb*smoothstep(.45,-.35,on.y);
     float rim=smoothstep(.45,.85,r)*body;
+    ${engrave(`
+    // Water clings at the receding rim. The same star forms a second,
+    // weaker caustic on the lower side as the drop stretches.
+    vec2 rel=on*vec2(1.,1./stretch.y);
+    vec2 bend=rel*inversesqrt(max(.06,1.-.72*dot(rel,rel)));
+    vec2 near=.5+vec2(-.37,.39)*bend;
+    vec3 refracted=textureLod(heavensBelow,clamp(near,.01,.99),3.).rgb;
+    vec2 focus=rel+vec2(.16,.32);
+    view=mix(view,refracted,.36*rim)+vec3(.042,.041,.035)*exp(-dot(focus,focus)*61.);
+    `)}
     gl_FragColor=vec4(view*1.5+vec3(.010,.012,.016)*rim,body*left*(.42+.4*rim));
   }`;
 
@@ -58,7 +71,7 @@ export function wetLens({state,heavensBelow}){
   return {group,
     /** HEIGHT of the lens over the water, SINCE: seconds since it came out. */
     update(height,since){
-      edge.visible=Math.abs(height)<.2;
+      edge.visible=Math.abs(height)<.4;
       drops.visible=since>0&&since<3.2;
       uniforms.since.value=since;
     },

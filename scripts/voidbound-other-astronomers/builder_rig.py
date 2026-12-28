@@ -36,6 +36,13 @@ def weights(points):
             l = (points - at)@axes[:, 2]; gap = np.linalg.norm(points - at - np.clip(l, 0, long)[:, None]*axes[:, 2], axis=1)
             s = np.where(gap < best, before + l, s); best = np.minimum(best, gap); before += long
         share = np.where(r > .125, best < .024, share)*(hand > .02)*step(form.KNUCKLE - .022, form.KNUCKLE + .022, r)
+        if i in (0, 5):
+            # Near the wrist the radial test assigns the heel of the
+            # hand to the closest edge digit. Keep that skin on the palm
+            # and blend into each thumb across the base of its web.
+            first = bones[0]
+            forward = (points - first[2])@first[3][:, 2]
+            share *= step(-.025, .035, forward)*step(-.035, .023, along)
         L = form.FINGERS[i][1]; j1, j2 = L*form.PHALANGES[0], L*(form.PHALANGES[0] + form.PHALANGES[1])
         one, two = step(j1 - .027, j1 + .027, s), step(j2 - .023, j2 + .023, s); taken = arm[:, 6]*share if i == 0 else base*share
         if i == 0: base = arm[:, 6].copy()

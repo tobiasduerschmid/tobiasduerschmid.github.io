@@ -43,18 +43,15 @@ export function createSwimmer(options = {}) {
   return swimmer(options, nearby);
 }
 
-/** Only the mirrors need the close-up sculpt. Keep its detailed skin even on a small reflection target. */
-export async function createRecordingSwimmer({ seed = 17 } = {}) {
-  const { operator } = await model('recording-swimmer');
+/** All three versions use the same wrist joints and twelve finger chains.
+ * A small screen need not download the close-up sculpt. */
+export async function createRecordingSwimmer({ seed = 17, best = 2 } = {}) {
+  const operator = best === 2 ? (await model('recording-swimmer')).operator : nearby[2];
   operator.boundingSphere = nearby[2].boundingSphere;
-  const holder = swimmer({ seed, fineness:2 }, [nearby[0], nearby[1], operator]);
-  for (const mesh of holder.root.children) {
-    for (const material of [mesh.material, mesh.customDepthMaterial, mesh.customDistanceMaterial]) material.defines = { ...material.defines, HOLD_CAMERA:1 };
-  }
-  return holder;
+  return swimmer({ seed, fineness:best, braced:true }, [nearby[1], nearby[2], operator]);
 }
 
-function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness, coarser = 0 }, close) {
+function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness, coarser = 0, braced = false }, close) {
   const self = being(seed, marked, young), limbs = arms(shape.about.bones), skin = livingSkin(limbs.matrices, self, palm);
   const mesh = schoolSize ? new T.InstancedMesh(distant[2], skin.material, schoolSize) : new T.Mesh(close[2], skin.material);
   const voices = schoolSize && new T.InstancedBufferAttribute(new Float32Array(2*schoolSize), 2);
@@ -73,6 +70,9 @@ function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness
       root.add(piece);
     }
   }
+  if (braced) for (const part of root.children) {
+    for (const material of [part.material, part.customDepthMaterial, part.customDistanceMaterial]) material.defines = { ...material.defines, BRACED_WRISTS:1 };
+  }
   let follows = fineness === undefined, drawn;
   const start = ROUND*self.lot(20), pace = .94 + .12*self.lot(21);
 
@@ -84,21 +84,22 @@ function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness
    *  look     both wings open and turn their hollow sides forward: the way in which it looks at something
    *  lean     a wing laid flat against a pane .6 units ahead of the shoulders, as { left, right }; the body turns aside to do it
    *  speak    how clearly it speaks with its skin. Tone 0 is a calming outward wave, 1 an inward inquiry and 2 a ripple of wonder.
-   *  phraseTime seconds since the start of a display, or -1 to follow its own rhythm */
-  function swim(seconds, { energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, speak = 0, tone = 0, phraseTime = -1, grip } = {}) {
+   *  phraseTime seconds since the start of a display, or -1 to follow its own rhythm
+   *  touch palm centre and six pad centres for a braced left hand, before mirroring */
+  function swim(seconds, { energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, speak = 0, tone = 0, phraseTime = -1, grip, touch } = {}) {
     if (follows && drawn !== film.fineness) take(film.fineness);
     const own = start + pace*seconds, laid = both(lean);
     skin.swim.set(own, energy*(1 - glide), bank, look);
     skin.laid.set(laid.left, laid.right);
     skin.voice.set(speak, tone);
     skin.phraseTime.value = phraseTime;
-    limbs.pose(own, { reach:right, spread, point, palm }, { reach:left, spread, point, palm }, grip);
+    limbs.pose(own, { reach:right, spread, point, palm }, { reach:left, spread, point, palm, touch }, grip);
   }
   /** How much this computer can draw: 2, 1 or 0, as in frame.fineness. May change at any time. */
   function draw(level) { follows = false; take(level); }
   function take(level) {
     drawn = level;
-    const own = Math.max(0, level - coarser);
+    const own = film.ultra ? 2 : Math.max(0, level - coarser);
     mesh.geometry = forms[own];
     skin.simple(own < 2);
   }

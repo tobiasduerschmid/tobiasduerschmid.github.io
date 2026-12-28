@@ -52,6 +52,29 @@ function along(swimmer,way,s,scale,lean=0){
 }
 const unfolds=opening(.9,7.2), folds=opening(21.3,25.1);
 
+// Only the exposed film of water on the back mirrors the sky and the
+// open fan. The pigment and the moving wave of light show through it.
+function wetBack(material,fan){
+  const before=material.onBeforeCompile, key=material.customProgramCacheKey();
+  material.customProgramCacheKey=()=>key+' wet back';
+  material.onBeforeCompile=(shader,renderer)=>{
+    before.call(material,shader,renderer);
+    shader.uniforms.mirrorHub=fan.uniforms.hub;
+    shader.uniforms.mirrorLight=fan.uniforms.watching;
+    shader.fragmentShader='uniform vec3 mirrorHub; uniform float mirrorLight;\n'+shader.fragmentShader
+      .replace('#include <opaque_fragment>',`
+        vec3 place=cameraPosition-vViewPosition*mat3(viewMatrix);
+        vec3 toFan=normalize(mirrorHub+vec3(0.,4.,0.)-place);
+        vec3 toSky=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
+        float shore=pow(max(dot(toSky,toFan),0.),4.)*mirrorLight;
+        vec3 sheen=vec3(.090,.27,.49)*(.46+.54*smoothstep(-.66,.78,toSky.y))+vec3(.98,.41,.118)*shore;
+        float angle=1.-saturate(dot(normal,normalize(vViewPosition)));
+        float edge=.255+.735*angle*angle;
+        outgoingLight+=sheen*edge*smoothstep(-.017,.021,place.y);
+        #include <opaque_fragment>`);
+  };
+}
+
 export async function createListeners({renderer}={}){
   const scene=new T.Scene(), below=new T.Scene(), camera=new T.PerspectiveCamera(39,16/9,.08,3200), state=conditions();
   const operator=await recordingMirror(renderer);
@@ -70,45 +93,58 @@ export async function createListeners({renderer}={}){
     fan:(i,share)=>{const angle=(i*2-1)*1.44, r=1.6+9*share;return [Math.sin(angle)*r,1.5+Math.cos(angle)*r,.9*share*share];}});
   scene.add(burst.group);
   const guide=createSwimmer({seed:5}), visitor=createSwimmer({seed:9}), lamp=new T.PointLight(0xff9a45,90,60,2);
+  wetBack(visitor.mesh.material,fan);
   lamp.userData.noHaze=true;
   scene.add(guide.root,visitor.root,lamp);
   scene.userData.look={exposure:1,shade:0,haze:0,lampHaze:0,bloom:1.2};
 
   function update({name,seconds,time,fineness=2}){
     const s=starts[name]+seconds, at=eye(s), hub=hubHeight(s)[0]+.05*Math.sin(time*.6);
-    const evening=ease(6.2,surfacing+.2,s), under=at[1]<.6, out=s-surfacing;
+    const evening=ease(6.2,surfacing+.2,s), emerged=ease(.02,1.15,at[1]), out=s-surfacing;
     const wake=emergingSpan(hub)*(1-ease(11.8,13.5,s));
     view(camera,at,target(s),.03*Math.sin(s*.31)*ease(0,2,s));
     camera.updateMatrixWorld();
     camera.userData.focus=Math.hypot(at[0],at[1]-hub,at[2]);
     operator.update(camera,time,ease(0,2,-at[1]),camera.userData.focus);
-    camera.userData.aperture=.5;
+    // Keep the relay legible on the wide view, then let the distant
+    // shoreline soften as the lens comes back to the breaking wave.
+    const wide=ease(12.4,15.5,s)*(1-ease(17.55,21.3,s));
+    camera.userData.aperture=.5-.18*wide;
     waterlineAt(at[1],s,state.waterline.value);
     // Two and two, a long wait, and no answer.
     const pulse=from=>ease(from,from+.07,s)*(1-ease(from+.22,from+.5,s)), sent=beats.map(pulse).reduce((a,b)=>a+b);
     // Each beat of the marks runs out along the rays as a wave of light in the glass.
-    const beat=beats.findLast(from=>s>=from), call=beat===undefined?-9:(s-beat)*19-1;
+    // The next call starts while the previous one is still travelling to the tips.
+    const beat=beats.findLastIndex(from=>s>=from);
+    const front=i=>i<0?-9:(s-beats[i])*19-1;
     const last=i=>21.15+1.5*((i*7)%26)/26;
     fan.unfold({at:[0,hub,0],time,open:(i,ago)=>unfolds(s-ago,i)*(1-.985*folds(s-ago,i)),
       lamps:i=>ease(8.2+.05*i,9+.05*i,s)*(1-ease(last(i),last(i)+.35,s)),
-      rose:(.38+.62*ease(7.6,9,s))*(1-.72*ease(17.2,18,s))*(1-ease(22.9,24,s)),marks:sent*2.1+.13*(1-ease(22.9,24,s)),watching:ease(8,9.5,s)*(1-ease(21.4,23.4,s)),call,wet:1-ease(0,6,out)});
-    field.update({clock:s,waking:[surfacing-.4,15.2],sleeping:[21.9,24.2],tall:1080});
-    shafts.update({visible:at[1]<-.3&&evening<.98,fineness,half:Math.max(.12,84*Math.PI/180*unfolds(s,3))});
+      rose:(.38+.62*ease(7.6,9,s))*(1-.72*ease(17.2,18,s))*(1-ease(22.9,24,s)),marks:sent*2.1+.13*(1-ease(22.9,24,s)),
+      watching:ease(8,9.5,s)*(1-ease(21.4,23.4,s)),call:front(beat),previousCall:front(beat-1),wet:1-ease(0,6,out)});
+    field.update({clock:s,waking:[surfacing-.4,15.2],sleeping:[21.9,24.2]});
+    shafts.update({visible:at[1]<-.3,fineness,half:Math.max(.12,84*Math.PI/180*unfolds(s,3))});
     guide.root.visible=s<9.4;
     if(guide.root.visible){along(guide,passing,s,1.25);guide.swim(time,{energy:.8,glide:.45*ease(1,2.5,s),look:.6*ease(2.5,4.5,s),
       ...signal(s,2.3,2,1.08,4.1)});}
     visitor.root.visible=s>18.7;
+    state.skimming.value.set(0,0,0);
     if(visitor.root.visible){along(visitor,breathing,s,1.25,.5);visitor.swim(time,{energy:.35,glide:.5,
-      ...signal(s,19.8,0,.82,3.4)});}
+      ...signal(s,19.8,0,.82,3.4)});
+      const {position,rotation}=visitor.root;
+      state.skimming.value.set(position.x,position.z,ease(-.50,.04,position.y));
+      state.course.value.set(-Math.sin(rotation.y),-Math.cos(rotation.y));
+    }
     lamp.position.set(0,hub+2.5,3);
     lamp.intensity=24+94*evening+35*sent;
     scene.userData.look.clarity=1-.45*evening;
+    scene.userData.look.vibrance=.41*evening;
     scene.userData.look.exposure=.96+.16*evening;
     lens.update(at[1],s-surfacing-.55);
     burst.update(s-surfacing,fineness);
     fan.fineness(fineness);
     field.upright.visible=field.mirrored.visible=at[1]>-1;
-    sea.update({time,camera,sun:under?T.MathUtils.lerp(.87,.42,evening):.03,gold:.13+.67*evening,sky:evening,air:0,fineness,
+    sea.update({time,camera,sun:T.MathUtils.lerp(T.MathUtils.lerp(.87,.42,evening),.03,emerged),gold:.13+.67*evening,sky:evening,air:0,fineness,
       foam:[.75*ease(6.5,8.5,s)*(1-ease(surfacing,surfacing+1.4,s)),wake,out,hub],burst:[x,z],
       swell:T.MathUtils.lerp(.045+.018*ease(6.5,9,s),.0035,ease(surfacing,surfacing+1.3,s)),fine:T.MathUtils.lerp(.032,.0032,ease(surfacing-.3,surfacing+1.5,s)),glow:1,
       turn:new T.Quaternion(),starlight:1.08,lastLight:(1.68-.92*ease(11.5,17,s))*(1-ease(17.6,21.4,s)),broken:s<17?[x,z,out]:[11.6,13.9,s-risen]});
