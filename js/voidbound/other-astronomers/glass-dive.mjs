@@ -142,7 +142,7 @@ function streets(plate, leaves) {
 /**
  * Everything inside. PLATE is written in and stands at PLACE, WORLD gets the photographs. PHOTOS are the large pictures by name, SMALL the sheet of small ones, MOVING the one that is a film already, and NEXT the first picture of the following shot in each of the three finenesses.
  */
-export function createDive({ plate, place, world, leaves, photos, small, moving, next }) {
+export function createDive({ plate, place, world, panes, lens, leaves, photos, small, moving, next }) {
   const writing = streets(plate, leaves), root = new T.Group();
   const shown = large.map(({ name, at, layer }) => {
     const film = name === 'moving';
@@ -152,15 +152,24 @@ export function createDive({ plate, place, world, leaves, photos, small, moving,
     return mesh;
   });
   const wall = hundreds(small), final = prints(next[2], [{ at:inGlass([0, 0], last.z), high:unit }]);
-  root.add(...shown, wall, final);
+  // Keep the wall in the first exposure. Its mipmaps must never contain
+  // the focused prints, or their bright edges streak across the bokeh.
+  const foreground = new T.Group();
+  foreground.add(...shown);
+  foreground.applyMatrix4(place);
+  panes.add(foreground);
+  root.add(wall, final);
   root.applyMatrix4(place);
   world.add(root);
   /** What the dive looks like at a TIME of the film. */
   return (time, fineness) => {
     final.material.uniforms.photo.value = next[fineness];
     const inside = ease(22.53, 23.02, time), pictures = ease(23.24, first.arrive, time), alone = 1-ease(moon.leave, full, time);
-    root.visible = time > 23;
+    foreground.visible = root.visible = time > 23;
     const [eye] = depth(time);
+    // Across the gaps between prints the unfocused wall still has one
+    // apparent distance. Use its plane until the final push reaches it.
+    lens.uniforms.wallDistance.value = root.visible ? eye*mm-last.z : 0;
     // Let the camera pass the nearest glyphs before their defocused
     // highlights obscure the drawings on the next layer of glass.
     // As the lens enters the dense pages, shorten the distance the light

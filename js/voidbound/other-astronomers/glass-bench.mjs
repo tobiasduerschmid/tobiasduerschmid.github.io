@@ -197,7 +197,7 @@ export async function createGlassBench({ renderer }) {
       numbers[i].material.uniforms.flood.value.setScalar(.33+1.30*matched);
     });
   }
-  const place = new T.Matrix4().makeRotationX(-about.lean), dive = createDive({ plate, place, world, leaves:drawn, photos:Object.fromEntries(photographs.map((name, i) => [name, large[i]])), small:taken[3], moving:moon.texture, next:taken.slice(0, 3) });
+  const place = new T.Matrix4().makeRotationX(-about.lean), dive = createDive({ plate, place, world, panes, lens, leaves:drawn, photos:Object.fromEntries(photographs.map((name, i) => [name, large[i]])), small:taken[3], moving:moon.texture, next:taken.slice(0, 3) });
   const { scene } = lens, look = scene.userData.look = { shade:0, haze:0, lampHaze:0 };
   function update({ name, seconds, fineness = 2 }) {
     const time = began[name]+seconds;

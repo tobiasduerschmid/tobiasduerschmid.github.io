@@ -23,18 +23,27 @@ void main(){ float r=0.; for(int y=-4;y<=4;y++) for(int x=-4;x<=4;x++){ vec2 d=v
 /** Every place gathers the light of those that spread over it. */
 const gather = `
 varying vec2 at; uniform sampler2D picture,near; uniform vec2 grain; uniform float most; ${farAway} ${circleOfConfusion}
-uniform float many,fine;
+uniform float many,fine,wallDistance;
+uniform sampler2D behind,behindDepth;
 void main(){
-  float here=metres(at), own=min(abs(confusion(here)),most), reach=max(own,fine > .5 ? textureLod(near,at,0.).r : 0.);
+  bool wall=wallDistance>0. && textureLod(depth,at,0.).r>=textureLod(behindDepth,at,0.).r;
+  float here=wall ? wallDistance : metres(at);
+  float own=min(abs(confusion(here)),most), reach=max(own,fine > .5 ? textureLod(near,at,0.).r : 0.);
   vec4 light=vec4(textureLod(picture,at,0.));
   if (reach > .7) {
     float lod=max(0.,log2(reach*1.6/sqrt(many))), sum=1./max(1.,own*own); light*=sum;
+    // Once inside the archive the wall has its own unobstructed image.
+    // Behind a sharp print, gather from that image instead of filtering
+    // across two different focal planes in a single mipmap.
     for (float i=0.;i<many;i++) {
       float r=reach*sqrt((i+.5)/many), a=i*2.39996323; vec2 p=at+r*vec2(cos(a),sin(a))*grain;
       float far=metres(p), wide=min(abs(confusion(far)),most);
-      if (far > here) wide=min(wide,max(own,.5));
+      bool background=wall && (far>=focus || wide<own);
+      if (background) wide=own;
+      else if (far > here) wide=min(wide,max(own,.5));
       float w=smoothstep(r-1.-.12*reach,r+1.,wide)/max(1.,wide*wide);
-      light+=w*min(textureLod(picture,p,lod),vec4(60.)); sum+=w;
+      vec4 sampleLight=background ? textureLod(behind,p,lod) : textureLod(picture,p,lod);
+      light+=w*min(sampleLight,vec4(60.)); sum+=w;
     }
     light/=sum;
   }
@@ -54,14 +63,14 @@ export function macroLens({ world, panes, sparks, camera, before = () => {} }) {
   for (const one of [solid, sharp]) one.depthTexture = new T.DepthTexture(16, 9, T.FloatType);
   const uniforms = {
     opening:{ value:.01 }, focus:{ value:.2 }, pixels:{ value:1000 }, most:{ value:40 }, many:{ value:46 }, fine:{ value:2 }, planes:{ value:new T.Vector2() }, grain:{ value:new T.Vector2() }, screen:{ value:new T.Vector2() },
-    behind:{ value:solid.texture }, behindDepth:{ value:solid.depthTexture }, toScreen:{ value:new T.Matrix4() }, within:{ value:0 },
+    behind:{ value:solid.texture }, behindDepth:{ value:solid.depthTexture }, toScreen:{ value:new T.Matrix4() }, within:{ value:0 }, wallDistance:{ value:0 },
   };
   const pick = (...names) => Object.fromEntries(names.map(name => [name, uniforms[name]])), focusing = pick('opening', 'focus', 'pixels', 'most', 'planes', 'grain');
   const lay = ofPicture(underlay, { picture:{ value:solid.texture }, depth:{ value:solid.depthTexture } }, { depthTest:true, depthWrite:true, depthFunc:T.AlwaysDepth });
   const steps = {
     widest:ofPicture(widest, { ...focusing, depth:{ value:sharp.depthTexture } }),
     spread:ofPicture(spread, { ...focusing, near:{ value:small.texture } }),
-    gather:ofPicture(gather, { ...focusing, depth:{ value:sharp.depthTexture }, picture:{ value:sharp.texture }, near:{ value:wide.texture }, many:uniforms.many, fine:uniforms.fine }),
+    gather:ofPicture(gather, { ...focusing, ...pick('behind', 'behindDepth', 'wallDistance'), depth:{ value:sharp.depthTexture }, picture:{ value:sharp.texture }, near:{ value:wide.texture }, many:uniforms.many, fine:uniforms.fine }),
   };
   const sheet = new T.PlaneGeometry(2, 2), still = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), easel = new T.Mesh(sheet), stage = new T.Scene(), scene = new T.Scene();
   easel.frustumCulled = false;
