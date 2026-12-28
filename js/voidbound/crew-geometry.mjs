@@ -29,11 +29,15 @@ const portraits = {
     ear:[271,338,-.49],
     response:{brow:.21,cheek:.32,corner:.16},
     portraitFill:.91, lipTint:.74, softness:.82,
+    // Her irises are deep brown even in direct sunlight. Keep the
+    // reflection of the window independent of the pigment underneath.
+    irisScatter:.54,
     // The fitted chin is 81 mm anterior to the hinge. At this lens
     // scale a .132 rad rotation gives about 19 units of visible drop.
     radius:32, jawRadius:136, jawAngle:.132, clearance:19, separation:.1,
     lipSlope:-1.35, lipArc:[.22,-.82],
-    teeth:[8,.255,-.021,2.94], ridge:[452,207,0,0], browDistance:51, browRange:4.6,
+    teeth:[8,.255,-.021,2.94], incisorWear:.52, mouthLight:.79,
+    ridge:[452,207,0,0], browDistance:51, browRange:4.6,
     browWeight:.85, gazeRest:.42, restLift:1, eyeLight:.96, sideLit:true, collar:605,
     sideTravel:[.8,1],
     paintedRims:[[399.5,245.4,11.1,10.8],[502.9,243,9.4,10.3]],

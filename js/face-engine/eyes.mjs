@@ -142,8 +142,14 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
   vec3 ball = ${ballRange.toFixed(2)}*eyeLayer(eye,${layer('ball')},rim.xy+turned.painted*iris.zw,sharp).rgb;
   vec2 pigment = turned.painted*iris.zw/rim.zw;
   float r = length(pigment);
+  // In the side-lit close-up the plate already contains the lower lid
+  // and its fine highlights. Adding a second meniscus reads as a tear.
+  bool paintedLid = isolate && (lifelike || optics.y>0.);
   if (hasDetail) {
-    if (isolate && lifelike) ball = max(vec3(0.),ball+irisPigment(pigment,pixel,rim.x));
+    if (isolate && lifelike) {
+      float fibres = paintedLid ? irisScatter : 1.;
+      ball = max(vec3(0.),ball+fibres*irisPigment(pigment,pixel,rim.x));
+    }
     else {
       float grain = irisFibres(turned.painted,pixel);
       ball *= 1.+1.9*grain*smoothstep(.3,.5,r)*(1.-smoothstep(.85,1.,r));
@@ -171,6 +177,11 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
     // independent so a small glint still moves over the pupil.
     ball *= mix(irisScatter,1.,.66+.34*outside);
     ball *= 1.+2.1*irisScatter*gathered*min(vec3(1.2),sourceColor);
+    if (paintedLid) {
+      // Preserve the dark iris under a lit window and the warm shade
+      // the lashes cast over the top of the globe.
+      ball *= mix(.94,1.,outside)*mix(vec3(.78,.72,.69),vec3(1.),smoothstep(.03,.58,lids.height));
+    }
   }
   vec3 seen = ball*mix(vec3(light.a),light.rgb,smoothstep(${softRim.join()},r));
   // In the narrow slit of a blink the upper lashes cover the wet edge of the
@@ -178,7 +189,8 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
   float slit = smoothstep(.55,.92,lids.blink);
   // The skin of the corners and the edge of the lower lid lie in front.
   float skin = 1.-smoothstep(.055,.48,lids.aperture);
-  seen = mix(seen,light.rgb,max(skin,.8*(1.-slit)*(1.-smoothstep(0.,1.5,lids.sill))));
+  float margin = paintedLid ? .94 : 1.5;
+  seen = mix(seen,light.rgb,max(skin,.8*(1.-slit)*(1.-smoothstep(0.,margin,lids.sill))));
 
   // The upper lid and the rim of the cornea cover the reflections, too.
   vec2 pane = p-(isolate && lifelike ? cornealTravel(turned.travel,counter) : reflectionShare*turned.travel);
@@ -195,7 +207,11 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
 #ifdef FILMED
   if (isolate) {
     // What this eye looks at, mirrored in the cornea. Towards the rim of that small round mirror things are pressed together.
-    vec2 off = pane-mirrorAt.xy, outward = mirrorAt.xy/max(.01,length(mirrorAt.xy));
+    // The upper part of a low window can still show above the lower
+    // lashes as the pupil follows the writing down the glass.
+    vec2 centre = mirrorAt.xy;
+    if (paintedLid) centre.y -= .13;
+    vec2 off = pane-centre, outward = centre/max(.01,length(centre));
     off += outward*dot(off,outward)*.45*dot(pane,pane);
     off.y -= mirrorLook.w*off.x;
     vec2 q = off/mirrorAt.zw, unit = pixel/mirrorAt.zw;
@@ -232,23 +248,37 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
     mirrored += core*(.14*disc+.42*slabs)*vec3(1.,.94,.83)*max(mirrorColour.r,mirrorColour.g);
     mirrored *= (1.-.24*farEye)*(1.-softness*farEye*(.24+.32*shade));
     mirrored = mix(mirrored,vec3(max(mirrored.r,max(mirrored.g,mirrored.b))),softness*(.21+.37*core));
+    if (paintedLid) {
+      // A dark cornea shows the bright edge of a pane even when the
+      // broad reflection of the room is dim. Both move with the gaze.
+      float paneLight = lampPoint(off*1.45,iris.zw,pixel*1.45);
+      vec2 edgeAt = off+vec2(min(.18,.74*mirrorAt.z),.018);
+      float edge = lampPoint(edgeAt*1.85,iris.zw,pixel*1.85);
+      float intensity = max(mirrorColour.r,max(mirrorColour.g,mirrorColour.b));
+      mirrored = .48*mirrored + mix(mirrorColour,vec3(intensity),.74)
+        *((.76+.92*slabs)*paneLight+.58*edge);
+      cover *= 1.-smoothstep(.76,.98,lids.height);
+    }
     below = (.72-.37*softness)*below+vec3(.078,.098,.125)*cabinFill*cabinReflection(pane);
 #endif
     // A soft shine around it, from the room on the same side.
-    vec2 glow = (pane-mirrorAt.xy*1.1)*vec2(1.7,2.1);
+    vec2 glow = (pane-centre*1.1)*vec2(1.7,2.1);
     lampInEye = cover*(mirrored*there+below+.05*mirrorColour*exp2(-dot(glow,glow))*(1.-smoothstep(.84,1.05,r)));
   }
 #endif
 
-  // A thin wet line lies on the edge of the lower lid.
-  float wet = (lids.sill-1.)/max(.55,.7*across.y);
-  seen += .16*light.a*exp2(-wet*wet)*(1.-skin)*(1.-slit);
-  if (isolate && lifelike) {
-    // It shines most where the light comes from, and runs together in the corner.
-    float side = p.x-.86*sourceDirection.x+counter.x;
-    float broken = .33+.67*smoothstep(-.4,.85,sin(7.*p.x+2.7*sin(4.1*p.x+float(eye))));
+  // The film plates already have a wet margin. Add one only to the
+  // simpler eyes, where there isn't a line to catch the light.
+  if (!paintedLid) {
+    float wet = (lids.sill-1.)/max(.55,.7*across.y);
     float meniscus = exp2(-wet*wet)*(1.-skin)*(1.-slit);
-    lampInEye += .19*sourceColor*meniscus*broken*(.12+.88*exp2(-2.7*side*side));
+    seen += .16*light.a*meniscus;
+    if (isolate && lifelike) {
+      // It shines most where the light comes from, and runs together in the corner.
+      float side = p.x-.86*sourceDirection.x+counter.x;
+      float broken = .33+.67*smoothstep(-.4,.85,sin(7.*p.x+2.7*sin(4.1*p.x+float(eye))));
+      lampInEye += .19*sourceColor*meniscus*broken*(.12+.88*exp2(-2.7*side*side));
+    }
   }
   return seen*(1.-.57*lids.blink);
 }

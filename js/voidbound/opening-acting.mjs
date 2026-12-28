@@ -20,6 +20,7 @@ import { withinPainting } from './portrait-range.mjs';
 import { cast } from './crew-cast.mjs';
 import { headRadians } from '../face-engine/pose-units.mjs';
 import { bodyPose, placed, planLine, speakCloseup, speakerBody, speakerFeeling, speakerMouth, trail } from './delivery.mjs';
+import { applyFilmActing, filmControls } from './film-performance.mjs';
 import { longestRest, planLooks, speakingEyes, turnsOf, watchListener } from './attention.mjs';
 import { lidFollow } from './eye-motion.mjs';
 import { articulation } from './articulation.mjs';
@@ -31,14 +32,6 @@ function ease(x) {
   const t = Math.min(1, Math.max(0, x));
   return t*t*(3-2*t);
 }
-
-const channels = [
-  'jawOpen','mouthClose','mouthStretch','mouthFunnel','mouthPucker','mouthPress',
-  'mouthUpperLipRaise','mouthLowerLipDepress','eyeBlink','jawLeft','jawRight',
-  'jawBack','jawFwd','eyeWiden','eyeSquint','tongueTipUp','mouthDimple','browDown',
-  'browRaiseInL','browRaiseInR','browRaiseOuterL','browRaiseOuterR',
-  'mouthCornerPullL','mouthCornerPullR','mouthCornerDepressL','mouthCornerDepressR',
-];
 
 function lineEnd(shot,i) {
   const { starts, duration } = openingAudio[shot.id];
@@ -65,7 +58,7 @@ export function openingTracks(shot, bundle) {
     const track = bundle?.[id];
     if (track && hashes[id] && track.sourceSha256 === hashes[id] &&
         Math.abs(lineEnd(shot,i)-start-track.duration) <= .002 &&
-        playable(track,id) && channels.every(key => Array.isArray(track.channels[key]))) {
+        playable(track,id) && filmControls.every(key => Array.isArray(track.channels[key]))) {
       tracks.set(id,track);
     }
   }
@@ -247,8 +240,10 @@ function compose(shot,tracks,includeNarrator,settings,recordings) {
       const clip = shot.id+'-'+i;
       const track = tracks.get(clip);
       const start = starts[i], end = lineEnd(shot,i);
-      return planLine({ clip, person:cut.person, track, start, end, reading:recordings?.[clip],
+      const line = planLine({ clip, person:cut.person, track, start, end, reading:recordings?.[clip],
         narration:shot.lines[i].narration },settings?.[clip]);
+      line.motion = shot.lines[i].motion ?? (recordings && clip);
+      return line;
     });
     // A face can be on screen before its first word and after its last one.
     cut.seen = shot.seen;
@@ -414,6 +409,41 @@ function speakingLine(cut,time) {
   return findLast(cut.lines,item => time >= item.start-.09) ?? cut.lines[0];
 }
 
+// The cheek rises after the lip corner and holds a little of the smile
+// as the mouth relaxes. A stressed vowel alone never lifts the brows.
+function crewExpression(pose, authored, trailing, person) {
+  const lift = Math.max(0,authored.smile)-Math.max(0,trailing.smile);
+  const notice = authored.brow-trailing.brow;
+  // Sophia and the pilot lead a smile from opposite sides.
+  pose.asymmetry -= (person==='hana' ? .34 : person==='pilot' ? -.23 : .12)*lift;
+  pose.squint -= .31*lift;
+  pose.arch += .19*notice;
+  pose.incline += .12*lift;
+}
+
+// On the way from a rounded vowel to a spread one the cheeks resist
+// the pull, then catch up. The jaw and consonant contacts belong to
+// the recorded performance. All delays come from that same clock.
+function crewSpeech(face, person) {
+  const { wide, round, cheekPull, jaw, mandible, compression, dental, tongue } = face;
+  const free = ease((jaw-.025)/.21)*(1-Math.max(compression,dental,tongue));
+  const spread = wide*(1-round)-.48*round;
+  const pull = free*(spread-cheekPull);
+  const opening = free*(jaw-mandible);
+  // Gather the corners early on an O. Sophia's smile holds them further
+  // apart at rest so the movement has farther to go.
+  const gather = free*round*(1-round)*(person==='hana' ? 1 : .56);
+  face.round += .72*gather;
+  face.wide *= 1-.52*free*round;
+  face.pucker += .48*gather*(1-face.pucker);
+  face.funnel += .41*gather*(1-face.funnel);
+  face.asymmetry -= .12*pull+.052*opening;
+  face.dimple = Math.max(0,face.dimple-.11*pull+.052*free*Math.max(0,cheekPull));
+  face.raise = Math.max(0,Math.min(1,face.raise+free*.068*wide*(1-round)-.055*opening));
+  face.depress = Math.max(0,Math.min(1,face.depress+.11*opening));
+  face.forward += free*.09*round;
+}
+
 export function performanceAt(shot, cut, time) {
   if (cut.listening) return listeningFace(cut, time);
   const line = speakingLine(cut,time);
@@ -421,6 +451,7 @@ export function performanceAt(shot, cut, time) {
   const trailing = intent(shot,cut,time-trail);
   const pose = cut.feeling(time,authored,{ pose:trailing, ago:trail });
   let base = { ...pose, ...posture(cut,time,pose,trailing), ...cut.eyes(time) };
+  if (line.motion) crewExpression(base,authored,trailing,cut.person);
   const seen = cut.watching?.(time);
   if (seen) {
     for (const key of ['squint','press','brow','inner']) base[key] += seen[key];
@@ -443,6 +474,8 @@ export function performanceAt(shot, cut, time) {
     base.brow -= .6*drawn*(.12+.34*Math.max(0,base.brow));
   }
   const face = cut.mouth(time,speakCloseup(line,time,base));
+  if (line.motion) applyFilmActing(face,line,time);
+  if (line.motion && line.sounds) crewSpeech(face,cut.person);
   // The wider opening counts: the breath before the word takes over. Lips that
   // only part show no gap. The lower one has to come along.
   if (seen?.jaw) {

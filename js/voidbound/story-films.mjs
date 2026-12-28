@@ -197,6 +197,21 @@ for (const [id, film] of Object.entries(storyFilms)) {
   film.coverShift = shift;
 }
 
+// Start each performance alongside its pictures and finish before the first frame.
+// A different soundtrack keeps its own mouth timings. Silent shots need no download.
+for (const name of ['opening', 'dead-air', 'cold-plates', 'first-word']) {
+  if (!english[name]) continue;
+  const sound = dialogue(name);
+  const film = Object.values(storyFilms).find(entry => entry.sound === sound);
+  if (!film) continue;
+  const live = film.live;
+  film.live = async (host, camera) => {
+    const acting = import('./film-performance.mjs').then(module => module.prepareFilmActing(name));
+    const [pictures] = await Promise.all([live(host, camera), acting]);
+    return pictures;
+  };
+}
+
 /** The scenes after the later missions. The theme of the bridge plays under them. */
 export const passageFilm = name => ({
   ...passageFilms[name],

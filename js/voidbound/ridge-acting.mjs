@@ -31,9 +31,11 @@ const score = {
   // first. Her cheeks keep a little of the smile under her eyes.
   lowerFar:    [[9.66,10.10,-.4],[11.92,12.66,1.9],[13.08,14.22,-.44]],
   lowerNear:   [[9.66,10.08,-.4],[11.80,12.56,2.7],[12.96,14.07,-.68]],
-  seal:        [[9.92,10.42,.42],[10.84,11.32,-.5],[11.46,12.3,.1],[12.76,13.86,.14]],
-  jaw:         [[9.88,10.40,-.030],[10.82,11.36,.040],[11.52,12.50,-.014],[12.63,13.62,-.006]],
-  lip:         [[10.88,11.38,.5],[11.62,12.56,1.7],[12.60,13.49,-.85]],
+  // A tiny intake as the star returns. Her lips let go first. The
+  // weight of the jaw follows and settles on the outward breath.
+  seal:        [[9.92,10.42,.42],[10.82,11.24,-.5],[11.46,12.3,.1],[12.76,13.86,.14]],
+  jaw:         [[9.88,10.40,-.030],[10.91,11.43,.044],[11.49,12.50,-.018],[12.63,13.62,-.006]],
+  lip:         [[10.91,11.35,.5],[11.62,12.56,1.7],[12.60,13.49,-.85]],
   smileNear:   [[10.92,11.42,.12],[11.42,12.50,.86],[12.54,13.46,-.14]],
   smileFar:    [[11.60,12.62,.81],[12.68,13.62,-.15]],
   cheekNear:   [[11.52,12.56,.92],[12.95,14.07,-.16]],
@@ -73,17 +75,18 @@ const drift = (name,t) => {
   return .5*Math.sin(2.1*t+seed)+.32*Math.sin(3.7*t+2.6*seed)+.18*Math.sin(6.3*t+4.1*seed);
 };
 
-// A lid falls fast and opens again at half the speed, slower towards the end.
-const falls = .085, stays = .034, opens = .34;
-function blinkAt(start, t) {
+// The first blink is quick, as if to check what she saw. She lets
+// the second one linger over the smile.
+function blinkAt({ start, falls, stays, opens }, t) {
   const down = clamp((t-start)/falls), up = clamp((t-start-falls-stays)/opens);
   const rise = 1-(1-up)**2.6;
   return down*down*(3-2*down)-rise*rise*(3-2*rise);
 }
-// She blinks as if to check whether she saw right, and once more as her
-// smile lands. Blinks keep their own pace, and the last is over before she rests.
 const [,smileLands] = score.smileNear[1];
-const blinks = [9.33,smileLands-.1];
+const blinks = [
+  { start:9.33, falls:.081, stays:.029, opens:.27 },
+  { start:smileLands-.1, falls:.094, stays:.041, opens:.35 },
+];
 
 // Nobody holds a star with still eyes. They jump around it by one to two
 // degrees, in a thirtieth of a second: when, then pixels to the right and down.
@@ -117,11 +120,14 @@ const degrees = Math.PI/180;
 
 export function faceAt(story) {
   const act = Object.fromEntries(lines.map(name => [name,lineAt(name,story)+(drifting[name] ?? 0)*drift(name,story)]));
-  const blink = blinks.reduce((sum,start) => sum+blinkAt(start,story),0);
+  const blink = blinks.reduce((sum,move) => sum+blinkAt(move,story),0);
   // The lower lid comes up a little in a blink and slides towards the nose.
   // The upper one stops where it meets it, higher when she smiles.
   const lower = [act.lowerFar,act.lowerNear].map(smile => smile*(1-.4*blink)+2.2*blink);
-  const open = [act.lidsFar,act.lidsNear].map(lids => lids*degrees);
+  // A small change of fixation brings the upper lids along a little
+  // later. They still meet the lower ones exactly during a blink.
+  const follow = (.6*gazeAt(story-.035)[1]+.4*gazeAt(story-.07)[1])/lidRadius;
+  const open = [act.lidsFar,act.lidsNear].map(lids => lids*degrees-.48*follow);
   return {
     act, blink, gaze:gazeAt(story),
     lidTurn:open.map((from,eye) => from+(shutTurn+lower[eye]/lidRadius-from)*blink),

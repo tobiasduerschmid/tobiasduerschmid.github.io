@@ -281,7 +281,12 @@ export function takeFrom(id, parts, { seen, glances = [], swallows = [], stirs =
   const last = parts.at(-1);
   openingAudio[id] = { duration:last.begins+last.lasts-begins, starts:parts.map(line => line.begins-begins) };
   const shot = { id, scene:'orbit', swallows:swallows.map(at => at-begins), seen:seen?.map(at => at-begins), glances:glances.map(([at, text]) => ({ at:at-begins, aim:p.aimOf(facing(text), who) })),
-    lines:parts.map((line, i) => ({ person:who, words:line.words, pause:i ? line.begins-parts[i-1].begins-parts[i-1].lasts : 0 })) };
+    // The First Word groups lines by camera take, but its recordings keep their script numbers.
+    lines:parts.map((line, i) => ({
+      person:who, words:line.words,
+      motion:id.startsWith('first-word ') && Number.isInteger(line.n) ? 'first-word-'+line.n : id+'-'+i,
+      pause:i ? line.begins-parts[i-1].begins-parts[i-1].lasts : 0,
+    })) };
   const cutsOf = other => other.cuts ??= portraitCuts(other, new Map()), [cut] = cutsOf(shot);
   // The brow samples the lids on both sides of this frame. Give it
   // the actual blink, including a held gaze or an intentional closure.

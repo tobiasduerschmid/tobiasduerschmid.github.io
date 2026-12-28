@@ -1,4 +1,5 @@
 import { recordingRevision } from './interviewer.mjs';
+import { prepareFilmActing } from './film-performance.mjs';
 import { flightClock } from './flight-clock.mjs';
 import { changeLayout, speakerFrame, inPicture, portraitOpacity } from './speaker-frame.mjs';
 import { portraitLight } from './portrait-light.mjs';
@@ -45,16 +46,14 @@ export async function createCloseups(firstShot, quiet = () => {}) {
   const gl = canvas.getContext('webgl2',{alpha:true,depth:true,antialias:compact});
   if (!gl) return;
   void prepareCharacterMaps(compact);
-  // Only the later single-shot passages still use the archived motion capture.
-  // The three films have complete mouth sheets measured on their own recordings.
+  // The single-shot passages keep their archived acting as a fallback.
   const passage = Object.values(passages).some(shot => shot.id === firstShot?.id);
-  // If a passage track arrives during GPU warm-up it can still be used.
-  let available;
-  const motion = passage && passageTracks().then(data => { available = data; }).catch(() => {});
-  const [crew, hana] = await Promise.all([
+  const [crew, hana, available] = await Promise.all([
     plate('crew',lifelike).catch(() => null),
     plate('hana',lifelike).catch(() => null),
-    passage && Promise.race([motion, new Promise(resolve => setTimeout(resolve,2800))]),
+    passage && prepareFilmActing('passages').then(ready => !ready && Promise.race([
+      passageTracks().catch(() => undefined), new Promise(resolve => setTimeout(resolve,2800)),
+    ])),
   ]);
   let actors, scientist, hair;
   const draw = person => person === 'hana' ? scientist : actors;
