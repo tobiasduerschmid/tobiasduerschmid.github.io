@@ -7,6 +7,7 @@ import { shutterCrops } from './scene-sun.mjs';
 import { glassOutline } from './bridge-glass.mjs';
 import { finePlate, needsFinePlate, plateFade } from './fine-plate.mjs';
 import { renderBudget, deviceHints, filmWidth, lightingScale } from './render-budget.mjs';
+import { configureFilmDetail, filmDetailLevel, fineSky, hasFilmDetail } from './film-detail.mjs';
 import { compile, preloadPass, uniformLocation } from './shader-program.mjs';
 import { createReceiver, receiverSeconds } from './receiver-actor.mjs';
 import { prepareCharacterMaps } from './character-material.mjs';
@@ -23,6 +24,8 @@ import { createFineLamps } from './fine-lamps.mjs';
 import { blankLayer, decodeLayer, drawLayer, layInBands, earthLayers, isLayer, layerUniforms } from './earth-layers.mjs';
 import { fetchMap } from './earth-files.mjs';
 import { decodeBitmap } from './bitmaps.mjs';
+import { prepareModel } from './model-ahead.mjs';
+import { flightStock } from './wanderer-stock.mjs';
 import { decodeImage, download, textureSize } from './picture-files.mjs';
 import { memoryPlates, memoryExposure, closeUpStart } from './discovery.mjs';
 import { reactionPlates, deskTextures, createReaction } from './world-reaction.mjs';
@@ -45,7 +48,6 @@ import { closeFrom, closeTo, createTelescopeView } from './cathedral-telescope.m
 import { createStump } from './antenna-stump.mjs';
 import { bindNear, createSurroundings, fallenAt, glareHere, passingPictures, ringedPlates, ringedShader } from './ringed-world.mjs';
 import { createWanderer, uploadShip } from './wanderer.mjs';
-import { buildShip } from './wanderer-geometry.mjs';
 import { shipSampling } from './wanderer-sampling.mjs';
 import { coreShader } from './core.mjs';
 import { coreAt } from './core-light.mjs';
@@ -283,32 +285,6 @@ async function decode(key, { texture: limit, card, constrained }) {
   return crop;
 }
 
-// These models need no canvas in their worker.
-const plainMeshes = new Set(['ship', 'close-ship', 'telescope']);
-
-// Optional warm-up. The normal synchronous constructors still work for
-// direct seeks, blocked module workers, and browsers without OffscreenCanvas.
-// A model that a scene cannot do without gets `limit` milliseconds.
-function prepareModel(name, signal, compact, limit = 8000) {
-  if (!name || !window.Worker || !plainMeshes.has(name) && !window.OffscreenCanvas) return;
-  return new Promise(resolve => {
-    const worker = new Worker(new URL('./model-worker.mjs',import.meta.url),{ type:'module' });
-    const cancel = () => finish();
-    const timeout = limit && setTimeout(cancel, limit);
-    function finish(data) {
-      clearTimeout(timeout);
-      signal.removeEventListener('abort',cancel);
-      worker.terminate();
-      resolve(data);
-    }
-    signal.addEventListener('abort',cancel,{ once:true });
-    worker.onmessage = event => finish(event.data);
-    worker.onmessageerror = cancel;
-    worker.onerror = event => { event.preventDefault(); cancel(); };
-    worker.postMessage({ scene:name, compact });
-  }).catch(() => undefined);
-}
-
 // Milliseconds that a lost context may stay away.
 const recovery = 4000;
 
@@ -342,7 +318,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   let photograph, papersShown = false;
   // The pictures of Earth are still there after a jump fetched them for it.
   let photographMade = false;
-  let ship, closeShip;
+  let ship, stock;
   // The module voyage-look.mjs: null if it cannot be loaded.
   let voyage, voyageLoading;
   let hullSampling;
@@ -394,13 +370,16 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     compiled.clear();
     observer = night = orbit = bay = reaction = trace = photograph = undefined;
     preparation?.abort();
+    stock?.cancel();
+    stock = undefined;
     opening = undefined;
-    lamps = drift = goldenDrift = lens = buffer = focus = ship = closeShip = hullSampling = docked = lookout = cruising = afar = underWay = flat = stage = stump = rubble = nearGlobe = telescopeView = scanner = route = receiver = cabin = view = vent = rescue = debris = ringLight = launch = undefined;
+    lamps = drift = goldenDrift = lens = buffer = focus = ship = hullSampling = docked = lookout = cruising = afar = underWay = flat = stage = stump = rubble = nearGlobe = telescopeView = scanner = route = receiver = cabin = view = vent = rescue = debris = ringLight = launch = undefined;
     canvas.hidden = true;
     refresh();
   });
   canvas.addEventListener('webglcontextrestored', () => {
     lostAt = undefined;
+    budget = undefined;
     refresh();
   });
 
@@ -409,7 +388,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       || [requested, retainedScene, preparing].some(scene => sceneKeys.get(scene)?.includes(key));
   }
 
-  function asset(key) {
+  function asset(key,count) {
     if (textures.has(key)) return true;
     if (!assets.has(key)) {
       if (rehearsal) assets.set(key, isLayer(key) ? blankLayer(key) : blankPicture());
@@ -418,9 +397,9 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         assets.set(key, null);
         // The two editions use the same coordinates. Fetch only one and
         // keep the compact print available if the larger file is missing.
-        const source = key === 'press' && budget.texture >= 4096
-          ? decode('retina/press', budget).catch(() => decode(key, budget))
-          : decode(key, budget);
+        const edition = key === 'space' ? fineSky(gl,count?.filmLevel)
+          : key === 'press' && budget.texture >= 4096 && 'retina/press';
+        const source = edition ? decode(edition,budget).catch(() => decode(key,budget)) : decode(key,budget);
         const ready = source.then(image => {
           if (needed(key)) assets.set(key, image);
           else {
@@ -546,14 +525,30 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     if (plates.unfinished) queueMicrotask(refresh);
   }
 
+  // The same ship sails through the whole film. Even a direct seek waits
+  // for the first choice of hull, so it cannot change in the middle of a shot.
+  function flightHull(scene, level) {
+    if (!showsShip(scene) || rehearsal || ship) return;
+    if (!stock) {
+      stock = flightStock(gl,level);
+      void stock.ready.then(refresh);
+    }
+    return stock;
+  }
+
+  // A rehearsal needs the same vertex layout without a second copy of the hull.
+  function paperShip(skin) {
+    return uploadShip(gl,{ points:new Float32Array(18), opaque:3, resting:3,
+      finishes:skin ? new Uint8Array(36) : undefined, skin });
+  }
+
   // Preloading and a direct jump to a shot use the same model constructors.
   // Never draw into the visible frame during preparation.
   // MORE is the answer of asksForMore, SIMPLE that of simplified.
   function models(scene, buildPass = build, prepared, more = false, simple = false) {
     const sailing = flightScenes.has(scene);
-    if (showsShip(scene)) {
-      if (more && !simple) closeShip ??= uploadShip(gl,prepared ?? buildShip(voyage.closeDesign));
-      else ship ??= uploadShip(gl,prepared);
+    if (showsShip(scene) && !stock?.pending) {
+      ship ??= rehearsal ? paperShip(prepared?.skin) : stock.get();
       hullSampling ??= shipSampling(gl, buildPass, () => budget.constrained || !fixedWidth && scale < .6 || shipNear && canvas.width >= 2400);
     }
     if (sailing) cruising ??= createWanderer(gl, buildPass, hullSampling, {ship, vertexSource: cruiseVertex});
@@ -566,7 +561,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     } else if (!buoyScenes.has(scene) && outsideScenes.has(scene)) {
       const outside = { vertexSource: outsideVertex, aim: pass => aim(gl, pass, standpoint), within: () => shipInPicture(standpoint) };
       if (more) flat ??= createPlainSheet(gl, buildPass);
-      if (more) underWay ??= createWanderer(gl, buildPass, hullSampling, { ...outside, ship:simple ? ship : closeShip, finish:simple ? voyage.simpleSteel : voyage.steel });
+      if (more) underWay ??= createWanderer(gl, buildPass, hullSampling, { ...outside, ship, finish:simple ? voyage.simpleSteel : voyage.steel });
       else afar ??= createWanderer(gl, buildPass, hullSampling, { ...outside, ship });
     }
     if (scene === 'lost') {
@@ -582,7 +577,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
           loadModel:rehearsal ? async () => blankTelescope() : signal => prepareModel('telescope',signal,budget.constrained,0) });
         lookout ??= inspectionDeck(gl,buildPass);
       }
-      docked ??= createWanderer(gl, buildPass, hullSampling, {ship, berth: createBerth(gl,buildPass,idleDock,budget.texture)});
+      if (ship) docked ??= createWanderer(gl, buildPass, hullSampling, {ship, berth: createBerth(gl,buildPass,idleDock,budget.texture)});
     }
     if (ventScenes.has(scene)) vent ??= createVent(gl,buildPass);
     if (scene === 'jump') {
@@ -604,8 +599,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   }
 
   // Cover cropping can make the uncropped film wider than the display.
-  function wantedWidth() {
-    return fixedWidth ?? filmWidth(budget, canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
+  function wantedWidth(frame = canvas) {
+    return fixedWidth ?? filmWidth(budget, frame.clientWidth, frame.clientHeight, devicePixelRatio);
   }
 
   // The large edition comes late and may be missing. Only a picture that is
@@ -786,13 +781,24 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     if (!gl) gl = rehearsal?.context(canvas) ?? canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, preserveDrawingBuffer:!!fixedWidth });
     if (!gl) { disabled = true; return false; }
     if (gl.isContextLost()) return false;
-    if (!budget) meetCard(gl);
-    budget ??= renderBudget({
-      texture: rehearsal ? 640 : gl.getParameter(gl.MAX_TEXTURE_SIZE),
-      buffer: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
-      viewport: gl.getParameter(gl.MAX_VIEWPORT_DIMS),
-      ...deviceHints(), fixedWidth,
-    });
+    if (!budget) {
+      meetCard(gl);
+      budget = renderBudget({
+        texture: rehearsal ? 640 : gl.getParameter(gl.MAX_TEXTURE_SIZE),
+        buffer: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+        viewport: gl.getParameter(gl.MAX_VIEWPORT_DIMS),
+        ...deviceHints(), fixedWidth,
+      });
+      // The rehearsal's 640-pixel buffer is a stand-in for the live
+      // card. It must use that card's meshes, even on slower desktops.
+      if (!rehearsal || rehearsal.fine) configureFilmDetail(gl,{ ...budget, fixedWidth });
+    }
+    // An incoming shot can bake its first maps before the camera has
+    // shown a single picture. Bind the shared block for that work too.
+    if (!launch) {
+      launch = createLaunch(gl);
+      launch(launchAt('bridge',0,{}));
+    }
     return true;
   }
 
@@ -822,10 +828,11 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     const pastPapers = scene === 'yard' && voiceTime >= boardEnd;
     if (pastPapers) discardPapers();
     if (!receiver && receivers.has(scene) && requested!==active) void prepareCharacterMaps(budget.constrained);
+    const waitingForHull = flightHull(scene,count?.filmLevel)?.pending;
     let pending = false;
     for (const name of keys) {
       if ((idleDock || pastPapers) && reactionPlates.includes(name) || name === finePlate) continue;
-      const pixels = asset(name);
+      const pixels = asset(name,count);
       // A missing flashback should still leave the count over Earth.
       if (pixels === false && (memoryPlates.includes(name) || reactionPlates.includes(name))) continue;
       if (pixels === false) throw new Error('Scene texture unavailable');
@@ -833,9 +840,14 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     }
     if (keys.includes(finePlate) && !fineReady(scene)) pending = true;
     if (papersShown && photograph.missing(textures) && !observationReady()) pending = true;
+    // The photograph and the telescope play while the exterior loads.
+    // A slow ship worker should only stall a picture that shows the ship.
+    const yard = source === yardShader;
+    const montage = yard && !idleDock && voiceTime != null && voiceTime < boardEnd && reactionPlates.every(asset);
+    if (waitingForHull && !montage) pending = true;
     // The first shot has nobody to prepare it. Let the driver compile all of
     // its programs side by side while the camera waits for the pictures.
-    if (!opening && !rehearsal && !budget.constrained) {
+    if (!opening && !rehearsal && !budget.constrained && (!waitingForHull || montage)) {
       for (const _ of programsAhead(scene, more, simplified(count)));
       const first = opening = { ready:false };
       modelsAhead(scene, undefined, more, simplified(count)).catch(() => {}).then(() => {
@@ -860,8 +872,6 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     for (const name of keys) if (isLayer(name)) upload(name);
     const pass = source && program(shaderOf(source, more, simplified(count)));
     const memory = scene === 'lost' && memoryPlates.every(asset) ? memoryExposure(voiceTime) : 0;
-    const yard = source === yardShader;
-    const montage = yard && !idleDock && voiceTime != null && voiceTime < boardEnd && reactionPlates.every(asset);
     const finish = source && program(flight || yard ? resolveFrame : composite);
     if (source && !(pass && finish)) throw new Error('Scene program unavailable');
     if (canvas.parentElement !== target) target.prepend(canvas);
@@ -875,12 +885,14 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       lastDock = state;
       if (!outgoing) dock = undefined;
     }
-    launch ??= createLaunch(gl);
-    launch(state);
     // Before the passage opens and after it has closed there are only stars and
     // the ship. A star is a pixel or two wide: drawn coarser, it is a blob.
     const size = resize(scene, outgoing, cadence, shared, warp && !warpEntry(seconds), count?.filmWidth);
-    if (!outgoing && (active !== scene || more)) models(scene, build, given, more, simplified(count));
+    // While the title waits for Play, the camera still uses its own
+    // lighting budget. The reel takes over when the playhead moves.
+    const surfaceDetail = scale < .7 ? 0 : filmDetailLevel(gl,count?.filmLevel);
+    launch(state,surfaceDetail);
+    if (!outgoing && (active !== scene || more || yard && !docked && !waitingForHull)) models(scene, build, given, more, simplified(count));
     if (ventScenes.has(scene)) {
       lens ??= optics(gl,build);
       gl.viewport(0,0,canvas.width,canvas.height);
@@ -946,7 +958,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         const wide = voiceTime < closeUpStart;
         if (!wide || !outgoing && active !== scene) ridgeGaze.cut();
         const looks = wide ? ridgeGaze.next(canvas.width, scale, budget.constrained) : [[0,0]];
-        exposeRidge(lens, looks, (aside, again) => observer(voiceTime, seconds, plates, textures, aside, again));
+        exposeRidge(lens, looks, (aside, again) => observer(voiceTime, seconds, plates, textures, aside, again, surfaceDetail));
         // A single look still has stair steps for the lens to soften.
         lens('ridge', seconds, looks.length > 1);
         // Orbit follows without a cut. Its sky goes to the card meanwhile.
@@ -1052,7 +1064,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         lens.insert(fine, () => develop(finePlate));
       }
     }
-    if (memory) lens.insert(memory, () => observer(voiceTime, seconds, plates, textures));
+    if (memory) lens.insert(memory, () => observer(voiceTime, seconds, plates, textures, undefined, false, surfaceDetail));
     if (keys.includes('hull')) {
       bind('alloy', 1, null);
       bind('machinery', 2, null);
@@ -1073,7 +1085,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
           bind('rescue', 4, null);
           wanderer(seconds, textures, phase);
         }
-        rescue(scene, seconds, textures);
+        // The software player supplies its own animated landing deck and pods.
+        if (!docking || !plain) rescue(scene, seconds, textures);
       } else {
         bind('yard', 0, null);
         if (warp) debris(seconds, false);
@@ -1081,7 +1094,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         if (yard && voiceTime != null && !idleDock) lookout(seconds,voiceTime,bind);
         if (warp) {
           ringLight(seconds);
-          debris(seconds, true);
+          debris(seconds, true, surfaceDetail);
         }
       }
     }
@@ -1188,7 +1201,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   }
   paint.refresh = sampleScale.refresh;
   paint.recordWidth = fixedWidth;
-  paint.filmTarget = () => gl && budget && !gl.isContextLost() && {gl,width:wantedWidth()};
+  paint.filmTarget = frame => gl && budget && !gl.isContextLost() && {gl,width:wantedWidth(frame)};
   /** Can the card draw two shots, and is the outgoing scene still on it? */
   paint.overlaps = scene => !budget?.constrained && (!scene || active === scene || retainedScene === scene);
   // A crew interview borrows this context. Move it back before the interview
@@ -1237,12 +1250,15 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       return settled?.() ?? false;
     };
   }
-  paint.warm = async (shots, next) => {
+  paint.warm = async (shots, next, level) => {
     if (!budget || budget.constrained || disabled) return;
     pictured = performance.now();
     const job = new AbortController();
-    const waiting = name => receivers.has(name) ? !receiver?.ready(name) : !ship;
-    const workers = new Map(['ship', ...receivers].filter(waiting).map(name => [name, prepareModel(name, job.signal, false)]));
+    const waiting = name => !receiver?.ready(name);
+    const firstHull = shots.find(shot => showsShip(shot.scene));
+    const edition = firstHull && flightHull(firstHull.scene,level);
+    const workers = new Map([...receivers].filter(waiting).map(name => [name, prepareModel(name, job.signal, false)]));
+    if (edition) workers.set('ship',edition.ready);
     let twin;
     try {
       for (const { scene } of shots) for (const _ of programsAhead(scene)) if (!await next()) return;
@@ -1265,7 +1281,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         if (!await next() || gl.isContextLost()) return;
         await modelsAhead(shot.scene, model);
         // Most steps only take the processor, so they go on while the card builds.
-        for await (const state of twin.statesOf(shot, model)) {
+        for await (const state of twin.statesOf(shot, showsShip(shot.scene) ? ship : model)) {
           while (state && busy() || performance.now()-since > 8) {
             if (!await next()) return;
             since = performance.now();
@@ -1314,14 +1330,13 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       return !stale() && (!idle || await idle(stale));
     };
     const more = asksForMore(scene, count);
-    const close = more && !simplified(count);
-    const shipNeeded = !(close ? closeShip : ship) && showsShip(scene);
     const actorNeeded = receivers.has(scene) && !receiver?.ready(scene);
     if (actorNeeded) void prepareCharacterMaps(budget.constrained);
-    const model = prepareModel(shipNeeded ? close ? 'close-ship' : 'ship' : actorNeeded ? scene : null,job.signal,budget.constrained);
+    const model = flightHull(scene,count?.filmLevel)?.ready
+      ?? prepareModel(actorNeeded ? scene : null,job.signal,budget.constrained);
     const keys = sceneKeys.get(scene).filter(key => !textures.has(key)
       && (key !== finePlate || needsFinePlate(budget, wantedWidth())));
-    keys.forEach(asset);
+    for (const key of keys) asset(key,count);
     try {
       if (more) {
         await loadVoyage();
@@ -1399,6 +1414,7 @@ export function createRehearsal(gl, compiled = new Map()) {
   const own = [];
   let watch;
   const twin = createVista(() => {}, 640, { rehearsal:{
+    fine:hasFilmDetail(gl),
     compiled,
     compile(...sources) {
       const pass = compile(gl, ...sources);

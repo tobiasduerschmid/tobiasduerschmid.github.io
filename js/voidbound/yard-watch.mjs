@@ -2,6 +2,7 @@ import { meshBuilder } from './optical-instruments.mjs';
 import { uploadMesh } from './night-camera.mjs';
 import { yardSpace } from './yard-space.mjs';
 import { launchBlock } from './launch-uniforms.mjs';
+import { filmDetail } from './film-detail.mjs';
 import { crewShadow, gantryCrew } from './yard-crew.mjs';
 import { deckRail } from './yard-crew-pose.mjs';
 
@@ -130,6 +131,7 @@ uniform sampler2D basalt;
 out vec4 color;
 ${light}
 ${crewShadow}
+${filmDetail}
 // The deck stands between the sun and most of its own steelwork.
 float underDeck(vec3 p) {
   if(p.y<19.) return 1.;
@@ -176,6 +178,19 @@ void main() {
   vec3 rgb=base*(vec3(2.05,1.5,.94)*direct+contact*(vec3(.105,.15,.215)*earth+vec3(.3,.165,.075)*yard+liftGlow(n)+.018));
   rgb+=gloss*vec3(1.,.76,.46)*pow(max(0.,dot(n,normalize(gantrySun+view))),tight)*open;
   rgb+=gloss*.12*vec3(.55,.76,1.)*pow(max(0.,dot(n,normalize(normalize(vec3(.21,-.62,.75))+view))),tight);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    // Watch lights set in the lip of the deck pick out the bolts and the
+    // nearest braces. The chipped handrail catches the low gold sun.
+    float span=abs(mod(local.x+69.5,87.)-43.5);
+    vec3 offset=vec3(max(0.,span-14.),12.-local.y,67.-local.z);
+    float led=1./(1.+dot(offset,offset)*.002);
+    float fresnel=pow(1.-clamp(dot(n,view),0.,1.),3.);
+    rgb+=vec3(.19,.48,.59)*led*(base+.13*gloss);
+    rgb+=vec3(1.,.612,.24)*gloss*open*(edge+.6*fresnel)*(.08+.55*direct);
+    rgb+=vec3(.35,.15,.05)*yard*base*contact*takeoff.dockLamps;
+  }
+#endif
   if(kind==36.){
     // A strip behind frosted glass: bright in the middle, soft at its rim.
     float along=abs(mod(local.x+69.5,87.)-43.5);

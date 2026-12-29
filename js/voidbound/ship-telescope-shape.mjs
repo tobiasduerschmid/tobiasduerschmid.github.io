@@ -1,5 +1,6 @@
 import { stationAt } from './ship-telescope-path.mjs';
 import { secondAt, sleeves, tub } from './ship-telescope-sizes.mjs';
+import { bearingFittings, tubeFittings } from './telescope-fittings.mjs';
 
 // The large telescope of the Stargazer and the piece of hull around it, as triangles. One length is 2.25 metres: the main mirror is
 // 8 of them wide, 18 metres. The parts: the hull, which stands still, the fork, which turns on a round track, the
@@ -252,6 +253,16 @@ export function buildTelescope(fine = 1) {
     block([x, ground+.6, z], [2.6, 1.5, 3.3], plate, { edge:.35, warp:([a, b, c]) => [a*(1-.12*(b+1.5)), b, c*(1-.12*(b+1.5))] }); for (const u of [-1, 1]) block([x, ground+1.9, z+u*2.3], [1.5, .9, .22], steel, { edge:.06 });
   }
   for (const z of [96, 122]) for (let k = 0; k < 40; k++) { const r = 25, t = (k+.5)/40*Math.PI, w = [Math.cos(t), Math.sin(t), 0], s = [-w[1], w[0], 0], a = r*Math.PI/80; block(plus([48, -9, z], w, r), [1.15, a*.985, 1.9], steel, { axes:[w, s, Z], edge:.08 }); block(plus([48, -9, z], w, r+1.2), [.09, a, 1.7], brass, { axes:[w, s, Z], edge:.04 }); block(plus([48, -9, z-1.95], w, r), [.75, a*.84, .06], plate, { axes:[w, s, Z], edge:.04 }); }
+  // Add the service hardware last. The seeded finish of every existing
+  // plate stays the same in the two editions of the instrument.
+  if (fine > 1) {
+    shift = p => p;
+    const tools = { turned, block, bar, bolts };
+    part = parts.tube;
+    tubeFittings(tools,kinds);
+    part = parts.fork;
+    bearingFittings(tools,kinds);
+  }
   return new Float32Array(out);
 }
 

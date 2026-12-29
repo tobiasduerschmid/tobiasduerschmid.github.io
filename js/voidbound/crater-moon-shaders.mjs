@@ -155,6 +155,20 @@ void main() {
   h+=hit.x;
   vec3 crater=polarCrater(m,fine);
   h=mix(h,hit.x*smoothstep(1.,.2,crater.z),crater.y)+crater.x;
+#ifdef FILM_DETAIL
+  // Broken ribs and ejecta in the near maps. This is actual relief,
+  // sampled below by both the eye and the shadow rays. Leave the
+  // library floor and the shape shared with its close shot untouched.
+  float reach=length(q);
+  float bare=(1.-crater.z)*smoothstep(34.,41.,reach)*(1.-smoothstep(.10,.23,fine));
+  if (bare>.001) {
+    vec3 soil=vec3(q*2.,h*1.7);
+    float ribs=crests(soil+2.3*lump(soil*.19),4,2.*fine);
+    float chips=lumps(soil*2.46+9.,3,4.92*fine);
+    float dust=smoothstep(-.23,.51,lump(soil*.17));
+    h+=bare*(.049*(ribs-.41)+.019*chips)*(.49+.74*dust);
+  }
+#endif
   float coarse=unpackHalf2x16(packHalf2x16(vec2(h,0.))).x;
   color=vec4(coarse,h-coarse,hit.y*(1.-crater.y),crater.z);
 }`;
@@ -182,10 +196,18 @@ vec4 groundAt(vec3 m,float fine) {
   return g;
 }
 float heightAt(vec3 m,float fine) { vec4 g=groundAt(m,fine); return g.x+g.y; }
-vec3 uprightAt(vec3 m,float fine) {
+vec3 uprightAt(vec3 m,float fine,float centre,out float relief) {
   vec3 a=normalize(cross(pole.yzx,m)), b=cross(m,a);
   float e=fine/R;
-  vec2 slope=vec2(heightAt(normalize(m+e*a),fine)-heightAt(normalize(m-e*a),fine),heightAt(normalize(m+e*b),fine)-heightAt(normalize(m-e*b),fine))/(2.*fine);
+  float east=heightAt(normalize(m+e*a),fine), west=heightAt(normalize(m-e*a),fine);
+  float north=heightAt(normalize(m+e*b),fine), south=heightAt(normalize(m-e*b),fine);
+  vec2 slope=vec2(east-west,north-south)/(2.*fine);
+  relief=0.;
+#ifdef FILM_DETAIL
+  // Signed curvature from the same four heights as the normal. A
+  // hollow sees less of the planet, a bare crest catches more light.
+  relief=clamp((4.*centre-east-west-north-south)/max(fine,.03),-1.,1.);
+#endif
   return normalize(m-slope.x*a-slope.y*b);
 }
 // How much of a round light in direction WAY is seen from X. WIDE is its radius as an angle. What
@@ -282,8 +304,10 @@ vec4 seen(vec2 p,float pixel) {
     if (high-R-heightAt(x/high,fine) < 0.) z=mid; else before=mid;
   }
   x.z=before;
-  vec3 m=normalize(x), up=uprightAt(m,fine);
+  vec3 m=normalize(x);
   vec4 g=groundAt(m,fine);
+  float relief;
+  vec3 up=uprightAt(m,fine,g.x+g.y,relief);
   vec2 q=aroundPole(m);
   float away=length(q), level=dot(up,m);
   // Rubble that is too fine for the maps, most of it where it is steep.
@@ -328,6 +352,14 @@ vec4 seen(vec2 p,float pixel) {
   in_=dot(up,planetWay);
   if (night > 0. && in_ > 0.) planet=dusty(in_,out_)*open(lifted,planetWay,.05,fine,90.);
   float sky=albedo*night*(.16+.10*up.y+1.05*planet);
+#ifdef FILM_DETAIL
+  float grit=night*(1.-frost);
+  sky*=1.+.63*relief*grit;
+  sun*=1.+(.36*relief+.12*grain)*grit;
+  // Opposite sides of small pits catch a trace of warm reflected
+  // light from the rim. Never illuminate the floor of the dark crater.
+  sun+=.018*grit*albedo*max(0.,dot(m,star))*smoothstep(.96,.52,level);
+#endif
   // But the sunlit crest throws a trace of light on the wall across from us. It dies away on the way down, and the floor stays black.
   vec3 k=inCrater(x);
   float beyond=smoothstep(.10,.80,-k.z/max(length(k.xz),1.)), risen=pow(smoothstep(.12,1.,k.y/craterDeep),1.1);

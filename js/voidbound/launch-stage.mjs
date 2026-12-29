@@ -4,6 +4,7 @@ import { launchSet, nozzles } from './buoy-parts.mjs';
 import { buoyAt, cameraWords, deckNear, deckShift, farFromDeck, findings, lidShuts } from './buoy-motion.mjs';
 import { joined } from './buoy-chase.mjs';
 import { clipCues, inShot, phrase } from './clip-clock.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 import { launchFragment, launchVertex } from './launch-shader.mjs';
 import { aim } from './orbit-view.mjs';
 import { lightRecords } from './rescue-effects.mjs';
@@ -137,6 +138,7 @@ export function createLaunchStage(gl, compile, { pieces:set = launchSet, fragmen
     gl.uniform1f(place(pass, 'thrust'), thrust);
     gl.uniform1f(place(pass, 'pulse'), pulse(lampClock(scene, seconds)));
     gl.uniform3fv(place(pass, 'awake'), answers(scene, seconds));
+    if (hasFilmDetail(gl)) gl.uniformMatrix3fv(place(pass, 'lidDirection'), false, frames.lid.basis);
     // The light of the green world and of the deck stays behind her.
     const away = standpoint.away ?? 0, beside = [.86,.74,.66].map((v, i) => free*v+(1-free)*[.86,.40,.25][i]);
     gl.uniform1f(place(pass, 'decked'), deckNear(scene, seconds));

@@ -110,7 +110,34 @@ Use the closest existing entry as a template. Add the content, scenario and lazy
 
 The bridge and films share [the camera](../js/voidbound/vista.mjs). Each linked shader program owns its uniform locations. Use `uniformLocation(gl, pass, name)` from [shader-program.mjs](../js/voidbound/shader-program.mjs) for optional inputs. A shader may omit an input, so `null` is a result worth keeping. A new program gets fresh locations after context loss. The cabin window keeps its starting geometry and light in `groundNet()` and computes each frame from the requested time, so seeking backwards works.
 
-For a performance change, compare the same scene, playhead and resolution before and after. Measure repeated work once the scene has loaded, separately from preparing the next shot. The clip after Last Light, [other-astronomers-film.mjs](../js/voidbound/other-astronomers-film.mjs), is drawn with Three.js, unlike the others. Its modules are in `js/voidbound/other-astronomers/`, with the library of the archive in `library/`, and load only when the film opens. `film.mjs` maps shots to sets, `edit.mjs` holds the cuts and `times.mjs` the speech and music cues. Its models, textures and stills are in `assets/voidbound/other-astronomers/`. After Last Light the docking passage plays first, then this film.
+For the opening, Eyes on the Star and Cold Plates, [film-detail.mjs](../js/voidbound/film-detail.mjs) checks the device before compiling shaders. Guard extra material code with `#ifdef FILM_DETAIL` and check `filmDetail()` for each exposure. This lets the frame budget drop expensive shading mid-shot. The compact camera skips the larger sky and the extra shader code. Append `&fine=0` to a clip address to compare the compact materials on the same screen.
+
+The [frame clock](../js/voidbound/frame-clock.mjs) reads completed GPU queries without blocking playback. Some drivers count overlapping work against several pictures. The clock bounds the reported GPU cost by the elapsed time since submission and the recent rate of completed queries. CPU work and missed frames can still lower the live resolution. Fixed recordings use their own clock.
+
+The [off-screen recorder](../scripts/stargazer-render/record.mjs) always requests the finest materials. For a 4K frame, run `node scripts/stargazer-render/record.mjs --film dead-air --from 128.6 --width 3840 --samples 4 --output /tmp/probe.png` from the repository root. This draws at 7680 × 4320 and filters in linear light. Use `opening` or `new-instrument` for the other films. To rebuild the larger sky alone, follow the two steps in [paint.mjs](../scripts/voidbound-veil/paint.mjs) with `--fine` on both.
+
+For a full take with the local soundtrack and selectable English captions, use a fresh MP4 path. The inspector decodes every frame, checks its timestamp and compares the audio duration and subtitle cues with the edit. Both commands use FFmpeg from the path or the `FFMPEG` environment variable.
+
+```sh
+node scripts/stargazer-render/record.mjs --film opening --width 3840 --samples 4 --fps 60 --output /tmp/opening.mp4
+node scripts/stargazer-render/inspect.mjs --film opening --width 3840 --fps 60 --input /tmp/opening.mp4
+```
+
+[The flight hull](../js/voidbound/wanderer-geometry.mjs) sets the silhouette for every film. [The shared dimensions](../js/voidbound/wanderer-fit.mjs) keep the closed door, the opening in Clip 4 and the shuttle approach aligned. The approach still aims for the original mark in the hall. The 34 × 15 m door follows the point where that oblique path crosses the skin. [The boarding loader](../js/voidbound/other-astronomers/ship-fittings.mjs) fits the glazed bridge and recessed hall to both versions. The earlier close-ups use the Blender tracks and coil mounts in `ship-berth.bin` with the pressure doors shut. Compact flight draws the simpler closed frame. Compact boarding combines the flight hull with `ship-berth.bin`, while the high detail boarding camera uses the complete Blender exterior in `ship-exterior.bin`.
+
+To rebuild the Blender scene and both models, run these commands at the repository root with Blender on the path. If the original Clip 4 bridge or hall sculpt changes, first run `node scripts/voidbound-other-astronomers/flight-bridge.mjs` to extract those sections again.
+
+```sh
+dir=$(mktemp -d)
+node scripts/voidbound-other-astronomers/boarding-reference.mjs "$dir/design"
+blender --background --factory-startup --python-exit-code 1 \
+  --python scripts/voidbound-other-astronomers/boarding_blender.py -- \
+  "$dir/design" assets/voidbound/other-astronomers/models "$dir/Stargazer.blend"
+```
+
+Open `$dir/Stargazer.blend` and edit the meshes in collections 01–03 in metres. Collection 02 contains the bay hardware common to both versions. The bridge and hall in 04–05 are references. To export a saved edit, repeat the Blender command with `--export` after the file name. Without that flag, the script rebuilds the scene from the reference files. Run `node --test scripts/tests/stargazer-boarding.test.js` to check the shuttle clearance, plating and glazing on both versions.
+
+For a performance change, compare the same scene, playhead and resolution before and after. Measure repeated work once the scene has loaded, separately from preparing the next shot. The clip after Keep Watching the Star, [first-word-film.mjs](../js/voidbound/first-word/first-word-film.mjs), uses the sheets and faces of Cold Plates with painters of its own in `js/voidbound/first-word/`. Whatever such a painter keeps between shots must not be kept while `isRehearsal(gl)` holds, because the stage deletes what a rehearsal has made. The clip after Last Light, [other-astronomers-film.mjs](../js/voidbound/other-astronomers-film.mjs), is drawn with Three.js, unlike the others. Its modules are in `js/voidbound/other-astronomers/`, with the library of the archive in `library/`, and load only when the film opens. `film.mjs` maps shots to sets, `edit.mjs` holds the cuts and `times.mjs` the speech and music cues. Its models, textures and stills are in `assets/voidbound/other-astronomers/`. After Last Light the docking passage plays first, then this film.
 
 [The rendering tests](../tests/voidbound-performance.spec.js) cover shader lookups, warm and direct draws, worker decoding and the phone overlays. [The player tests](../tests/stargazer-story-film.spec.js) cover clock and scene text, seeking, sound sync and context recovery.
 

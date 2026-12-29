@@ -8,6 +8,7 @@ The second of two steps, after paint.mjs has written the layers to a folder. Run
   uv run scripts/voidbound-veil/compose.py /tmp/veil
 It writes assets/voidbound/space.webp, or the file named after the folder. The same layers give the same
 picture to the byte. Lengths in settings.json and here that are not places are pixels of a picture 1760 wide.
+For layers made with --fine append --fine here too. This writes retina/space.webp.
 
 settings.json holds for each front, beside what paint.mjs needs:
   blur, amount    how far it is out of focus, and how bright it is
@@ -87,7 +88,8 @@ class Veil:
         for i, front in enumerate(self.settings['fronts'], 1):
             light = self.layer(f'front-{i}.f32')[..., :3]
             # Out of focus, with a halo.
-            light = blur(light, front['blur'] * self.unit) * .62 + blur(light, front['blur'] * 3.2 * self.unit) * .38
+            radius = front['blur'] * self.unit * self.settings.get('blur', 1)
+            light = blur(light, radius) * .62 + blur(light, radius * 3.2) * .38
             # As on film, faint threads stay visible beside the bright ones.
             light = np.arcsinh(light * 1.1) / np.arcsinh(7.7)
             into = before if front['beforeDust'] else behind
@@ -193,11 +195,18 @@ def eight_bits(picture, grain):
 
 
 def main():
-    if not 2 <= len(sys.argv) <= 3:
+    files = [arg for arg in sys.argv[1:] if arg != '--fine']
+    if not 1 <= len(files) <= 2:
         sys.exit(__doc__)
     settings = json.loads((HERE / 'settings.json').read_text())
-    target = Path(sys.argv[2]) if len(sys.argv) == 3 else ASSET
-    veil = Veil(Path(sys.argv[1]), settings)
+    target = ASSET
+    if '--fine' in sys.argv:
+        fine = settings['fine']
+        settings = {**settings, **fine, 'look': {**settings['look'], **fine['look']}}
+        target = ASSET.parent / 'retina' / ASSET.name
+    if len(files) == 2:
+        target = Path(files[1])
+    veil = Veil(Path(files[0]), settings)
     gas = veil.expose(veil.scene())
     grain = np.random.default_rng(1).random((veil.height, veil.width, 1), dtype=np.float32) - .5
     # The stars go onto the finished 8-bit gas. That keeps the asset the same to the byte.

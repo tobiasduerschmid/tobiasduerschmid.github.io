@@ -1,8 +1,8 @@
 import { taken } from './ring-shadow-light.mjs';
 import { aim, outsideVertex, raised } from './orbit-view.mjs';
 import { shipUnit, shipView } from './ring-flight-path.mjs';
-import { keelPoint } from './wanderer-frame.mjs';
 import { createWanderer } from './wanderer.mjs';
+import { hullContact } from './wanderer-contact.mjs';
 import { simpleSteel, steel } from './wanderer-steel.mjs';
 
 // The Stargazer on her flight across the rings, in the steel of clip 1. She is drawn by herself, finer than the picture, and then laid into it with
@@ -21,10 +21,14 @@ uniform sampler2D ship;
 uniform highp sampler2D deep;
 uniform float nearest; // for the stones, in units of her drawing
 out vec4 color;
+${hullContact}
 void main() {
   vec2 d = .5*fwidth(at)-.28/vec2(textureSize(ship,0)), e = vec2(d.x,-d.y);
   color = .25*(textureLod(ship,at+d,0.)+textureLod(ship,at-d,0.)+textureLod(ship,at+e,0.)+textureLod(ship,at-e,0.));
   if (color.a == 0.) discard;
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) color.rgb = contactShade(color,deep,ship,at);
+#endif
   // Her drawing begins six units before the camera, and the stones have a measure of their own.
   gl_FragDepth = clamp(1.-(1.-textureLod(deep,at,0.).r)*nearest/6.,0.,1.);
 }`;
@@ -48,7 +52,7 @@ const overTheRing = { ...steel, main:changed(steel.main, [
       base *= mix(.42,1.75,lot*lot)*(kind > .80 ? vec3(1.25,1.02,.80) : kind < .22 ? vec3(.80,.95,1.22) : vec3(1.)); }
     rough = mix(.24+.22*chance(floor(at/vec2(74.,41.)+.31*floor(p.z/310.))+11.),.58,`],
   // From so near a bare box looks like a toy. Panels with joints, bolts, louvres and small hatches lie on everything that is large and flat.
-  ['  // The rock struck here.', `  if ((plated || recess) && foot < 1.6) {
+  ['  // The rock struck here.', `  if (filmDetail() == 0. && (plated || recess) && foot < 1.6) {
     vec2 size = vec2(21.,10.5), cellAt = at/size; float shown = smoothstep(1.6,.5,foot);
     if (chance(floor(cellAt/2.)+7.) > .52) { size *= 2.; cellAt = at/size+37.; }
     vec2 id = floor(cellAt), f = fract(cellAt)*size, d = min(f,size-f); float kind_ = chance(id+3.), near_ = min(d.x,d.y);
@@ -78,42 +82,6 @@ export function boxInPicture({ from, look, focal }) {
   const edge = (a, b) => { if (a[2] < near && b[2] < near) return; const cut = (p, q) => p[2] >= near ? p : p.map((v, i) => v+(q[i]-v)*(near-p[2])/(q[2]-p[2])); add(cut(a, b)); add(cut(b, a)); };
   rings.forEach((ring, i) => { for (const [a, b] of [[0, 1], [1, 3], [3, 2], [2, 0]]) edge(ring[a], ring[b]); if (i) ring.forEach((corner, k) => edge(rings[i-1][k], corner)); });
   return box;
-}
-
-// Parts of her drawing that touch nothing, which nobody sees from farther away: splinters, rods and plates that float beside her, and a leaf of brass that sticks out
-// of the rim of the gallery. As boxes around them: to starboard, up, along her keel.
-const looseEnds = [
-  [[-16, 16], [113.8, 117], [886, 898]], ...[505, 631, 660, 911].map(z => [[-4, 4], [90, 95], [z-3, z+6]]), [[-114, -108], [-36, -32], [70, 94]], [[19, 25], [-57, -52], [80, 104]], [[-53, -36], [-79, -44], [464, 488]],
-  ...[1, -1].flatMap(side => [[36, 54, -46, -12, 839, 867], [32, 43, -38, -13, 858, 881]].map(([a, b, low, high, from, to]) => [side > 0 ? [a-.6, b+.6] : [-b-.6, -a+.6], [low, high], [from, to]])),
-  [[-62, -50], [-1, 12], [1039, 1060]], [[-61, -49], [2, 15], [1067, 1089]], [[-60, -48], [4, 17], [1096, 1118]], [[-58, -46], [7, 20], [1125, 1148]], [[-47, -24], [83, 127], [1166, 1194]],
-];
-// Under the gallery of the bridge pipes, boxes and a second row of panes were put through the same two rows of windows. From afar that is richness, from here
-// it is splinters. So the small parts there go, and the windows, the ribs and the neck stand clear. Told by how many triangles a part has and what it is made of.
-const neck = [[-41, 41], [78, 115], [900, 1122]], clutter = new Set(['30 1', '20 16', '10 3,16,22', '10 1,16', '2 5']);
-const within = (box, [x, y, z]) => x > box[0][0] && x < box[0][1] && y > box[1][0] && y < box[1][1] && z > box[2][0] && z < box[2][1];
-/** MODEL, what buildShip makes, without them. */
-export function tidied(model) {
-  const { points, resting } = model, size = 18, inNeck = [];
-  // A triangle whose corners all lie in one place is not drawn.
-  const drop = i => { for (const k of [6, 12]) for (let axis = 0; axis < 3; axis++) points[i+k+axis] = points[i+axis]; };
-  for (let i = 0; i < 6*resting; i += size) {
-    const places = [0, 6, 12].map(k => { const [along, down, aside] = keelPoint([points[i+k], points[i+k+1], points[i+k+2]]); return [aside, -down, along]; });
-    if (looseEnds.some(box => places.every(place => within(box, place)))) drop(i);
-    else if (places.every(place => within(neck, place))) inNeck.push([i, places.map(place => place.map(v => Math.round(20*v)).join())]);
-  }
-  // Triangles that share a corner belong to one part.
-  const partOf = new Map(), parts = new Set();
-  for (const [i, corners] of inNeck) {
-    const mine = { triangles:[i], corners:new Set(corners) };
-    for (const other of new Set(corners.map(corner => partOf.get(corner)).filter(Boolean))) { mine.triangles.push(...other.triangles); for (const corner of other.corners) mine.corners.add(corner); parts.delete(other); }
-    for (const corner of mine.corners) partOf.set(corner, mine);
-    parts.add(mine);
-  }
-  for (const { triangles } of parts) {
-    const stuff = [...new Set(triangles.map(i => Math.floor(points[i+3]%64)))].sort((one, other) => one-other);
-    if (clutter.has(`${triangles.length} ${stuff}`)) triangles.forEach(drop);
-  }
-  return model;
 }
 
 /** HULL is the ship of uploadShip, LATER compiles in the background. */
@@ -164,7 +132,7 @@ export function createFlightShip(gl, later, { hull, small = false }) {
     },
     /** Lays her into the picture, with her depth, and the light of her engines over it. */
     draw(t, textures) { wanderer(clock(t), textures, 4, false); },
-    release() { forget(); gl.deleteFramebuffer(frame); if (shadow) gl.deleteTexture(shadow); gl.bindVertexArray(hull.vao); gl.deleteBuffer(gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING)); gl.bindVertexArray(null); gl.deleteVertexArray(hull.vao); for (const { program } of waitsFor) gl.deleteProgram(program); },
+    release() { forget(); gl.deleteFramebuffer(frame); if (shadow) gl.deleteTexture(shadow); for (const { program } of waitsFor) gl.deleteProgram(program); },
   };
 }
 /** Stones nearer than this are not drawn, in radii of the planet. */

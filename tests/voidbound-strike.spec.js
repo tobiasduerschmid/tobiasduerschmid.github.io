@@ -68,23 +68,27 @@ test('the strike fills about a quarter of the picture’s width', async ({ page 
 
 test('the rock is a compact lump and not a flat splinter', async ({ page }) => {
   // On a wide screen, where its outline is sharp.
-  const long = await page.evaluate(async width => {
+  const { area, aspect } = await page.evaluate(async width => {
     const { createVista } = await import('/js/voidbound/vista.mjs');
     const { sceneTime, timing } = await import('/js/voidbound/edit.mjs');
     const host = document.createElement('div'), paint = createVista(() => {}, width);
-    while (!paint(host, 'jump', sceneTime('crossing', timing('crossing').lead/1000+window.film.marks.hullStrike-.13))) {
-      if (paint.needsFallback()) throw new Error('No picture of the rock');
-      await new Promise(requestAnimationFrame);
-    }
-    // Under the star, right of the bow. Its middle is where the light it hides
-    // and the light it throws back lie.
+    // Under the star, right of the bow. The stationary glare can be larger
+    // than the rock and even touch its edge. Compare with the same sky
+    // once the rock has moved more than its own width towards the ship.
     const size = 300, left = Math.round(1350/1672*width)-size/2, top = Math.round(370/941*width*9/16)-size/2;
     const pen = Object.assign(document.createElement('canvas'), { width: size, height: size }).getContext('2d');
-    pen.drawImage(host.querySelector('canvas'), -left, -top);
-    const { data } = pen.getImageData(0, 0, size, size), gray = Float32Array.from({ length: size*size },
-      (_, i) => (data[4*i]+data[4*i+1]+data[4*i+2])/3);
-    // Stars are specks. The rock is the largest patch that is brighter than space.
-    const open = new Set([...gray.keys()].filter(i => gray[i] > 24));
+    async function frame(lead) {
+      const time = sceneTime('crossing', timing('crossing').lead/1000+window.film.marks.hullStrike-lead);
+      while (!paint(host, 'jump', time)) {
+        if (paint.needsFallback()) throw new Error('No picture of the rock');
+        await new Promise(requestAnimationFrame);
+      }
+      pen.drawImage(host.querySelector('canvas'), -left, -top);
+      const { data } = pen.getImageData(0, 0, size, size);
+      return Float32Array.from({ length: size*size }, (_, i) => (data[4*i]+data[4*i+1]+data[4*i+2])/3);
+    }
+    const gray = await frame(.13), later = await frame(.05);
+    const open = new Set([...gray.keys()].filter(i => gray[i] > 24 && Math.abs(gray[i]-later[i]) >= 6));
     let rock = [];
     for (const start of open) {
       const patch = [start];
@@ -98,9 +102,10 @@ test('the rock is a compact lump and not a flat splinter', async ({ page }) => {
     const xs = rock.map(i => i%size), ys = rock.map(i => Math.floor(i/size)), mx = mean(xs), my = mean(ys);
     const xx = mean(xs.map(x => (x-mx)**2)), yy = mean(ys.map(y => (y-my)**2)), xy = mean(xs.map((x, i) => (x-mx)*(ys[i]-my)));
     const half = Math.hypot((xx-yy)/2, xy), middle = (xx+yy)/2;
-    return Math.sqrt((middle+half)/(middle-half));
+    return { area: rock.length/(size*size), aspect: Math.sqrt((middle+half)/(middle-half)) };
   }, 2560);
-  expect(long, 'length to width').toBeLessThan(1.8);
+  expect(area, 'a distinct moving rock, larger than stray specks in the sky').toBeGreaterThan(.01);
+  expect(aspect, 'length to width').toBeLessThan(1.8);
 });
 
 test('the camera goes to the ship and the distant stars stay where they are', async ({ page }) => {

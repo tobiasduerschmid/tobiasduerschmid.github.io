@@ -3,10 +3,11 @@
 // while one shot melts into the next, and two for people (2D), so that one of them can be out of focus. The browser puts the
 // sheets together, which costs next to nothing.
 import { createCathedralSheet } from './cathedral-sheet.mjs';
-import { meetCard } from '../face-engine/card.mjs';
+import { limitOf, meetCard } from '../face-engine/card.mjs';
 import { cardIsFree } from './between-pictures.mjs';
 import { decodeBitmap } from './bitmaps.mjs';
 import { createFineness } from './film-fineness.mjs';
+import { configureFilmDetail, filmDetailLevel, fineSky } from './film-detail.mjs';
 import { filmPlayback } from './film-playback.mjs';
 import { createFirstDraws } from './first-draws.mjs';
 import { uploadInBands } from './gentle-upload.mjs';
@@ -69,7 +70,7 @@ const smoothed = pen => Object.assign(pen, { imageSmoothingEnabled:true, imageSm
  * VIEW is the game's engine, see vista.mjs, and FACES are those of film-faces.mjs, for whoever draws a shot. SMALL is for computers with little memory. ADAPTS is off for single pictures that
  * have to be as fine as possible, however long they take. RECORDWIDTH fixes every layer at the requested width for off-line recording.
  */
-export function createFilmStage(host, painters, { view, faces, recordWidth = view?.recordWidth, profile, small = false, adapts = true }) {
+export function createFilmStage(host, painters, { view, faces, recordWidth = view?.recordWidth, profile, small = false, adapts = true, fine = false }) {
   const scenery = sheet('film-scenery'), before = sheet('film-before'), people = [sheet('film-people'), sheet('film-people')];
   // The engine draws where nobody sees it, but in the size of the picture.
   const engineRoom = Object.assign(document.createElement('div'), { className:'film-engine' });
@@ -81,6 +82,7 @@ export function createFilmStage(host, painters, { view, faces, recordWidth = vie
   const firstDraws = createFirstDraws(gl);
   for (const name of extras) gl.getExtension(name);
   meetCard(gl);
+  if (fine) configureFilmDetail(gl,{ fixedWidth:recordWidth, constrained:small, card:limitOf(gl,gl.MAX_TEXTURE_SIZE) });
   const textures = new Map(), drawings = new Map(), made = new Map();
   let given = new Map(), lasting = new Map();
   const pens = people.map(canvas => canvas.getContext('2d')), drawn = new Set(), kept = before.getContext('2d', { alpha:false });
@@ -89,6 +91,12 @@ export function createFilmStage(host, painters, { view, faces, recordWidth = vie
   const playback = adapts && !recordWidth && profile
     ? filmPlayback(() => ({gl,width:screen()}),profile,small ? 1 : 2)
     : undefined;
+  const filmLevel = () => fine ? playback?.level ?? 2 : 0;
+  const stationary = launchAt('bridge',0,{});
+  let surfaceDetail;
+  // A painter can be prepared long before its shot. Its recurring
+  // passes follow the same live decision as the material shaders.
+  const fineFrame = () => surfaceDetail > 0;
   let lens, edgeSheet, launched, frame = { size:1, x:0, y:0 }, gone = false, shown, drawnFor, last = 0, busy = 0;
 
   // --- What the painters share -----------------------------------------------------------------------------------------
@@ -104,9 +112,13 @@ export function createFilmStage(host, painters, { view, faces, recordWidth = vie
   async function picture(name, stop, patient) {
     if (textures.has(name)) return;
     // A painting of the game goes by its name, any other picture by its address.
-    const file = await (/^(\/|https?:)/.test(name) ? fetchPatiently(name) : download(name)).catch(missing);
-    const most = recordWidth ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), small ? 2048 : 4096);
-    const bitmap = await fitting(await decodeBitmap(file, unpacked), most);
+    const most = Math.min(limitOf(gl,gl.MAX_TEXTURE_SIZE), recordWidth ? Infinity : small ? 2048 : 4096);
+    async function read(key) {
+      const file = await (/^(\/|https?:)/.test(key) ? fetchPatiently(key) : download(key));
+      return fitting(await decodeBitmap(file,unpacked),most);
+    }
+    const edition = name === 'space' && fineSky(gl,filmLevel());
+    const bitmap = await (edition ? read(edition).catch(() => read(name)) : read(name)).catch(missing);
     const next = () => patient ? available(stop) : !stop();
     // Two shots can ask for the same painting.
     if (!stop() && (!patient || !playback || await available(stop)) && !textures.has(name)) {
@@ -166,7 +178,8 @@ export function createFilmStage(host, painters, { view, faces, recordWidth = vie
   function shared() {
     if (launched) return;
     launched = createLaunch(gl);
-    launched(launchAt('bridge', 0, {}));
+    surfaceDetail = filmDetailLevel(gl,filmLevel());
+    launched(stationary,surfaceDetail);
     lens = optics(gl, compile);
     edgeSheet = createSampledSheet(gl, compile);
   }
@@ -205,7 +218,11 @@ export function createFilmStage(host, painters, { view, faces, recordWidth = vie
       if (stop() || (patient && playback && !await available(stop))) return;
       shared();
       const builder = one.builder ??= createBuilder();
-      one.painter ??= await make(module)(gl, builder.compile, { small });
+      // The canvas may still be blank, or sized for the outgoing shot.
+      // Let a one-time bake use the intended resolution of the film.
+      const targetWidth = recordWidth ?? Math.min(playback?.width ?? finest,screen());
+      one.painter ??= await make(module)(gl, builder.compile, { small, fineFrame,
+        targetWidth:filmDetailLevel(gl,filmLevel()) ? targetWidth : undefined });
       await Promise.all((one.painter.pictures ?? []).map(name => picture(name, stop, patient)));
       while (!stop()) {
         await builder.done();
@@ -234,7 +251,7 @@ export function createFilmStage(host, painters, { view, faces, recordWidth = vie
   async function prepare(needs, { signal, patient = true, engine:wanted = true } = {}) {
     const stop = stopped(signal);
     const idle = patient && playback ? stale => playback.idle(() => stop() || stale()) : undefined;
-    if (needs.engine && wanted && !stop()) await view.prepare(needs.engine, { standpoint:{}, outlook:{}, mirrors:needs.mirrors ?? true, simple:small, shell:createCathedralSheet },idle);
+    if (needs.engine && wanted && !stop()) await view.prepare(needs.engine, { standpoint:{}, outlook:{}, mirrors:needs.mirrors ?? true, simple:small, shell:createCathedralSheet, filmLevel:filmLevel() },idle);
     if (stop()) return false;
     await Promise.all([...(needs.pictures ?? []).map(name => picture(name, stopped(signal), patient)), ...(needs.drawings ?? []).map(drawing)]);
     const all = [];
@@ -288,6 +305,11 @@ export function createFilmStage(host, painters, { view, faces, recordWidth = vie
       for (const which of [0, 1]) focus(which);
     }
     if (!resize(shot, now, share)) return false;
+    const next = filmDetailLevel(gl,filmLevel());
+    if (launched && next !== surfaceDetail) {
+      surfaceDetail = next;
+      launched(stationary,next);
+    }
     for (const pen of drawn) pen.reset();
     drawn.clear();
     return true;
@@ -301,7 +323,7 @@ export function createFilmStage(host, painters, { view, faces, recordWidth = vie
     // And the star stands in the shell of cathedral.mjs, see cathedral-sheet.mjs.
     // Keep the extra detail in the area that will be enlarged by a crop.
     const filmWidth = playback?.width && 16*Math.ceil(playback.width*finer/16);
-    const count = { simple:small, shell:createCathedralSheet, plates, light, mirrors, standpoint:from, outlook:scene === 'bridge' ? glass ?? {} : undefined, filmWidth };
+    const count = { simple:small, shell:createCathedralSheet, plates, light, mirrors, standpoint:from, outlook:scene === 'bridge' ? glass ?? {} : undefined, filmWidth, filmLevel:filmLevel() };
     if (view(engineRoom, scene, seconds, count, undefined, speech, undefined, voice)) {
       drawnFor = shown;
       return hand(name, engineRoom.querySelector('canvas'));
@@ -468,7 +490,7 @@ export function createFilmStage(host, painters, { view, faces, recordWidth = vie
   /** Draws the engine's part of a shot once, as DRAW asks for it at this TIME, where nobody sees it. */
   async function translateEngine({ engine:scene }, draw, time, { signal } = {}) {
     const stop = stopped(signal), aside = createAside();
-    await view.prepare(scene, { standpoint:{}, outlook:{}, simple:small, shell:createCathedralSheet });
+    await view.prepare(scene, { standpoint:{}, outlook:{}, simple:small, shell:createCathedralSheet, filmLevel:filmLevel() });
     let there = false;
     const stage = { ...aside.stage, paint:() => true, photograph:() => noPicture, engine:(name, asked) => { there = Boolean(engine(name, asked)); return noPicture; } };
     for (let tries = 0; !there && tries < 200 && !stop(); tries++) {

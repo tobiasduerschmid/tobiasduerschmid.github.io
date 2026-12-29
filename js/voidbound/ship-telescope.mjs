@@ -1,5 +1,6 @@
 import { brokenWorld, globePlates } from './broken-world.mjs';
 import { builtAside } from './built-aside.mjs';
+import { filmDetail, hasFilmDetail } from './film-detail.mjs';
 import { latticeNoise } from './orbit-noise.mjs';
 import { ringedAfar } from './ringed-afar.mjs';
 import { bandLook, createNightSky } from './milky-way.mjs';
@@ -128,6 +129,14 @@ void main() {
   float under=r.y+.17, day=.25+.75*smoothstep(-.6,.8,dot(normalize(r.xz),normalize(starWay.xz)));
   c=mix(c,vec3(.012,.075,.066)*day,smoothstep(.0,-.05,under)); c+=vec3(.10,.34,.85)*day*(exp(-abs(under)*22.)*.75+exp(-abs(under)*90.)*.9);
   // Most of the world is hidden by the ship herself.
+#ifdef FILM_DETAIL
+  // Reflections of the warm, slotted deck lights between cold rails.
+  float deck = smoothstep(-.02,-.35,r.y);
+  float lane = abs(fract(11.*a/3.14159265+.1)-.5);
+  float strip = smoothstep(.21,.08,lane)*exp(-1400.*(r.y+.30)*(r.y+.30));
+  c += deck*(vec3(.067,.086,.142)+strip*vec3(2.6,1.42,.51));
+  c += vec3(.032,.061,.105)*(.4+.6*day)*exp(-abs(r.y)*5.);
+#endif
   color=vec4(mix(c,vec3(.020,.023,.030),smoothstep(-.34,-.52,r.y)),1.);
 }`;
 const farOff = 'float farOff(vec2 at) { return .8/(1.002-(textureLod(depth,at,0.).r*2.-1.)); }';
@@ -166,6 +175,7 @@ void main() {
 }`;
 // The numbers are taken where a piece really covers a pixel (centroid), or thin edges would break into dots.
 const fragment = `${head}
+${filmDetail}
 centroid in vec3 mine;
 centroid in vec3 mineFacing;
 centroid in vec3 point;
@@ -236,6 +246,30 @@ void main() {
     float lum=dot(photo,vec3(.30,.55,.15)); gaps=smoothstep(.02,.16,lum);
     base=(.030+.20*lum)*vec3(.33,.76,1.75)*(.60+.75*fract(chance*9.7)); metal=.85; rough=clamp(.50-.25*lum+.14*wear,.26,.7); bumps=1.1; brushed=0.;
   }
+#ifdef FILM_DETAIL
+  if (filmDetail()>0. && part>0 && (kind==plate || kind==steel || kind==bright || kind==brass)) {
+    // Circumferential tool marks on the sleeves, longitudinal ones on
+    // the legs. Integrate the finish as the camera recedes.
+    float footprint = max(length(dFdx(mine)),length(dFdy(mine)));
+    float brushedLight = smoothstep(.056,.009,footprint)*(.4*hair+.6*streaks);
+    float scuffed = clamp(.58*abs(wear)+.42*abs(seams),0.,1.);
+    float scratch = texture(alloy,lies*vec2(.25,1.45)+.21*chance).b-.52;
+    base *= vec3(1.14,1.09,1.06)*clamp(1.+.38*brushedLight+.45*scratch+.17*wear,.58,1.5);
+    rough = clamp(rough+.12*scuffed-.13*brushedLight,.105,.74);
+    n = normalize(n+.075*brushedLight*b-.023*scratch*t);
+    // The gap between the steel bands and the twelve removable plates.
+    if (part==2 && kind==plate && abs(own.z)<.2) {
+      float seat = min(abs(abs(mine.z)-.92),min(abs(mine.z+2.75),abs(mine.z-3.21)));
+      float arc = (atan(mine.y,mine.x)*6./3.14159265);
+      float gap = abs(fract(arc+.5)-.5)*2.49;
+      base *= 1.-.38*exp(-min(seat,gap)*16.);
+      float width = max(.008,footprint);
+      float lip = exp(-abs(gap-.065)/width)*min(.014/width,1.);
+      base += vec3(.34,.32,.30)*lip;
+      rough = mix(rough,.17,.62*lip);
+    }
+  }
+#endif
   // Dust in the seams of the plates.
   n=normalize(n-bumps*(turns[part]*(.75*sheet.xyz+.35*blot.zxy))+b*brushed*.035*(streaks+hair)); if (dot(n,view) < .02) n=normalize(n+view*(.02-dot(n,view)));
   vec2 near=textureLod(nook,gl_FragCoord.xy/resolution,0.).rg; near.x=mix(near.x,1.,.22); float open=near.x*(.25+.75*near.y)*mix(.35,1.,gaps);
@@ -267,6 +301,16 @@ void main() {
   float shines=mix(open,1.,.15)*clamp(open+.25,0.,1.);
   // There is only one sun, and it is gold. The gas all around fills the shade with a weak blue.
   c+=(k*mirrored(r,rough)*shines*2.1+(skin+base*metal*.22)*mirrored(n,.95)*open*2.2)*vec3(.62,.72,.92);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0. && part>0 && kind!=black && kind!=gold) {
+    // Broad bounce from the blue planet and warm deck. Light catches
+    // polished edges while the shadowed gaps retain their depth.
+    float blueSide = max(0.,dot(n,vec3(-.34,.16,-.91)));
+    float deckSide = max(0.,-.80*n.y-.45*n.z);
+    c += open*open*base*(vec3(.023,.038,.052)+vec3(.076,.135,.21)*blueSide+vec3(.36,.17,.061)*deckSide);
+    c += shines*(.24+.76*f0)*vec3(.14,.26,.45)*pow(1.-facing,4.);
+  }
+#endif
   if (kind == gold) {
     // The great mirror: each segment looks a little another way, so each one holds another piece of sky. A lamp at the second mirror tests it before the work begins.
     vec3 lean=.055*(fract(sin(chance*vec3(917.,413.,731.))*4375.5)-.5), g=normalize(smooth_+turns[2]*lean), back=reflect(-view,g);
@@ -276,6 +320,14 @@ void main() {
     float reaches=length(atMouth), blades=smoothstep(.05,.11,min(across.x,across.y)), sees=(1.-.60*smoothstep(4.1,4.9,reaches))*mix(1.,blades*.75+.25,smoothstep(4.4,4.,length(atSecond)))*mix(.18,1.,smoothstep(.52,.66,length(atSecond)));
     c=base*sees*(8.5*mirrored(back,.0)+flood*(soft_*.13+2.3*hits)*(60./(d+20.)))+base*.012;
     c*=.72+.56*chance; if (abs(dot(smooth_,turns[2]*vec3(0.,0.,1.))) < .8) c*=.35;
+#ifdef FILM_DETAIL
+    if (filmDetail()>0.) {
+      // Slight variation of the deposited gold with incidence angle.
+      vec3 film = .5+.5*cos(vec3(.5,2.,4.)+13.*dot(g,view)+chance);
+      c *= vec3(1.,.90,.74)+.21*film;
+      c += .21*base*mirrored(back,.14)*open;
+    }
+#endif
   }
   // The lamps for those who work here: small pools that fade fast.
   for (int i=0;i<${lit};i++) {
@@ -321,7 +373,7 @@ out vec4 color;
 void main() { color=texture(sky,uv); }`;
 
 /** The shot lasts 5.27 s, and everything still moves a little at the cut. There is no state. */
-export function createShipTelescope(gl, compile, { small = false } = {}) {
+export function createShipTelescope(gl, compile, { small = false, targetWidth, fineFrame = () => false } = {}) {
   const passes = {}, made = { textures:[], buffers:[], arrays:[] }, framebuffer = gl.createFramebuffer();
   const waitsFor = [], later = (...code) => { const pass = preloadPass(gl, ...code); waitsFor.push(pass); return pass; };
   const at = (p, name) => p.places[name] ??= gl.getUniformLocation(p.program, name);
@@ -333,14 +385,26 @@ export function createShipTelescope(gl, compile, { small = false } = {}) {
   };
   const wrap = way => { for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, way); };
   let bare, model, corners = 0, room, near, plain, sharp, ground = {}, worn = {}, shadow;
-  const shadowSize = small ? 2048 : 3072;
+  const fine = !small && hasFilmDetail(gl);
+  let shadowSize;
+  // Keep a single depth map. Resize only on a tier change, before
+  // drawing the shadow and all of the surfaces that read it.
+  function sizeShadow(width) {
+    const size = small ? 2048 : fine && width >= 1920 ? 4096 : 3072;
+    if (size === shadowSize) return;
+    shadowSize = size;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadow);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  }
   function paint(target, w, h) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, null, 0);
     gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(bare); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, target); gl.generateMipmap(gl.TEXTURE_2D);
   }
-  const shape = builtAside(new URL('./ship-telescope-worker.mjs', import.meta.url), small ? .6 : 1, () => packedTelescope(small ? .6 : 1));
-  const plates = globePlates(gl, (_, ...code) => later(...code), small), size = [1024, 512];
+  const sampling = small ? .6 : fine ? 1.12 : 1;
+  const shape = builtAside(new URL('./ship-telescope-worker.mjs', import.meta.url), sampling, () => packedTelescope(sampling));
+  const plates = globePlates(gl, (_, ...code) => later(...code), small), size = fine ? [2048, 1024] : [1024, 512];
   for (const [name, ...code] of [['sky', skyFragment], ['shadow', nothing, shadowVertex], ['model', fragment, vertex], ['depth', nothing, vertex], ['copy', copyShader], ['nook', nookShader], ['calm', calmShader], ['lens', lensShader], ['around', aroundShader], ['lean', leanShader]]) passes[name] = { pass:later(...code), places:{}, get program() { return this.pass.program; } };
   const night = createNightSky(gl, (_, ...code) => later(...code), { small });
   let compiled = false; Promise.all(waitsFor.map(pass => pass.settled)).then(() => { compiled = true; });
@@ -355,7 +419,13 @@ export function createShipTelescope(gl, compile, { small = false } = {}) {
       for (const [slot, size, kind, whole, from] of [[0, 3, gl.FLOAT, false, 0], [1, 4, gl.BYTE, true, 12], [2, 2, gl.UNSIGNED_BYTE, true, 16]]) { gl.enableVertexAttribArray(slot); gl.vertexAttribPointer(slot, size, kind, whole, packed, from); }
       gl.bindVertexArray(null); return true;
     },
-    () => { shadow = keep('textures', gl.createTexture()); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadow); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, shadowSize, shadowSize); for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR); wrap(gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    () => {
+      shadow = keep('textures', gl.createTexture());
+      sizeShadow(targetWidth);
+      for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR);
+      wrap(gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
       // The shadow as plain numbers, to ask how far away what hides the star is.
       plain = gl.createSampler(); for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.samplerParameteri(plain, f, gl.NEAREST);
       // One looks along the hull, where a pixel is far longer than wide.
@@ -379,10 +449,12 @@ export function createShipTelescope(gl, compile, { small = false } = {}) {
   }
   // Pictures of the size of the film: how far everything is, how open it lies, and the drawing itself with smooth edges.
   function makeRoom(w, h, across, down) {
-    if (room?.w === w && room.h === h) return; leaveRoom();
+    // The model can sit at 2304 across while the sky changes size.
+    if (room?.w === w && room.h === h && room.across === across) return;
+    leaveRoom();
     const sheet = (format, part = 1) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, format, Math.ceil(w/part), Math.ceil(h/part)); const f = format === gl.RGBA8 ? gl.LINEAR : gl.NEAREST; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); wrap(gl.CLAMP_TO_EDGE); return t; };
     const many = format => { const b = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, b); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), format, w, h); return b; };
-    room = { w, h, depth:sheet(gl.DEPTH_COMPONENT24), first:sheet(gl.RGBA8, 2), nook:sheet(gl.RGBA8), drawn:sheet(gl.RGBA8), sky:sheet(gl.RGBA8, w/across), color:many(gl.RGBA8), deep:many(gl.DEPTH_COMPONENT24), many:gl.createFramebuffer() };
+    room = { w, h, across, depth:sheet(gl.DEPTH_COMPONENT24), first:sheet(gl.RGBA8, 2), nook:sheet(gl.RGBA8), drawn:sheet(gl.RGBA8), sky:sheet(gl.RGBA8, w/across), color:many(gl.RGBA8), deep:many(gl.DEPTH_COMPONENT24), many:gl.createFramebuffer() };
     gl.bindFramebuffer(gl.FRAMEBUFFER, room.many); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, room.color); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, room.deep);
   }
   function leaveRoom() { if (!room) return; for (const t of [room.depth, room.first, room.nook, room.drawn, room.sky]) gl.deleteTexture(t); gl.deleteRenderbuffer(room.color); gl.deleteRenderbuffer(room.deep); gl.deleteFramebuffer(room.many); room = undefined; }
@@ -393,9 +465,27 @@ export function createShipTelescope(gl, compile, { small = false } = {}) {
     /** NEXT is the picture of the moon that follows, once we go there: { picture, disc:[x, y, radius] where it has to stand now, radius of the moon in the picture }. */
     draw(seconds, textures, { next } = {}) {
       const zoom = zoomAt(seconds, next?.disc), sky = { zoom, next, disc:[...zoom.to, moonFromHere*zoom.larger] };
-      const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), across = gl.drawingBufferWidth, down = gl.drawingBufferHeight, finer = small ? 1 : Math.min(1.2, Math.max(.87, 2304/across)), W = Math.round(across*finer), H = Math.round(down*finer), { aside, up } = aimAt(seconds), [ca, sa, cu, su] = [Math.cos(aside), Math.sin(aside), Math.cos(up), Math.sin(up)], [x, , z] = stationAt.place;
-      const fork = [ca, 0, -sa, 0, 1, 0, sa, 0, ca], tube = [ca, 0, -sa, -sa*su, cu, -ca*su, sa*cu, su, ca*cu], turns = [1, 0, 0, 0, 1, 0, 0, 0, 1, ...fork, ...tube, ...tube, ...tube], out = slidesAt(seconds).flatMap(d => [x+d*tube[6], stationAt.high+d*tube[7], z+d*tube[8]]), stands = [0, 0, 0, x, 0, z, x, stationAt.high, z, ...out];
+      const across = gl.drawingBufferWidth, down = gl.drawingBufferHeight;
       const { place:stood, aside:yaw } = eyeAt(seconds), look = [Math.cos(yaw), 0, -Math.sin(yaw), 0, 1, 0, Math.sin(yaw), 0, Math.cos(yaw)];
+      // With no more hull in view there is no shadow, depth or
+      // multisampled model to resolve. Go straight to the film.
+      if (zoom.larger > 5) {
+        leaveRoom();
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.CULL_FACE);
+        gl.disable(gl.BLEND);
+        gl.viewport(0, 0, across, down);
+        paintSky(textures, look, across, down, sky);
+        gl.bindVertexArray(null);
+        gl.activeTexture(gl.TEXTURE0);
+        return;
+      }
+      sizeShadow(fineFrame() ? across : 0);
+      const target = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+      const finer = small ? 1 : Math.min(1.2, Math.max(.87, 2304/across));
+      const W = Math.round(across*finer), H = Math.round(down*finer);
+      const { aside, up } = aimAt(seconds), [ca, sa, cu, su] = [Math.cos(aside), Math.sin(aside), Math.cos(up), Math.sin(up)], [x, , z] = stationAt.place;
+      const fork = [ca, 0, -sa, 0, 1, 0, sa, 0, ca], tube = [ca, 0, -sa, -sa*su, cu, -ca*su, sa*cu, su, ca*cu], turns = [1, 0, 0, 0, 1, 0, 0, 0, 1, ...fork, ...tube, ...tube, ...tube], out = slidesAt(seconds).flatMap(d => [x+d*tube[6], stationAt.high+d*tube[7], z+d*tube[8]]), stands = [0, 0, 0, x, 0, z, x, stationAt.high, z, ...out];
       const glowing = working.flatMap(([on, a, b, c, strong]) => { const m = turns.slice(9*on, 9*on+9), o = stands.slice(3*on, 3*on+3), lift = on === parts.tube ? [a, b, c-.12] : [a, b+.05, c-.10]; return [...[0, 1, 2].map(i => o[i]+m[i]*lift[0]+m[3+i]*lift[1]+m[6+i]*lift[2]), strong]; });
       const begin = p => { gl.useProgram(p.program); gl.uniformMatrix3fv(at(p, 'turns[0]'), false, turns); gl.uniform3fv(at(p, 'stands[0]'), stands); gl.uniformMatrix4fv(at(p, 'fromStar'), false, fromStar); };
       gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clearDepth(1);
@@ -407,8 +497,6 @@ export function createShipTelescope(gl, compile, { small = false } = {}) {
       const whole = (name, pictures) => { const p = passes[name]; gl.disable(gl.DEPTH_TEST); gl.useProgram(p.program); bind(p, pictures); gl.uniform2f(at(p, 'resolution'), W, H); gl.bindVertexArray(bare); gl.drawArrays(gl.TRIANGLES, 0, 3); };
       const solid = p => { gl.enable(gl.DEPTH_TEST); begin(p); enlarge(p, zoom); gl.uniform3fv(at(p, 'eye'), stood); gl.uniformMatrix3fv(at(p, 'look'), false, look); gl.bindVertexArray(model); };
       gl.disable(gl.DEPTH_TEST); onto(room.sky); gl.viewport(0, 0, across, down); paintSky(textures, look, across, down, sky);
-      // By then the telescope and the hull have slid out of the picture.
-      if (zoom.larger > 5) { gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, across, down); whole('copy', { sky:room.sky }); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); return; }
       onto(null, room.depth); gl.clear(gl.DEPTH_BUFFER_BIT); solid(passes.depth); gl.drawArrays(gl.TRIANGLES, 0, corners);
       onto(room.first); gl.viewport(0, 0, Math.ceil(W/2), Math.ceil(H/2)); gl.useProgram(passes.nook.program); enlarge(passes.nook, zoom); whole('nook', { depth:room.depth }); onto(room.nook); whole('calm', { nook:room.first, depth:room.depth });
       gl.bindFramebuffer(gl.FRAMEBUFFER, room.many); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT); whole('copy', { sky:room.sky });

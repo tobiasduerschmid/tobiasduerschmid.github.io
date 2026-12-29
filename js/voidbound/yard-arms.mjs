@@ -6,6 +6,7 @@ import { stationMembers } from './yard-station.mjs';
 import { armReleased, launchAt } from './launch.mjs';
 import { createLiftOff } from './lift-off.mjs';
 import { yardMaterials } from './yard-materials.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 
 // The arm bases are surveyed against the 1672 × 941 dock. Positive Z extends
 // out toward the camera. Each torch follows a separate seam on the hull.
@@ -105,6 +106,9 @@ out vec3 point;
 out vec3 local;
 flat out vec4 arc;
 flat out float finish;
+#ifdef FILM_DETAIL
+flat out vec3 beamSize;
+#endif
 uniform bool depthOnly;
 void main() {
   vec3 p = samplePoint;
@@ -120,6 +124,9 @@ void main() {
     if (depthOnly) gl_Position = torch.w == -1. ? vec4(lightSpace(point),1.) : vec4(2.,2.,2.,1.);
   } else gl_Position = project(point);
   local = p*vec3(length(lengthAxis),length(widthAxis),length(heightAxis));
+#ifdef FILM_DETAIL
+  beamSize = vec3(length(lengthAxis),length(widthAxis),length(heightAxis));
+#endif
   arc = torch;
   finish = section.x;
 }`;
@@ -403,7 +410,7 @@ export function createBerth(gl, compile, idle, textureLimit) {
   if (!occluders || !hardware || !weld || !halos) throw new Error('Shipyard shader unavailable');
   const attributes = [3, 3, 3, 3, 3, 4];
   const drawMetal = instances(gl, attributes, cylinder());
-  const {members,lamps} = stationMembers();
+  const {members,lamps} = stationMembers(hasFilmDetail(gl));
   const drawBerth = instances(gl, attributes, cylinder(true), members);
   const drawLights = instances(gl,[4,2],null,lamps);
   const lights = idle ? () => new Float32Array(12) : weldLights;

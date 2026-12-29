@@ -86,6 +86,13 @@ void main() {
   float e = max(foot,.3)/tile;
   vec3 worn = textureLod(alloy,at/620.+.37,max(2.,log2(max(1.,foot*1254./620.)))).rgb;
   float wear = smoothstep(.36,.62,worn.r), blotch = textureLod(alloy,at/170.+.71,5.2).r;
+#ifdef SCULPTED_HULL
+  if (material >= panels) {
+    open_ = coatShip(p,dx,dy,view,flat_,base,glow,rough,metal);
+    plated = material == panels;
+    golden = material == brass;
+  } else
+#endif
   if (plated) {
     float t0 = textureLod(alloy,st,lod).r, t1 = textureLod(alloy,st+vec2(e,0.),lod).r, t2 = textureLod(alloy,st+vec2(0.,e),lod).r;
     vec3 slope = (t1-t0)*along+(t2-t0)*across;
@@ -188,12 +195,16 @@ void main() {
     glow = material == 27. ? vec3(1.5,.09,.05) : material == 28. ? vec3(.06,1.3,.42) : vec3(1.5,1.45,1.3)*strobeLight(time);
     base = vec3(.05);
   } else base = vec3(.10,.12,.15);
+  float exposed = 1.;
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0. && material < 34.) exposed = finishHull(p,dx,dy,view,flat_,base,glow,rough);
+#endif
   if (material != 4. && material < 27. || material >= 30.) glow *= powerBack(material,keel,waking)*lampsLeft(keel,darkTo);
 
-  // The rock struck here. The plates around it are burnt, and paint and shine are gone.
-  vec3 off = keel-breach;
-  float struck = exp2(-dot(off,off)/2600.)*step(0.,p.x), soot = clamp(struck*(1.15-.7*blotch),0.,1.);
-  if (material < 19. || material > 21.) { base *= 1.-.82*soot; rough = mix(rough,.85,soot); }
+  // The rock struck here. A shallow scuff dulls the intact plating.
+  vec3 off = keel-strikePoint;
+  float scuff = exp2(-dot(off,off)/350.)*(.65+.35*blotch);
+  if (plated) { base *= 1.-.16*scuff; rough = mix(rough,.72,.26*scuff); }
   // Near her engines the steel has been baked for years: straw, then violet and blue.
   if (plated) {
     float baked = exp2(-max(0.,p.z-24.)/46.);
@@ -233,6 +244,19 @@ void main() {
   vec2 split = vec2(1.-.55*rough,.0)+vec2(-.35*pow(1.-facing,4.),.5*pow(1.-facing,5.)*(1.-rough));
   float unhidden = open_*mix(1.,mix(.30,1.,lit),smoothstep(.35,.9,dot(ray,sun)));
   c += mirrored(ray,rough)*(mirror*split.x+split.y)*unhidden*1.7;
+#ifdef SCULPTED_HULL
+  if (material >= panels) {
+    // An unlit return on the steel comes from the cold side of the sky.
+    // The heavy tint of the ring belongs only on downward-facing metal.
+    float sky = smoothstep(-.29,.9,ray.y);
+    c += vec3(.036,.086,.18)*sky*open_*(.12+metal*base+.63*pow(1.-facing,3.));
+  }
+#endif
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0. && material != 23.) {
+    c += skimLight(view,n,rough,base)*mix(.24,1.,open_)*mix(.42,1.9,starlight);
+  }
+#endif
   // Lamps of the crew.
   for (int i=0;i<floodCount;i++) {
     vec3 to = floodAt[i]-p;
@@ -255,7 +279,7 @@ void main() {
   c += vec3(.12,.48,1.)*stern*(base*(.25+1.3*max(0.,-n.z))+mirror*.35*pow(1.-facing,3.));
   // Where it is brightest gold stays gold and does not wash out to white.
   // Any brighter, and one could no longer read her name.
-  c += glow*(material == 23. ? min(lampsLook,7.) : lampsLook);
+  c = c*exposed + glow*(material == 23. ? min(lampsLook,7.) : lampsLook);
   float peak = max(c.r,max(c.g,c.b));
   color = vec4(mix(1.-exp(-1.32*c),c/max(peak,1e-4)*(1.-exp(-1.32*peak)),.55),1.);
 }`;

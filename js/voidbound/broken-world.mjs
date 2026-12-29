@@ -1,4 +1,5 @@
 import { bulkNoise, latticeNoise } from './orbit-noise.mjs';
+import { filmDetail, hasFilmDetail } from './film-detail.mjs';
 
 // The ringed planet: highlands of dark basalt with ranges and craters, plains that
 // old lava has filled, and a crust that is broken along a net of glowing canyons, with
@@ -68,6 +69,12 @@ Ground groundAt(vec3 m,bool full) {
   g.height=.095*smoothstep(-.25,.45,high)*ranges(m*3.4+.4*bend,9,3.4*pixel)
     +.05*high+.042*bowls(m*3.4)*(1.-.6*g.plain)+.024*bowls(m*8.3+5.)*smoothstep(.3,.1,8.*pixel)*(1.-.75*g.plain)
     +.010*lumps(m*24.,5,24.*pixel)*(1.-.6*g.plain)-.085*canyon;
+#ifdef FILM_DETAIL
+  // Fractured outcrops follow the folds of the original terrain. Bake the
+  // same relief into the slopes, shadow map and exposed edges of the planet.
+  float crags=ranges(m*54.+3.6*bend,3,54.*pixel);
+  g.height+=.0052*(crags-.40)*(.95-.55*g.plain+.25*canyon);
+#endif
   if (!full) return g;
   float alive=smoothstep(-.28,.30,lump(m*1.9+4.)+.45*lump(m*4.7));
   float least=1.5*pixel;
@@ -116,6 +123,18 @@ void main() {
   vec3 rock=mix(vec3(.105,.105,.120),vec3(.36,.31,.27),here.ash*(1.-.55*here.plain));
   float yellow=smoothstep(.30,.75,here.warmth)*smoothstep(.35,.8,here.ash)*(1.-here.plain);
   rock=mix(rock,vec3(.50,.36,.15),.62*yellow);
+#ifdef FILM_DETAIL
+  // Old lava flows weather into layers of rust and grey tuff. Follow the
+  // contours of the land and fade bands narrower than the map can hold.
+  float grain=lumps(m*86.+11.,3,86.*pixel);
+  float bed=330.*here.height+3.2*lump(m*19.+24.)+.8*grain;
+  float strata=cos(bed)*(1.-smoothstep(1.3,3.1,fwidth(bed)));
+  rock*=vec3(1.)+.48*grain+vec3(.17,.13,.085)*strata*(1.-.8*here.plain);
+  // A raft of cooled crust only shades part of a river. Keep its average
+  // glow on the globe map where a texel covers the whole channel.
+  float rafts = 1.-smoothstep(.0015,.003,pixel);
+  here.heat*=mix(1.,.89+.24*grain,rafts*smoothstep(.18,.68,here.heat));
+#endif
   color=vec4(rock*clamp(.72+5.*here.height,.28,1.6),here.heat);
 #endif
 }`;
@@ -129,10 +148,14 @@ export function globePlates(gl,compile,compact) {
       unit:size.map(texels=>1/texels), repeat:true }));
 }
 
-/**
- * The part of the globe that a camera sees on its way past, four times as fine. FROM
- * and TO are its corners as shares of the map.
- */
+// The buoy and ship pass the same face of the globe. In onMap coordinates
+// their longitudes run from -.51 to .04 after spin, across the map seam.
+// Leave a margin for the crossfade back to the full globe at either end.
+const closeFace = { from:[-.545,.14], to:[.085,.86] };
+const originalFace = { from:[-.15,.14], to:[.55,.86] };
+export const nearFace = gl => hasFilmDetail(gl) ? closeFace : originalFace;
+
+/** The fine part of the globe. FROM and TO are its corners as shares of the map. */
 export const nearPictures = ['crust-near','relief-near'];
 export function nearPlates(gl,compile,{ from, to },size=[4096,2560]) {
   return [crustShader,reliefShader].map((shader,i)=>({ name:nearPictures[i], painter:{ background:compile(gl,shader) }, size,
@@ -164,6 +187,11 @@ float ringMatter(vec2 place,float blur) {
   lane*=1.-.97*band(wave,1.775,1.885,blur)+.34*band(wave,1.824,1.831,blur);
   lane*=1.-.88*band(wave,2.092,2.110,blur);
   float crowd=.56${grooves.slice(0,far ? 3 : 6).map(([often,strong,seed])=>`+${strong.toFixed(2)}*ringlets(wave,${often}.,${seed}.,blur)`).join('')};
+${far ? `#ifdef FILM_DETAIL
+  // A few narrower lanes can be distinguished through the bridge glass.
+  // The same radial footprint filters them as the view turns edge-on.
+  if (filmDetail() > 0.) crowd+=.20*ringlets(wave,81.,15.,blur)+.13*ringlets(wave,128.,21.,blur);
+#endif` : ''}
   return 1.30*lane*clamp(crowd,.03,1.7);
 }
 // The lanes as they look from near and far: what is dense hides what is thin beside it, so
@@ -191,6 +219,7 @@ vec3 ringEmber(float orbit) { return vec3(.40,.070,.012)*(.9/(orbit*orbit*orbit)
 // place on the globe with the axis along y, seen from the ship along z, and
 // STAR the direction of the star there. SHADE is what the ring leaves of it.
 const brokenWorldWith = maps => `
+${filmDetail}
 // There is iron rust in its rock, and it reddens the light of the lava a little.
 const vec3 ruddy = vec3(1.55,.84,.70), redder = vec3(1.08,.84,.80);
 ${maps}
@@ -222,6 +251,15 @@ vec3 brokenGround(vec3 m, vec3 star, float shade) {
   float alive = region*breath(g), heat = 1.2*rock.a*alive;
   vec3 glow = vec3(.62,.145,.028)*heat+vec3(.5,.3,.1)*heat*heat*heat+vec3(.05,.01,.002)*alive
     +vec3(1.1,.3,.07)*rock.rgb*form.z*alive;
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    float ledge = dot(up-m,vec3(.35,.77,-.32));
+    float face = clamp(1.+.72*ledge,.56,1.46);
+    night *= face;
+    glow += vec3(.38,.092,.013)*heat*(.24+.76*smoothstep(.08,.47,heat));
+    glow += vec3(.079,.021,.005)*form.z*alive*face*min(1.,length(slope));
+  }
+#endif
   // Only the light of the star passes the collector.
   return rock.rgb*ruddy*(1.15*day+night)*sunlight()+glow*redder*(1.-exposed);
 }
@@ -300,6 +338,24 @@ vec4 blocksAt(vec3 p,vec3 px,vec3 py,vec3 share) {
   if (share.z > .03) sum+=share.z*textureGrad(crustBlocks,p.xy+.71,px.xy,py.xy);
   return sum;
 }
+#ifdef FILM_DETAIL
+// A river illuminates the cliffs that face it. Estimate the direction to
+// the hot side from the same filtered heat map used for the diffuse glow.
+float riverLight(vec2 at,vec2 slope) {
+  vec2 step_ = 3.5/vec2(textureSize(crust,0));
+  vec2 x = vec2(step_.x,0.), y = vec2(0.,step_.y);
+  vec2 across = vec2(textureLod(crust,at+x,1.5).a-textureLod(crust,at-x,1.5).a,
+                     textureLod(crust,at+y,1.5).a-textureLod(crust,at-y,1.5).a);
+  return dot(across,-slope)*inversesqrt(.20+dot(slope,slope));
+}
+// How much light from the ring reaches a ledge. Deep fissures catch very
+// little sky, while deposits of pale ash show up on the outward slopes.
+float ledgeLight(vec4 form) {
+  vec2 slope=(2.*form.xy-1.)*${steepest.toFixed(1)};
+  vec3 face=normalize(vec3(-slope,1.));
+  return clamp(.85+.92*dot(face,vec3(-.62,.75,.14))+.65*(form.a-.40),.27,1.78);
+}
+#endif
 /* M is the place, STAR the way to the star from there and VIEW the way to the camera. */
 vec3 groundNear(vec3 m,vec3 star,vec3 view,vec3 mx,vec3 my,float shade) {
   vec2 at=onMap(m);
@@ -350,6 +406,25 @@ vec3 groundNear(vec3 m,vec3 star,vec3 view,vec3 mx,vec3 my,float shade) {
   spill+=vec3(.12,.019,.003)*near*near;
   // The clouds of gas all around and the lit ring leave a little light on the night side.
   vec3 night=vec3(.150,.165,.245)*(.55+.45*up.y)+vec3(.16,.10,.06)*pow(1.-clamp(dot(view,m),0.,1.),2.);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    float ledge=ledgeLight(form);
+    float facing=riverLight(at,slope);
+    float broken=max(wide.x,.85*fine.y);
+    float openRock=1.-.70*broken;
+    night*=mix(1.,ledge*openRock,.69);
+    night+=vec3(.018,.023,.038)*ledge*ledge*openRock;
+    // Dust in a fissure is warm and diffuse. A bare lip picks up a much
+    // narrower reflection, even on the side turned away from the star.
+    spill*=clamp(.83+3.3*facing,.40,1.8)*(.58+.42*openRock);
+    float reflected=max(0.,facing)*(.38+.95*fine.z)*openRock;
+    spill+=vec3(.72,.16,.027)*reflected;
+    spill+=vec3(.19,.034,.007)*near*(.28+.72*form.z);
+    // Rafts of cooled lava break up a bright core at close range.
+    float raft=smoothstep(.43,.87,fine.z)*smoothstep(.14,.74,hot)*openRock;
+    glow*=1.-.47*raft;
+  }
+#endif
   return rock.rgb*ruddy*(day+night)+(glow+spill)*redder*(1.-.75*sun);
 }`;
 

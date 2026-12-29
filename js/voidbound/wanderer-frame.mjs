@@ -21,11 +21,13 @@ export const instrumentStep = 64;
 export const instrumentPivots = [622,706], firstArm = 3;
 /** Where the dish breaks off its mount, in the hull drawing. */
 export const dishMount = [instrumentPivots[0],290,0];
+/** Seconds between contact and the antenna coming loose. */
+export const dishTorn = .32;
 
 // The dish keeps Earth and the dome keeps its star while the ship turns below
 // them. AGE counts the seconds since the strike. Its debris tears the dish off.
 export const instrumentDrive = `
-const float instrumentStep = ${instrumentStep}., dishTorn = .32;
+const float instrumentStep = ${instrumentStep}., dishTorn = ${dishTorn};
 vec3 followSky(vec3 st, float instrument, float clock, float age) {
   if (instrument == 0.) return st;
   float pivot = instrument == 1. ? ${instrumentPivots[0]}. : ${instrumentPivots[1]}.;
@@ -47,7 +49,7 @@ vec3 followSky(vec3 st, float instrument, float clock, float age) {
 `;
 
 // The same two steps for what is laid out before anything is drawn.
-function dockPoint([x,y,z]) {
+export function dockPoint([x,y,z]) {
   const scale = 1842/(2316-x), side = z*.70710678;
   return [(x-836+side)*scale, (470.5-y)*scale, (1480-side)*scale];
 }
@@ -55,4 +57,24 @@ const stern = dockPoint([470,383,0]);
 export function keelPoint(st) {
   const [x,y,z] = dockPoint(st).map((v,i) => v-stern[i]);
   return [(x+z)*.70710678, -y, (x-z)*.70710678];
+}
+
+// The ship in the fourth film is measured in metres from the stern:
+// forward, UP, starboard. Invert the dock's perspective to put a point
+// in that frame onto the original construction drawing. The distance
+// along the keel determines the perspective scale at every station.
+const sternScale = 1842/(2316-470);
+export function drawingPoint([forward,up,starboard]) {
+  const scale = sternScale + forward*Math.SQRT2/2960;
+  return [2316-1842/scale,470.5-(up+87.5*sternScale)/scale,starboard/scale];
+}
+
+/** A normal at a point on the drawing, in the orbit camera's ship axes
+ * (starboard, up, ahead). The drawing is foreshortened. Transforming a
+ * radius as an ordinary direction would put the highlights off centre.
+ * This is the inverse transpose of dockPoint, up to a common scale. */
+export function deckNormal([x,y,z], [dx,dy,dz]) {
+  const forward = ((2316-x)*dx+(470.5-y)*dy-z*dz)/(2960*.70710678);
+  const length = Math.hypot(dz,dy,forward);
+  return [dz/length,-dy/length,forward/length];
 }

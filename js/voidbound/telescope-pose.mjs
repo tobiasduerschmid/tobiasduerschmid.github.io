@@ -24,3 +24,15 @@ export const eye=axes.map(axis=>dot(axis,minus([0,0,0],middle)));
 /** The projection of the telescope onto the photograph, for WebGL. */
 export const projection=new Float32Array([...axes.map(axis=>[...axis,0]),[...middle,1]].flatMap(([x,y,z,w])=>
   [x*lens/836,-y*lens/470.5,-z-2*w,-z]));
+
+// Within the photograph the entire instrument, including the two wings,
+// lies in the lower right two thirds of each axis. Use the whole negative
+// for that rectangle. Multiplying by W before the perspective division
+// fixes the lower right corner at (1, -1), for every depth of the model.
+export const plateZoom=1.5;
+export const plateProjection=projection.map((value,index)=>{
+  const row=index%4;
+  if (row>=2) return value;
+  const corner=(row===0 ? 1 : -1)*projection[index-row+3];
+  return corner+plateZoom*(value-corner);
+});

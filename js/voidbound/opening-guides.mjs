@@ -1,5 +1,6 @@
-import { coverage } from './opening-acting.mjs';
+import { filmPortraits } from './opening-acting.mjs';
 import { dims, dimLength } from './count.mjs';
+import { portraitOpacity } from './speaker-frame.mjs';
 import { captain, engineer, pilot } from './voyage.mjs';
 
 const crew = { captain, engineer, pilot };
@@ -7,10 +8,13 @@ const crew = { captain, engineer, pilot };
 // The portrait camera has already loaded the acting. Resolve the name on
 // the first frame, even if a paused seek is the only draw of this shot.
 function introducing(label, shot) {
-  const listeners = coverage(shot).filter(cut => cut.listening);
+  // The continuous film and the individual takes have different marks.
+  // The outgoing face also leaves a little before the next name is said.
+  const portraits = filmPortraits(shot);
   let current;
   return time => {
-    const cut = listeners.findLast(c => time >= c.start && time < c.end);
+    const cut = portraits.findLast((c, i) => c.listening && time >= c.start && time < c.end
+      && portraitOpacity(portraits, i, time) >= .5);
     label.hidden = !cut;
     if (current === cut || !cut) return;
     current = cut;

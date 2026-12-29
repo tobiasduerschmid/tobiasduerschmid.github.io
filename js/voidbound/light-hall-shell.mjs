@@ -1,6 +1,7 @@
 import { hangs, intoShell, leaning } from './cathedral-aims.mjs';
 import { cornerSize, dot, girderLow, girderTop, mirrors, parts, plus, starSize, templates } from './cathedral-shape.mjs';
 import { createLedger } from './gl-ledger.mjs';
+import { filmDetail } from './film-detail.mjs';
 import { floats } from './light-hall-places.mjs';
 import { livingFire, paintStar, starPrograms } from './star-gas.mjs';
 
@@ -55,12 +56,23 @@ vec4 lit(vec3 light, float covers) {
 }`;
 const boneShader = camera => start+camera+`
 in vec3 n; flat in float bright;
+${filmDetail}
 ${standing}
 void main() {
   float is = there(); if (is <= 0.) discard;
   vec3 up = normalize(place-star), f = normalize(n), ray = normalize(place-from), r = reflect(ray,f), toStar = star-place; float d = max(0.,dot(f,-up)), off = length(cross(toStar,r))/(${S}*${radius}), glint = dot(toStar,r) > 0. ? smoothstep(1.6,.7,off) : 0.;
   // Lines of light, brightest where they look at the star.
   vec3 light = mix(vec3(1.,.42,.065),vec3(1.,.70,.32),clamp(.5*bright+.6*glint,0.,1.))*bright*(.40+1.8*d+2.0*glint)*powerOf(0.)*(1.+.5*swells);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    // The outer rims of the brass arcs pick up the cool light of the
+    // window. The faces directly across from the star reflect its gold.
+    float grazing = pow(1.-min(1.,abs(dot(f,ray))),3.);
+    vec3 sky = vec3(.21,.36,.59)*smoothstep(-.3,.45,r.y);
+    vec3 brass = mix(vec3(.46,.19,.032),vec3(1.,.78,.42),glint);
+    light = .87*light+bright*powerOf(0.)*(brass*(.14+.54*d)+sky*(.08+.85*grazing));
+  }
+#endif
   color = lit(light*mix(1.,.80,inside),is);
 }`;
 const glassVertex = camera => start+`
@@ -92,13 +104,31 @@ void main() {
   }
   vec3 w = fwidth(bary), e = bary/max(w,vec3(1e-6)); float edge = min(e.x,min(e.y,e.z)), rim = exp(-.5*edge*edge)*smoothstep(.5,.12,max(w.x,max(w.y,w.z)));
   light += vec3(.95,.44,.085)*rim*(.12+.16*shut_);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    // The opposite window, far sill and lit deck, softened in the foil.
+    // Follow the reflected ray as each plate turns on its own hinge.
+    float grazing = pow(1.-min(1.,abs(dot(g,ray))),3.);
+    float sill = r.y+.19-.12*r.x+.08*r.z;
+    vec3 room = mix(vec3(.088,.043,.015),vec3(.008,.028,.071),smoothstep(-.5,.2,sill));
+    room += vec3(.045,.11,.15)*exp(-42.*sill*sill);
+    float sky = smoothstep(-.18,.26,dot(closed,ray));
+    light += room*(.15+.72*grazing)*(.24+.76*sky);
+    // The foil is crimped into its frame. Fade out the recess as soon as
+    // the clear glass between two bevels becomes narrower than a pixel.
+    float resolved = 1.-smoothstep(.15,.38,max(w.x,max(w.y,w.z)));
+    float lip = resolved*exp(-1.6*edge*edge);
+    float bevel = resolved*exp(-1.3*(edge-1.3)*(edge-1.3));
+    light *= 1.-.38*bevel;
+    light += vec3(.285,.145,.037)*lip*(.24+.65*grazing+.28*shut_);
+  }
+#endif
   color = lit(light*powerOf(0.)*(1.+.5*swells),is);
 }`;
 /** The programs, for programs-ahead.mjs. CAMERA is that of light-hall-shaders.mjs. */
 export const shellPrograms = camera => ({ ...starPrograms, bone:[boneShader(camera), boneVertex(camera)], glass:[glassShader(camera), glassVertex(camera)] });
 
-const heatSize = 512;
-export function createHallShell(gl) {
+export function createHallShell(gl, detailed) {
   const kept = createLedger(gl), sheets = new Map();
   let bones, glass, face;
   function lay(data, sizes, first, each, use = gl.STATIC_DRAW) {
@@ -110,7 +140,7 @@ export function createHallShell(gl) {
   }
   /** USE begins a program, and AT finds its uniforms. */
   function *prepare(use, at) {
-    const painting = paintStar(gl, heatSize, use, at);
+    const painting = paintStar(gl, detailed ? 1024 : 512, use, at);
     for (let step; !(step = kept.keep(() => painting.next())).done || !(face = step.value);) yield;
     const made = yield* templates();
     kept.keep(() => {
@@ -164,10 +194,15 @@ export function createHallShell(gl) {
    * turned, LEANS how far each of those that lean, and SOFT is for a picture that nobody sees sharp.
    */
   function draw(half, [width, height], { from, use, at, swing, leans, soft = false }) {
-    const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), view = gl.getParameter(gl.VIEWPORT), it = sheetOf(width, height), eye = intoShell(plus(from, floats.shell.at, -1));
+    // Across the whole move the net fits within the square centred at
+    // x = 1050 (the large model). Crop only the temporary multisample
+    // buffers. The same integer pixel grid keeps every ray on its mirror.
+    const across = width > 1920 && !soft ? height : width;
+    const left = across === width ? 0 : Math.round(1050/1600*width-across/2);
+    const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), view = gl.getParameter(gl.VIEWPORT), it = sheetOf(across, height), eye = intoShell(plus(from, floats.shell.at, -1));
     const begin = kind => { use(kind); gl.uniform1f(at(kind, 'half_'), half); gl.uniform1f(at(kind, 'pixel'), 1600/width); };
     gl.bindFramebuffer(gl.FRAMEBUFFER, it.dense);
-    gl.viewport(0, 0, width, height);
+    gl.viewport(-left, 0, width, height);
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
@@ -193,12 +228,12 @@ export function createHallShell(gl) {
     gl.depthFunc(gl.LESS);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, it.dense);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, it.onto);
-    gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.blitFramebuffer(0, 0, across, height, 0, 0, across, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.viewport(...view);
     gl.enable(gl.BLEND);
-    return it.image;
+    return { image:it.image, scale:width/across, offset:left/across };
   }
   /** Gives the sheets back. The next picture makes them anew. */
   function forget() { for (const { made } of sheets.values()) made.release(); sheets.clear(); }

@@ -1,4 +1,7 @@
 import { yardSpace, yardShadows } from './yard-space.mjs';
+import { filmDetail } from './film-detail.mjs';
+import { approachLight } from './yard-roads.mjs';
+import { craneLight } from './yard-lamps.mjs';
 
 // Foreground hardware and dock structures use the same physical material
 // library. Local texture coordinates keep scratches attached to moving parts.
@@ -13,6 +16,23 @@ uniform sampler2D plating;
 uniform sampler2D alloy;
 ${yardSpace}
 ${yardShadows}
+${filmDetail}
+${approachLight}
+${craneLight}
+#ifdef FILM_DETAIL
+flat in vec3 beamSize;
+// Distance to the two edges of the visible face, in station units.
+// A bent strip of exposed metal catches the light before the rest of
+// the beam does. Integrate strips thinner than the pixel footprint.
+float polishedEdge(vec3 axis,float wear) {
+  vec3 gap = vec3(min(local.x,beamSize.x-local.x),beamSize.yz-abs(local.yz));
+  vec2 face = axis.x>.67 ? gap.yz : axis.y>.67 ? gap.xz : gap.xy;
+  vec2 width = max(vec2(.09),fwidth(face));
+  float rim = .19+.28*wear;
+  vec2 line = clamp((rim-face)/width+.5,0.,1.)*min(vec2(1.),vec2(rim)/width);
+  return max(line.x,line.y);
+}
+#endif
 uniform vec4 welders[3];
 uniform float time;
 out vec4 color;
@@ -125,8 +145,19 @@ void main() {
   vec3 rgb = steel+polish*(ambient+sunlight*highlight*visibility*1.79);
   rgb += sunlight*edge*(.058+.94*diffuse*visibility);
   rgb += heat*(torchlight*edge*.28 + vec3(.083,.14,.24)*polish);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    float bevel = polishedEdge(axis,metal);
+    rgb = litGantry(rgb,pos,n,r,polish,occlusion,visibility,bevel,edge,heat);
+  }
+#endif
   if (fixedFrame) {
     rgb *= .22+.92*arc.x;
+#ifdef FILM_DETAIL
+    if (filmDetail()>0. && point.y>178. && point.y<201.) {
+      rgb += (.22+1.17*base)*roadLight(point,n,false).rgb;
+    }
+#endif
     float spill = exp2(-abs(pos.y-559.)*.027);
     // The lamps of the deck stand 34 units apart. Each lights the steel around
     // it, by what that steel gives back, and leaves the bays between them dark.

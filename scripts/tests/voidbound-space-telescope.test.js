@@ -32,6 +32,37 @@ test('the telescope is one sound mesh and the same on every visit', async () => 
   }
 });
 
+test('the enlarged negative keeps every visible edge in the same place on the photograph', async () => {
+  const [{ spaceTelescope, vertexSize }, { projection, plateProjection, plateZoom }] =
+    await Promise.all(['space-telescope-shape', 'telescope-pose'].map(load));
+  const { vertices, indices } = spaceTelescope();
+  const data = new Float32Array(vertices.buffer, vertices.byteOffset, vertices.byteLength / 4);
+  const x = new Float32Array(vertices.length / vertexSize), y = new Float32Array(x.length);
+  let error = 0;
+  for (let i = 0; i < x.length; i++) {
+    const p = i * vertexSize / 4;
+    const clip = (m, row) => m[row] * data[p] + m[row + 4] * data[p + 1] + m[row + 8] * data[p + 2] + m[row + 12];
+    const where = (m, row) => clip(m, row) / clip(m, 3);
+    x[i] = where(plateProjection, 0);
+    y[i] = where(plateProjection, 1);
+    error = Math.max(error, Math.abs(1 + (x[i] - 1) / plateZoom - where(projection, 0)),
+      Math.abs(-1 + (y[i] + 1) / plateZoom - where(projection, 1)));
+  }
+  assert.ok(error * 4096 < 0.01, `shift of ${error * 4096} pixels on an 8K screen`);
+
+  // The wings run out below and to the right. Check where their edges
+  // cross the frame too, since both ends of a long edge can be offscreen.
+  let left = 1, top = -1;
+  for (let k = 0; k < indices.length; k++) {
+    const a = indices[k], b = indices[k % 3 === 2 ? k - 2 : k + 1];
+    if (y[a] >= -1) left = Math.min(left, x[a]);
+    if ((y[a] < -1) !== (y[b] < -1)) left = Math.min(left, x[a] + (x[b] - x[a]) * (-1 - y[a]) / (y[b] - y[a]));
+    if (x[a] <= 1) top = Math.max(top, y[a]);
+    if ((x[a] > 1) !== (x[b] > 1)) top = Math.max(top, y[a] + (y[b] - y[a]) * (1 - x[a]) / (x[b] - x[a]));
+  }
+  assert.ok(left > -1 && top < 1, `telescope clipped at left ${left}, top ${top}`);
+});
+
 test('one Sun lights the telescope and the Earth beside it', async () => {
   const [{ earthViews }, { sun }, { projection }] = await Promise.all(['earth-views', 'space-telescope-light', 'telescope-pose'].map(load));
   // Follow the telescope's sunlight through the camera that photographs it.

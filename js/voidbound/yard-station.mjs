@@ -8,7 +8,7 @@ function rail(x) {
   return 171 + .278*u - .000075*u*u;
 }
 
-function overhead(parts) {
+function overhead(parts, detailed) {
   const { beam, box, light } = workshop(parts);
   const depth = x => 75-.214*(x-350);
   const point = (x,y,z=0) => [x,rail(x)+y*(1.057-.00054*(x-350)),depth(x)+z];
@@ -25,6 +25,16 @@ function overhead(parts) {
     beam(point(x,-22,-6),point(next,23,-6),1.24*scale,2,black);
     beam(point(x,-35),point(next,-35),.6,1.4,steel);
     beam(point(x,-26),point(x,-35),.62,1.2,steel);
+    if (detailed) {
+      // A sheaf of cables hangs from alternate saddles of the sloping crane.
+      const mid = (x+next)*.5, sag = 3.4+2.1*Math.sin(.012*x);
+      const node = point(mid,15+sag,7);
+      beam(point(x,15,7),node,1.24,1.24,hose,false);
+      beam(node,point(next,15,7),1.24,1.24,hose,false);
+      beam(point(x,8,7),point(x,20,7),2.3,2.6,steel);
+      beam(point(x,7,10),point(next,7,10),.73,.73,chrome,false);
+      beam(point(x,-24,6),point(x,-13,6),3.2,2.1,paint);
+    }
     beam(point(x,34),point(next,34),1.2,6,steel);
     for (const y of [-24,24]) {
       const [u,v,z] = point(x,y,5);
@@ -75,7 +85,7 @@ function trolley(parts) {
   }
 }
 
-function arch(parts,path,radius,z,scale = 1) {
+function arch(parts,path,radius,z,scale = 1,detailed = false) {
   const { beam, box, light } = workshop(parts);
   const count = Math.ceil(36*scale);
   let previous;
@@ -98,6 +108,22 @@ function arch(parts,path,radius,z,scale = 1) {
         beam(previous(0,-12),frame(0,-12),1.1*scale,1.8,paint,false);
       }
       beam(previous(-radius,-6),frame(radius,-6),1.3*scale,2.1,steel);
+      if (detailed) {
+        // Polished round supply pipes follow the common survey curve.
+        // Leave the sunward web open between the bolted shields.
+        beam(previous(radius-7,5),frame(radius-7,5),1.25,1.25,chrome,false);
+        beam(previous(-radius+6,5),frame(-radius+6,5),1.85,1.85,hose,false);
+        if (i%4===0) {
+          beam(frame(-radius,5),frame(radius,5),2.35,2,steel);
+          beam(frame(radius-10,7),frame(radius+3,7),3.3,1.71,paint);
+          beam(frame(-radius-1,7),frame(-radius+9,7),2.41,1.54,chrome);
+        }
+        if (i%7<2) {
+          beam(previous(1,-2),frame(1,-2),radius*.41,1.8,tile);
+          beam(previous(1,1),frame(1,1),radius*.25,1.3,steel);
+          beam(previous(1,3),frame(1,3),.74,.72,amber);
+        }
+      }
       if (i%3===0) {
         beam(frame(-radius,1),frame(radius,1),2.05*scale,2.2,steel);
         const [x,y,h] = frame(-radius+2,7);
@@ -256,7 +282,7 @@ function hangar(parts,x,y,width) {
   }
 }
 
-function serviceLane(parts) {
+function serviceLane(parts,detailed) {
   const { beam, box, light } = workshop(parts);
   const aisle = (x,y,z=0) => [x,555-.02*x+y,z];
   for (let i=0; i<30; i++) {
@@ -272,6 +298,16 @@ function serviceLane(parts) {
     const [u,v] = a(2);
     box(u,v,17,5.6,3.2,1.1,i%4 ? steel : stripes);
     light(u+9,v+1,17,1.12);
+    if (detailed) {
+      // Raised guards along the high walk. The flood lamps, their
+      // housings and the glow they throw are all at the same depth.
+      beam(a(-7,14),b(-7,14),.65,.78,chrome);
+      beam(a(-7,14),a(2,14),.81,.81,steel);
+      if (i%3===0) {
+        box(u+4,v-8,15,5.7,2.36,1.67,black);
+        light(u+4,v-8,17,1.27,lantern);
+      }
+    }
     if (i%4 === 1) {
       box(u+16,v-9,-12,13,8,8,tile);
       box(u+16,v-9,-3,11.9,5,1.6,black);
@@ -401,23 +437,23 @@ function foundations(parts) {
   }
 }
 
-export function stationMembers() {
+export function stationMembers(detailed = false) {
   const parts = [];
   parts.lamps = [];
   buildColony(parts);
-  overhead(parts);
+  overhead(parts,detailed);
   trolley(parts);
-  arch(parts,[[222,517],[113,271],[269,124],[421,57]],19,-75,1.2);
-  arch(parts,[[262,510],[165,318],[282,158],[449,76]],15,-136);
+  arch(parts,[[222,517],[113,271],[269,124],[421,57]],19,-75,1.2,detailed);
+  arch(parts,[[262,510],[165,318],[282,158],[449,76]],15,-136,1,detailed);
   arch(parts,[[296,496],[231,304],[320,186],[487,124]],10,-188,.85);
-  arch(parts,[[1018,226],[1220,113],[1433,349],[1330,522]],14,-173);
+  arch(parts,[[1018,226],[1220,113],[1433,349],[1330,522]],14,-173,1,detailed);
   craneHouse(parts);
   outerBerths(parts);
   hangar(parts,717,641,61);
   hangar(parts,1143,644,70);
   tankFarm(parts);
   serviceTower(parts);
-  serviceLane(parts);
+  serviceLane(parts,detailed);
   foundations(parts);
   return { members:new Float32Array(parts), lamps:new Float32Array(parts.lamps) };
 }

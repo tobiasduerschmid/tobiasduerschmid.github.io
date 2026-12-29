@@ -103,8 +103,8 @@ function cruising(seconds) {
   const { look } = chase(seconds), started = framed(undone(chase(held).look), framed(undone(onTheWay(held).skyward), buoyAt('launch', joined+held).parts.hub.basis));
   const flies = framed(undone(look), within(facing, { ...still, basis:aboutZ(-roll) }).basis);
   const hub = { origin:[0,0,0], basis:framed(look, between(started, flies, curves)) };
-  // Now that nothing can hit her eyes any more, she opens the lid.
-  const lid = within(hub, { basis:aboutX(-103*degrees*glide(.9, 3.6, seconds)), origin:lidHinge });
+  // The cover stays latched to the probe throughout the flight.
+  const lid = within(hub, { ...still, origin:lidHinge });
   const [left, right] = [-1, 1].map(side => wing(hub, side, 0));
   const thrust = .55+.60*ease(closest-3.4, closest-1.6, seconds)*(1-.65*ease(closest+.4, closest+2.6, seconds))+.05*Math.sin(23*seconds);
   return { thrust:leaves.thrust+(thrust-leaves.thrust)*curves, parts:{ hub, lid,
@@ -114,7 +114,7 @@ function cruising(seconds) {
 /**
  * The frame of every part of buoy-parts.mjs at a moment of the scene `hangar`, where
  * she waits on the arm, `launch`, or `rings`, where she is under way with her lid
- * open. `thrust` runs from 0 to 1.
+ * closed. `thrust` runs from 0 to 1.
  */
 export function buoyAt(scene, seconds) {
   if (farFromDeck(scene)) return cruising(seconds);

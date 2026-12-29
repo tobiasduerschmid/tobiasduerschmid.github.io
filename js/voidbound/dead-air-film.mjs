@@ -17,6 +17,7 @@ const still = scene => new URL('../../assets/voidbound/' + (scene === 'bridge' ?
 const rests = .9*closeFrom, resting = seconds => rests*(1-Math.exp(-seconds/rests));
 
 export const deadAirReel = {
+  fine:true,
   // These cuts already mark downbeats in the mixed track. Bring in the
   // incoming picture early enough to share the screen on the beat itself.
   ...onAccents(reelOf(shots), {

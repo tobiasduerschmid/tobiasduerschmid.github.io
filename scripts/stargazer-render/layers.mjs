@@ -67,6 +67,9 @@ function composite(host,width,height) {
 export async function layers(host,job) {
   const {id,width,height,samples} = job;
   const sourceWidth = width*Math.sqrt(samples), sourceHeight = height*Math.sqrt(samples);
+  // Lay out each guide in the source grid. Its size relative to the film
+  // must survive the final downsample, even with a small preview target.
+  if (id==='opening' || id==='dead-air') host.style.fontSize = Math.max(16*Math.sqrt(samples),sourceWidth/80)+'px';
   const view = createVista(()=>{},sourceWidth);
   const film = storyFilms[id] ?? passageFilm(id);
   const pictures = await film.live(host,view);

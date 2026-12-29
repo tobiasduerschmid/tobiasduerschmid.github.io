@@ -37,6 +37,12 @@ GLOBS = (
 )
 EXTRAS = (
     'assets/voidbound/credits.txt', 'assets/voidbound/clip-1-foley.mp3', CURVES + 'index.json',
+    'assets/voidbound/other-astronomers/models/ship-bridge.bin',
+    'assets/voidbound/other-astronomers/models/ship-bridge-small.bin',
+    'assets/voidbound/other-astronomers/models/ship-hall.bin',
+    'assets/voidbound/other-astronomers/models/ship.json',
+    'assets/voidbound/other-astronomers/models/ship-berth.bin',
+    'assets/voidbound/other-astronomers/models/ship-exterior.bin',
     'js/ArchUML/css/diagram-view.css', 'js/ArchUML/css/callouts.css',
     'js/ArchUML/uml-bundle.js', 'js/ArchUML/LICENSE', 'js/ArchUML/REFERENCE.md',
     'js/ArchUML/diagram-editor/de-geometry.js', 'js/uml-auto-describe.js',

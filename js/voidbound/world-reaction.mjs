@@ -5,7 +5,8 @@ import { printCamera } from './newsprint.mjs';
 import { studyShot } from './study.mjs';
 import { paperGoneAt } from './desk-camera.mjs';
 import { flightShot, flightVertex } from './telescope-flight.mjs';
-import { deepSkyShot, printShot, exposeShot, exposeSky } from './telescope-photo.mjs';
+import { deepSkyShot, printShot, exposeShot, develop } from './telescope-photo.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 import { photoLab } from './photo-lab.mjs';
 
 export const reactionPlates = ['press','study','childPrint','graduation'];
@@ -35,25 +36,29 @@ export function createReaction(gl,compile,{compact,loadModel}) {
   const flight=compile(gl,camera+flightShot,flightVertex);
   const print=compile(gl,camera+printShot);
   const heavens=compile(gl,camera+deepSkyShot);
+  const sheets=['spaceTelescope','telescopeSky','deepSky','space'];
+  if (hasFilmDetail(gl)) sheets.push('telescopePrint');
   let drawSky;
   function shoot(pass,width,textures,names) {
     beginShot(gl,pass,0,0,0,textures,names);
     return exposeShot(gl,pass,width);
   }
   function fly(story,textures) {
-    beginShot(gl,flight,story,0,0,textures,['spaceTelescope','telescopeSky','deepSky','space']);
+    beginShot(gl,flight,story,0,0,textures,sheets);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
   // The photograph keeps its sky and its instrument apart. They part when
-  // the camera flies in.
+  // the camera flies in. Resolve the coasts and the fine points of light
+  // at screen density. Develop never exceeds the actual drawing buffer.
+  const fine = !compact && hasFilmDetail(gl);
   const lab=photoLab(gl,compile,{compact,loadModel,pictures:{
     *skies(textures) {
-      textures.set('telescopeSky',exposeSky(gl,drawSky));
+      textures.set('telescopeSky',develop(gl,fine ? 4096 : 3072,drawSky));
       yield;
-      textures.set('deepSky',shoot(heavens,2048,textures,['clouds']));
+      textures.set('deepSky',shoot(heavens,fine ? 3840 : 2048,textures,['clouds']));
       yield;
     },
-    assemble:textures=>shoot(print,2560,textures,['spaceTelescope','telescopeSky','space']),
+    assemble:textures=>shoot(print,fine ? 4096 : 2560,textures,['spaceTelescope','telescopeSky','space']),
     // Some drivers finish a program at its first use. Do it here and not
     // in the middle of the flight.
     rehearse:textures=>fly(paperGoneAt,textures),

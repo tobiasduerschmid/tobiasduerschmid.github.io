@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { readFileSync } = require('node:fs');
+const { loadHull } = require('./helpers/voidbound-ship');
 
 const load = async (...names) => Object.assign({}, ...await Promise.all(names.map(name => import(`../../js/voidbound/${name}.mjs`))));
 const every = (from, to, step = 1/60) => Array.from({ length: Math.round((to-from)/step) }, (_, i) => from+i*step);
@@ -25,15 +26,75 @@ test('the clock changes its words once and softly', async () => {
 });
 
 test('the blow turns and pushes the ship the way the rock was flying', async () => {
-  const { breach, drift, tumble } = await load('hull-strike');
+  const { strikePoint, drift, tumble } = await load('hull-strike');
   // Along the keel to the bow, down, out to starboard. The rock comes from
   // ahead, below and starboard.
   assert.ok(drift.every(v => v < 0), 'aft, up and to port');
   // The struck place itself moves away from the rock, on top of the drift.
-  const [x, y, z] = breach, [a, b, c] = tumble;
+  const [x, y, z] = strikePoint, [a, b, c] = tumble;
   assert.ok(a*y-b*x < 0 && c*x-a*z < 0, 'the struck side swings away');
   // Slowly: a great ship takes many seconds for a turn.
   assert.ok(Math.hypot(...tumble) > .03 && Math.hypot(...tumble) < .35);
+});
+
+test('the boulder strikes on its leading face while its centre remains outside', async () => {
+  const { strikePoint, rockCentre, rockVelocity, rockRadius } = await load('hull-strike');
+  // A tumbling stone can touch off-axis. The first point of contact must
+  // be on the advancing half of the stone, within its irregular relief.
+  const rim = strikePoint.map((v,i) => v-rockCentre[i]);
+  // This ridge projects almost a full radius in the hull-normal direction.
+  // Merely setting the centre a radius back along its oblique course would
+  // put the stone about 14 m through the side.
+  assert.ok(Math.abs(-rim[2]-rockRadius) < .1*rockRadius, 'centre clear of the side');
+  assert.ok(rim.reduce((sum,v,i) => sum+v*rockVelocity[i],0) > 0, 'advancing face');
+  assert.ok(Math.abs(Math.hypot(...rim)-rockRadius) < .2*rockRadius, 'contact on the rim');
+});
+
+test('the entire tumbling rock clears the shuttle bay on its way to the hull', async () => {
+  const { rockCentre, rockVelocity, rockRadius, mouth } = await load('hull-strike','wanderer-fit');
+  // Include the bevels and lighting along the outer collar.
+  const aftEdge = mouth.along[0]-21, outerFace = mouth.face+2;
+  const [x,,z] = rockCentre, [vx,,vz] = rockVelocity;
+  // Seen from above, project the nearest corner of the hangar onto the
+  // normal to the flight path. This bounds the gap along the whole line,
+  // including between frames, even if the rock is level with the door.
+  const gap = ((x-aftEdge)*vz+(outerFace-z)*vx)/Math.hypot(vx,vz);
+  // Allow 60% above the nominal radius for the uneven silhouette, old
+  // crater rims and surface relief, regardless of the spin at contact.
+  assert.ok(gap > 1.6*rockRadius, `only ${gap} m from the centreline to the collar`);
+});
+
+test('solid starboard plating surrounds the strike through the return to the bay', async () => {
+  const { Ray, Vector3 } = await import('../../js/vendor/three/0.185.1/three.module.min.js');
+  const { strikePoint, rockRadius, keelPoint, buildShip, closeDesign } =
+    await load('hull-strike','wanderer-frame','wanderer-geometry','wanderer-detail');
+  const direction = new Vector3(0,0,-1);
+  const hit = new Vector3();
+  for (const view of ['compact','full','boarding']) {
+    const { points, resting } = view === 'boarding' ? buildShip(closeDesign,{ openBay:true }) : await loadHull(view);
+    // Look straight into the starboard plating at contact and eight
+    // surrounding points. A hole reveals the far wall.
+    const offsets = [-8,0,8];
+    const probes = offsets.flatMap(x => offsets.map(y => {
+      const origin = new Vector3(...strikePoint).add(new Vector3(x,y,rockRadius));
+      return { x, y, ray:new Ray(origin,direction), distance:Infinity };
+    }));
+    const corner = i => new Vector3(...keelPoint(points.subarray(i,i+3)));
+    for (let i=0; i<6*resting; i+=18) {
+      if (Math.max(points[i+2],points[i+8],points[i+14]) <= 0) continue;
+      const a = corner(i), b = corner(i+6), c = corner(i+12);
+      for (const probe of probes) {
+        if (probe.ray.intersectTriangle(a,b,c,false,hit)) {
+          probe.distance = Math.min(probe.distance,probe.ray.origin.distanceTo(hit));
+        }
+      }
+    }
+    for (const { x, y, distance } of probes) {
+      // The stepped armor around the impact is deeper than the flat centre.
+      assert.ok(Math.abs(distance-rockRadius) < (x || y ? 12 : 1),
+        `${view} hull at (${x},${y}) is ${distance-rockRadius} m behind the impact plane`);
+    }
+  }
 });
 
 test('what flies keeps its speed on the screen through the hit', async () => {

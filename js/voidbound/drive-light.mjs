@@ -52,7 +52,7 @@ float powerBack(float material, vec3 keel, float waking) {
 }
 // What is left of the light that the drive and the engines feed, once the rock
 // has cut the power: 1 at first. The lamps falter twice, each section in its
-// own time, and then one section after another goes out from the wound to the
+// own time, and then one section after another goes out from the impact to the
 // stern. Some of the lamps have cells of their own.
 float powerLeft(float material, vec3 keel, float t) {
   float s = sinceHit(t);
@@ -62,7 +62,7 @@ float powerLeft(float material, vec3 keel, float t) {
   float late = s-.35*luck;
   float falter = .8*smoothstep(.04,.14,late)*(1.-smoothstep(.24,.42,late))
                + .65*smoothstep(.72,.84,late)*(1.-smoothstep(.94,1.12,late));
-  float dark = smoothstep(1.5,2.3,s-.0011*abs(breach.x-keel.x)-.3*luck);
+  float dark = smoothstep(1.5,2.3,s-.0011*abs(strikePoint.x-keel.x)-.3*luck);
   bool cells = material == 6. && luck > .62;
   return (1.-falter)*(1.-(cells ? .45 : .99)*dark);
 }

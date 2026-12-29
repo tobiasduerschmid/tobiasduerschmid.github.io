@@ -6,6 +6,8 @@
  * on with the light of oxygen, hydrogen and sulfur in each shock front, and mist.f32 with
  * near dust, far dust, mist and a soft field. They take about 650 MB. The second step lays
  * them over each other and writes assets/voidbound/space.webp.
+ * For the 6144-wide film painting add --fine to both commands. Use a
+ * separate folder for those larger layers (about 2.5 GB).
  *
  * Both steps read settings.json. Places are in heights of the picture from its lower left
  * corner, and the picture is `extent` wide and tall. It covers 132 by 56 degrees of the sky,
@@ -52,7 +54,7 @@ const mat3 onward = mat3(0., 1.6, 1.2, -1.6, .72, -.96, -1.2, -.96, 1.28);`;
 const frontPoints = `${noise}
 uniform vec2 extent, start, bend, turn, stop, radius, ends;
 uniform vec3 gas;
-uniform float pass, seed, fold, rough, knots, sharp, patchy, variety;
+uniform float pass, seed, fold, rough, knots, sharp, patchy, variety, detail;
 out vec3 glow;
 uint mixed(uint n) { n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 16; return n; }
 float random(uint n) { return float(mixed(n) >> 8u)/16777216.; }
@@ -101,6 +103,14 @@ void main() {
   else if (which >= part.r) { one = vec3(0., 1., 0.); behind = .002; }
   p -= up*behind*(.4 + .8*abs(lump(on*9. + 7.)));
   float strength = exp(patchy*1.9*fbm(on*vec3(1.6, 2.6, 2.6) + 111., 6, .62) - patchy*.6);
+  // The broken skin follows the folds of the shock front in three
+  // dimensions, before an edge-on view gathers it into bright fibres.
+  if (detail > 0.) {
+    vec3 skin = (on+.019*moved.yxz)*vec3(29.,71.,71.);
+    float eddy = fbm(skin+seed, 5, .61);
+    strength *= .42+1.58*smoothstep(-.24,.75,eddy);
+    p += up*.0019*eddy;
+  }
   strength *= smoothstep(0., ends.x, u)*smoothstep(1., 1. - ends.y, u)*mix(1., .35 + .65*smoothstep(-1., .6, edge), .6);
   // The points are even in u and not on the curve, so those on its fast parts count more.
   glow = one*min(strength, 9.)*pace;
@@ -222,7 +232,7 @@ const bytes = pixels => new Uint8Array(pixels.buffer);
 async function paintFront(page, front, passes, [width, height], extent, path) {
   const [start, bend, turn, stop] = front.path;
   const { seed, radius, fold, rough, knots, sharp, patchy, ends, gas, variety } = front;
-  const uniforms = { extent, start, bend, turn, stop, seed, radius, fold, rough, knots, sharp, patchy, ends, gas, variety };
+  const uniforms = { extent, start, bend, turn, stop, seed, radius, fold, rough, knots, sharp, patchy, ends, gas, variety, detail:Number(fine) };
   const count = Math.max(1, Math.round(passes*front.share));
   await page.evaluate(async ({ uniforms, count, points }) => {
     const { gl, set, read } = window.easel;
@@ -272,7 +282,9 @@ async function paintMist(page, mist, [width, height], extent, path) {
 
 if (!process.argv[2]) throw new Error('Name a folder for the layers.');
 const folder = resolve(process.argv[2]);
-const { size, extent, passes, fronts, mist } = JSON.parse(await readFile(new URL('settings.json', import.meta.url), 'utf8'));
+const fine = process.argv.includes('--fine');
+const settings = JSON.parse(await readFile(new URL('settings.json', import.meta.url), 'utf8'));
+const { size, extent, passes, fronts, mist } = { ...settings, ...fine && settings.fine };
 await mkdir(folder, { recursive: true });
 const browser = await chromium.launch({ args: process.platform === 'darwin'
   ? ['--mute-audio', '--enable-gpu', '--use-angle=metal'] : ['--mute-audio', '--enable-unsafe-swiftshader'] });

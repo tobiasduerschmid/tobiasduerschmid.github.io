@@ -2,7 +2,7 @@ import { yardSpace } from './yard-space.mjs';
 import { hullFrame, instrumentDrive } from './wanderer-frame.mjs';
 import { energyLight } from './energy-lines.mjs';
 import { engineLight } from './exhaust.mjs';
-import { environmentLight, solarShadow } from './ship-light.mjs';
+import { environmentLight, launchReflections, solarShadow } from './ship-light.mjs';
 import { jumpTravel } from './flight-time.mjs';
 import { hullStrike } from './hull-strike.mjs';
 import { archShape } from './jump-arches.mjs';
@@ -10,7 +10,10 @@ import { driveClock } from './jump-drive.mjs';
 import { driveLight } from './drive-light.mjs';
 import { passageCourse } from './passage.mjs';
 import { riftSource } from './scene-sun.mjs';
-import { buildShip, deckLights } from './wanderer-geometry.mjs';
+import { deckLights } from './wanderer-fit.mjs';
+import { hullSurface } from './wanderer-surface.mjs';
+import { hullInputs, hullCoating } from './wanderer-coating.mjs';
+import { uniformLocation } from './shader-program.mjs';
 import { liftNozzles } from './lift-off.mjs';
 
 // Docking coordinates use the station marks on the 1672 × 941 yard drawing.
@@ -22,6 +25,7 @@ invariant gl_Position;
 layout(location=0) in vec3 place;
 layout(location=1) in float kind;
 layout(location=2) in vec2 detail;
+${hullInputs}
 out vec3 eye;
 out vec3 world;
 out vec2 local;
@@ -51,6 +55,7 @@ void main() {
   local = detail;
   material = floor(finish);
   shade = fract(finish);
+  readFinish();
 }`;
 
 const fragment = `#version 300 es
@@ -134,6 +139,9 @@ vec3 skyAroundSun(float away) {
 
 ${engineLight}
 ${energyLight}
+${hullSurface}
+${hullCoating}
+${launchReflections}
 void main() {
   if (halos) {
     vec2 edge = local.x<0. && material!=13. ? vec2(283.,63.) : vec2(103.,63.);
@@ -192,6 +200,13 @@ void main() {
   // Field coils and trim lights charge up with the engines, across the cut.
   float charged = amount < .5 || phase == 0. ? takeoff.engines : 1.;
   float footprint = max(.11,fwidth(local.x));
+#ifdef SCULPTED_HULL
+  if (material >= panels) {
+    artWeight = 0.;
+    relief = 0.;
+    grain = 0.;
+  } else
+#endif
   if (material == 0.) {
     // The docking crew's torches reflect on the lower hull only in port.
     float torch = length(p-vec2(604.,435.));
@@ -384,6 +399,31 @@ void main() {
   float det = dot(dx,across);
   vec3 slope = dFdx(height)*across + dFdy(height)*up;
   vec3 normal = normalize(wn - .46*sign(det)*slope/max(.12,abs(det)));
+  float rough = clamp(.51+grain*.26-.21*polish,.24,.75);
+  float exposed = 1.;
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.
+#ifdef SCULPTED_HULL
+      || material >= panels
+#endif
+  ) {
+    const mat3 toDeck = mat3(.70710678,0.,.70710678, 0.,1.,0., -.70710678,0.,.70710678);
+    vec3 plateNormal = toDeck*normal;
+    vec3 deck = toDeck*(world-dockSpace(vec3(470.,383.,0.)));
+#ifdef SCULPTED_HULL
+    if (material >= panels) {
+      exposed = coatShip(deck,toDeck*dx,toDeck*dy,toDeck*view,plateNormal,surface,emission,rough,metal);
+      // This camera mixes the dock photograph in display space.
+      surface = sqrt(surface)*.89;
+      polish = .14+.54*metal*(1.-rough);
+      plated = material == panels;
+      golden = material == brass;
+    } else
+#endif
+    exposed = finishHull(deck,toDeck*dx,toDeck*dy,toDeck*view,plateNormal,surface,emission,rough);
+    normal = transpose(toDeck)*plateNormal;
+  }
+#endif
   float diffuse = max(0.,dot(normal,sun));
   float facing = clamp(dot(wn,view),0.,1.);
   float fresnel = pow(1.-facing,3.);
@@ -419,7 +459,12 @@ void main() {
   // Broaden and dim highlights smaller than a pixel so the polished rails
   // do not sparkle on and off during the camera move.
   float variance = min(.22,.72*fwidth(height)*fwidth(height));
-  float rough = clamp(.51+grain*.26-.21*polish,.24,.75);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    vec3 bend = fwidth(normal);
+    variance = min(.24,variance+.23*dot(bend,bend));
+  }
+#endif
   float width = rough*rough*rough;
   float lobe = pow(specular,2./(width+variance))*width/(width+variance);
   vec3 direct = light.key*visibility;
@@ -456,6 +501,7 @@ void main() {
   float lane = exp2(-abs(p.y-392.)*.065);
   float windowsill = halo((p.y-358.+.014*(p.x-614.))/5.);
   float heat = (.34+.32*wear+.13*pulse)*(lane+.72*windowsill);
+  if (amount<.5) heat *= 1.-.47*takeoff.dockLamps;
   fill += vec3(.37,.155,.043)*heat;
   // Small pools of warm work light break up the blue ambient reflection.
   if (phase<1.5 && p.x<855. && p.y<359.) {
@@ -485,7 +531,7 @@ void main() {
     float mirror = golden ? .72 : plated ? .33 : .20;
     mirror += (1.-mirror)*pow(1.-slant,4.2);
     vec3 tone = golden ? vec3(1.,.80,.46) : vec3(1.,.95,.86);
-    bool lamps = material >= 4. && material <= 7. || material >= 19. && material <= 21. || material == 23. || material >= 27.;
+    bool lamps = material >= 4. && material <= 7. || material >= 19. && material <= 21. || material == 23. || (material >= 27. && material < 34.) || material >= 37.;
     // Joints and pits do not mirror.
     mirrored = (phase==4. ? starlight : 1.)*sunup*sky*tone*mirror*(lamps ? .15 : 1.)*(plated ? .45+.9*smoothstep(.05,.42,surface.r) : 1.);
     // Her lit name shines on the plates around it.
@@ -503,7 +549,18 @@ void main() {
   float aft = max(0.,-dot(normal,axis));
   float burning = amount>.5 ? 1. : takeoff.pilot;
   paint += exhaustTint()*burning*stern*spool(1.)*(.018+.121*aft+.26*fresnel);
-  vec3 reflectedLight = paint*(1.-.28*sunup)+polish*highlight*(1.-.72*sunup)+mirrored;
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0. && material != 23.) {
+    // A grazing reflection sees many fine scratches at once.
+    vec3 satin = normalize(mix(wn,normal,.62));
+    paint += skimLight(view,satin,sqrt(rough*rough+variance),surface)*ambient*(.85+.51*sunup);
+  }
+#endif
+  vec3 reflectedLight = exposed*(paint*(1.-.28*sunup)+polish*highlight*(1.-.72*sunup)+mirrored);
+  if (phase==0. && (plated || golden || material==16.)) {
+    float spread = min(1.,sqrt(rough*rough+variance));
+    reflectedLight += exposed*launchGlints(normal,ray,sun,surface,spread,facing,visibility,bow,golden);
+  }
   if (amount>.5 && phase<1.5) {
     reflectedLight += takeoff.sunrise*vec3(1.,.54,.217)*.22*exp2(-sourceDistance*14.);
   }
@@ -514,17 +571,11 @@ void main() {
     reflectedLight += ambient*starlitEdge(t,edge,polished)+passageReflection(t,station,fract(around+1.),edge,polished);
   }
   if (phase==2. || phase==4.) {
-    // The rock breaks up as it goes in and leaves a ragged hole. Its edge glows and cools.
-    float hot = phase==2. ? sinceHit(time) : 1e3;
-    if (hot > 0.) {
-      vec3 off = keel-breach;
-      float bearing = atan(off.y,off.x);
-      float ragged = 27.+5.*sin(3.*bearing+1.)+4.*sin(7.*bearing)+2.5*sin(17.*bearing+2.);
-      float beyond = length(off)-ragged;
-      float inside = 1.-smoothstep(-3.,1.,beyond), heat = phase==2. ? .16+.84*exp(-1.1*hot) : 0.;
-      reflectedLight *= 1.-.93*inside;
-      emission *= 1.-inside;
-      reflectedLight += heat*(vec3(1.7,.66,.15)*exp2(-beyond*beyond/14.)+vec3(1.,.36,.06)*.5*halo(max(0.,beyond)/24.));
+    // A grazing impact dulls a patch of paint. The armor stays intact.
+    if (phase == 4. || sinceHit(time) > 0.) {
+      vec3 off = keel-strikePoint;
+      float scuff = exp2(-dot(off,off)/350.)*(.65+.35*wear);
+      reflectedLight *= 1.-.16*scuff;
     }
     if (material!=4.) emission *= phase==2. ? powerLeft(material,keel,time) : powerBack(material,keel,waking);
   }
@@ -562,32 +613,49 @@ void main() {
 // every instruction in it counts.
 // Another FINISH is that of a ship under way. It brings its own main function for the hull and what that needs beside
 // the declarations here, see wanderer-steel.mjs.
-function surfaceOf({ halos, finish }) {
+function surfaceOf({ halos, finish, sculpt }) {
   const start = fragment.indexOf('void main()');
   const text = finish && !halos ? fragment.slice(0,start)+finish.declarations+finish.main : fragment;
-  return text.replace('uniform bool halos;',`${finish ? '#define UNDER_WAY\n' : ''}const bool halos = ${halos};`);
+  const source = text.replace('uniform bool halos;',`${finish ? '#define UNDER_WAY\n' : ''}const bool halos = ${halos};`);
+  return sculpt ? source.replace('#version 300 es','#version 300 es\n#define SCULPTED_HULL') : source;
 }
 
 // Both the dock and the flight camera use this one immutable vertex array.
-export function uploadShip(gl, {points,opaque,resting} = buildShip()) {
+export function uploadShip(gl, {points,opaque,resting,finishes,skin}) {
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  const mesh = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,mesh);
   gl.bufferData(gl.ARRAY_BUFFER,points,gl.STATIC_DRAW);
   for (const [slot,size,offset] of [[0,3,0],[1,1,3],[2,2,4]]) {
     gl.enableVertexAttribArray(slot);
     gl.vertexAttribPointer(slot,size,gl.FLOAT,false,24,offset*4);
   }
+  let coating;
+  if (finishes) {
+    coating = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,coating);
+    gl.bufferData(gl.ARRAY_BUFFER,finishes,gl.STATIC_DRAW);
+    for (const [slot,size,type,offset] of [[3,3,gl.BYTE,0],[4,4,gl.UNSIGNED_BYTE,4],[5,4,gl.UNSIGNED_BYTE,8]]) {
+      gl.enableVertexAttribArray(slot);
+      gl.vertexAttribPointer(slot,size,type,true,12,offset);
+    }
+  }
   gl.bindVertexArray(null);
   gl.bindBuffer(gl.ARRAY_BUFFER,null);
-  return {vao, opaque, resting, additive:points.length/6-opaque};
+  function release() {
+    gl.deleteVertexArray(vao);
+    gl.deleteBuffer(mesh);
+    if (coating) gl.deleteBuffer(coating);
+  }
+  return {vao, opaque, resting, skin, release, additive:points.length/6-opaque};
 }
 
 // `aim` hands a program the camera, if VERTEXSOURCE needs one.
 // WITHIN tells the part of the picture that she fills, see shipInPicture. FINISH is another look of her hull, with the
 // size of its shadow and whether it is worth more samples.
 export function createWanderer(gl, compile, hullSampling, {ship, vertexSource=vertex, berth, aim, within, finish}) {
-  const pass = compile(gl,surfaceOf({ halos:false, finish }),vertexSource);
+  const pass = compile(gl,surfaceOf({ halos:false, finish, sculpt:!!ship.skin }),vertexSource);
   const glow = compile(gl,surfaceOf({ halos:true, finish }),vertexSource);
   if (!pass || !glow) throw new Error('Ship shader unavailable');
   // A camera from outside sees many of her walls behind each other.
@@ -596,7 +664,6 @@ precision highp float;
 out vec4 color;
 void main() { color = vec4(0.); }`,vertexSource);
   const {vao, opaque, resting, additive} = ship;
-  // Only the jump shows the arms of the rings.
   const solidAt = phase => phase === 2 ? opaque : resting;
   let lights;
   const flight = vertexSource !== vertex;
@@ -621,6 +688,11 @@ void main() { color = vec4(0.); }`,vertexSource);
       gl.activeTexture(gl.TEXTURE0+unit);
       gl.bindTexture(gl.TEXTURE_2D,image);
       gl.uniform1i(sampler,unit);
+    }
+    if (ship.skin) {
+      gl.activeTexture(gl.TEXTURE7);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY,ship.skin);
+      gl.uniform1i(uniformLocation(gl,pass,'finishes'),7);
     }
     if (berth) {
       lights ??= gl.getUniformLocation(pass.program, 'welders[0]');

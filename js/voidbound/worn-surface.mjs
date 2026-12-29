@@ -97,6 +97,16 @@ void main() {
   float haze=.62*dust*(.6+.8*wiped)+.2*fingers(uv);
   float grain=.7*cloud(uv,ivec2(2,512),24,1)+.3*cloud(uv,ivec2(3,230),26,1);
   float flake=cloud(uv,ivec2(19,70),30,4);
+#ifdef FILM_DETAIL
+  // Finer circumferential tooling and chips are painted once. Mips
+  // filter them away naturally on the distant end of the refractor.
+  float tooth=patches(uv,ivec2(12,1136),63)-.5;
+  float pore=patches(uv,ivec2(291,1703),68)-.5;
+  grain+=.28*tooth+.18*pore;
+  haze+=.095*pore+.058*tooth;
+  lines=max(lines,.51*scratched(uv,ivec2(21,82),72,.48,1.37,.42,6.6,.21));
+  flake+=.14*pore;
+#endif
   color=vec4(lines*torn,haze,grain,flake);
 }`;
 

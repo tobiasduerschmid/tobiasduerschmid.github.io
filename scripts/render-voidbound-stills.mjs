@@ -59,7 +59,8 @@ try {
       const stage = document.createElement('div');
       const paint = windowOnly ? createVista(() => {}, 2560, { windowOnly }) : film;
       const start = performance.now();
-      while (!paint(stage, shot, time)) {
+      const level = ['departure','jump','rescue'].includes(shot) ? { filmLevel:2 } : 0;
+      while (!paint(stage, shot, time, level)) {
         if (paint.needsFallback() || performance.now() - start > 15000) throw new Error('WebGL scene unavailable: ' + shot);
         await new Promise(resolve => requestAnimationFrame(resolve));
       }
@@ -134,11 +135,13 @@ try {
     window.captureClip = async (scene, time) => {
       const stage = document.createElement('div'), start = performance.now();
       clip ??= createVista(() => {}, 2560);
-      while (!clip(stage, scene, time, 0, undefined, undefined, undefined, time)) {
+      while (!clip(stage, scene, time, { filmLevel:2 }, undefined, undefined, undefined, time)) {
         if (clip.needsFallback() || performance.now() - start > 20000) throw new Error('WebGL scene unavailable: ' + scene);
         await new Promise(resolve => requestAnimationFrame(resolve));
       }
-      return stage.querySelector('canvas').toDataURL('image/webp', .88).split(',')[1];
+      const frame = stage.querySelector('canvas');
+      if (frame.getContext('webgl2').getError()) throw new Error('Renderer failed on ' + scene);
+      return frame.toDataURL('image/webp', .93).split(',')[1];
     };
     window.captureCutaway = async (name, shot, voiceTime) => {
       const stage = document.createElement('div');

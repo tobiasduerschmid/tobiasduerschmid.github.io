@@ -350,7 +350,7 @@ h1 {
 
 /* Workstations */
 #bridge.rescued {
-  --vista: url('../assets/voidbound/rescue.webp');
+  --vista: url('../assets/voidbound/retina/rescue.webp');
   background:
     linear-gradient(0deg, #030913e8, transparent 31%),
     radial-gradient(ellipse 60% 50% at 10% 12%, #020912f7, #020912c7 46%, transparent 82%),

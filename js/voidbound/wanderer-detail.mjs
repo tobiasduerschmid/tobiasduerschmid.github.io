@@ -1,13 +1,13 @@
 import {
-  tau, mix, skin, unit, shaded, frames, engines, bellScale,
+  tau, mix, skin, unit, shaded, frames,
   iron, steel, brass, silver, cavity, carbon, weathered, lamp, windows,
   ceramic, foil, tempered,
 } from './wanderer-mesh.mjs';
+import { nozzles as engines, bellScale } from './wanderer-fit.mjs';
 
 // What one finds on her when she passes close by: rows of small windows, hatches, ladders and rails for
-// people, aerials, pipes in their recesses, and the place where the rock struck, now under emergency plates.
+// people, aerials and pipes in their recesses.
 // Detail stands in groups, and between the groups her large plates stay calm.
-const upward = [0, -1, 0];
 const luck = n => Math.abs(Math.sin(n*12.9898+4.1)*43758.5453)%1;
 
 /** A strip of small windows on a plate, one unit of the light for each pane, with a sill and a lintel. */
@@ -120,74 +120,6 @@ function pipework({ conduit, plate, lathe }) {
   }
 }
 
-/** Where the rock went in, between the two arches. Three emergency plates, a brace, burnt edges, and light from inside. */
-function wound({ panel, plate, casting, quad, pipe }) {
-  const lift = 9.5, at = (x, a, h) => skin(x, a, lift+h);
-  // The hole, with the ribs of the hull still in it.
-  plate(cavity, 831, 861, 1.42, 1.74, 6.8, 2.4, -2, carbon);
-  for (const [x, a, b] of [[836, 1.44, 1.72], [843, 1.44, 1.66], [850, 1.45, 1.73], [856, 1.46, 1.72]]) plate(iron, x, x+1.5, a, b, 9, 1.5, -1, steel);
-  for (const a of [1.52, 1.63]) plate(iron, 832, 860, a, a+.018, 9, 1.0, 0, steel);
-  quad(lamp, at(839, 1.545, .1), at(841.6, 1.545, .1), at(841.6, 1.556, .1), at(839, 1.556, .1));
-  // Torn skin, bent outwards by what came back.
-  for (let i = 0; i < 11; i++) {
-    const a = i*tau/11+.3*luck(i), next = a+tau/11*mix(.5, .92, luck(i+20)), r = 13.5+2.6*luck(i+3), peak = mix(2.5, 7, luck(i+9));
-    const on = (angle, radius, h) => at(846+radius*Math.cos(angle)*1.05, 1.585+radius*Math.sin(angle)*.0125, h);
-    quad(shaded(tempered, .12+.3*luck(i+5)), on(a, r+3.4, -.4), on(next, r+3.0, -.4), on(mix(a, next, .62), r-1.4, peak), on(mix(a, next, .4), r-1.0, peak*.92));
-  }
-  // The crew's repair: bright new sheets, screwed on over each other.
-  const sheet = (from, to, low, high, level, rake, shade) => {
-    panel(shaded(ceramic, shade), { from, to, low, high, level, rise:1.1, rake, bevel:.5 });
-    const across = Math.max(3, Math.round((to-from)/4.4)), down = Math.max(3, Math.round((high-low)*17));
-    for (let i = 0; i <= across; i++) for (let j = 0; j <= down; j++) if (i === 0 || j === 0 || i === across || j === down) {
-      const x = mix(from+1.3, to-1.3, i/across), a = mix(low+.018, high-.018, j/down);
-      casting(steel, (u, v, h) => skin(x+rake*(a-low)/(high-low)+1.0*(u-.5), a+.013*(v-.5), level+1.1+h), .5, .22, silver);
-    }
-  };
-  sheet(847, 872, 1.40, 1.60, 10.8, -2, .97);
-  sheet(828, 850, 1.60, 1.76, 11.0, 3, .90);
-  sheet(853, 866, 1.57, 1.73, 11.9, -1, .82);
-  for (const [from, to] of [[[826, 1.42], [868, 1.69]], [[829, 1.70], [861, 1.44]]]) pipe(brass, .85, [skin(from[0], from[1], 9), skin(from[0]+3, mix(from[1], to[1], .07), 14), skin(to[0]-3, mix(from[1], to[1], .93), 14), skin(to[0], to[1], 9)], 6);
-}
-
-/** What makes her bridge a place where people stand: a room behind glass with consoles, a gallery outside, stairs, masts and stays. */
-function bridgeLife({ pipe, quad, casting, lathe, sweep }, bridge) {
-  // The wheelhouse on the front edge of the roof: a raked front of tall panes between slim posts, under a brow.
-  const front = (a, r, y) => bridge(r, a, y), panes = 13, half = .92;
-  for (let i = 0; i < panes; i++) {
-    const a = mix(-half, half, i/panes), b = mix(-half, half, (i+1)/panes);
-    quad(windows, [...front(a+.012, 33.2, -7.2), i*5+.14, 1], [...front(b-.012, 33.2, -7.2), i*5+.86, 1], [...front(b-.012, 35.6, -12.6), i*5+.86, 0], [...front(a+.012, 35.6, -12.6), i*5+.14, 0]);
-    pipe(silver, .26, [front(a, 33.4, -6.6), front(a, 36, -13)], 4);
-  }
-  sweep(shaded(ceramic,.5), 20, a => [front(a, 32.4, -4.8), front(a, 33.6, -7.0)], -half-.05, half+.05);
-  sweep(brass, 20, a => [front(a, 33.6, -7.0), front(a, 34.0, -7.3)], -half-.05, half+.05);
-  sweep(shaded(ceramic,.6), 20, a => [front(a, 35.4, -12.5), front(a, 38.2, -13.3)], -half-.08, half+.08);
-  sweep(brass, 20, a => [front(a, 38.2, -13.3), front(a, 38.0, -14.2)], -half-.08, half+.08);
-  sweep(shaded(ceramic,.4), 20, a => [front(a, 38.0, -14.2), front(a, 24, -15.0)], -half-.08, half+.08);
-  for (const s of [-1, 1]) quad(shaded(ceramic,.45), front(s*(half+.05), 33.4, -5), front(s*(half+.05), 36.8, -14), front(s*(half+.05), 24, -14.6), front(s*(half+.05), 24, -5));
-  // Two rails and their posts all around the gallery, and small lamps at its foot.
-  for (const [y, thick] of [[-8.0, .22], [-6.9, .13], [-5.9, .13]]) { const rail = []; for (let i = 0; i <= 64; i++) rail.push(bridge(51.4, i*tau/64, y)); pipe(y < -7.5 ? silver : steel, thick, rail, 4); }
-  for (let i = 0; i < 48; i++) {
-    const a = i*tau/48;
-    pipe(steel, .17, [bridge(51.4, a, -2), bridge(51.4, a, -8.0)], 3);
-    if (i%4 === 1) quad(lamp, bridge(49.8, a, -3.5), bridge(49.8, a+.014, -3.5), bridge(50.4, a+.014, -3.4), bridge(50.4, a, -3.4));
-  }
-  // Stairs from the gallery to the upper deck, aft on both sides.
-  for (const s of [-1, 1]) for (let k = 0; k < 8; k++) casting(iron, (u, v, h) => bridge(mix(38, 30, k/8)-u, s*2.42+.10*(v-.5), mix(-5, -12.6, k/8)-h), .4, .05, steel);
-  // Lockers, a searchlight on each wing and a telescope of the watch.
-  for (let i = 0; i < 9; i++) { const a = 1.3+i*.21+(i > 4 ? 1.9 : 0); casting(i%3 ? shaded(ceramic,.3) : iron, (u, v, h) => bridge(mix(41, 44, u), a+.07*v, -4.6-h), mix(1.4, 2.8, luck(i)), .08, steel); }
-  for (const s of [-1, 1]) {
-    const foot = bridge(46, s*1.15, -4), head = bridge(46, s*1.15, -10);
-    pipe(steel, .5, [foot, head], 5);
-    lathe(head, [.8, .25, s*.5], [[-2,0],[-2,1.5,iron],[1.2,1.9,shaded(ceramic,.5)],[1.6,1.9,brass],[1.3,1.6,silver],[1.3,0,lamp]], 12);
-  }
-  // Stays from the mast, thin as they are.
-  for (const [r, a, y] of [[50, .7, -8], [50, -.7, -8], [50, 2.5, -8], [50, -2.5, -8]]) pipe(steel, .11, [[1074, 281, 0], bridge(r, a, y)], 3);
-  // Two radomes and a rack of short aerials on the brow.
-  for (const [a, r, size] of [[.55, 29, 2.9], [-.62, 28, 2.3]]) { const at = bridge(r, a, -14.6); lathe(at, upward, [[0,size*1.1],[.8,size*1.1,iron],...[0,1,2,3,4,5].map(k => [.9+size*Math.sin(k*.3142), Math.max(0, size*Math.cos(k*.3142)), shaded(ceramic,.9)])], 16); }
-  for (let i = 0; i < 7; i++) { const at = bridge(35, mix(-.5, .5, i/6), -14); pipe(silver, .14, [at, [at[0], at[1]-mix(3, 8, luck(i+2)), at[2]]], 3); }
-}
-
-/** More of the things that hold and feed the bells: clamps on the sleeves, sensor leads and cooling fins. */
 function engineCare({ pipe, casting }) {
   engines.forEach(([x, y, z], n) => {
     const at = (dx, r, a) => [x+dx, y-bellScale*r*Math.cos(a), z+bellScale*r*Math.sin(a)];
@@ -220,10 +152,7 @@ export const closeDesign = {
   bowStrip({ plate }, x, side, lift) {
     for (let k = 0; k < 8; k++) plate(k%4 === 1 ? brass : steel, x+13+k*6.1, x+17.4+k*6.1, .785*side, .843*side, lift-1.2, 1.2, 1);
   },
-  galleryRim: shaded(ceramic,.3),
-  galleryBox({ casting }, place) { casting(shaded(ceramic,.35), place, 2.4, .08, brass); },
-  bridgeFittings: bridgeLife,
   fittings(mesh) {
-    for (const add of [portholes, hatches, walkways, aerials, pipework, wound, engineCare]) add(mesh);
+    for (const add of [portholes, hatches, walkways, aerials, pipework, engineCare]) add(mesh);
   },
 };

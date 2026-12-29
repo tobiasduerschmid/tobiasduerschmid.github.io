@@ -3,6 +3,7 @@ import { aim, outsideVertex, shipInPicture } from './orbit-view.mjs';
 import { focal, shipView } from './night-voyage-path.mjs';
 import { createWanderer } from './wanderer.mjs';
 import { steel } from './wanderer-steel.mjs';
+import { filmDetail } from './film-detail.mjs';
 
 // The ship in the first picture of the clip. She lies in the shadow of the world: the aurora below throws a soft green light on her belly, the sky a hint
 // of blue on her back, and everything else is her own: rows of warm windows, running lights, and lamps on her name. She is drawn by herself, twice as fine
@@ -21,6 +22,7 @@ uniform mat3 look;
 uniform float time;
 uniform float glows, sunk; // how strong the aurora is below her, and how far she has sunk into the dark
 out vec4 color;
+${filmDetail}
 float chance(vec2 p) { return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main() {
   vec3 flat_ = normalize(cross(dFdx(aboard),dFdy(aboard))), n = normalize(cross(dFdx(eye),dFdy(eye))), view = normalize(-eye); if (dot(n,view) < 0.) { n = -n; flat_ = -flat_; }
@@ -31,6 +33,17 @@ void main() {
   float wanders = .62+.30*sin(aboard.z*.0062-.55*time)+.20*sin(aboard.z*.0137+.38*time+2.);
   vec3 green = vec3(.10,.92,.52)*glows*wanders, seen = plate*(green*(1.25*pow(down,1.5)+.012)+vec3(.050,.095,.20)*(.045+.13*up*up));
   seen += edge*(green*.95*smoothstep(.0,-.8,n.y)+vec3(.13,.21,.36)*smoothstep(.25,.9,n.y))*(.35+.65*plate);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    // The brightest stripe of the curtain is reflected from below. Its
+    // colour travels over the plates with the same light as the aurora.
+    vec3 ray = reflect(-view,n);
+    float reflected = exp2(-28.*pow(abs(ray.y+.32+.07*ray.x),2.));
+    float edgeLight = mix(.28,1.,edge)*(1.-blue);
+    seen += edgeLight*plate*(.33*green*reflected+vec3(.075,.145,.29)*up*up);
+    seen += .092*c*vec3(.42,.69,1.)*(.28+.72*up);
+  }
+#endif
   // People live here: rows of small windows, most of them warm, some rooms dark.
   float foot = max(.2,.5*(length(dFdx(aboard))+length(dFdy(aboard)))); vec3 warm = vec3(0.);
   if (material == 5. || material == 19.) warm += vec3(1.,.44,.12)*2.*step(.22,chance(floor(vec2(local.x*.5,3.))))*(aboard.y > 95. ? 1.7 : 1.);
@@ -113,6 +126,6 @@ export function createNightShip(gl, compile, { hull, small = false }) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(lay.program); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, rooms.sheets[1].image); gl.uniform1i(place(lay, 'ship'), 0); gl.uniform4fv(place(lay, 'part'), part); gl.drawArrays(gl.TRIANGLES, 0, 6);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); gl.useProgram(lamps.program); gl.uniformMatrix3fv(place(lamps, 'look'), false, view.look); gl.uniform3fv(place(lamps, 'from'), view.from); gl.uniform1f(place(lamps, 'time'), seconds); gl.uniform1f(place(lamps, 'pixel'), 1600/gl.drawingBufferWidth); gl.uniform1f(place(lamps, 'sunk'), sunk); gl.drawArrays(gl.POINTS, 0, lights.length); gl.disable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ZERO);
     },
-    release() { leaveRooms(); if (shadow) gl.deleteTexture(shadow); gl.bindVertexArray(hull.vao); gl.deleteBuffer(gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING)); gl.bindVertexArray(null); gl.deleteVertexArray(hull.vao); for (const { program } of made) gl.deleteProgram(program); },
+    release() { leaveRooms(); if (shadow) gl.deleteTexture(shadow); for (const { program } of made) gl.deleteProgram(program); },
   };
 }

@@ -3,6 +3,8 @@ import { openingAudio } from './opening-cues.mjs';
 import { meshBuilder } from './optical-instruments.mjs';
 import { railCut } from './rail-cut.mjs';
 import { uploadMesh } from './night-camera.mjs';
+import { filmDetail } from './film-detail.mjs';
+import { ventMetal } from './vent-metal.mjs';
 import { across, clasp, stripPoints, ventStrip } from './vent-strip.mjs';
 
 // The foley, the rotor and the change in back pressure share a clock.
@@ -155,6 +157,11 @@ out vec3 facing;
 out vec3 local;
 out vec2 st;
 flat out float kind;
+#ifdef FILM_DETAIL
+out vec3 mounted;
+out vec3 cabinetNormal;
+out vec3 toEye;
+#endif
 mat2 turn(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 // Beyond its ends the tape goes straight on.
 vec3 onTape(float i) {
@@ -183,6 +190,13 @@ void main() {
   }
   float move=smoothstep(-1.65,4.88,time);
   mat2 pan=turn(-.41+.26*move);
+#ifdef FILM_DETAIL
+  mounted=p;
+  cabinetNormal=n;
+  toEye=vec3(0.,0.,(1.2-.24*move)*1600.);
+  toEye.xz=toEye.xz*pan;
+  toEye-=p;
+#endif
   p.xz=pan*p.xz;
   n.xz=pan*n.xz;
   facing=n;
@@ -202,6 +216,8 @@ in vec3 facing;
 in vec3 local;
 in vec2 st;
 out vec4 color;
+${filmDetail}
+${ventMetal}
 // Fine tool marks along one direction. They average out before they get
 // narrower than a pixel, so the moving camera cannot make them crawl.
 float marks(float x) {
@@ -255,6 +271,12 @@ void main() {
     base=mix(vec3(.98,.89,.75),warm,smoothstep(.0,.09,sin(st.x*21.-st.y*.9)));
     base+=.14;
   }
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    color=vec4(finishedVent(base,brush,gloss,turned,led,fail),1.);
+    return;
+  }
+#endif
   float left=exp(-length(p-vec2(-319.,-273.))*.0029);
   float right=exp(-length(p-vec2(380.,-140.))*.0033);
   vec3 l=normalize(vec3(-.58,-.63,.52));

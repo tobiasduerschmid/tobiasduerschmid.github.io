@@ -1,4 +1,5 @@
 import { brush, inSteps, roomMasks, target } from './bridge-room.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 import { programsAhead } from './programs-ahead.mjs';
 import { leansAt, mostMoving, moving, projected, sculpture } from './light-hall-model.mjs';
 import { beams, dot, floats, kinds, lens, moonRadius, plus, swing } from './light-hall-places.mjs';
@@ -20,12 +21,13 @@ const byDay = new URL('../../assets/voidbound/film/cold-plates-hall-day.webp', i
 const atNight = new URL('../../assets/voidbound/film/cold-plates-hall.webp', import.meta.url).href;
 // What the sculpture is drawn with: how many fours of numbers one takes, its corners, and how many of them move at most.
 const parts = { star:{ slots:1, corners:4, moving:0 }, sun:{ slots:1, corners:4, moving:0 }, laid:{ slots:1, corners:4, moving:0 }, face:{ slots:5, corners:3, moving:mostMoving.face }, ray:{ slots:4, corners:4, moving:mostMoving.ray }, grain:{ slots:3, corners:4, moving:mostMoving.grain }, ball:{ slots:1, corners:4, moving:0 }, beam:{ slots:2, corners:4, moving:beams } };
-// The shell takes most of the time. On a very large screen its picture is a little coarser than the rest, and nobody sees that.
-const finest = 1920;
-export function createLightHall(gl, compile, { small = false } = {}) {
+export function createLightHall(gl, compile, { small = false, targetWidth } = {}) {
+  // The shell follows the live drawing buffer down and up again, even if
+  // the stage prepared this painter while it was on a lower setting.
+  const finest = hasFilmDetail(gl) ? 3840 : 1920;
   const hall = brush(gl, compile, hallShader(small ? 1 : 4)), show = brush(gl, compile, copyShader);
   const programs = programsAhead(gl, compile, { star:[starShader, starVertex], sun:[sunShader, sunVertex], face:[faceShader, faceVertex], ...shellPrograms(camera), laid:[laidShader, laidVertex], ray:[rayShader, rayVertex], ball:[moonShader, moonVertex], beam:[beamShader, beamVertex], grain:[grainShader, grainVertex] });
-  const still = {}, free = {}, nothing = target(gl, 1, 1), ball = createHallShell(gl);
+  const still = {}, free = {}, nothing = target(gl, 1, 1), ball = createHallShell(gl, targetWidth > 1920);
   let masks, mirror, scene, sheet, size;
   const strong = new Float32Array(12);
 
@@ -107,8 +109,10 @@ export function createLightHall(gl, compile, { small = false } = {}) {
     const turned = { from:m.from, use:kind => programs.use(kind), at:(kind, name) => programs.at(kind, name), swing:swing*(1-now.shut), leans:leansAt(seconds, now) };
     /** Half of the shell, the far one or the near one, and on it the mirrors that have a part of their own. */
     function shell(half) {
-      const image = ball.draw(half, hides ? sheet : across.map(v => v >> 1), { ...turned, soft:!hides });
+      const { image, scale, offset } = ball.draw(half, hides ? sheet : across.map(v => v >> 1), { ...turned, soft:!hides });
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, image); gl.activeTexture(gl.TEXTURE0);
+      programs.use('laid');
+      gl.uniform2f(programs.at('laid', 'horizontal'), scale, offset);
       covers();
       lay('laid', still.shell, half); lay('face', free.face, half);
       adds();

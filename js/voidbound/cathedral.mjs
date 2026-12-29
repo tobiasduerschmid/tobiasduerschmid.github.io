@@ -1,4 +1,5 @@
 import { uniformLocation } from './shader-program.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 import { starVertex, starShader, mirrorVertex, mirrorShader, boneVertex, boneShader, boneMapShader, nightShader, lightVertex, lightShader, gasVertex, gasShader, dustVertex, dustShader, smallerShader, filmShader, faceShader, worldShader, frameVertex, clipped } from './cathedral-shaders.mjs';
 import { cornerSize, cross, frames, lights, mirrors, parts, plus, dot, level, rows, scaled, starSize, templates, unit } from './cathedral-shape.mjs';
 import { piecesMost, stretched } from './cathedral-stretch.mjs';
@@ -70,7 +71,11 @@ const night = (gl, compile, light, small) => { let heavens; return { shader:skyS
 /** FAR is for a ball that is never large in the picture: what is painted once is coarser then. */
 export function createCathedral(gl, compile, { small = false, far = false, sky:made } = {}) {
   const fromAfar = far;
-  const kept = createLedger(gl), floats = !!gl.getExtension('EXT_color_buffer_float'), light = floats ? gl.R11F_G11F_B10F : gl.RGBA8, clear = floats ? gl.RGBA16F : gl.RGBA8, heavens = made ?? night(gl, compile, light, small), coarser = far ? 4 : small ? 2 : 1, finest = { heat:cubeSize.heat/coarser, bones:cubeSize.bones/Math.min(3, coarser) };
+  const kept = createLedger(gl), floats = !!gl.getExtension('EXT_color_buffer_float'), light = floats ? gl.R11F_G11F_B10F : gl.RGBA8, clear = floats ? gl.RGBA16F : gl.RGBA8, heavens = made ?? night(gl, compile, light, small);
+  // The window can show nearly a thousand pixels of the star in a 4K
+  // picture. Keep the granules sharp until its final mip is chosen.
+  const coarser = far && !hasFilmDetail(gl) ? 4 : far || small ? 2 : 1;
+  const finest = { heat:cubeSize.heat/coarser, bones:cubeSize.bones/Math.min(3, coarser) };
   const place = (pass, name) => uniformLocation(gl, pass, name);
   const passes = kept.keep(() => Object.fromEntries(Object.entries({ star:[starShader, starVertex], mirror:[mirrorShader, mirrorVertex], bone:[boneShader, boneVertex], night:[nightShader, frameVertex], lamp:[lightShader, lightVertex], gas:[gasShader, gasVertex], dust:[dustShader, dustVertex], smaller:[smallerShader, frameVertex], film:[filmShader, frameVertex], ...far ? { face:[faceShader, frameVertex] } : {}, ...far ? {} : { world:[worldShader, frameVertex], starIn:[starShader, starVertex, true], mirrorIn:[mirrorShader, mirrorVertex, true], boneIn:[boneShader, boneVertex, true] }, ...starPrograms, boneMap:[boneMapShader, boneVertex] }).map(([name, [source, vertices, cuts]]) => [name, compile(gl, clipped(source.replace('SKY', heavens.shader), cuts), vertices)])));
   for (const [name, pass] of Object.entries(passes)) if (!pass) throw new Error(`Cathedral unavailable: ${name}`);

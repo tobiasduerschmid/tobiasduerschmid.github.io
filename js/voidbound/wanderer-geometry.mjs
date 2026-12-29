@@ -1,5 +1,7 @@
+import { nozzles as engines, bellScale, exchangers } from './wanderer-fit.mjs';
+import { closedHangar, openHangar } from './wanderer-bay.mjs';
 import {
-  tau, mix, frames, engines, bellScale, section, skin, geometry,
+  tau, mix, frames, section, skin, geometry,
   hull, iron, silver, brass, turbine, windows, lamp, beacon, conductor, copper,
   armor, cavity, steel, carbon, weathered, amber, plasma, flux,
   ceramic, tempered, energy, shaded,
@@ -7,7 +9,7 @@ import {
 import { ringArms } from './ring-arms.mjs';
 import { energyLines } from './energy-lines.mjs';
 import { armorCourses, bow, habitat, machineryBays, nameplates } from './wanderer-armor.mjs';
-import { bridgeTower, highGainAntenna, mast, navigationLights, observatory } from './wanderer-instruments.mjs';
+import { highGainAntenna, mast, navigationLights, observatory } from './wanderer-instruments.mjs';
 import { archPoint, jumpArches, ribs } from './jump-arches.mjs';
 
 function pressureHull({ sweep, plate, quad, conduit }) {
@@ -356,7 +358,7 @@ function thrustChambers({ casting, pipe, sweep, quad }) {
   }
 }
 
-function jumpCoils({ casting, sweep, pipe, plate }, { saddleLight }) {
+function jumpCoils({ casting, sweep, pipe, plate }, { saddleLight }, fitted) {
   // Twin jump coils. The return, outside face, running conductor and two
   // polished lips are separate, so a light can travel under the arch.
   for (const arch of jumpArches) {
@@ -399,6 +401,8 @@ function jumpCoils({ casting, sweep, pipe, plate }, { saddleLight }) {
         sweep(i ? brass : steel,1,t => [edge(t,-5.5,1.68),edge(t,3.5,1.68)],at,at+.008);
       }
     }
+    // In the detailed model the coil rests on articulated Blender mounts.
+    if (fitted) continue;
     const seat = edge(1.35,0,0);
     const foot = skin(x,1.14,6);
     for (const side of [-1,1]) {
@@ -414,12 +418,6 @@ function jumpCoils({ casting, sweep, pipe, plate }, { saddleLight }) {
       mix(foot[2]-2,seat[2]+2,v)],9);
   }
 }
-
-// Inspection lamps at the ends of the exchanger rails illuminate the
-// service panels. Share the actual lamp centres with the lighting pass.
-const exchangers = [[551,619],[631,695],[707,764]];
-export const deckLights = exchangers.map(([first,last]) =>
-  skin((first+last)*.5,.57,24));
 
 function radiators(mesh, { bowStrip }) {
   const { plate, conduit, casting, tower } = mesh;
@@ -458,43 +456,7 @@ function radiators(mesh, { bowStrip }) {
   }
 }
 
-function superstructure(mesh, { galleryRim, galleryBox, bridgeFittings }) {
-  const { casting, sweep, tower, pipe } = mesh;
-  // The command deck is a stack of oval galleries with a raised glass
-  // observation level and paired sensor masts visible from the dock.
-  tower(1076,330,0,[
-    [34,39],[24,25,iron],[23,27,silver],[21,23,iron],[19,22,brass],[17,21,silver],
-    [14,33,iron],[11,36,brass],[8,36,windows],[7,38,iron],[6,42,silver],
-    [5,47,iron],[3,47,windows],[1,49,brass],[0,49,lamp],[-4,39,silver],
-    [-6,23,hull],
-  ]);
-  // Layered bridge buttresses, gallery mullions, navigation consoles and
-  // dish mounts share the offset ellipse of the observation deck.
-  const bridge = (r,a,y) => [1076+r*Math.cos(a),330+y,.58*r*Math.sin(a)];
-  // An overhanging observation rim shelters the glass and antenna mounts.
-  sweep(steel,80,a => [bridge(40,a,-4),bridge(52,a,-1.6)]);
-  sweep(iron,80,a => [bridge(52,a,-1.6),bridge(54,a,-.5)]);
-  sweep(galleryRim,80,a => [bridge(54,a,-.5),bridge(53.2,a,1.8)]);
-  sweep(brass,80,a => [bridge(53.2,a,1.8),bridge(46,a,3)]);
-  for (let j=0; j<24; j++) {
-    const a = j*tau/24;
-    const width = j%4 === 0 ? .117 : .039;
-    casting(iron,(u,v,h) => bridge(46+h,a+u*width,1+5*v),2.33);
-    if (j%2) {
-      casting(weathered,(u,v,h) => bridge(36+9*u,a+v*.19,-3-h),2+Math.cos(j));
-      pipe(steel,1.04,[bridge(36,a,11),bridge(23,a,19),bridge(38,a,29)]);
-    } else {
-      const pos = bridge(29,a,-5);
-      tower(...pos,[[0,4],[-3,3,iron],[-4,2,weathered],[-4,0,steel]]);
-      if (j%6 === 0) tower(...pos,[[-4,1.4],[-8,1,steel],[-9,0,amber]]);
-      pipe(iron,1.65,[bridge(33,a,12),bridge(39,a,15),bridge(31,a,18),bridge(43,a,28)]);
-    }
-    if (j%3 === 1) {
-      galleryBox(mesh,(u,v,h) => bridge(36+h,a+u*.1,6+8*v));
-      const lead = bridge(46,a,-2);
-      pipe(steel,.44,[lead,[lead[0]+Math.sin(j)*3,lead[1]-6,lead[2]]]);
-    }
-  }
+function radiatorSlats({ sweep }) {
   // Radiator slats sit slightly proud of their narrow inset strips.
   for (const [index,count] of [[3,7],[5,5],[8,9],[10,6]]) {
     const a = frames[index-1], b = frames[index];
@@ -506,8 +468,6 @@ function superstructure(mesh, { galleryRim, galleryBox, bridgeFittings }) {
         section(rail(pos+.26/count),angle,2.6)],.19,.35);
     }
   }
-  bridgeTower(mesh,bridge);
-  bridgeFittings(mesh,bridge);
 }
 
 function spire({ tower, casting, pipe }, x, foot, tip) {
@@ -554,25 +514,26 @@ const asBuilt = {
   bowStrip({ plate }, x, side, lift) {
     plate(flux,x+12,x+62,.772*side,.856*side,lift-1,1.7,3);
   },
-  galleryRim: flux,
-  galleryBox({ casting }, place) { casting(brass,place,2.4); },
-  bridgeFittings() {},
   fittings() {},
 };
 
-export function buildShip(design = asBuilt) {
-  const mesh = geometry();
+/** Flight cameras unpack the bridge and fittings into the start of the same buffer.
+ * The fourth film mounts its own deck and needs a through opening. */
+export function buildShip(design = asBuilt, { openBay = false, fittingCorners = 0 } = {}) {
+  const compact = design === asBuilt;
+  const mesh = geometry(compact ? 72000 : 88000,fittingCorners);
   pressureHull(mesh);
   armorCourses(mesh);
   nameplates(mesh);
   recoveryBay(mesh,design);
+  if (!openBay) closedHangar(mesh,compact);
   dockingPort(mesh,design);
   energyLines(mesh);
   machineryBays(mesh);
   thrustChambers(mesh);
-  jumpCoils(mesh,design);
+  jumpCoils(mesh,design,!compact);
   radiators(mesh,design);
-  superstructure(mesh,design);
+  radiatorSlats(mesh);
   observatory(mesh);
   highGainAntenna(mesh);
   for (const [x,foot,tip] of masts) mast(mesh,x,foot,tip);
@@ -584,5 +545,6 @@ export function buildShip(design = asBuilt) {
   // The arms come last, so that a shot in which they rest can leave them out.
   const resting = mesh.corners();
   ringArms(mesh);
-  return { ...mesh.finish(), resting };
+  const ship = { ...mesh.finish(engines,[706,408,79]), resting };
+  return openBay ? openHangar(ship) : ship;
 }

@@ -1,6 +1,8 @@
 import { filterSlanted } from '../face-engine/card.mjs';
 import { yardSpace } from './yard-space.mjs';
 import { reliefMap, reliefHash, reliefFragment, moonlight, groundLight } from './yard-relief.mjs';
+import { lunarDust, lunarRock } from './yard-regolith.mjs';
+import { filmDetail } from './film-detail.mjs';
 import { jetLight } from './lift-off.mjs';
 
 // A grid with one vertex per texel of a small height map. Rows of the grid
@@ -19,10 +21,27 @@ out vec3 point;
 ${reliefMap}
 ${meshHeight}
 ${yardSpace}
+${filmDetail}
+#ifdef FILM_DETAIL
+out vec3 slope;
+// Average over adjacent triangles so a changing light does not pick out
+// the diagonals of the low-poly survey mesh.
+vec3 groundNormal(ivec2 at,vec2 p) {
+  ivec2 size = textureSize(shape,0)-1;
+  ivec2 lo = max(ivec2(0),at-1), hi = min(size,at+1);
+  vec2 texel = p.y*vec2(mapFan,mapDepth)*vec2(hi-lo)/vec2(size);
+  float dx = (level(ivec2(hi.x,at.y))-level(ivec2(lo.x,at.y)))/texel.x;
+  float dd = (level(ivec2(at.x,hi.y))-level(ivec2(at.x,lo.y)))/texel.y;
+  return normalize(vec3(-dx,-1.,dd-dx*p.x/p.y));
+}
+#endif
 void main() {
   ivec2 at = ivec2(gl_VertexID>>1,gl_InstanceID+(gl_VertexID&1));
   vec2 p = groundAt(vec2(at)/vec2(textureSize(shape,0)-1));
   point = vec3(p.x,-level(at),dockFocal-p.y);
+#ifdef FILM_DETAIL
+  if (!depthOnly && filmDetail()>0.) slope = groundNormal(at,p);
+#endif
   gl_Position = depthOnly ? vec4(lightSpace(point),1.) : yardClip(point,time);
 }`;
 
@@ -35,14 +54,25 @@ ${reliefMap}
 ${yardSpace}
 ${moonlight}
 ${jetLight}
+${lunarDust}
+#ifdef FILM_DETAIL
+in vec3 slope;
+#endif
 void main() {
   // One filtered read softens a crater to twice its width. Four reads of the
   // next finer level fill the pixel evenly and keep the rim sharp.
   vec2 st = mapAt(vec2(point.x,dockFocal-point.z));
   vec2 dx = dFdx(st), dy = dFdy(st);
   vec2 a = .125*dx+.375*dy, b = .375*dx-.125*dy;
-  color = vec4(.25*(textureGrad(light,st+a,.5*dx,.5*dy)+textureGrad(light,st-a,.5*dx,.5*dy)
-                   +textureGrad(light,st+b,.5*dx,.5*dy)+textureGrad(light,st-b,.5*dx,.5*dy)).rgb,1.);
+  vec4 survey = .25*(textureGrad(light,st+a,.5*dx,.5*dy)+textureGrad(light,st-a,.5*dx,.5*dy)
+                    +textureGrad(light,st+b,.5*dx,.5*dy)+textureGrad(light,st-b,.5*dx,.5*dy));
+  color = vec4(survey.rgb,1.);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    color.rgb = fineSoil(point,normalize(slope),survey,textureLod(light,st,4.5).rgb);
+    return;
+  }
+#endif
   color.rgb += dustTint*jetsOn(point,vec3(0.,-1.,0.));
 }`;
 
@@ -97,6 +127,7 @@ ${reliefMap}
 ${yardSpace}
 ${moonlight}
 ${jetLight}
+${lunarRock}
 void main() {
   vec3 view = normalize(stationEye(time)-point);
   vec3 facet = normalize(cross(dFdx(point),dFdy(point)));
@@ -106,6 +137,12 @@ void main() {
   // The soil on the sunny side knows whether anything shades this place.
   vec2 sunny = foot+vec2(key.x,-key.z)*9.;
   float sun = textureLod(light,mapAt(sunny),2.).a;
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    color = vec4(roughStone(point,n,view,sun),1.);
+    return;
+  }
+#endif
   color = vec4(.6*(regolith(n,view,sun,lampsAt(point),.4)+jetsOn(point,n)),1.);
 }`;
 

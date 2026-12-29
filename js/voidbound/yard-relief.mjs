@@ -2,7 +2,7 @@ import { yardSpace } from './yard-space.mjs';
 
 // The shape of the lunar ground, as shader source. Heights point up and are
 // measured in station units. Distances d run from the lens into the picture.
-const basins = [
+export const basins = [
   // x, d, radius, freshness
   [286,1062,186,.12], [534,1071,48,.3], [86,923,42,.55], [-84,987,61,.15],
   [139,749,93,.08], [-212,877,103,.2], [-382,1335,97,.1], [84,1090,21,.8],
@@ -48,6 +48,12 @@ const float boulderCell = 46.;
 vec4 boulder(ivec2 cell) {
   vec4 l = lot(cell,71);
   float r = l.w<.34 ? 1.5+4.6*pow(l.z,5.) : 0.;
+#ifdef FILM_DETAIL
+  // Broken blocks along the near lip of the escarpment. Both the solid
+  // stones and the survey that casts their shadows use the same radius.
+  float nearRim = 1.-smoothstep(14.,24.,float(cell.y));
+  r *= 1.+1.43*nearRim*smoothstep(.3,.98,l.z);
+#endif
   return vec4((vec2(cell)+.15+.7*l.xy)*boulderCell,r,6.2832*fract(l.z*37.));
 }
 // Smaller stones: half an ellipsoid above the soil. x, d, radius, width over depth.
@@ -182,7 +188,15 @@ vec3 regolith(vec3 n,vec3 view,float sun,float lamps,float open) {
   fill += vec3(.3,.285,.265)*max(0.,n.z)*max(0.,n.z+.25*n.x);
   // The lamps hang behind the stones, but their glow comes from all along the dock.
   vec3 glow = vec3(1.,.52,.19)*lamps*max(.7,1.-1.6*n.z);
+#ifdef FILM_DETAIL
+  // The lowest grazing light brings out a warm scattering fringe along
+  // the ridge. Shadowed dust sees the cool Earth and the local lamps.
+  float fringe = 1.-smoothstep(.02,.40,dot(n,view));
+  vec3 direct = mix(vec3(1.07,.939,.843),vec3(1.27,.924,.692),fringe);
+  return fill*open+glow+direct*diffuse*sun*1.5;
+#else
   return fill*open+glow+vec3(1.,.957,.903)*diffuse*sun*1.5;
+#endif
 }`;
 
 // Sun and camera direction stay the same for the whole shot, apart from a
@@ -226,10 +240,16 @@ float pastDock(vec3 point,float turn) {
   vec3 p = .5+.5*lightSpace(point);
   p.z -= .0004;
   float sum = 0.;
+  float radius = 2.6;
+#ifdef FILM_DETAIL
+  // The same angular solar radius as the visible disc. Near the foot of
+  // a gantry its shadow is much crisper than on the distant foreground.
+  radius = clamp(.00465*(point.z+116.),1.25,5.);
+#endif
   for (int i=0;i<24;i++) {
     float a = 2.39996*float(i)+turn;
     vec2 disc = sqrt((float(i)+.5)/24.)*vec2(cos(a),sin(a));
-    sum += texture(shadowMap,p+vec3(2.6*disc/vec2(3360.,1540.),0.));
+    sum += texture(shadowMap,p+vec3(radius*disc/vec2(3360.,1540.),0.));
   }
   return sum/24.;
 }

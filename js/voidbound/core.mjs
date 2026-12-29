@@ -1,3 +1,6 @@
+import { coreOptics } from './core-optics.mjs';
+import { filmDetail } from './film-detail.mjs';
+
 // Kite's optics and gyroscopes are registered to the 1600 × 900 control-room plate.
 export const coreShader = `#version 300 es
 precision highp float;
@@ -19,6 +22,8 @@ const vec3 ARC = vec3(0.22, 0.86, 1.00);
 const vec3 GOLD = vec3(1.00, 0.47, 0.13);
 
 float square(float x) { return x*x; }
+${filmDetail}
+${coreOptics}
 
 float glow(float x) { return 1.0 / (1.0 + x*x); }
 
@@ -189,6 +194,9 @@ void main() {
         float aperture = 3.0 + eye*(9.0 + 3.0*focus + 9.0*voice + 3.5*attention);
         base *= 1.0 - eye*0.79*(1.0 - smoothstep(aperture-6.0, aperture, length(look)));
         light += optics(look, aperture, t)*eye*(0.86 + 0.6*voice + 0.2*attention);
+#ifdef FILM_DETAIL
+        if (filmDetail() > 0.) lensCoating(base,light,lens,look,aperture,t);
+#endif
         light += LENS*eye*voice*(1.20*glow(length(look)/(0.62*aperture)) + 0.80*glow(length(look)/50.0));
         light += flux(p,t)*(0.10 + 0.90*rings);
         vec3 paths = orbit(sphere, 194.0, 0.37, 0.67 - t*0.14, t*0.145, ARC);

@@ -6,8 +6,7 @@ import { meshBuilder, refractor, lamp, lantern } from './optical-instruments.mjs
 
 // A repeatable landscape, anchored in world coordinates. The camera
 // starts 1740 units out on Z, facing down the valley.
-function stream() {
-  let seed=814;
+function stream(seed=814) {
   return () => (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
 }
 const up=[0,-1,0];
@@ -179,6 +178,37 @@ function grasses(mesh,random,compact) {
   }
 }
 
+// Fine, bent blades between the tall tufts. Keep their random stream
+// separate so neither a low-detail view nor a recording moves the firs.
+// Every root is on the same ground as the larger stems and takes the
+// same gust. A tuft changes colour across its leaves as they turn.
+function shortGrass({point,quad,indices}) {
+  const random=stream(72813);
+  for (let i=0;i<6200;i++) {
+    const x=1840*random()-920, z=980*random()-515;
+    const edge=Math.min(1,Math.max(0,Math.abs(x)/245-1));
+    const bend=Math.sin(.027*x-.012*z)+.7*Math.cos(.03*z+.004*x);
+    const height=(10+random()**2*21)*(1+.28*bend+.52*edge);
+    const wind=[x*.013-z*.024,x*.049,Math.min(1,height/53)];
+    const gold=.14+.52*random()+.075*bend;
+    const leaves=3+Math.floor(random()*3);
+    for (let j=0;j<leaves;j++) {
+      const a=random()*Math.PI*2, side=Math.cos(a), back=Math.sin(a);
+      const root=x+side*6, depth=z+back*8, y=surface(root,depth)+2;
+      const h=height*(.46+.48*random()), fall=.2+random();
+      const width=.37+.51*random(), tone=gold+.12*random();
+      function along(t,w) {
+        const out=h*t*(.21+t*fall);
+        return point([root+side*out+w*width+.21*h*t*t,y-h*t*(1.-.55*fall*t*t),depth+back*out],
+          wind,grass,t,tone+.1*side*w);
+      }
+      const left=along(.59,-.64), right=along(.59,.64);
+      quad(along(0,-1),along(0,1),right,left);
+      indices.push(left,right,along(1,0));
+    }
+  }
+}
+
 function meadow(mesh,random,compact) {
   const {point,quad}=mesh;
   let last;
@@ -206,7 +236,7 @@ function outerFirs(mesh,random,compact) {
   }
 }
 
-export function ridgeSet(compact) {
+export function ridgeSet(compact,fine=false) {
   const mesh=meshBuilder(), random=stream();
   valley(mesh,compact);
   // The tight reverse angle sees the hills and the instrument. Its
@@ -215,6 +245,8 @@ export function ridgeSet(compact) {
   const closeCount=mesh.indices.length;
   equipment(mesh);
   meadow(mesh,random,compact);
+  const meadowEnd=mesh.indices.length;
+  if (fine && !compact) shortGrass(mesh);
   const firStart=mesh.indices.length;
   outerFirs(mesh,random,compact);
   treeline(mesh,random,compact);
@@ -222,5 +254,5 @@ export function ridgeSet(compact) {
   embers(mesh,random);
   const lampStart=mesh.indices.length;
   lamp(mesh);
-  return {...mesh.finish(),closeCount,firStart,lampStart};
+  return {...mesh.finish(),closeCount,meadowEnd,firStart,lampStart};
 }

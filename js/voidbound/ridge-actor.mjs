@@ -240,10 +240,10 @@ export function createObserver(gl,compile,compact) {
   const mesh=ridgeGeometry(compact), vao=uploadMesh(gl,mesh), strands=createStrands(gl,compact);
   const figure=createHillFigure(gl,compile,compact);
 
-  function fromBehind(story,seconds,count,textures,aside,again) {
+  function fromBehind(story,seconds,count,textures,aside,again,fine) {
     const air=airNow(story,seconds);
     if (!again) figure.prepare(story,air);
-    landscape(story,seconds,count,0,textures,aside,again,air);
+    landscape(story,seconds,count,0,textures,aside,again,air,fine);
     figure.draw(story,air,aside);
   }
 

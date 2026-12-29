@@ -8,9 +8,11 @@ export function frameClock(renderer, observe) {
   });
 }
 
+const maxPending = 4;
+
 export function gpuClock(gl, observe, counts) {
   const timer = observe && gl.getExtension('EXT_disjoint_timer_query_webgl2');
-  const pending = [];
+  const pending = [], completions = [];
   let started, query, fence, check, sample = 0, eligible;
   function complete() {
     if (gl.isContextLost()) return false;
@@ -25,7 +27,7 @@ export function gpuClock(gl, observe, counts) {
     if (!pending.length) return;
     if (gl.getParameter(timer.GPU_DISJOINT_EXT)) {
       for (const {query} of pending) gl.deleteQuery(query);
-      pending.length = 0;
+      pending.length = completions.length = 0;
       return;
     }
     const first = pending[0];
@@ -33,7 +35,15 @@ export function gpuClock(gl, observe, counts) {
     const gpu = gl.getQueryParameter(first.query,gl.QUERY_RESULT)/1e6;
     gl.deleteQuery(first.query);
     pending.shift();
-    if (gpu > 0) observe(first.frame,Math.max(first.cpu,gpu));
+    if (!(gpu > 0)) return;
+    // Some drivers count overlapping queue time against several draws.
+    // A draw cannot take longer than its round trip. Bound the estimate
+    // by sustained throughput as well, across two full queues of results.
+    const now = performance.now(), elapsed = now-first.started;
+    const pace = completions.length ? (now-completions[0])/completions.length : elapsed;
+    if (completions.length === 2*maxPending) completions.shift();
+    completions.push(now);
+    observe(first.frame,Math.max(first.cpu,Math.min(elapsed,pace,gpu)));
   }
   function begin(clean) {
     clearTimeout(check);
@@ -41,7 +51,7 @@ export function gpuClock(gl, observe, counts) {
     collect();
     started = performance.now();
     eligible = observe && clean;
-    if (eligible && timer && pending.length < 4) {
+    if (eligible && timer && pending.length < maxPending) {
       query = gl.createQuery();
       if (query) gl.beginQuery(timer.TIME_ELAPSED_EXT,query);
     }
@@ -57,7 +67,7 @@ export function gpuClock(gl, observe, counts) {
     }
     const frame = { time, level, width, counts:counts?.() };
     if (query) {
-      pending.push({query,frame,cpu});
+      pending.push({query,frame,cpu,started});
       query = undefined;
     } else if (!timer && fence && sample++%3 === 0) {
       // The first signalled check bounds the time. Don't spin or poll after
@@ -80,7 +90,7 @@ export function gpuClock(gl, observe, counts) {
     if (fence) gl.deleteSync(fence);
     fence = undefined;
     for (const {query} of pending) gl.deleteQuery(query);
-    pending.length = 0;
+    pending.length = completions.length = 0;
   }
   return {begin,end,dispose,complete};
 }

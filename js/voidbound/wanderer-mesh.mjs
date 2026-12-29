@@ -1,4 +1,4 @@
-import { instrumentStep } from './wanderer-frame.mjs';
+import { deckNormal, instrumentStep } from './wanderer-frame.mjs';
 
 export const tau = Math.PI * 2;
 export const [hull, iron, silver, brass, turbine, windows, lamp, beacon, conductor, copper] = [0,1,2,3,4,5,6,7,8,9];
@@ -27,11 +27,6 @@ export const frames = [
   [956,345,423,62], [1023,352,419,53], [1087,355,412,46], [1152,363,402,37],
   [1210,369,391,24], [1286,377,379,1],
 ];
-
-// The bell, armored sleeve and exhaust of each engine share a centerline.
-// The upper engine sits in the spine, high above the two outboard engines.
-export const engines = [[469,346,0], [473,420,64], [465,400,-64]];
-export const bellScale = 1.22;
 
 export function section([x,top,bottom,width],angle,offset = 0) {
   const y = (bottom + top)/2 - (.5*(bottom-top) + offset)*Math.cos(angle);
@@ -69,9 +64,9 @@ export function strokeEdges(path, width) {
 
 // The two camera views share one vertex format. Keep the opaque and additive
 // ranges contiguous so each frame needs just two draw calls.
-export function geometry() {
-  let data = new Float32Array(1 << 20);
-  let used = 0;
+export function geometry(triangles = 2048, reservedCorners = 0) {
+  let data = new Float32Array((triangles*3+reservedCorners)*6);
+  let used = reservedCorners*6;
   let instrument = 0;
   function vertex(id, point, u, v) {
     data[used++] = point[0];
@@ -94,11 +89,11 @@ export function geometry() {
     vertex(id,c,1,1);
     vertex(id,d,0,1);
   }
-  function sweep(id, count, section, start = 0, end = tau) {
+  function sweep(id, count, section, start = 0, end = tau, join = quad) {
     let [a,b] = section(start);
     for (let i = 1; i <= count; i++) {
       const [d,c] = section(start + (end-start)*i/count);
-      quad(id,a,b,c,d);
+      join(id,a,b,c,d);
       a = d;
       b = c;
     }
@@ -141,9 +136,9 @@ export function geometry() {
     }
   }
   function tower(x, y, z, profile) {
-    const point = ([dy,r],a) => [x + r*Math.cos(a), y + dy, z + .58*r*Math.sin(a),a*r*.225];
+    const point = ([dy,r],a,v) => [x + r*Math.cos(a), y + dy, z + .58*r*Math.sin(a),a*r*.225,v];
     profile.slice(1).forEach((ring,i) => {
-      sweep(ring[2],ring[1] < 4 ? 8 : 48,a => [point(profile[i],a),point(ring,a)]);
+      sweep(ring[2],ring[1] < 4 ? 8 : 48,a => [point(profile[i],a,1),point(ring,a,0)]);
     });
   }
   function plate(id, x, end, low, high, level, rise, rake = 0, rim = iron) {
@@ -191,25 +186,38 @@ export function geometry() {
   }
   // A surface of revolution about any axis. Each ring gives its way along the
   // axis, its radius and the finish of the band that ends there.
-  function lathe(center, axis, profile, sides = 24, start = 0, end = tau) {
+  function lathe(center, axis, profile, sides = 24, start = 0, end = tau, join = quad) {
     const ahead = unit(axis);
     const across = unit(cross(ahead,Math.abs(ahead[1]) > .8 ? [1,0,0] : [0,1,0]));
     const up = cross(ahead,across);
     const at = ([way,radius],a) => center.map((c,k) =>
       c + way*ahead[k] + radius*(Math.cos(a)*across[k]+Math.sin(a)*up[k]));
     profile.slice(1).forEach((ring,i) => {
-      sweep(ring[2],sides,a => [at(profile[i],a),at(ring,a)],start,end);
+      sweep(ring[2],sides,a => [at(profile[i],a),at(ring,a)],start,end,join);
     });
   }
-  function finish() {
+  // Round lamps and tanks have no texture coordinates of their own. Use
+  // those two slots for a stereographic projection of their normals. All
+  // four corners share the same pole, chosen on the far side of the globe.
+  function globe(center, axis, profile, sides) {
+    lathe(center,axis,profile,sides,0,tau,(id,...corners) => {
+      const normals = corners.map(p => deckNormal(p,p.map((v,i) => v-center[i])));
+      const pole = normals.reduce((sum,n) => sum+n[0],0) > 0 ? 1 : -1;
+      quad(id,...corners.map((p,i) => {
+        const [x,y,z] = normals[i], denominator = 1+pole*x;
+        return [...p,pole*4+y/denominator,16+z/denominator];
+      }));
+    });
+  }
+  function finish(nozzles, port) {
     const opaque = used/6;
     // Additive light cards sit at the nozzles and the starboard docking port.
     function light(id,x,y,z) {
       quad(id,[x,y,z,-284,-64],[x,y,z,104,-64],[x,y,z,104,64],[x,y,z,-284,64]);
     }
-    engines.forEach(([x,y,z],i) => light(10+i,x+1,y,z));
-    light(13,706,408,79);
+    nozzles?.forEach(([x,y,z],i) => light(10+i,x+1,y,z));
+    if (port) light(13,...port);
     return {points: data.subarray(0,used), opaque};
   }
-  return { quad, sweep, pipe, casting, tower, plate, conduit, panel, lathe, turning, corners:() => used/6, finish };
+  return { quad, sweep, pipe, casting, tower, plate, conduit, panel, lathe, globe, turning, corners:() => used/6, finish };
 }

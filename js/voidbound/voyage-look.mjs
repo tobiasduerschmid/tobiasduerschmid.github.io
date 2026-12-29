@@ -13,7 +13,6 @@ export const shaders = new Map([[outsideShader, outsideFarther(enriched(sky))], 
 /** The same for a weak computer, without the richer sky and sea. */
 export const simpleShaders = new Map([[outsideShader, outsideFarther(sky)], window]);
 export { rubble, rubbleShader, rubbleVertex } from './golden-rubble.mjs';
-export { closeDesign } from './wanderer-detail.mjs';
 export { simpleSteel, steel } from './wanderer-steel.mjs';
 /** How far the light on what floats beside the ship has fallen, as `fallen` of scene-sun.mjs, while the star is still SUNK. */
 export const besideHer = (light, { sunk = 0 }) => Math.max(light, 1.94*Math.min(1, sunk/touches));

@@ -2,8 +2,11 @@
 // the measured light curves in register at every scale. The photograph is not
 // in it: the film takes it from its own last observation, see
 // js/voidbound/observation-photo.mjs. Its places stay blank here.
+// After a change to the telescope shot, keep the printed papers intact:
+// node scripts/render-voidbound-press.mjs --telescope-only
 import { chromium } from 'playwright';
 import { writeFile } from 'node:fs/promises';
+import { withFiles } from './stargazer-render/local-files.mjs';
 import launchOptions from './chromium-launch-options.js';
 
 const { graphicsLaunchOptions } = launchOptions;
@@ -213,18 +216,21 @@ async function print(titles) {
 
 // Render the reduced-motion exposures through the same camera using the
 // new atlas. Choose quiet moments when the papers are fully readable.
-async function stills() {
+async function stills(telescopeOnly) {
   const { createVista } = await import('/js/voidbound/vista.mjs');
   const { sceneTime, timing } = await import('/js/voidbound/edit.mjs');
   const { reactionStill, question, study, starCues } = await import('/js/voidbound/reaction-cues.mjs');
   const camera=createVista(()=>{},3840);
   const stage=document.createElement('div');
   const images={};
-  for(const t of [question-.97, study-1.7, study+.8, starCues.enormously, 23.2]) {
+  // The exterior after the papers is captured with the other hull plates.
+  const times = [study+.8, starCues.enormously];
+  if (!telescopeOnly) times.unshift(question-.97, study-1.7);
+  for(const t of times) {
     const elapsed=sceneTime('shipyard',t+timing('shipyard').lead/1000);
     const shot=reactionStill(t)?.shot ?? 'yard';
     const start=performance.now();
-    while(!camera(stage,'yard',elapsed,0,undefined,undefined,1000/60,t)) {
+    while(!camera(stage,'yard',elapsed,{filmLevel:2},undefined,undefined,1000/60,t)) {
       if(camera.needsFallback() || performance.now()-start>15000) throw Error('Cannot expose '+shot);
       await new Promise(requestAnimationFrame);
     }
@@ -233,22 +239,20 @@ async function stills() {
   return images;
 }
 
+const telescopeOnly = process.argv.includes('--telescope-only');
 const browser=await chromium.launch(graphicsLaunchOptions());
 try {
   const page=await browser.newPage();
-  // Serve just the local camera and its assets. No running site required.
-  await page.route('**/*',route=>{
-    const file = new URL(route.request().url()).pathname.slice(1);
-    if (!file) return route.fulfill({body:'<!doctype html>',contentType:'text/html'});
-    if (!/^(js|assets)\/(voidbound|face-engine|stakeholder-interview)\/[\w./-]+$/.test(file)) return route.abort();
-    return route.fulfill({path:file,contentType:file.endsWith('.mjs')?'text/javascript':'image/webp'});
+  const frames = await withFiles({ project:process.cwd() }, async origin => {
+    await page.goto(origin);
+    if (!telescopeOnly) {
+      const editions=await page.evaluate(print,titles);
+      for (const [name,data] of Object.entries(editions)) {
+        await writeFile(directory+name+'.webp',Buffer.from(data,'base64'));
+      }
+    }
+    return page.evaluate(stills,telescopeOnly);
   });
-  await page.goto('http://localhost/');
-  const editions=await page.evaluate(print,titles);
-  for (const [name,data] of Object.entries(editions)) {
-    await writeFile(directory+name+'.webp',Buffer.from(data,'base64'));
-  }
-  const frames=await page.evaluate(stills);
   for (const [name,data] of Object.entries(frames)) {
     await writeFile(directory+'flight/'+name+'.webp',Buffer.from(data,'base64'));
   }

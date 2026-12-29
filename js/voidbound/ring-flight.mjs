@@ -1,9 +1,9 @@
-import { builtAside } from './built-aside.mjs';
+import { flightStock } from './wanderer-stock.mjs';
 import { starFree } from './fallen-light.mjs';
 import { starInPicture } from './orbit-view.mjs';
 import { createPlainSheet } from './plain-sheet.mjs';
 import { clockAt, flightView, inPicture, lasts, moon, shipAt } from './ring-flight-path.mjs';
-import { createFlightShip, nearestStone, shipPictures, tidied } from './ring-flight-ship.mjs';
+import { createFlightShip, nearestStone, shipPictures } from './ring-flight-ship.mjs';
 import { createFlightSky, flightSky, skyPictures } from './ring-flight-sky.mjs';
 import { flightStones } from './ring-flight-stones.mjs';
 import { createFinish } from './ring-shadow-finish.mjs';
@@ -13,9 +13,6 @@ import { ringSheet } from './ring-sheet.mjs';
 import { createStones } from './ring-shadow-stones.mjs';
 import { aimWorld, worldPictures, worldShader } from './ring-shadow-world.mjs';
 import { preloadPass } from './shader-program.mjs';
-import { closeDesign } from './wanderer-detail.mjs';
-import { buildShip } from './wanderer-geometry.mjs';
-import { uploadShip } from './wanderer.mjs';
 
 // Across the rings. We glide along the hull of the Stargazer, she passes us, and the camera turns after her: low over the ring of the ringed planet she
 // flies towards the small moon in its shadow. One shot, in one space: see ring-flight-path.mjs.
@@ -67,16 +64,16 @@ vec4 ringAt(vec3 ray`],
 ]);
 
 /** SMALL is for weak computers. */
-export function createRingFlight(gl, compile, { small = false } = {}) {
+export function createRingFlight(gl, compile, { small = false, fineFrame } = {}) {
   const later = preloadPass, maps = shareMaps(gl, later, small), flat = createPlainSheet(gl, later), finish = createFinish(gl, later, { small, traced:true }), sky = createFlightSky(gl, later, { small });
   const world = later(gl, worldShader(small, { sky:flightSky, seen:'clear_', gain:'vec3(3.5,2.7,1.85)', below:'vec3(.24,.10,.04)', shine:3.4, sheet:nearSheet })), moonPass = later(gl, moonFragment, moonVertex);
   const stones = createStones(gl, later, { view:flightView, from:0, to:lasts, way:undefined, small, clock:0, nearest:nearestStone, swarm:flightStones, looks:80, shadows:false });
   const waitsFor = [...maps.waitsFor, ...finish.waitsFor, ...stones.waitsFor, world, moonPass]; let ship, hull, sheet, compiled = false;
   const wait = passes => { compiled = false; Promise.all(passes.map(pass => pass.settled)).then(() => { compiled = true; }); };
   wait(waitsFor);
-  const model = builtAside(new URL('./model-worker.mjs', import.meta.url), { scene:'close-ship' }, () => buildShip(closeDesign));
+  const model = flightStock(gl,!small && fineFrame?.() ? 2 : 0);
   const parts = [
-    () => sky.advance(), () => stones.advance(), () => { if (!model.result) return false; hull = uploadShip(gl, tidied(model.result)); return true; },
+    () => sky.advance(), () => stones.advance(), () => !!(hull = model.get()),
     () => compiled, () => { ship = createFlightShip(gl, later, { hull, small }); wait(ship.waitsFor); return true; }, () => compiled, textures => maps.advance(textures),
   ];
   const place = ({ program, uniforms }, name) => uniforms[name] ??= gl.getUniformLocation(program, name), inWorld = name => place(world, name);

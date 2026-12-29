@@ -1,4 +1,5 @@
 import { boardView } from './desk-camera.mjs';
+import { plateZoom } from './telescope-pose.mjs';
 
 function finishPrint(gl) {
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -20,8 +21,6 @@ export function develop(gl,limit,draw) {
   finishPrint(gl);
   return print;
 }
-// Sharp enough for the coasts of the planet in it on the widest screen.
-export function exposeSky(gl,sky) { return develop(gl,3072,sky); }
 export function exposeShot(gl,pass,width) {
   return develop(gl,width,()=>{
     gl.useProgram(pass.program);
@@ -106,6 +105,17 @@ uniform sampler2D telescopeSky;
 const vec2 imageSize=printScale*gate;
 const vec2 starQ=starAt*printScale;
 vec2 inPrint(vec2 q) { return vec2(.5)+q/vec2(imageSize.x,-imageSize.y); }
+// The negative keeps its crop if the camera changes level mid-shot.
+#ifdef FILM_DETAIL
+const float telescopeZoom=${plateZoom};
+vec2 onNegative(vec2 st) { return vec2(1.,0.)+telescopeZoom*(st-vec2(1.,0.)); }
+#else
+const float telescopeZoom=1.;
+vec2 onNegative(vec2 st) { return st; }
+#endif
+float beyondEarth(vec3 earth) {
+  return 1.-smoothstep(.0,.10,max(earth.r,max(earth.g,earth.b)));
+}
 // That star has its own light. Leave out the Sun the yard's sky has there.
 vec3 behind(vec2 far,float level) {
   vec2 st=inPrint(starQ+far);
@@ -120,9 +130,19 @@ ${earthly}
 ${remnantBehind}
 void main() {
   vec2 q=(pixel()-gate*.5)*printScale;
+#ifdef FILM_DETAIL
+  // Develop from the full negative. Mixing two mip levels here blurs the
+  // fine labels twice, first in the print and again as it lies on the desk.
+  vec2 p=onNegative(uv);
+  vec2 halfStep=.25*telescopeZoom/vec2(textureSize(spaceTelescope,0));
+  vec2 other=vec2(halfStep.x,-halfStep.y);
+  vec4 craft=.25*(textureLod(spaceTelescope,p+halfStep,0.)+textureLod(spaceTelescope,p-halfStep,0.)
+                 +textureLod(spaceTelescope,p+other,0.)+textureLod(spaceTelescope,p-other,0.));
+#else
   vec4 craft=texture(spaceTelescope,uv);
+#endif
   vec3 sky=behind(q-starQ,0.);
   // Earth stands before the remnant.
-  sky+=(1.-smoothstep(.0,.10,max(sky.r,max(sky.g,sky.b))))*printedRemnant*remnant((q-starQ)*printedScale/printScale);
+  sky+=beyondEarth(sky)*printedRemnant*remnant((q-starQ)*printedScale/printScale);
   color=vec4(sky*(1.-craft.a)+craft.rgb,1.);
 }`;

@@ -1,5 +1,8 @@
 import { inkRows as rows, inkSize } from './buoy-finish.mjs';
+import { buoyMetalwork } from './buoy-metalwork.mjs';
+import { buoyOptics } from './buoy-optics.mjs';
 import { deckEnd, deckShift, finish, lensRadius, lenses, noteAt, noteSize, post } from './buoy-parts.mjs';
+import { filmDetail } from './film-detail.mjs';
 
 // The light on the flight deck, on the arm and on the buoy. Finishes below 16 are those of
 // the deck, which are cut from the pictures of the ship. The others are worked out here from
@@ -72,6 +75,7 @@ uniform sampler2D crinkle; // foil: how steep in both directions, how high, and 
 uniform sampler2D grain; // brushed streaks, smudges, scratches, and specks
 uniform highp sampler2DShadow shadowMap;
 ${names}
+${filmDetail}
 
 // A work lamp on the portal, above and behind the camera.
 const vec3 lamp = vec3(-120.,205.,-95.);
@@ -112,11 +116,19 @@ vec3 around(vec3 ray, float width) {
   return seen+starColour*starlight*(exp2((star-1.)*(900.-860.*width))*1.6+.12*pow(star,9.));
 }
 
+${buoyOptics}
+
 // The front lens of a camera: coated glass over dark rings, or the germanium of the
 // heat camera, which light cannot pass and which looks like a warm mirror.
 vec3 glassFront(vec3 view, bool heat, out vec3 shine) {
   vec3 middle = heat ? ${lens(1)} : ${lens(0)};
   vec2 off = (local.xy-middle.xy)/${lensRadius.toFixed(1)};
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    shine = objective(off,view,heat);
+    return vec3(0.);
+  }
+#endif
   float r = length(off);
   vec3 n = basis*normalize(vec3(off*.62,-1.));
   float facing = clamp(dot(n,view),0.,1.), rim = pow(1.-facing,4.);
@@ -207,6 +219,8 @@ vec3 bent(vec3 n, vec2 slope) {
   return normalize(n-steep*sign(size)/max(abs(size),1e-9));
 }
 
+${buoyMetalwork}
+
 void main() {
   vec3 view = normalize(from-place);
   vec3 plain = normalize(cross(dFdx(place),dFdy(place)));
@@ -249,6 +263,9 @@ void main() {
       vec4 fine = texture(grain,at/37.);
       body = (.075+.36*panel*seam/.6+vec3(.0,.012,.036))*(1.-gap*.78)*(1.-.45*scorched)*(.80+.40*fine.a)*(1.+.5*fine.b);
       polish = .26*(.7+.6*texture(grain,at/171.).g); rough = .36;
+#ifdef FILM_DETAIL
+      if (filmDetail() > 0. && facet == 1) deckHardware(vec2(local.x,back),body,n,rough);
+#endif
       // The turntable stands so close over the deck that little light gets under its edge.
       open *= mix(.45,1.,smoothstep(34.,56.,length(place.xz-vec2(${post[0].toFixed(1)},${post[2].toFixed(1)}))));
     } else if (material == 12) {
@@ -270,6 +287,14 @@ void main() {
       vec4 fold = texture(crinkle,st.xy/43.);
       vec2 dent = texture(crinkle,st.yx/151.+.31).yx-.5, crease = 2.*fold.rg-1.;
       vec2 slope = crease*.95+dent*.85;
+#ifdef FILM_DETAIL
+      if (filmDetail() > 0.) {
+        // A second, much finer crumple in the film over the blanket.
+        vec4 wrinkle = texture(crinkle,st.yx/11.+.47);
+        slope += (wrinkle.gr-.5)*.48;
+        fold.a += .08*wrinkle.a;
+      }
+#endif
       n = bent(n,slope);
       // What the distance blurs together is as rough as it was steep.
       float lost = max(0.,fold.a-dot(crease,crease));
@@ -285,6 +310,15 @@ void main() {
       tint = lustre ? vec3(.86,.87,.90) : vec3(.74,.75,.78)*(.86+.28*smudge);
       body = tint*(lustre ? .10 : .19)*(1.+.3*streak);
       mirror = lustre ? .85 : .62; grazing = .25; shine = lustre ? .6 : .42;
+#ifdef FILM_DETAIL
+      if (filmDetail() > 0. && material != graphite) {
+        vec4 tool = texture(grain,st.xy/vec2(21.,4.6));
+        n = bent(n,vec2((fine.a-.5)*.043,(tool.r-.5)*.13));
+        body *= 1.+.44*(tool.r-.5)+.21*(fine.a-.5)+.6*scratch;
+        rough = max(.09,rough+.12*(tool.r-.5)-.06*scratch);
+        open *= shellShade();
+      }
+#endif
       if (material == titanium) {
         float heat = clamp((local.z-17.4)/13.4+.10*(smudge-.5),0.,1.);
         tint = mix(mix(vec3(.80,.60,.34),vec3(.52,.32,.56),smoothstep(.05,.45,heat)),mix(vec3(.26,.40,.78),vec3(.60,.62,.66),smoothstep(.7,1.,heat)),smoothstep(.40,.75,heat));
@@ -303,6 +337,14 @@ void main() {
       body *= .84+.26*smudge+.07*(fine.a-.5);
       body = mix(body,material == orange ? vec3(.50,.19,.07) : vec3(.40,.395,.385),.18*scratch);
       mirror = .045; grazing = .45; shine = .14; rough = .24+.16*smudge;
+#ifdef FILM_DETAIL
+      if (filmDetail() > 0.) {
+        vec4 paint = texture(grain,st.xy/13.);
+        body *= 1.+.13*(paint.a-.5)-.13*paint.b;
+        rough += .19*(paint.g-.5);
+        open *= shellShade();
+      }
+#endif
       if (material == livery) {
         // Her name on the leaf that lies outside while the wings are folded.
         vec2 at = (local.xy-vec2(-306.,0.))/vec2(81.,133.)+.5;
@@ -327,17 +369,36 @@ void main() {
       float sheen = pow(1.-clamp(dot(n,view),0.,1.),2.);
       emission = vec3(.010,.028,.082)*(.35+.9*sheen)*(.7+.6*tone)*share*open;
       mirror = .11; grazing = .85; shine = .30; rough = .10+.05*smudge;
+#ifdef FILM_DETAIL
+      if (filmDetail() > 0.) {
+        emission += cellGlass(cell,tone,share,n,view,body)*open;
+        mirror = .14;
+        tint = mix(vec3(1.),vec3(.40,.70,1.),share*.72);
+      }
+#endif
     } else if (material == reflector) {
       float r = length(local.xy);
       float ring = stripe(r/7.5,.03);
       body = vec3(.66,.67,.68)*(.74+.36*smudge)*(1.-.25*ring);
       mirror = .05; grazing = .28; shine = .08; rough = .42;
+#ifdef FILM_DETAIL
+      if (filmDetail() > 0.) {
+        reflectorSkin(r,body,n,rough);
+        mirror = .12; shine = .17;
+      }
+#endif
     } else if (material == lettering) {
       bool heat = local.x > 0.;
       vec2 at = (local.xy-(heat ? ${lens(1)} : ${lens(0)}).xy+vec2(15.,18.9+3.6))/vec2(30.,7.2);
       float ink = texture(letters,vec2(.5*at.x+(heat ? .5 : 0.),mix(${low(rows.names)},1.,at.y))).r;
       body = mix(vec3(.026,.027,.031),vec3(.93,.89,.80),ink);
       emission = vec3(.16,.15,.13)*ink;
+#ifdef FILM_DETAIL
+      if (filmDetail() > 0.) {
+        body = namePlate(ink,fine,at);
+        emission += vec3(.035,.044,.050)*ink;
+      }
+#endif
       n = bent(n,(fine.ga-.5)*.04);
       mirror = .04; grazing = .35; shine = .10; rough = .30;
     } else if (material == engraved) {
@@ -345,9 +406,15 @@ void main() {
       bool heat = local.x > 0.;
       vec2 off = local.xy-(heat ? ${lens(1)} : ${lens(0)}).xy;
       float turn = fract(.75-atan(off.y,off.x)*.15915494), high = (length(off)-12.1)/1.6;
-      float level = log2(max(1.,length(fwidth(local.xy))*.5*2048./81.));
+      float level = log2(max(1.,length(fwidth(local.xy))*.5*float(textureSize(letters,0).x)/81.));
       float ink = textureLod(letters,vec2(turn,heat ? mix(${low(rows.heatRing)},${high(rows.heatRing)},high) : mix(${low(rows.opticalRing)},${high(rows.opticalRing)},high)),level).r;
       body = vec3(.020,.021,.025)+vec3(.62,.60,.55)*ink;
+#ifdef FILM_DETAIL
+      if (filmDetail() > 0.) {
+        body = lensMount(off,view,ink,fine);
+        emission = vec3(.057,.061,.072)*ink;
+      }
+#endif
       n = bent(n,vec2(0.,.12*(texture(grain,vec2(st.x/61.,st.y/11.)).r-.5)));
       mirror = .05; grazing = .5; shine = .14; rough = .30;
     } else if (material == black || material == knurled || material == rubber) {
@@ -394,6 +461,13 @@ void main() {
       float rib = .90+.20*stripe(at.x*4.5,.5);
       body = vec3(.5,.2,.03);
       emission = mix(vec3(.62,.21,.022),vec3(1.65,.90,.27),hot)*rib*(.35+.65*rim);
+#ifdef FILM_DETAIL
+      if (filmDetail() > 0.) {
+        float diodes = stripe(3.5*at.x+.5,.48)*(1.-smoothstep(0.,.53,abs(at.y)));
+        emission *= .72+.42*hot+.65*diodes;
+        n = bent(n,vec2(.11*sin(at.x*28.27),.004*at.y));
+      }
+#endif
       rough = .16; mirror = .06;
     } else {
       // The lamp on her mast: a hot core behind clear glass.
@@ -423,6 +497,12 @@ void main() {
   vec3 fill = (mix(vec3(.10,.13,.23),vec3(.19,.22,.28),down*decked)*mix(1.,1.-down,1.-decked)+below*mix(1.,.10,shaded)*glimpsed)*mix(.72,1.,starlight)*open;
   // Light of the star that the deck throws back.
   fill += vec3(.34,.20,.09)*shaded*max(0.,-n.y)*starlight;
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    float face = max(0.,dot(n,vec3(-.38,.33,-.86)));
+    fill += vec3(.16,.23,.35)*face*open*decked;
+  }
+#endif
   float ndl = max(0.,dot(n,sun))*visibility;
   vec3 key = starColour*starlight;
   vec3 toLamp = lamp-place;
@@ -437,6 +517,15 @@ void main() {
   vec3 gleam = key*visibility*pow(max(0.,dot(ray,sun)),tight)*(.5+tight*.012)
     +work*pow(max(0.,dot(ray,toLamp)),tight)*(.35+tight*.008);
   vec3 mirroredWorld = around(ray,rough);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    mirroredWorld += benchLight(ray,rough)*(material == foil ? .43 : 1.);
+    if (material == black || material == engraved || material == knurled) {
+      mirroredWorld *= 1.85;
+      mirror *= 1.42;
+    }
+  }
+#endif
   // Gold film swallows the blue and most of the green, whatever stands before it.
   if (material == foil) mirroredWorld = mix(mirroredWorld,vec3(dot(mirroredWorld,vec3(.35,.5,.15))),.72);
   rgb += polish*tint*(mirroredWorld*(mirror+grazing*fresnel)*open+gleam*(shine+.5*fresnel));

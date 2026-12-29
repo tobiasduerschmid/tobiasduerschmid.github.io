@@ -46,6 +46,16 @@ vec3 lens(vec3 r, float edge) {
   float crescent=win(vec2(11.*(radius-.74),1.7*(p.x-.42)))*smoothstep(.1,.57,p.y);
   vec3 coating=mix(vec3(.015,.023,.06),vec3(.081,.194,.308),sky);
   coating+=arc*vec3(.16,.125,.084)+glint*vec3(.56,.79,.95)+crescent*vec3(.16,.32,.47);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    // The second surface reflects an inverted, dimmer image of the
+    // horizon. At oblique angles the coating shifts from teal to violet.
+    float ghost=win((dir+vec2(.27,.29))*vec2(8.,13.));
+    float rim=win(vec2(14.*(radius-.86),p.x+1.));
+    coating*=vec3(.72,.86,1.)+.24*radius*vec3(1.,.13,.25);
+    coating+=vec3(.066,.23,.195)*ghost+vec3(.24,.12,.37)*rim;
+  }
+#endif
   return coating*(1.-.74*smoothstep(.7,.98,radius))+.18*edge*vec3(.5,.8,1.);
 }
 
@@ -238,6 +248,34 @@ vec3 telescope(vec3 n, vec3 r, float edge, vec3 key, vec3 fill) {
   polish*=1.18-.75*haze+.25*grain;
   albedo=mix(albedo,bare,flake);
   vec3 surface=albedo*ambient+specular*polish+dust;
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    // The boundary of the reflected hills runs across the enamel
+    // and the turning brass. Average the narrow edge when the band
+    // spans only a few pixels. On a moving camera this is essential.
+    float ridge=horizon+.036*sin(12.*r.x+3.*r.z)+.014*sin(24.*r.z);
+    float soft=.023+.67*fwidth(ridge);
+    float lastLight=exp2(-sq(ridge/soft))*.023/soft;
+    float dawn=smoothstep(-.2,.8,-r.x);
+    float smoothMetal=clamp(.85*polish+.4*edge-.28*haze,.0,1.);
+    vec3 horizonLight=mix(vec3(.17,.29,.45),vec3(.75,.33,.096),dawn);
+    surface+=smoothMetal*lastLight*horizonLight*(.4+.75*albedo);
+    surface*=1.-.26*smoothMetal*smoothstep(-soft,soft,ridge)*exp2(-sq((ridge-.1)/.23));
+    if (tube) {
+      // A cold sky lends a blue edge to the clear finish; the small
+      // lamp registers as a separate, warm line rolling around it.
+      float sheen=highlight(dot(r,fill),95.)/(1.+25.*sq(fwidth(r.y)));
+      surface+=amber*pool*sheen*(.48-.24*haze)+.09*moon*sq(edge);
+      surface*=1.+.085*grain-.13*haze;
+    }
+    if (kind==2. || kind==1.) {
+      float cuts=engraving(27.*t+.06*haze,.23);
+      float bevel=1.-smoothstep(.01,.17,min(t,1.-t));
+      surface*=.96+grain*.15+.065*cuts-.19*bevel*(1.-edge);
+      surface+=bevel*sky*(.15+.14*edge)*albedo;
+    }
+  }
+#endif
   // A scratch turns some light towards the eye from wherever it comes.
   // Through the enamel it shows the dark ground.
   vec3 cut=tube ? vec3(.2,.21,.23)*ambient+.25*specular : bare*(ambient+.45*sky*(.35+top))+.4*specular;

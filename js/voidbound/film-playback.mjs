@@ -11,12 +11,21 @@ export function filmPlayback(camera, {shots,work}, ceiling = 2) {
   let clock, context, width, started = -Infinity, worked = -Infinity, moving = -Infinity;
   let shot, detail, released = false;
 
+  // A restored context can be the same JS object. Its old queries,
+  // extension handles and completion fences no longer belong to it.
+  function releaseClock() {
+    context?.canvas.removeEventListener('webglcontextlost',releaseClock);
+    clock?.dispose();
+    clock = context = undefined;
+  }
+
   function show(name, time, draw) {
     const target = camera();
     if (!target) return draw(time,name);
     if (context !== target.gl) {
-      clock?.dispose();
+      releaseClock();
       context = target.gl;
+      context.canvas.addEventListener('webglcontextlost',releaseClock);
       clock = gpuClock(context,estimate.observe);
     }
     const now = performance.now();
@@ -62,7 +71,7 @@ export function filmPlayback(camera, {shots,work}, ceiling = 2) {
   }
   function dispose() {
     released = true;
-    clock?.dispose();
+    releaseClock();
   }
   return {
     show, idle, dispose,

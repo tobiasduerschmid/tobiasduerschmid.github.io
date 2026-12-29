@@ -1,4 +1,6 @@
+import { filmDetail } from './film-detail.mjs';
 import { region } from './holo-camera.mjs';
+import { holoConsole } from './holo-console.mjs';
 
 // How the room and the light of the hologram become one picture.
 
@@ -77,6 +79,7 @@ uniform float height;
 ${places}
 ${smoothly}float brightest(vec3 c) { return max(c.r,max(c.g,c.b)); }
 vec3 linear(vec3 c) { return c*c; }
+${filmDetail}${holoConsole}
 
 void main() {
   vec2 film = vec2(uv.x*16./9.,1.-uv.y);
@@ -103,6 +106,9 @@ void main() {
     // A lamp is bright by itself and hardly changes.
     float white = brightest(metal), skin = sqrt(white)/(1.+3.5*white);
     vec3 relit = metal*mix(.48,.11,mood.y)+texture(shed,uv).rgb*(1.5*skin*skin+.75*metal/max(white,.02)*skin)+vec3(.9,.45,.14)*mood.z*skin*.10*exp(-2.2*distance(film,ship));
+#ifdef FILM_DETAIL
+    if (filmDetail() > 0.) relit = desk(relit,metal,console,film);
+#endif
     back = mix(relit,back,open);
   }
   back *= 1.-.45*smoothstep(.35,1.05,distance(film,vec2(.80,.42)));
@@ -115,10 +121,18 @@ void main() {
   sharp *= 1.06-.17*row*smoothstep(700.,1000.,height);
   sharp *= 1.+.018*sin(film.y*9.-mood.w*3.1)+.012*sin(mood.w*37.);
   vec3 beams = sharp+smoothly(glow,uv,0.).rgb;
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    beams += projector(console,back);
+  } else {
+#endif
   // The lens of the projector: a flat ring in the edge of the console, and a glow.
   vec2 aside = (film-lamp)*vec2(1.,2.6);
   float d = length(aside), px = 2.6/height;
   if (d < .12) beams += mood.x*(vec3(.12,.62,.74)*(.9*smoothstep(1.3*px,0.,abs(d-.0135))+.5*smoothstep(px,0.,abs(d-.019))+.20*exp(-d/.016))+vec3(.6,.95,1.)*1.1*exp(-d*d/.00003));
+#ifdef FILM_DETAIL
+  }
+#endif
   // Where light is strong it turns white.
   beams += .10*max(brightest(beams)-1.,0.);
   vec3 whole = back*(1.-.35*min(brightest(sharp),1.))+beams;

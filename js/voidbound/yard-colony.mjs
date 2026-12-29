@@ -1,30 +1,5 @@
 import { workshop, steel, paint, chrome, stripes, amber, blue, tile, black, lantern } from './yard-beams.mjs';
-
-// The service road runs toward the doors in world space. Project each
-// survey mark back into the same drawing as the portal and the hoist.
-function approaches({beam,light},door,near) {
-  const at = (t,side,height=0) => {
-    const d = 1744-460*t;
-    const x = (door-836)*1744/1480+near*t+side;
-    return [836+x*1480/d,470.5+(195-height)*1480/d,1480-d];
-  };
-  for (let i=0;i<18;i++) {
-    const a = i/18, b = (i+1)/18;
-    // The horizontal road's first cross-section axis is vertical.
-    beam(at(a,0),at(b,0),2.7,56,steel);
-    for (const side of [-1,1]) {
-      const edge = side*49;
-      beam(at(a,edge,4),at(b,edge,4),1.5,2.2,chrome);
-      beam(at(a,side*7,3),at(a+.028,side*7,3),.88,1.2,paint);
-      const [x,y,z] = at(a,edge,6);
-      light(x,y,z,1.72,i%4 ? amber : lantern);
-      if (i%3===0) {
-        beam(at(a,edge,2),at(a,edge,14),1.2,1.24,black);
-        light(...at(a,edge,15),1.44,lantern);
-      }
-    }
-  }
-}
+import { approaches } from './yard-roads.mjs';
 
 function tunnel(kit,x,w) {
   const {beam,box,light} = kit;
@@ -88,8 +63,7 @@ function bulkhead(kit) {
   }
   tunnel(kit,717,61);
   tunnel(kit,1143,70);
-  approaches(kit,717,-297);
-  approaches(kit,1143,-527);
+  approaches(kit);
 }
 
 // Layered utility stacks with radiator fins, inspection galleries and

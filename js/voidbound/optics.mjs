@@ -1,5 +1,7 @@
 import { dockCamera, orbitalSun } from './scene-sun.mjs';
 import { sunBehindShuttle } from './yard-shuttle.mjs';
+import { filmDetail } from './film-detail.mjs';
+import { yardRays } from './yard-lamps.mjs';
 
 // Extract highlights after hidden surfaces are removed. Spreading only the
 // bright part of the image lets tiny windows illuminate nearby armor without
@@ -41,6 +43,8 @@ uniform float strength;
 uniform vec2 passing;
 ${dockCamera}
 ${orbitalSun}
+${filmDetail}
+${yardRays}
 
 // MSAA covers polygon boundaries. The highlights, shadow edges and
 // illuminated stripes inside a triangle need a second, image-space resolve.
@@ -145,10 +149,22 @@ vec3 solarFlare(vec2 pixel, vec2 source) {
     float rays = b8.x*b4.x*exp2(-dist/150.)+.55*b8.y*b2.y*exp2(-dist/105.)+.3*pow(abs(thrice.y),9.)*exp2(-dist/88.);
     blades = .91*blades+.52*rays;
     gold = vec3(1.,.455,.112);
+#ifdef FILM_DETAIL
+    if (filmDetail()>0.) {
+      // Long amber spokes at first light. Shape the iris before
+      // applying the occlusion meter so the bow can still hide the Sun.
+      blades+=1.45*primary*exp2(-dist/69.)+.35*secondary*exp2(-dist/53.);
+      gold=vec3(1.,.431,.058);
+      streak*=1.31;
+    }
+#endif
   }
   // From beside the picture it would lie over the sea like a seam.
   if (phase == 4.) streak = 0.;
   vec3 glare = gold*((.5+.22*abs(thrice.x))*blades+1.07*streak);
+#ifdef FILM_DETAIL
+  if (phase==2. && filmDetail()>0.) glare += craneRays(d,dist);
+#endif
   glare += vec3(1.,.68,.284)*2.37*exp2(-dist/37.);
   vec3 wide = vec3(.95,.34,.104)*.44*exp2(-dist/105.);
   return (seen.x*glare+seen.y*wide)*(1.-smoothstep(485.,680.,dist));
@@ -232,6 +248,12 @@ void main() {
     vec2 pixel = vec2(uv.x,1.-uv.y)*2.*dockCenter;
     vec3 flare = solarFlare(pixel,sun);
     float exposure = dock ? takeoff.sunlight : phase == 3. ? mix(.12,.81,dawn(time))*takeoff.sunrise : phase == 4. ? .5 : .81;
+#ifdef FILM_DETAIL
+    if (phase==3. && filmDetail()>0.) {
+      exposure+=.22*takeoff.sunrise*(1.-dawn(time));
+      flare*=vec3(1.08,.88,.61);
+    }
+#endif
     film = 1.-(1.-film)*exp(-flare*exposure);
     if (phase < 4.) film *= takeoff.aperture;
   }

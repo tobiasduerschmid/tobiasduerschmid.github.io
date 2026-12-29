@@ -228,6 +228,43 @@ test('the telescope has left the frame well before the star’s light returns on
   expect(after, 'share of the picture that still shows it').toBeLessThan(.0002);
 });
 
+test('the bright star has four evenly spaced diffraction spikes throughout the telescope flight', async ({ page }) => {
+  await openCamera(page);
+  const samples = await page.evaluate(async () => {
+    const { camera, said, cut, sun, width } = window.film;
+    const draw = camera(), result = [];
+    for (const time of [said.closes - .03, cut - .02]) {
+      const picture = await draw(time);
+      // Average the green channel along each ray outside the saturated core.
+      const light = Array.from({ length: 360 }, (_, degrees) => {
+        const angle = degrees * Math.PI / 180;
+        let sum = 0;
+        for (let radius = 12; radius <= 32; radius++) {
+          const x = Math.floor(sun[0] + radius * Math.cos(angle));
+          const y = Math.floor(sun[1] + radius * Math.sin(angle));
+          sum += picture[4 * (y * width + x) + 1];
+        }
+        return sum / 21;
+      });
+      // Compare with the nearby sky on both sides to remove the nebula.
+      // Count one rising edge per bright arc, including one crossing zero.
+      const contrast = light.map((v, i) => v - .5 * (light[(i + 345) % 360] + light[(i + 15) % 360]));
+      const peak = Math.max(...contrast);
+      const rays = contrast.flatMap((v, i) => v > peak / 2 && contrast[(i + 359) % 360] <= peak / 2 ? [i] : []);
+      result.push({ time, peak, rays });
+    }
+    return result;
+  });
+  for (const { time, peak, rays } of samples) {
+    expect(peak, `spikes stand out from the sky at ${time} s`).toBeGreaterThan(15);
+    expect(rays, `spikes at ${time} s`).toHaveLength(4);
+    rays.forEach((angle, i) => {
+      const gap = (rays[(i + 1) % rays.length] - angle + 360) % 360;
+      expect(Math.abs(gap - 90), `spacing after ${angle}° at ${time} s`).toBeLessThan(9);
+    });
+  }
+});
+
 test('the star’s light follows “opens”, “closes” and “that star” without going out or flashing', async ({ page }) => {
   await openCamera(page);
   const result = await page.evaluate(async () => {

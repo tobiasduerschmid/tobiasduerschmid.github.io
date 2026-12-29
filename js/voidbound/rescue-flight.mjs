@@ -50,7 +50,7 @@ function lane(ctx, left, right, far, near, paint) {
   polygon(ctx, [deck(left, far), deck(right, far), deck(right, near), deck(left, near)], paint);
 }
 
-// The extended landing platform covers the two painted pods underneath the moving ones.
+// The ship plate leaves the entrance clear for the moving pods and their platform.
 function landingPlatform(ctx, time) {
   const front = 0.313;
   const apron = ctx.createLinearGradient(0, 375, 0, 660);

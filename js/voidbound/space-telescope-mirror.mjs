@@ -16,6 +16,7 @@ for (let q=-2;q<=2;q++) for (let r=-2;r<=2;r++) {
 }
 // Seen from its own back: heights grow away from the polished side.
 const back=.125, pocketFloor=.088;
+export const backing={sag,back,pocketFloor,steps:3};
 const grown=(outline,k)=>outline.map(([x,y])=>[k*x,k*y]);
 
 // The rim shows a line of gold where the coating wraps around the edge.
@@ -31,7 +32,7 @@ function slab(kit) {
 }
 // Triangular pockets take the weight out of the back and leave the ribs.
 function ribs(kit) {
-  const n=3, edge=.90*pitch/n;
+  const n=backing.steps, edge=.90*pitch/n;
   const at=(a,b,i,j)=>[edge*(a[0]*i+b[0]*j),edge*(a[1]*i+b[1]*j)];
   const corners=polygon(6,1);
   for (let k=0;k<6;k++) {
@@ -211,6 +212,8 @@ function gusset(kit,node,towards) {
 // The secondary mirror looks back at the main mirror, and so at us.
 const far=6.6, rim=pitch*2.5*Math.sqrt(3);
 export const secondaryMirror={z:far,radius:.70,bulge:.155};
+// The reflection in the secondary needs these same endpoints and girth.
+export const strutSize={head:secondaryMirror.radius+.03,foot:rim+.02,radius:.058};
 function secondary(kit) {
   const {radius:r,bulge}=secondaryMirror;
   const dome=Array.from({length:15},(_,i)=>[r*i/14,far-bulge*(1-(i/14)**2)]);
@@ -223,18 +226,18 @@ function secondary(kit) {
     kit.within([[-s,c,0],[0,0,1],[c,s,0],[(r+.05)*c,(r+.05)*s,far+.06]],()=>kit.bolt(0,0,0,.009,f.steel));
   }
   // From where we stand no strut crosses the face of the mirror.
-  for (let i=0;i<3;i++) strut(kit,tau*(i/3+1/12),r);
+  for (let i=0;i<3;i++) strut(kit,tau*(i/3+1/12));
 }
-function strut(kit,angle,r) {
+function strut(kit,angle) {
   const c=Math.cos(angle), s=Math.sin(angle);
-  const foot=[(rim+.02)*c,(rim+.02)*s,.10], head=[(r+.03)*c,(r+.03)*s,far+.10];
+  const foot=[strutSize.foot*c,strutSize.foot*s,.10], head=[strutSize.head*c,strutSize.head*s,far+.10];
   const at=t=>between(foot,head,t), side=[-s,c,0];
   // Hinge on the frame: two cheeks, a pin, and the arm that carries them.
   kit.beam([(rim-.52)*c,(rim-.52)*s,-.17],[(rim+.10)*c,(rim+.10)*s,-.17],.11,.09,f.carbon,[0,0,1]);
   kit.beam([(rim-.10)*c,(rim-.10)*s,-.17],[(rim+.12)*c,(rim+.12)*s,-.17],.125,.105,f.titanium,[0,0,1]);
   for (const k of [-1,1]) kit.beam(plus([(rim+.02)*c,(rim+.02)*s,-.16],side,.075*k),plus(foot,side,.075*k),.10,.018,f.aluminium,side);
   kit.rod(plus([foot[0],foot[1],.05],side,-.105),plus([foot[0],foot[1],.05],side,.105),.026,f.steel,18);
-  kit.rod(at(0),at(1),.058,f.carbon,32);
+  kit.rod(at(0),at(1),strutSize.radius,f.carbon,32);
   for (const [a,b,w,finish] of [[0,.055,.078,f.titanium],[.055,.068,.070,f.steel],[.47,.53,.071,f.titanium],
     [.492,.508,.078,f.steel],[.925,.94,.070,f.steel],[.94,1,.074,f.titanium]]) kit.rod(at(a),at(b),w,finish,32);
   for (const t of [.485,.515]) for (let k=0;k<8;k++) {

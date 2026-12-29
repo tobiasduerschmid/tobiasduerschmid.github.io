@@ -1,5 +1,5 @@
 import { ashPicture, ashPlate, createPlumes, fireLight } from './ash-plumes.mjs';
-import { blockPicture, blockPlate, nearPictures, nearPlates } from './broken-world.mjs';
+import { blockPicture, blockPlate, nearFace, nearPictures, nearPlates } from './broken-world.mjs';
 import { paintedPlates } from './painted-plates.mjs';
 import { orbitPassing } from './planet.mjs';
 import { starInPicture, tellWay } from './orbit-view.mjs';
@@ -130,18 +130,17 @@ void main() {
   color = vec4(rgb,1.);
 }`;
 
-/** The part of the globe that comes into view, as shares of its map, see brokenGround. */
-const part = { from:[-.15,.14], to:[.55,.86] };
 /** The pictures of this scene. They fit a film of any size. */
 export const passingPictures = [...nearPictures, blockPicture, ...sheetPictures, ashPicture, stonePicture];
 export function ringedPlates(gl, compile, compact) {
-  return paintedPlates(gl, null, () => [...nearPlates(gl, compile, part, compact ? [2048, 1280] : undefined), blockPlate(gl, compile),
+  return paintedPlates(gl, null, () => [...nearPlates(gl, compile, nearFace(gl), compact ? [2048, 1280] : undefined), blockPlate(gl, compile),
     ...sheetPlates(gl, compile, compact), ashPlate(gl, compile, compact), stonePlate(gl, compile)], compact ? 1e5 : 3e5, { anySize:true });
 }
 const samplers = { crustNear:nearPictures[0], reliefNear:nearPictures[1], crustBlocks:blockPicture,
   ringLanes:sheetPictures[0], ringRubble:sheetPictures[1], ashBillows:ashPicture };
 /** Hands the pictures of this scene and its moment to the program of the shader. The first picture goes to UNIT. */
 export function bindNear(gl, { program, uniforms }, textures, unit, standpoint) {
+  const part = nearFace(gl);
   const place = name => uniforms[name] ??= gl.getUniformLocation(program, name);
   gl.uniform4f(place('nearPart'), ...part.from, ...part.to);
   gl.uniform1f(place('free'), standpoint.free);

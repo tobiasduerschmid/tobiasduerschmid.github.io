@@ -1,5 +1,6 @@
 import { ashPicture, ashPlate, fireLight } from './ash-plumes.mjs';
-import { blockPicture, blockPlate, globePlates, nearPictures, nearPlates, nearWorld } from './broken-world.mjs';
+import { blockPicture, blockPlate, globePlates, nearFace, nearPictures, nearPlates, nearWorld } from './broken-world.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 import { latticeNoise } from './orbit-noise.mjs';
 import { ringSheet, sheetPictures, sheetPlates } from './ring-sheet.mjs';
 import { ringLight, taken } from './ring-shadow-light.mjs';
@@ -104,7 +105,12 @@ void main() {
     float limb = pow(1.-clamp(-dot(m,ray),0.,1.),4.), day = smoothstep(-.16,.22,lit);
     ground = mix(ground,vec3(1.15,.62,.30)*(.01+1.1*day),.50*limb*(.05+.95*day));
     // The plates of the crust can always be made out: by the lit ring, and by the embers between them.
-    ground += rockAt(onMap(g)).rgb*vec3(1.55,.84,.70)*(vec3(.105,.060,.040)+vec3(.10,.075,.055)*exp(-7.*m.y*m.y)*(.4+.6*max(0.,dot(m,up_ground))))${shine === 1 ? '' : `*${shine.toFixed(2)}`};
+    vec2 onGlobe = onMap(g);
+    vec3 fill = rockAt(onGlobe).rgb;
+#ifdef FILM_DETAIL
+    if (filmDetail() > 0.) fill *= mix(1.,ledgeLight(formAt(onGlobe)),.73);
+#endif
+    ground += fill*vec3(1.55,.84,.70)*(vec3(.105,.060,.040)+vec3(.10,.075,.055)*exp(-7.*m.y*m.y)*(.4+.6*max(0.,dot(m,up_ground))))${shine === 1 ? '' : `*${shine.toFixed(2)}`};
 ${embers}    // An eruption lights the land around it.
     float fires = fireLight(m);
     if (fires > .003) ground += vec3(.95,.17,.022)*fires*(.25+2.25*rockAt(onMap(g)).r);
@@ -132,16 +138,18 @@ ${embers}    // An eruption lights the land around it.
   color = vec4(${small ? 'thinMist' : 'mistOver'}(rgb,ray,hit,pixel),${seen});
 }`;
 
-/** The part of the globe that comes into view, as shares of its map, see brokenGround. */
-const part = { from:[-.15, .14], to:[.55, .86] };
 export const worldPictures = ['clouds'];
 const samplers = { crust:'crust', relief:'relief', crustNear:nearPictures[0], reliefNear:nearPictures[1], crustBlocks:blockPicture, ringLanes:sheetPictures[0], ringRubble:sheetPictures[1], ashBillows:ashPicture };
 /** The maps of the planet and the ring, for paintedPlates. */
-export const worldPlates = (gl, compile, small) => [...globePlates(gl, compile, small), ...nearPlates(gl, compile, part, small ? [1024, 640] : [2048, 1280]), blockPlate(gl, compile),
-  ...sheetPlates(gl, compile, small), ashPlate(gl, compile, small)];
+export function worldPlates(gl, compile, small) {
+  const size = small ? [1024, 640] : hasFilmDetail(gl) ? [3072, 1920] : [2048, 1280];
+  return [...globePlates(gl, compile, small), ...nearPlates(gl, compile, nearFace(gl), size), blockPlate(gl, compile),
+    ...sheetPlates(gl, compile, small), ashPlate(gl, compile, small)];
+}
 
 /** Hands the camera, the time and the maps to the program of worldShader. UNIFORM finds the place of a name in it. */
 export function aimWorld(gl, uniform, seconds, { from, look, focal, opened, dims = 0, plates = 0, skyward, glare }, maps, { skyPicture, starPicture }, clouds) {
+  const part = nearFace(gl);
   gl.uniform1f(uniform('time'), seconds); gl.uniform2f(uniform('resolution'), gl.drawingBufferWidth, gl.drawingBufferHeight);
   gl.uniform3fv(uniform('from'), from); gl.uniformMatrix3fv(uniform('look'), false, look); gl.uniformMatrix3fv(uniform('skyward'), false, skyward);
   gl.uniform1f(uniform('focal'), focal); gl.uniform1f(uniform('opened'), opened); gl.uniform1f(uniform('dims'), dims); gl.uniform1i(uniform('starShows'), glare > 0 ? 1 : 0); gl.uniform1f(uniform('starLeft'), 1-taken*plates);

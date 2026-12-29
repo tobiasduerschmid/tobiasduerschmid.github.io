@@ -1,5 +1,7 @@
 import { starSize } from './cathedral-shape.mjs';
+import { filmDetail } from './film-detail.mjs';
 import { frames, herPlace, ship } from './holo-model.mjs';
+import { hologramVolumes, ringShadow } from './holo-volumes.mjs';
 
 // The programs of the hologram. All of them add light to one picture with room for more
 // light than the screen can show; `develop` lays that picture over the bridge.
@@ -55,6 +57,7 @@ uniform mat4 frames[${frames}];
 uniform float height;             // of the picture in pixels
 uniform vec2 ring;                // the radius of the ring around the ship, and its light
 ${camera}${scan}${palette}${depth}
+${filmDetail}${ringShadow}
 out vec3 light;
 out float way;
 flat out float wide;
@@ -71,6 +74,9 @@ void main() {
     vec3 middle = frames[frame][3].xyz;
     strength *= mix(.22,1.,smoothstep(-.15,.25,dot(normalize(here-middle),normalize(eye-middle))));
   }
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0. && frame == 4) strength *= ringLight(here);
+#endif
 
   vec3 va = look*(a-eye), vb = look*(b-eye);
   const float near = .05;
@@ -95,7 +101,19 @@ in vec3 light;
 in float way;
 flat in float wide;
 out vec4 color;
-void main() { color = vec4(light*clamp(.5*wide+.5-abs(way),0.,1.),0.); }`;
+${filmDetail}
+void main() {
+  float coverage = clamp(.5*wide+.5-abs(way),0.,1.);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    // A bright filament inside each projected line, at most one
+    // pixel's worth of light in its soft edges.
+    float x = way/max(.9,wide);
+    coverage *= .76+.84*exp2(-14.*x*x);
+  }
+#endif
+  color = vec4(light*coverage,0.);
+}`;
 
 export const pointVertex = `#version 300 es
 precision highp float;
@@ -104,6 +122,7 @@ layout(location=1) in vec4 kind;  // colour, light, size, chance
 uniform mat4 frames[${frames}];
 uniform float height;
 ${camera}${scan}${palette}${depth}
+${filmDetail}${ringShadow}
 out vec3 light;
 flat out float size;
 flat out float soft;
@@ -122,6 +141,9 @@ void main() {
     vec3 odd = vec3(chanceOf(kind.w),chanceOf(kind.w+.37),chanceOf(kind.w+.71))-.5;
     p += .055*odd*(1.-seen.y);
     strength *= seen.x*(.72+.28*sin(seconds*(1.+3.*kind.w)+50.*kind.w));
+#ifdef FILM_DETAIL
+    if (filmDetail() > 0. && from.w == 4.) strength *= ringLight(p);
+#endif
   }
   vec3 v = look*(p-eye);
   if (v.z < .08) { gl_Position = vec4(2.,2.,0.,1.); return; }
@@ -200,12 +222,19 @@ float engraved(float x, float share) {
   return mix(line,share,smoothstep(.35,.8,w));
 }
 vec3 turned(vec3 q, float a) { float c = cos(a), s = sin(a); return vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z); }
+${filmDetail}${hologramVolumes}
 
 void main() {
   vec3 way = normalize(place-eye), out_ = eye-ball.xyz;
   float along = -dot(out_,way), b = length(out_+along*way), r = ball.w, inside = r*r-b*b;
   float px = along/(gate.z*height);
   if (which == 6) {
+#ifdef FILM_DETAIL
+    if (filmDetail() > 0.) {
+      color = vec4(pulseFront(b,r,px),0.);
+      return;
+    }
+#endif
     // The wave: a thin shell of light, seen from outside. Its edge is long in the line of sight.
     float x = b/r, deep = max(1.-x,0.)*r;
     float limb = .30*exp(-abs(1.-x)*r/(.0045+1.2*px))+(.13*exp(-deep/.035)+.026*exp(-deep/.22))*step(x,1.)+.08*exp(-max(x-1.,0.)*r/.03)*step(1.,x)*smoothstep(.12,.05,b-r);
@@ -215,6 +244,12 @@ void main() {
   float strength = seenAt(ball.xyz).x*whole*airOf(along);
   vec3 tone = colourOf(which == 0 ? 1. : which == 1 ? 2. : which == 2 ? 4. : 0.);
   float edge = smoothstep(px,-px,b-r);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    color = projectedBody((out_+along*way)/r,way,b/r,px/r,strength,edge);
+    return;
+  }
+#endif
   // The air around it. It thins out before the square ends.
   float air = (.35*exp(-max(b-r,0.)/(.16*r+px))+.65*exp(-max(b-r,0.)/(.03*r+px)))*smoothstep(1.68,1.2,b/r);
   if (which == 0) {
@@ -292,6 +327,9 @@ ${camera}${scan}
 out float far;
 out float turn;
 flat out float ring;
+#ifdef FILM_DETAIL
+out vec2 shaft;
+#endif
 const float tau = 6.2831853;
 void main() {
   int n = gl_VertexID%3, step = gl_VertexID/3;
@@ -300,6 +338,9 @@ void main() {
   far = n == 0 ? 0. : 1.;
   float r = 1.40-.42*ring;
   vec3 p = n == 0 ? lamp : vec3(r*cos(turn*tau),-.31-.04*ring,r*sin(turn*tau));
+#ifdef FILM_DETAIL
+  shaft = far*p.xz;
+#endif
   gl_Position = clipOf(filmOf(look*(p-eye)));
 }`;
 export const fanLook = `#version 300 es
@@ -308,10 +349,27 @@ in float far;
 in float turn;
 flat in float ring;
 ${scan}
+${filmDetail}
+#ifdef FILM_DETAIL
+in vec2 shaft;
+#endif
 out vec4 color;
 void main() {
   // The rays differ a little and wander slowly.
   float rays = .6+.25*sin(turn*6.2831853*23.+ring*2.+.5*seconds)+.25*sin(turn*6.2831853*41.-.8*seconds+ring);
   float fall = exp(-3.0*far)*(1.-far)+.05*(1.-far);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    // As the rays meet at the projector, integrate fine shafts into
+    // the total light before they get narrower than a pixel.
+    float angle = atan(shaft.y,shaft.x+.00001);
+    float along = 71.*angle+.39*seconds+2.*ring;
+    float fine = 1.-smoothstep(.62,2.72,fwidth(along));
+    float ray = pow(.5+.5*cos(along),4.);
+    rays = .57+.28*cos(23.*angle+ring+.5*seconds)+.17*cos(41.*angle-.8*seconds);
+    rays += .54*mix(.27,ray,fine);
+    fall *= 1.+.76*exp(-9.*far);
+  }
+#endif
   color = vec4(vec3(.10,.56,.66)*.085*rays*fall*max(1.12*whole-.12-.25*(1.-whole),0.)*(1.+.5*wave.y),0.);
 }`;

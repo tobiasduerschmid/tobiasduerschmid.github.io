@@ -123,6 +123,20 @@ vec3 chimney(vec3 p,vec3 v,vec3 r,float edge,float grain) {
   float streak=stripLight(r.x+.62,.068)+.61*stripLight(r.x-.91,.09);
   vec3 sky=vec3(.62,.81,1.)*(streak*.63+.53*sq(edge));
   float soot=.52+.48*smoothstep(-19.,-7.,y);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    // The chimney is thicker where it rolls into the ferrule.
+    // Reflections stretch around the bulge rather than across the flame.
+    vec2 wall=vec2(atan(p.x,p.z)*.34,y*.021);
+    float film=texture(basalt,wall*vec2(3.,1.)).g-.32;
+    float rib=stripLight(abs(x-bend*.33)-15.5+.055*y,.54);
+    float foot=stripLight(y-13.+.023*x*x,1.3);
+    float shine=stripLight(r.x+.49+.075*film,.026);
+    fire*=(1.-.31*sq(edge))*(1.+.16*film);
+    fire+=vec3(.94,.52,.18)*(.45*rib+.24*foot)*flame();
+    sky+=vec3(.51,.77,1.)*(.39*shine+.25*stripLight(r.y+.15,.1)*sq(edge));
+  }
+#endif
   return fire*soot*flame()*(.89+.18*grain)+sky;
 }
 
@@ -182,5 +196,14 @@ vec3 lanternLight(vec3 eye) {
   vec3 nx=dFdx(facing)/16., ny=dFdy(facing)/16.;
   vec3 sum=vec3(0.);
   ${glances.map(([x,y])=>`sum+=glance(world+${x}.*px+${y}.*py,facing+${x}.*nx+${y}.*ny,eye);`).join('\n  ')}
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    float brushed=texture(alloy,uv*vec2(.004,.079)).g-.5;
+    vec3 reflected=reflect(-v,n);
+    float light=stripLight(reflected.x+.8,.044)*stripLight(reflected.y,.6);
+    sum*=.95+.35*brushed+.15*(pits-.28);
+    sum+=${glances.length}.*vec3(1.,.7,.34)*.27*light*flame();
+  }
+#endif
   return kind==${glass}. ? glow : sum/${glances.length}.;
 }`;

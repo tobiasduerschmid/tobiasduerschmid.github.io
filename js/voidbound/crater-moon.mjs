@@ -185,10 +185,13 @@ const texelsAtOnce = { ground:1e6, window:1.3e5 };
 /** The moon and the look into its crater. STATE: `zoom` (0 a point, .5 the whole moon, 1 the crater 1000 units wide), `at` (where
  *  the middle of the crater stands), `lean`, `sun` (the light of the star), `sky` (faint stars), `wide` (so many pixels wide, in the lower left corner, instead of the size of the film), and for the way into the
  *  library's picture `unclear` (how far it is as soft and grainy as that one) and `cells` (how many grains lie side by side). */
-export function createCraterMoon(gl, compile, { small = false } = {}) {
+export function createCraterMoon(gl, compile, { small = false, targetWidth } = {}) {
   if (!(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'))) throw new Error('The moon needs a graphics card that can paint heights');
-  // Finer than this nobody sees it: at 1920 a texel of the finest window is already smaller than a pixel.
-  const quality = small ? .36 : Math.min(.85, Math.max(.4, gl.drawingBufferWidth/3456));
+  // A 4K frame sees the full set of maps. Even a direct seek or an
+  // off-screen capture with no preceding shot gets the same terrain.
+  const quality = small ? .36 : targetWidth
+    ? Math.min(1, Math.max(.4, targetWidth/3456))
+    : Math.min(.85, Math.max(.4, gl.drawingBufferWidth/3456));
   const scaled = size => size.map(texels => Math.round(texels*quality/16)*16);
   const programs = programsAhead(gl, compile, { stamp:[stampShader, stampVertex], ground:[groundShader], window:[windowShader], frame:[frameShader.replaceAll('LOOKS', small ? 4 : 6)] });
   const framebuffer = gl.createFramebuffer(), grounds = {}, pictures = [], temporary = new Set();

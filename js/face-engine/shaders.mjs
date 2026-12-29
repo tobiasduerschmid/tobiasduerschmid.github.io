@@ -1081,6 +1081,12 @@ vec4 behindHead(vec3 layer,mat2 footprint) {
 }
 
 void main() {
+#if defined(LIFELIKE) && !defined(ONLY_SURFACE)
+  // Keep the skin's depth test after shading. On Metal, early rejection
+  // at the folds of the nose can change the neighbouring samples used
+  // for lighting derivatives, even when the film repeats the same pose.
+  gl_FragDepth = gl_FragCoord.z;
+#endif
   vec2 platePoint = st;
 #ifdef LIFELIKE
   if (surface==10. && softness>0.) {

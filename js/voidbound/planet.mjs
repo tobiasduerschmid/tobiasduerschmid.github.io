@@ -1,4 +1,6 @@
 import { brokenWorld, nearWorld } from './broken-world.mjs';
+import { filmDetail } from './film-detail.mjs';
+import { orbitalWeather } from './orbital-weather.mjs';
 import { latticeNoise } from './orbit-noise.mjs';
 import { ringedAfar } from './ringed-afar.mjs';
 import { skyChart } from './sky-chart.mjs';
@@ -58,6 +60,7 @@ vec3 inTheSpill(vec3 seen, vec2 off, float depth) {
  * that the camera can leave the ship. FARTHER is the text of moon-afar.mjs, for one that goes far away.
  */
 const orbitViewWith = ({ misted, world = brokenWorld, free = false, farther = '', spills = 1 }) => `
+${filmDetail}
 const float misted = ${misted.toFixed(1)};
 ${rescueSun}
 const float lens = 1260.;
@@ -74,6 +77,7 @@ mat2 turn(float a) {
 
 ${latticeNoise}
 ${skyChart}
+${orbitalWeather}
 float noise(vec2 p) {
   vec4 n = lattice(floor(p));
   vec2 f = fract(p);
@@ -295,6 +299,9 @@ vec3 planet(vec2 p, vec2 ground, float depth, vec2 sun, bool dusk) {
   float cover = clamp(chart.r+3.*fine.x*chart.r*(1.-chart.r),0.,1.);
   vec3 sky = vec3(cover,max(0.,chart.g*1.3333*cover/max(chart.r,.02)+fine.y*cover),0.);
   sky = stormOver(sky,ground-(dusk ? vec2(-1.03,7.92) : vec2(.627,4.12)),fine);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) cloudBanks(ground,drifted,chart,sky,chart.a);
+#endif
   // By night the star on the horizon lights what lies below it.
   float low = halo(length((p-sun)*vec2(.55,1.))/95.);
   float daylight = dusk ? .026+.42*low*low : .05+.95*smoothstep(326.,1060.,p.x);
@@ -306,6 +313,9 @@ vec3 planet(vec2 p, vec2 ground, float depth, vec2 sun, bool dusk) {
   // Where the wind draws its lanes the waves are steeper and mirror more of the star.
   float lanes = .45+1.1*chart.b;
   sea += sunbeam*daylight*reflection*(.42*exp(-.012*depth)+.40*lanes);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) sea = openSea(sea,drifted,chart,daylight,reflection,sunbeam);
+#endif
   sea *= 1.-.55*chart.a*(1.-sky.z)*(.25+.75*daylight);
   // Clouds that the star does not reach have the light of the sky.
   vec3 shadow = mix(vec3(.036,.074,.108),vec3(.158,.268,.336),daylight);

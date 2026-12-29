@@ -1,4 +1,5 @@
 import { completion } from '../face-engine/card.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 
 const vertex = `#version 300 es
 out vec2 uv;
@@ -11,7 +12,8 @@ function link(gl, source, vertices = vertex) {
   const program = gl.createProgram();
   for (const [type, code] of [[gl.VERTEX_SHADER, vertices], [gl.FRAGMENT_SHADER, source]]) {
     const shader = gl.createShader(type);
-    gl.shaderSource(shader, code);
+    const fine = hasFilmDetail(gl) && code.includes('FILM_DETAIL');
+    gl.shaderSource(shader, fine ? code.replace('#version 300 es', '#version 300 es\n#define FILM_DETAIL 1') : code);
     gl.compileShader(shader);
     gl.attachShader(program, shader);
     gl.deleteShader(shader);

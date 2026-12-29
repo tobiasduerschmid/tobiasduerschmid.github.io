@@ -1,4 +1,5 @@
-import { earth, eye, projection } from './telescope-pose.mjs';
+import { earth, eye, projection, plateProjection } from './telescope-pose.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 import { exposure, fill } from './space-telescope-light.mjs';
 import { vertexSize } from './space-telescope-shape.mjs';
 import { printLabels } from './space-telescope-labels.mjs';
@@ -40,6 +41,7 @@ function picture(gl,width,height,format,wrap=gl.CLAMP_TO_EDGE) {
 export const blankTelescope=()=>({vertices:new Uint8Array(3*vertexSize),indices:new Uint32Array([0,1,2])});
 
 export function telescopeStudio(gl,compile,{compact}) {
+  const camera=hasFilmDetail(gl) ? plateProjection : projection;
   const linear=Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
   // Averages of eight-bit pictures lose detail after a few of them.
   const exposures=!linear ? 8 : compact ? 16 : 48;
@@ -164,12 +166,12 @@ export function telescopeStudio(gl,compile,{compact}) {
     drawDepth(sun.frame,sun.size,sun.size,light.sunView,[0,0]);
     drawDepth(sky.frame,sky.size,sky.size,light.skyView,[0,0]);
     gl.disable(gl.POLYGON_OFFSET_FILL);
-    drawDepth(film.frame,width,height,projection,shift);
+    drawDepth(film.frame,width,height,camera,shift);
     gl.enable(gl.BLEND);
     dimFilm(share);
     gl.useProgram(surface.program);
     attach(surface,{...set.textures,basalt,sunMap:sun.image,skyMap:sky.image});
-    for (const [name,view] of Object.entries({projection,sunView:light.sunView,skyView:light.skyView})) {
+    for (const [name,view] of Object.entries({projection:camera,sunView:light.sunView,skyView:light.skyView})) {
       gl.uniformMatrix4fv(place(surface,name),false,view);
     }
     for (const [name,value] of Object.entries({eye,earth,fill,sun:light.sun,sky:light.sky})) gl.uniform3f(place(surface,name),...value);

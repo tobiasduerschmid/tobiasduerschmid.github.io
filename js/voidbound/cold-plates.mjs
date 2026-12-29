@@ -18,10 +18,11 @@ const ahead = 2;
 // beginning the graphics card has room for it, and in the quiet scenes after that one would see the film falter.
 const foresight = 36;
 
-export function createColdPlates(host, { view, recordWidth = view?.recordWidth, small = false, adapts = true }) {
+export function createColdPlates(host, { view, recordWidth = view?.recordWidth, small:limited = false, adapts = true }) {
   if (!view) throw new Error('This computer has no camera for the film');
+  const small = !recordWidth && limited;
   const profile = {...stageWork(shots,length,coldPlatesWork),detail:{cathedral:[.44,.72,1]}};
-  const faces = createFaces({ small }), stage = createFilmStage(host, painters, { view, faces, small, adapts, recordWidth, profile });
+  const faces = createFaces({ small }), stage = createFilmStage(host, painters, { view, faces, small, adapts, recordWidth, profile, fine:true });
   // Shots whose programs the card has translated.
   const translated = new Set();
   // Those whose programs it has met behind the cover. The painters are made anew for the film, but then that takes only a moment.

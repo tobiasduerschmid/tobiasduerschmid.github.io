@@ -10,6 +10,8 @@ import { yardCanvas } from './yard-arm-canvas.mjs';
 import { alarm, pops, wireEnd } from './bay-light.mjs';
 import { launchAt } from './launch.mjs';
 import { dockTrack } from './scene-sun.mjs';
+import { nozzles } from './wanderer-fit.mjs';
+import { dockPoint } from './wanderer-frame.mjs';
 
 export { prepareJump } from './jump-flight.mjs';
 
@@ -56,14 +58,15 @@ function sun(ctx, x, y, strength) {
   }
 }
 
-// The departure plate is the first frame of the orbit, seen with the yard's
-// camera at the end of its track. The three nozzles were surveyed in the berth
-// from the middle of it, on this 1600 x 900 gate. They lie at the focal
-// distance, where a unit of the dock is as large as a pixel of the film.
-const berthedBells = [[450,331], [487,400], [414,385]];
+// Project the three bells through the dock camera exactly at the cut.
+// The nearer engine shifts further across the frame as the crane moves.
 const atCut = launchAt('departure',0);
-const shifted = [-dockTrack[0], dockTrack[1]+atCut.trim-atCut.gain];
-const departureBells = berthedBells.map(bell => bell.map((v,i) => v+shifted[i]*900/941));
+const departureBells = nozzles.map(position => {
+  const [x,y,z] = dockPoint(position);
+  const scale = 1480/z;
+  return [800+(x-dockTrack[0])*scale*800/836,
+    450+(atCut.trim-(y-dockTrack[1]+atCut.gain)*scale)*900/941];
+});
 function engines(ctx, time) {
   const launch = launchAt('departure',time);
   const throttle = launch.engines * (0.8 + 0.13 * Math.sin(time * 2) + 0.07 * Math.sin(time * 5.2));

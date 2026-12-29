@@ -191,6 +191,49 @@ test('Reading a busy graphics card cannot stall playback or report an invalid ti
   }
 });
 
+test('Overlapping GPU timers preserve a smooth 4K take and still flag slow draws', async t => {
+  const { gpuClock } = await import('../../js/voidbound/frame-clock.mjs');
+  const { renderForecast } = await import('../../js/voidbound/render-forecast.mjs');
+  const { frameBudget } = await import('../../js/voidbound/frame-budget.mjs');
+  const forecast = renderForecast([{name:'dock',from:0,duration:60}],{dock:[band(0,1)]});
+  const quality = frameBudget(2,false,forecast.plan);
+  let now = 0;
+  t.mock.method(performance,'now',() => now);
+  // The driver reports 60 ms from submission to completion. Several
+  // frames can be in flight together, each with the same reported time.
+  let cost;
+  const clock = gpuClock({
+    isContextLost:() => false, getExtension:() => ({}), getParameter:() => false,
+    fenceSync:() => ({}), deleteSync() {},
+    createQuery:() => ({ready:now+60}), beginQuery() {}, endQuery() {}, deleteQuery() {},
+    QUERY_RESULT_AVAILABLE:1, QUERY_RESULT:2,
+    getQueryParameter(query,what) {
+      return what === this.QUERY_RESULT_AVAILABLE ? now >= query.ready : 60e6;
+    },
+  },(frame,ms) => {
+    cost = ms;
+    forecast.observe(frame,ms);
+  });
+  function draw(interval) {
+    const time = now/1000;
+    quality.note('dock',time,now);
+    clock.begin(true);
+    const width = quality.width(3840);
+    clock.end(time,quality.level,true,width);
+    now += interval;
+    return width;
+  }
+  try {
+    for (let i=0;i<90;i++) assert.equal(draw(16),3840);
+    assert.ok(cost < 24,'the queue can finish these draws comfortably');
+    for (let i=0;i<40;i++) draw(60);
+    assert.ok(cost > 45,'the GPU reports real overruns independently of the cadence safety net');
+    assert.ok(quality.width(3840)<3840);
+  } finally {
+    clock.dispose();
+  }
+});
+
 test('A seek may claim a queued model without waiting for the first transfer', async t => {
   const {modelStream,fetchAsset} = await import('../../js/voidbound/other-astronomers/model-stream.mjs');
   const {fileRoot} = await import('../../js/voidbound/other-astronomers/file-root.mjs');

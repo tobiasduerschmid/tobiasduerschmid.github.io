@@ -3,6 +3,7 @@ import { blocked } from './scene-sun.mjs';
 import { dockEarth } from './light-places.mjs';
 import { boardView, paperGone } from './desk-camera.mjs';
 import { earthly, remnantBehind, stars } from './telescope-photo.mjs';
+import { filmDetail } from './film-detail.mjs';
 import { earthViews, skyRadius } from './earth-views.mjs';
 
 const at = (word,offset=0) => (starCues[word]+offset).toFixed(3);
@@ -53,13 +54,13 @@ flat in float inside;
 flat in float passing;
 flat in float earthScale;
 flat in float starlight;
-// The mirror's hexagons spread a point into six long rays, its struts add
-// two short level ones. Rays and halo fall off with a power of distance, as
-// diffraction does. They shrink with the light while the core stays white.
-float ray(vec2 u,float angle,float width) {
-  vec2 v=rotate(-angle)*u;
-  float along=abs(v.x);
-  return exp(-v.y*v.y/(width*width))*exp(-along/150.)/(1.+pow(along/15.,1.3));
+// Match the four diffraction spikes in the sky photograph (star_light in
+// voidbound-veil). Both axes turn with the print and dim with the star.
+float starRays(vec2 u,float width) {
+  vec2 along=abs(mat2(.993,-.12,.12,.993)*u);
+  vec2 across=along.yx/width;
+  vec2 rays=exp(-across*across-along/150.)/(1.+pow(along/15.,vec2(1.3)));
+  return rays.x+rays.y;
 }
 vec3 withStar(vec3 rgb,vec2 v) {
   float pitch=gate.x*fwidth(uv.x);
@@ -69,8 +70,8 @@ vec3 withStar(vec3 rgb,vec2 v) {
   if(r>250000.) return rgb;
   float width=max(1.25,.7*pitch/size);
   float glare=.8*exp(-r/54.)+.52*exp(-sqrt(r)/150.)/(1.+r/170.);
-  for(int i=0;i<3;i++) glare+=1.5*ray(u,(.5+float(i))*1.0471976,width);
-  glare+=.8*ray(u*2.6,0.,width*2.6);
+  // Share the same scattered light between the two perpendicular axes.
+  glare+=2.4*starRays(u,width);
   // Half the light is less than half the glare, or a phone shows no change.
   vec3 flux=vec3(.66,.86,1.)*starlight*(5.*exp(-r/7.)+glare*starlight);
   return rgb+(1.-min(rgb,1.))*(1.-exp(-flux));
@@ -106,6 +107,10 @@ export const flightShot = `
 flat in vec4 view;
 uniform sampler2D spaceTelescope;
 uniform sampler2D deepSky;
+${filmDetail}
+#ifdef FILM_DETAIL
+uniform sampler2D telescopePrint;
+#endif
 ${boardView}
 ${stars}
 ${earthly}
@@ -142,12 +147,12 @@ vec4 enlarged(vec2 st) {
 vec4 instrument(vec2 q,float pitch) {
   // The flight runs parallel to the telescope's own line of sight. The
   // instrument grows away from the star and leaves below and to the right.
-  vec2 st=inPrint(q);
+  vec2 st=onNegative(inPrint(q));
   if(any(greaterThan(abs(st-.5),vec2(.52)))) return vec4(0.);
   float across=float(textureSize(spaceTelescope,0).x);
   // Empty in the coarse copy means empty all around.
   if(textureLod(spaceTelescope,st,log2(across)-5.).a<=0.) return vec4(0.);
-  float level=log2(across*pitch/(gate.x*grown));
+  float level=log2(telescopeZoom*across*pitch/(gate.x*grown));
   vec4 shown=textureLod(spaceTelescope,st,level);
   return level<0. ? mix(shown,enlarged(st),min(1.,-4.*level)) : shown;
 }
@@ -157,13 +162,25 @@ void main() {
   vec2 q=rotate(-roll)*(p-target);
   float pitch=gate.x*fwidth(uv.x);
   vec2 v=(q-starQ)/view.z;
-  vec3 shot=inside*starfield(v,pitch)+mix(printedRemnant,1.,inside)*remnant(v/depths.z);
+  vec2 distant=v/depths.z;
+#ifdef FILM_DETAIL
+  // Let the farthest layer take up its own motion from the exact size
+  // printed on the desk, with no jump in the filaments behind the star.
+  if(filmDetail()>0.) distant=mix(v*printedScale/grown,distant,smoothstep(0.,.12,inside));
+#endif
+  vec3 shot=inside*starfield(v,pitch)+mix(printedRemnant,1.,inside)*remnant(distant);
   float kept=1.-smoothstep(3.,4.5,grown);
   if(kept>0.) {
     vec2 far=v*printScale/earthScale-imageSize.x*vec2(.09,-.03)*passing;
     // Only Earth stays when the paper has gone.
     kept*=mix(1.,1.-smoothstep(1.26*discRadius,1.59*discRadius,length((far+starQ)/printScale-dockEarth)),inside);
-    if(kept>0.) shot+=kept*behind(far,log2(float(textureSize(telescopeSky,0).x)*pitch/(gate.x*earthScale)));
+    if(kept>0.) {
+      vec3 earth=kept*behind(far,log2(float(textureSize(telescopeSky,0).x)*pitch/(gate.x*earthScale)));
+#ifdef FILM_DETAIL
+      if(filmDetail()>0.) shot*=mix(beyondEarth(earth),1.,inside);
+#endif
+      shot+=earth;
+    }
   }
   if(grown<6.5) {
     vec4 craft=instrument(q,pitch);
@@ -171,6 +188,14 @@ void main() {
     float gold=clamp(3.*(craft.r-craft.b),0.,1.);
     shot=shot*(1.-craft.a)+craft.rgb*mix(vec3(1.),vec3(.66,.47,.34),gold*smoothstep(1.4,2.8,grown));
   }
+#ifdef FILM_DETAIL
+  // The paper and flight have different sampling footprints. Resolve
+  // the last trace of the print before the planes move far enough apart
+  // to see two edges. The star always has its own uninterrupted exposure.
+  if(filmDetail()>0. && inside<.035) {
+    shot=mix(texture(telescopePrint,inPrint(q)).rgb,shot,smoothstep(0.,.035,inside));
+  }
+#endif
   shot=withStar(shot,v);
   if(inside<1.) shot=mix(onPaper(shot,inPrint(q))*warmth(lampAt(p)),shot,inside);
   color=vec4(shot,1.);

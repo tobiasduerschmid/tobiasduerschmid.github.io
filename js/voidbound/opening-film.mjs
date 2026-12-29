@@ -24,6 +24,7 @@ const cutOf = id => reel.cuts.findLast(({ shot }) => shot.id === id);
 
 export const openingReel = {
   ...reel,
+  fine:true,
   // Behind the cover the wind blows on the hill, and the star counts by itself. The film takes over its count.
   cover: { time:0, counts:true, waits:seconds => ({ seconds, voice:firstMoment, count:primeCount(seconds) }) },
   // After the rock the light goes out before the bridge appears.

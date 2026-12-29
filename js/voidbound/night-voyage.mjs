@@ -1,15 +1,13 @@
 import { uniformLocation } from './shader-program.mjs';
-import { builtAside } from './built-aside.mjs';
+import { flightStock } from './wanderer-stock.mjs';
 import { soft } from './cold-plates-cameras.mjs';
+import { filmDetail } from './film-detail.mjs';
 import { bandLook, createNightSky } from './milky-way.mjs';
 import { arrives, band, cameraAt, focal, sinks, sunAt } from './night-voyage-path.mjs';
 import { curtains, curtainsAt, points } from './night-voyage-curtains.mjs';
 import { createNightShip, shipPictures } from './night-voyage-ship.mjs';
 import { homeStar, laidLikeHome } from './night-watch.mjs';
 import { latticeNoise } from './orbit-noise.mjs';
-import { closeDesign } from './wanderer-detail.mjs';
-import { buildShip } from './wanderer-geometry.mjs';
-import { uploadShip } from './wanderer.mjs';
 
 // The first picture of the clip: the ship alone by night over the green world. Curtains of aurora stand on the edge of the world and light the clouds below
 // them, the Milky Way leads from her to the Sun, and in the end only the Sun is left, exactly as it stands in the Captain's window.
@@ -50,6 +48,7 @@ in vec2 uv;
 out vec4 color;
 ${camera}
 uniform sampler2D clouds, feet;
+${filmDetail}
 ${latticeNoise}
 ${bandLook}
 vec3 cloudsAt(vec2 g,float level) {
@@ -79,6 +78,19 @@ void main() {
     vec3 aurora = vec3(.055,.80,.44)*glow*${glows.toFixed(2)}; float tops = .55+.75*cloud.y;
     vec3 sea = vec3(.0012,.0075,.0110)+aurora*vec3(.10,.12,.14)*(.6+1.2*ahead), white = vec3(.0075,.0140,.0260)*tops+aurora*tops*.42;
     vec3 land = mix(sea,white,cloud.x);
+#ifdef FILM_DETAIL
+    if (filmDetail()>0.) {
+      // Only the ripples under the arch face its light. A bank of
+      // clouds catches that same light above a dark lower layer.
+      float waves = textureLod(clouds,g*vec2(16.,37.),level+2.25).r;
+      float glint = max(0.,ahead-.04)*(.075+.42*smoothstep(.14,.63,waves));
+      vec3 high = cloudsAt(g-vec2(.0001,.00065),level);
+      float slope = .36*(cloud.y-high.y)+.61*(cloud.x-high.x);
+      land += (.18+glow)*vec3(.055,.14,.24)*cloud.x*(.44+cloud.y)*.54;
+      land += aurora*(glint*(1.-cloud.x)+.67*slope*cloud.x);
+      land = max(vec3(0.),land);
+    }
+#endif
     // The farther away, the more air lies over it.
     float air = pow(1.-slant,5.); land = mix(land,vec3(.010,.060,.150)*(.6+.7*smoothstep(-.75,.95,ray.x)),.62*air)+vec3(.012,.085,.26)*pow(1.-slant,22.)*1.5;
     c = mix(c,land,body);
@@ -104,6 +116,7 @@ void main() {
 }`;
 const curtainFragment = `${head}
 ${camera}
+${filmDetail}
 in vec3 stands;
 in vec3 along_;
 in vec2 on;
@@ -125,6 +138,19 @@ void main() {
   vec3 tint = mix(vec3(.07,1.,.46),vec3(.10,.62,.66),smoothstep(.16,.50,high)); tint = mix(tint,vec3(.80,.20,.62),smoothstep(.38,.95,high)*.9);
   // The lower border of a strong curtain has a hint of violet.
   tint += vec3(.42,.04,.34)*exp(-on.y*42.)*smoothstep(.45,.9,light)*.5;
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    // Narrow rays inside the moving folds. Their colour separates by
+    // altitude and their contrast tends to zero below a pixel.
+    float strands = smoothly(on.x*1310.+.36*time,own+25.);
+    float thread = (strands-.5)*(1.-smoothstep(.18,.87,1310.*wide));
+    float fringe = on.y-.085-.021*broad-.015*thin;
+    rays *= max(.46,1.+.59*thread+.20*(broad-.5));
+    body += .51*exp(-fringe*fringe*1400.)+.088*exp(-high*1.75)*smoothstep(.85,.48,on.y)*smoothstep(.0,.25,on.y);
+    tint += vec3(.08,.12,.14)+vec3(.94,.10,.53)*smoothstep(.34,.68,high);
+    tint += vec3(.46,.10,.37)*exp(-1800.*(fringe+.042)*(fringe+.042));
+  }
+#endif
   color = vec4((1.-exp(-1.32*tint*max(0.,rays)*body*light*through*open*${(.40*glows).toFixed(3)}))*sunk,1.);
 }`;
 const sunShader = `${head}
@@ -136,15 +162,15 @@ ${homeStar}
 void main() { vec2 p = ${laidLikeHome}-sun; color = vec4(pow(max(homeStar(p),0.),vec3(1./2.2)),1.); }`;
 
 /** The voyage by night. There is no state: everything depends on the time. */
-export function createNightVoyage(gl, compile, { small = false } = {}) {
+export function createNightVoyage(gl, compile, { small = false, fineFrame } = {}) {
   const passes = { place:compile(gl, placeShader), curtain:compile(gl, curtainFragment, curtainVertex), foot:compile(gl, footFragment, footVertex), sun:compile(gl, sunShader) }, sky = createNightSky(gl, compile, { small });
-  const place = (pass, name) => uniformLocation(gl, pass, name), model = builtAside(new URL('./model-worker.mjs', import.meta.url), { scene:'close-ship' }, () => buildShip(closeDesign));
+  const place = (pass, name) => uniformLocation(gl, pass, name), model = flightStock(gl,!small && fineFrame?.() ? 2 : 0);
   const mapSize = 256; let ship, feet, frame, ways;
   const steps = [
     () => sky.advance(),
     () => { ways = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ways); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, points, curtains); for (const side of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, side, gl.NEAREST); return true; },
     () => { feet = gl.createTexture(); frame = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, feet); gl.texStorage2D(gl.TEXTURE_2D, 1+Math.log2(mapSize), gl.RGBA8, mapSize, mapSize); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE); gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, feet, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return true; },
-    () => { if (!model.result) return false; ship = createNightShip(gl, compile, { hull:uploadShip(gl, model.result), small }); return true; },
+    () => { const hull = model.get(); if (!hull) return false; ship = createNightShip(gl, compile, { hull, small }); return true; },
   ];
   function use(pass, seconds, view, sunk) {
     gl.useProgram(pass.program); gl.uniformMatrix3fv(place(pass, 'look'), false, view.look); gl.uniform3fv(place(pass, 'from'), view.from); gl.uniform1f(place(pass, 'time'), seconds); gl.uniform1f(place(pass, 'pixel'), 1600/gl.drawingBufferWidth); gl.uniform1f(place(pass, 'sunk'), sunk);

@@ -1,4 +1,5 @@
 import { tensionCurve } from './jump-drive.mjs';
+import { filmDetail } from './film-detail.mjs';
 
 // The passage the drive opens: a tunnel of torn, glowing gas around the
 // course of the ship. The sky, the hull and the passing stars read the same
@@ -44,6 +45,7 @@ float wallGlow(float turn, float place) {
 
 // Needs riftCenter, passageCourse and the samplers plate (the gas) and net.
 export const passageWalls = `
+${filmDetail}
 const vec2 filmCenter = vec2(836.,470.5);
 const float focalLength = 1470.;
 // The camera flies beside and below the course of the ship. The near side of
@@ -70,6 +72,56 @@ WallPoint wallAt(vec2 ray, float radius) {
 // The light rises a little with every second of the count, and faster under
 // strain.
 const float countGain = .05, strainGain = .35;
+
+#ifdef FILM_DETAIL
+// At speed, a point on the wall travels a long way along the course during
+// one exposure. Integrate along that axis without also smearing the very
+// narrow folds running across it. All samples share the original shutter.
+vec3 gasAlong(vec2 at, vec2 foot, float shutterSpan, float winding) {
+  // The turns crowd into the vanishing point much faster than the walls
+  // recede there. Keep that contribution to the pixel width at every tap.
+  // Two samples suffice live. For a recording integrate a third segment
+  // in the middle, reducing the footprint of each tap proportionally.
+  bool capture = filmDetail() > 1.;
+  vec2 step_ = vec2(shutterSpan*(capture ? 1./3. : .25),0.);
+  vec2 dx = vec2(foot.x-2.*step_.x,winding), dy = vec2(0.,foot.y);
+  vec3 sides = textureGrad(plate,at-step_,dx,dy).rgb+textureGrad(plate,at+step_,dx,dy).rgb;
+  return capture ? (sides+textureGrad(plate,at,dx,dy).rgb)/3. : sides*.5;
+}
+
+// Turbulent gas lies at each of the three actual intersections with the
+// passage. Its hot crests face the far opening. The dark side of a crest
+// absorbs some of the next layer, giving the folds depth as we pass them.
+vec3 billows(vec3 light, float turn, float place, vec2 footprint, float cold,
+             float strain, float calm, inout float cover) {
+  // These noise fields join at the seam around the course. Longitudinal
+  // detail is limited by the shutter as well as the projected pixel.
+  float fine = 1.-smoothstep(.20,.82,max(footprint.x/460.,footprint.y*110.));
+  if (fine <= 0.) return light;
+  float curl = ringNoise(vec2(turn*12.,place/1920.),12.)-.5;
+  vec2 plume = vec2(turn*38.+2.5*curl,place/960.-1.1*curl);
+  float broad = ringNoise(plume,38.)-.5;
+  float folded = ringNoise(vec2(92.*turn+4.*broad+2.*curl,place/550.+broad),92.);
+  float bank = smoothstep(.30,.72,folded);
+  float edge = 1.-smoothstep(.015,.20,abs(folded-.60));
+  float amount = fine*(.86-.24*strain+.10*(1.-calm));
+  float glint = 0.;
+  float resolved = 1.-smoothstep(.19,.72,max(footprint.x/310.,footprint.y*310.));
+  if (resolved > 0.) {
+    float fibre = ringNoise(vec2(283.*turn+8.*broad+3.*folded,place/370.+curl),283.);
+    float strand = 1.-smoothstep(.012,.14,abs(fibre-.57));
+    glint = resolved*((strand-.19)*(.38+edge)+.68*(fibre-.5));
+  }
+  vec3 crest = mix(vec3(1.1,.60,1.14),vec3(.58,.97,1.28),cold);
+  float intensity = dot(light,vec3(.3,.55,.15));
+  // At the brightest moments fast changes in a fine crest would flicker.
+  amount *= 1.-.64*smoothstep(.10,.50,intensity);
+  vec3 lobe = light*(.41*(bank-.5)+.54*broad)
+            + crest*(.039+intensity)*(.42*(edge-.27)+.42*glint);
+  cover += amount*.34*cover*(1.-cover)*(bank-.5);
+  return max(vec3(0.),light+amount*lobe);
+}
+#endif
 
 // Three shells of gas, near to far. The nearest is thin and torn. The way
 // flown between two frames smears the paint along the course.
@@ -101,7 +153,12 @@ vec3 passage(vec2 ray, float squeeze, float t) {
     // The bend at the bubble crowds more of the wall into a pixel. It does not
     // lengthen the exposure, or the edge would cut sharp clouds from blurred.
     vec2 foot = vec2((w.footDepth*squeeze+blur)/along,w.footTurn*squeeze*around)*even;
-    vec3 gas = textureGrad(plate,at,vec2(foot.x,0.),vec2(0.,foot.y)).rgb;
+    vec3 gas;
+#ifdef FILM_DETAIL
+    if (filmDetail() > 0.) gas = gasAlong(at,foot,blur*even/along,.000022*w.footDepth*squeeze*around);
+    else
+#endif
+    gas = textureGrad(plate,at,vec2(foot.x,0.),vec2(0.,foot.y)).rgb;
     float luma = dot(gas,vec3(.3,.55,.15));
     // Deepen the shadows between the torn edges.
     gas *= mix(smoothstep(0.,.33,luma),.85,.7*calm);
@@ -112,11 +169,25 @@ vec3 passage(vec2 ray, float squeeze, float t) {
     vec3 warm = gas*vec3(1.05,1.,1.28)+vec3(.016,.010,.034);
     vec3 shell = mix(warm,cold,shaded)*power;
     float cover = i == 2 ? 1. : smoothstep(.03,.30,luma)*(i == 0 ? .66 : .8);
+#ifdef FILM_DETAIL
+    // The distant layer is largely hidden by the two closer ones. Leave
+    // its finest structure to the offscreen camera.
+    if (filmDetail() > 0. && (i < 2 || filmDetail() > 1.)) {
+      vec2 footprint = vec2(w.footDepth*squeeze+blur,(w.footTurn+.000022*w.footDepth)*squeeze);
+      shell = billows(shell,turn+buckle/around,place,footprint,shaded,strain,calm,cover);
+    }
+#endif
     if (i == 1) {
       // Two copies of the net slide against each other, so its meshes open
       // and close like light on the floor of a pool.
       vec2 mesh = vec2(place/15000.,turn*3.);
       vec2 dx = vec2((w.footDepth+blur)/15000.,0.), dy = vec2(0.,w.footTurn*3.);
+#ifdef FILM_DETAIL
+      if (filmDetail() > 0.) {
+        dx = vec2((w.footDepth*squeeze+blur)/15000.,.000022*w.footDepth*squeeze*3.);
+        dy *= squeeze;
+      }
+#endif
       float threads = textureGrad(net,mesh+vec2(0.,.05*count),dx,dy).r
                     * textureGrad(net,mesh+vec2(.37-.04*count,.43),dx,dy).r;
       threads *= .12+.7*strain;

@@ -1,4 +1,5 @@
 import { uniformLocation } from './shader-program.mjs';
+import { hullInputs } from './wanderer-coating.mjs';
 import { orbitAround } from './planet.mjs';
 import { lonelySky } from './lonely-sky.mjs';
 import { dishMount, instrumentDrive, hullFrame, keelPoint } from './wanderer-frame.mjs';
@@ -78,6 +79,7 @@ invariant gl_Position;
 layout(location=0) in vec3 place;
 layout(location=1) in float kind;
 layout(location=2) in vec2 detail;
+${hullInputs}
 out vec3 eye;
 out vec3 world;
 out vec2 local;
@@ -122,6 +124,7 @@ void main() {
   local = detail;
   material = floor(finish);
   shade = fract(finish);
+  readFinish();
 }`;
 
 // Two opposite corners of a box around her, in the hull drawing, without the dish.

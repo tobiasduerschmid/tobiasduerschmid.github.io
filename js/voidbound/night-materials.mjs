@@ -1,4 +1,5 @@
 import { packShader } from './ridge-pack.mjs';
+import { filmDetail } from './film-detail.mjs';
 import { nightCamera } from './discovery.mjs';
 import { living } from './night-air.mjs';
 import { eyepiece } from './optical-instruments.mjs';
@@ -79,6 +80,7 @@ uniform sampler2D clouds;
 uniform sampler2D basalt;
 uniform sampler2D ridge;
 ${uniforms}
+${filmDetail}
 
 float sq(float x) {return x*x;}
 float highlight(float x,float sharpness) {return pow(max(0.,x),sharpness);}
@@ -204,6 +206,17 @@ vec3 meadow() {
     float detail=texture(basalt,st*2.6).g;
     vec3 soil=tufts*(.31+.55*rough+.6*detail);
     vec3 sky=vec3(.023,.039,.05)*(.7+detail);
+#ifdef FILM_DETAIL
+    if (filmDetail()>0.) {
+      // The short turf hides the skylight from the soil. Pick out
+      // ridges in the ground facing the lantern, at two scales.
+      vec2 toward=normalize(lamp.xz-local.xz+vec2(.01,.0));
+      float rise=rough-texture(basalt,st+.008*toward).r;
+      rise+=detail-texture(basalt,st*2.6+.011*toward).g;
+      soil*=vec3(.71,.79,.85)*clamp(1.+2.*rise*(.2+lux),.4,1.8);
+      sky*=.64+.41*rough;
+    }
+#endif
     return (soil+sky+tungsten*lux*(3.2*soil.r+detail*.48))*shadow;
   }
   // The tips pick up the sky and the tawny seed heads transmit
@@ -219,6 +232,19 @@ vec3 meadow() {
   // Too far from the lantern for its falloff, but dry enough to glow.
   if (ember) rim=vec3(.8,.42,.17)*st.y*st.y;
   vec3 leaf=(sky+rim)*(.57+1.63*fibre)*(.22+.82*tip)*mix(shadow,1.,tip*.39);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0. && !ember) {
+    // The folded surface of a blade catches blue skylight on one
+    // edge and transmits the lamp along the tip. The orientation is
+    // rooted in the tuft and does not crawl as the camera moves.
+    float face=sin(6.3*st.y+facing.x+.3*facing.y+1.2*st.x);
+    float pale=smoothstep(.38,.9,st.y);
+    vec3 wax=mix(vec3(.041,.092,.113),vec3(.14,.116,.079),pale);
+    float thin=tip*(.38+.62*face*face)*mix(shadow,1.,.33*tip);
+    leaf*=.88+.29*face;
+    leaf+=thin*(wax*(.48+.67*tip)+tungsten*sqrt(lux)*shield*(.2+.49*pale));
+  }
+#endif
   return leaf/(1.+.76*leaf.r);
 }
 

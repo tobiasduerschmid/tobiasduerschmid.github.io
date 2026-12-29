@@ -1,4 +1,6 @@
 import { limitOf } from '../face-engine/card.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
+import { contactBorder, hullContact } from './wanderer-contact.mjs';
 
 // Hardware multisampling only shades each triangle once per pixel. Shade
 // the Wanderer at twice the density along both axes, including its material
@@ -9,17 +11,26 @@ in vec2 uv;
 out vec4 color;
 uniform sampler2D frame;
 uniform highp sampler2D light;
+${hullContact}
 
 void main() {
   vec2 pixel = 1./vec2(textureSize(frame,0));
-  // Ignore the one-pixel guard around each tile, but include it in the
+  // Ignore the guard around each tile, but include it in the
   // reconstruction filter so the join has exactly the same footprint.
-  vec2 p = uv + (1.-2.*uv)*pixel;
+#ifdef FILM_DETAIL
+  const float border = ${contactBorder}.;
+#else
+  const float border = 1.;
+#endif
+  vec2 p = uv + (1.-2.*uv)*border*pixel;
   // Follow the actual screen footprint at both sampling rates.
   vec2 d = .5*fwidth(p)-.28*pixel;
   vec2 e = vec2(d.x,-d.y);
   color = .25*(texture(frame,p+d)+texture(frame,p-d)+texture(frame,p+e)+texture(frame,p-e));
   if (color.a == 0.) discard;
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) color.rgb = contactShade(color,light,frame,p);
+#endif
   // The berth and the debris in the jump pass still use the ship's depth.
   gl_FragDepth = texture(light,p).r;
 }`;
@@ -36,6 +47,7 @@ uniform sampler2D frame;
 uniform highp sampler2D light;
 uniform ivec2 size;
 uniform int dense;
+${hullContact}
 
 void main() {
   ivec2 corner = ivec2(uv*vec2(size))*dense;
@@ -51,6 +63,9 @@ void main() {
     color /= float(looks*looks);
   }
   if (color.a == 0.) discard;
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) color.rgb = contactShade(color,light,frame,(vec2(corner)+.5*float(dense))*texel);
+#endif
   gl_FragDepth = min(texelFetch(light,corner+dense/4,0).r,texelFetch(light,corner+3*dense/4,0).r);
 }`;
 // The most samples that such a part may take, and in a picture that is about her.
@@ -62,6 +77,7 @@ export function shipSampling(gl, compile, underLoad) {
   let small, closeUp, part;
   const maxSize = limitOf(gl,gl.MAX_TEXTURE_SIZE);
   const [maxWidth,maxHeight] = limitOf(gl,gl.MAX_VIEWPORT_DIMS);
+  const border = hasFilmDetail(gl) ? contactBorder : 1;
   const tiles = [];
   let columns, rows, bottom;
 
@@ -75,7 +91,7 @@ export function shipSampling(gl, compile, underLoad) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER,attachment,gl.TEXTURE_2D,texture,0);
   }
 
-  function allocate({target,color,depth}, width = columns*2+2, height = rows*2+2) {
+  function allocate({target,color,depth}, width = columns*2+2*border, height = rows*2+2*border) {
     gl.bindFramebuffer(gl.FRAMEBUFFER,target);
     attach(color,gl.TEXTURE5,gl.RGBA8,gl.UNSIGNED_BYTE,gl.LINEAR,gl.COLOR_ATTACHMENT0,width,height);
     attach(depth,gl.TEXTURE6,gl.DEPTH_COMPONENT24,gl.UNSIGNED_INT,gl.NEAREST,gl.DEPTH_ATTACHMENT,width,height);
@@ -108,7 +124,7 @@ export function shipSampling(gl, compile, underLoad) {
     // The four cameras of the opening frame the opaque ship between 13% and 67%
     // from the top. Include extra space for the masts and the jump's recoil.
     const height = whole ? h : Math.ceil(.64*h);
-    if (!pass || !possible || w>maxWidth || h*2>maxHeight || Math.max(w+3,height*2+2)>maxSize) return false;
+    if (!pass || !possible || w>maxWidth || h*2>maxHeight || Math.max(w+1,height*2)+2*border>maxSize) return false;
     if (columns !== Math.ceil(w/2) || rows !== height) {
       columns = Math.ceil(w/2);
       rows = height;
@@ -211,7 +227,7 @@ export function shipSampling(gl, compile, underLoad) {
     gl.bindVertexArray(vao);
     tiles.slice(0,density).forEach(({target},i) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER,target);
-      gl.viewport(1-density*i*columns,1-2*bottom,density*w,2*h);
+      gl.viewport(border-density*i*columns,border-2*bottom,density*w,2*h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES,0,count);
     });

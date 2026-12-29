@@ -1,4 +1,5 @@
 import { uniformLocation } from './shader-program.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 import { filmAir, setAir } from './night-air.mjs';
 import { lightingBuffer } from './retina.mjs';
 import { memoryShader, skyEnd } from './discovery.mjs';
@@ -77,16 +78,16 @@ function instrumentCamera(gl,compile,mesh) {
   const surface=compile(gl,surfaceFragment,surfaceVertex), firs=compile(gl,firFragment,surfaceVertex);
   const lantern=compile(gl,lanternFragment,surfaceVertex);
   const vao=uploadMesh(gl,mesh);
-  const {closeCount,firStart,lampStart}=mesh, end=mesh.indices.length;
+  const {closeCount,meadowEnd,firStart,lampStart}=mesh, end=mesh.indices.length;
   const draw=(from,to)=>gl.drawElements(gl.TRIANGLES,to-from,gl.UNSIGNED_INT,4*from);
-  return (story,seconds,phase,textures,aside,air)=>{
+  return (story,seconds,phase,textures,aside,air,fine)=>{
     beginShot(gl,surface,story,seconds,phase,textures,['worn','basalt','clouds','ridge',...plates(phase)],aside,air);
     const film=uniformLocation(gl, surface, 'film');
     gl.uniform2f(film,...(phase ? focusSize : [gl.drawingBufferWidth,gl.drawingBufferHeight]));
     gl.enable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(vao);
-    draw(0,phase===1 ? closeCount : firStart);
+    draw(0,phase===1 ? closeCount : fine ? firStart : meadowEnd);
     if (!phase) {
       beginShot(gl,lantern,story,seconds,phase,textures,['alloy','basalt'],aside,air);
       gl.enable(gl.CULL_FACE);
@@ -157,7 +158,7 @@ function focusPlane(gl,compile) {
 
 export function landscapeCamera(gl,compile,compact) {
   const sky=compile(gl,memoryShader);
-  const ridge=ridgeSet(compact);
+  const ridge=ridgeSet(compact,hasFilmDetail(gl));
   const set=instrumentCamera(gl,compile,ridge);
   const focus=focusPlane(gl,compile);
 
@@ -171,13 +172,13 @@ export function landscapeCamera(gl,compile,compact) {
     gl.disable(gl.SCISSOR_TEST);
   }
 
-  function draw(story,seconds,count,phase,textures,aside,again=false,air=filmAir(story)) {
+  function draw(story,seconds,count,phase,textures,aside,again=false,air=filmAir(story),fine=false) {
     if (phase) focus.begin();
     beginShot(gl,sky,story,seconds,phase,textures,plates(phase),[0,0],air);
     gl.uniform1f(uniformLocation(gl, sky, 'count'),count);
     if (again) behindLastLook();
     else gl.drawArrays(gl.TRIANGLES,0,3);
-    set(story,seconds,phase,textures,aside,air);
+    set(story,seconds,phase,textures,aside,air,fine);
     if (phase) focus.resolve();
   }
   // What only the close lens uses.

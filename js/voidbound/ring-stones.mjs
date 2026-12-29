@@ -1,51 +1,15 @@
-import { asteroidShape, folded } from './asteroid.mjs';
 import { aim } from './orbit-view.mjs';
 import { ringLight } from './fallen-light.mjs';
 import { moon, ringPlaces } from './ring-sheet.mjs';
+import { atlas, cell, freshFrom, kinds, stoneFragment, stonePicture, stonePlate } from './ring-stone-material.mjs';
+
+export { stonePicture, stonePlate };
 
 // The boulders of the ring that the camera passes, the small moon in its gap, pieces of the
 // broken crust that circle the planet, and the ice and dust that stream by. Lengths are
 // those of fallen-light.mjs.
 
-const across = 4, down = 3, cell = 384, margin = 8;
-/** From this one on they are pieces that broke off not long ago. */
-const freshFrom = 8;
-const kinds = across*down;
-
 const head = '#version 300 es\nprecision highp float;\nprecision highp int;\n';
-
-// Every kind of stone once, on a sheet: the ball folded open to a square. The left half has
-// the slope and how open a place lies to the sky, the right one the colour and the radius.
-const stoneShader = `${head}
-out vec4 color;
-${asteroidShape}
-${folded}
-void main() {
-  ivec2 place = ivec2(gl_FragCoord.xy)/${cell};
-  float number = float(place.y*${across}+place.x%${across}), rock = 22000.+64.*(number+1.), fresh = step(${freshFrom}.,number);
-  vec3 d = openBall((fract(gl_FragCoord.xy/${cell}.)*2.-1.)/inner);
-  float pixel = ${(2/cell).toFixed(5)}, e = 1.2*pixel;
-  vec3 here = rockSurface(d,rock,fresh,pixel);
-  if (place.x < ${across}) {
-    vec3 u = normalize(abs(d.y) < .9 ? cross(d,vec3(0.,1.,0.)) : cross(d,vec3(1.,0.,0.))), v = cross(d,u);
-    float du = rockSurface(normalize(d+e*u),rock,fresh,pixel).x-here.x, dv = rockSurface(normalize(d+e*v),rock,fresh,pixel).x-here.x;
-    vec3 n = normalize(d-1.25*(u*du+v*dv)/(e*here.x));
-    color = vec4(n*.5+.5,(1.-.6*here.z)*(.72+.28*clamp(4.*(here.x-.75),-1.,1.)));
-    return;
-  }
-  // Dark old rock, pale dust in its hollows, and frost on the sides that broke off.
-  float patchy = rockNoise(d*2.3+rock*.01), fleck = rockNoise(d*23.+rock*.02), fine = rockNoise(d*61.+rock*.03);
-  vec3 old = mix(vec3(.24,.20,.17),vec3(.47,.41,.35),patchy)*(.62+.45*fleck+.35*fine);
-  vec3 bare = mix(vec3(.50,.47,.44),vec3(.74,.72,.70),fleck)*(.75+.4*fine);
-  float bright = here.y*mix(.30,.75,fresh);
-  vec3 ground = mix(mix(old,vec3(.60,.52,.43),.7*smoothstep(.25,.9,here.z)*(1.-fresh)),bare,bright);
-  color = vec4(ground,here.x/1.7);
-}`;
-export const stonePicture = 'ring-stones';
-export const stonePlate = (gl, compile) => {
-  const size = [2*across*cell, down*cell];
-  return { name:stonePicture, painter:{ background:compile(gl, stoneShader) }, size, corner:[0, 0], unit:size.map(v => 1/v), repeat:true };
-};
 
 const camera = `
 uniform mat3 look;
@@ -56,12 +20,6 @@ uniform vec2 resolution;
 vec4 onScreen(vec3 point) {
   vec3 eye = (point-from)*look;
   return vec4(eye.xy*focal/vec2(800.,450.),eye.z-.006,eye.z);
-}`;
-const atlas = `
-uniform sampler2D stones;
-${folded}
-vec2 onSheet(vec3 d, float kind) {
-  return (foldBall(d)*inner*.5+.5+vec2(mod(kind,${across}.),floor(kind/${across}.)))/vec2(${2*across}.,${down}.);
 }`;
 
 const rockVertex = `${head}
@@ -94,52 +52,7 @@ void main() {
   gl_Position = onScreen(point);
 }`;
 
-const rockFragment = `${head}
-in vec3 stone;
-in vec3 point;
-flat in float kind;
-flat in vec3 tint;
-flat in mat3 turned;
-uniform vec3 from;
-uniform float time;
-uniform sampler2D crustBlocks;
-out vec4 color;
-${atlas}
-${ringLight}
-void main() {
-  float light = starAt(point)*passing(point);
-  vec3 d = normalize(stone), view = normalize(from-point);
-  vec3 dx = dFdx(stone), dy = dFdy(stone);
-  float pixel = clamp(.6*length(fwidth(d)),.0005,.5);
-  vec2 at = onSheet(d,kind);
-  float coarser = log2(max(1.,pixel*${(cell/2).toFixed(1)}));
-  vec4 relief = textureLod(stones,at,coarser), tone = textureLod(stones,at+vec2(.5,0.),coarser);
-  vec3 n = relief.xyz*2.-1.;
-  // Grain that the sheet is too coarse for, on the side of a cube that it lies on.
-  if (pixel < .012) {
-    vec3 side = abs(d);
-    vec2 st = side.x > side.y && side.x > side.z ? stone.yz : side.y > side.z ? stone.zx : stone.xy;
-    vec2 sx = side.x > side.y && side.x > side.z ? dx.yz : side.y > side.z ? dx.zx : dx.xy, sy = side.x > side.y && side.x > side.z ? dy.yz : side.y > side.z ? dy.zx : dy.xy;
-    float grain = textureGrad(crustBlocks,st*.7,sx*.7,sy*.7).w, more = textureGrad(crustBlocks,st*2.3,sx*2.3,sy*2.3).w;
-    float shown = smoothstep(.012,.004,pixel);
-    tone.rgb *= mix(1.,.45+.65*grain+.45*more,shown);
-    n += shown*.55*vec3(grain-.5,more-.5,.5*(grain-more));
-  }
-  n = normalize(turned*n);
-  vec3 round = turned*d;
-  float day = mix(dot(n,starWay),dot(round,starWay),.2);
-  float lit = smoothstep(-.12,.42,day)*(.25+.75*max(0.,day))*smoothstep(-.30,.12,dot(round,starWay));
-  float open = relief.w*relief.w, inRing = smoothstep(.12,.02,abs(point.y));
-  // The ring throws the light back at it, and the lava far below glows.
-  float away = length(point), lower = max(0.,dot(n,-point/away));
-  vec3 night = open*(vec3(.30,.185,.095)*inRing*(.55-.45*n.y*sign(point.y+.0001))*light+vec3(.010,.014,.026)*(.6+.4*n.y)
-    +vec3(1.5,.27,.040)*(.06+.94*lower)*exp(-3.6*(away-1.)));
-  // Dust and frost on its edge catch the light from behind.
-  float facing = clamp(dot(normalize(mix(n,round,.55)),view),0.,1.), behind = smoothstep(-.1,.9,-dot(view,starWay));
-  float rim = pow(1.-max(facing,min(.5,.7*fwidth(facing))),3.)*behind*(.10+.90*smoothstep(-.15,.55,dot(mix(n,round,.4),starWay)));
-  vec3 rgb = tone.rgb*tint*(vec3(3.3,2.25,1.30)*lit*light+night)+vec3(1.,.66,.34)*rim*1.35*light*(.35+.65*relief.w);
-  color = vec4(1.-exp(-1.32*rgb),1.);
-}`;
+const rockFragment = stoneFragment(ringLight);
 
 // Each boulder that stands close to the sheet throws a long shadow on it, away from the
 // star. The star is wide, so the shadow gets narrower and softer with the distance.

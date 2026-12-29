@@ -71,6 +71,67 @@ vec3 reflectedHorizon(Illumination light, vec3 ray, float roughness) {
        + light.ground*band;
 }`;
 
+// Only the launch sees the long banks of lights in the high crane,
+// followed by sunlight scattered over the far rim of the Earth.
+export const launchReflections = `
+vec3 launchGlints(vec3 n, vec3 ray, vec3 sun, vec3 surface, float width,
+                  float facing, float visibility, float bow, bool bronze) {
+  float edge = 1.-facing;
+  float polished = 1.-.59*width;
+  float side = abs(dot(n,vec3(.70710678,0.,-.70710678)));
+  float crown = max(0.,.88*n.y+.47*side);
+  float sunward = smoothstep(-.42,.72,dot(n,sun));
+  float openSky = mix(.37,1.,visibility);
+  // Pale enamel picks up the colour of the light. On the copper
+  // windings the reflection is deeper, with a thin white-gold core.
+  vec3 tint = bronze ? vec3(1.,.565,.172) : vec3(1.,.76,.49);
+  vec3 enamel = surface*(bronze ? vec3(1.,.96,.76) : vec3(1.,.795,.562));
+  float glint = (bronze ? .62 : .31)+.53*edge*edge;
+  if (amount<.5) {
+    // The overhead trolley rail, lifted from the station survey into
+    // the hull's frame. The nearest part of the rail supplies fill.
+    const vec3 start = vec3(-824.,747.,2508.), span = vec3(1514.,-379.,322.);
+    vec3 offset = start-world;
+    vec3 nearest = offset+span*clamp(-dot(offset,span)/dot(span,span),0.,1.);
+    vec3 toRail = normalize(nearest);
+    float overhead = max(0.,dot(n,toRail));
+    // Only upward-facing enamel receives the wash of the high lamps.
+    // The steps between the plates remain in the blue of the sky.
+    float broad = (.36*crown*crown+.32*overhead*overhead)*(.48+.52*openSky);
+    float rim = edge*edge*(.08+.69*sunward)*openSky;
+    vec3 body = enamel*broad+glint*tint*((bronze ? .18 : .055)*crown+rim);
+#ifdef FILM_DETAIL
+    if (filmDetail()>0.) {
+      // Project the reflection across the rail. A brushed face sees a
+      // wide streak while a polished flange separates the two rows.
+      vec3 across = normalize(cross(span,nearest));
+      float d = dot(ray,across);
+      float spread = .034+.23*width*width;
+      float lines = halo((d-.052)/spread)+halo((d+.052)/spread);
+      float seen = max(0.,dot(ray,toRail));
+      body += vec3(1.,.804,.544)*glint*lines*seen*(.24+.65*overhead);
+    }
+#endif
+    return polished*body*(.59*takeoff.dockLamps+.41*takeoff.sunlight);
+  }
+  // The sea below the Sun is a broad source. The brighter water
+  // directly under the disc comes into view at grazing angles.
+  float falloff = max(0.,1.-dot(ray,sun));
+  float band = 1./(1.+falloff/(.13+.32*width));
+  float horizon = halo((ray.y+.16)/(.09+.24*width));
+  float rim = edge*edge*(.24+.75*sunward)*openSky;
+  vec3 sky = tint*(.08*crown+.57*band+.42*band*horizon+rim);
+  // Light from the sea reaches the lower flanks as they turn toward
+  // the disc. The engine jackets see the night side of the Earth.
+  vec3 body = enamel*crown*(.69+.32*sunward)+glint*sky;
+  float forward = smoothstep(.03,.16,bow);
+  float sea = 1.-smoothstep(-.15,.37,n.y);
+  body += sea*forward*vec3(1.,.62,.205)*(.31+.30*glint)*(1.-.77*bow)*(.68+.32*openSky);
+  float spill = .017+.15*max(0.,crown-.45)+.95*forward;
+  return takeoff.sunrise*polished*body*spill;
+}
+`;
+
 const fragment = `#version 300 es
 precision highp float;
 void main() {}`;

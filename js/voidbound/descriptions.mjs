@@ -37,7 +37,7 @@ export const descriptions = {
     // The picture cuts to the ship just before the captain's order.
     [line('crossing',1)+opens('crossing'), 'The Stargazer waits in still space. Two arches on her hull close into golden rings.'],
     [jumpStart, 'A beam from her bow opens a glowing tunnel. She flies in, and stars streak past.'],
-    [hullStrike, 'The tunnel is gone. A rock tears her bow open. Her lights falter and go out, and she begins to turn slowly.'],
+    [hullStrike, 'The tunnel is gone. A rock glances off the hull and breaks apart. The antenna spins away. Her lights falter and go out, and she begins to turn slowly.'],
   ],
   'arrival-dark': [
     [opens('arrival-dark'), 'The bridge. In the window, a clouded planet lies below the ship. Beyond it hang a broken world with a ring and a huge star inside a round shell of dark girders.'],

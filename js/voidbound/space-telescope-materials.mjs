@@ -1,6 +1,8 @@
 import { finishes } from './space-telescope-finishes.mjs';
 import { pitch, secondaryMirror } from './space-telescope-mirror.mjs';
 import { hull } from './space-telescope-module.mjs';
+import { filmDetail } from './film-detail.mjs';
+import { telescopeCoatings } from './space-telescope-coatings.mjs';
 
 const kinds=Object.entries(finishes).map(([name,i])=>`const int ${name}=${i};`).join('\n');
 
@@ -53,6 +55,10 @@ void main() {
   vec3 fine=folded(c*(uv+.6*bend),962.,87.);
   vec2 tilt=.46*large.xy*a/5.4+.40*middle.xy*b/11.4+.20*fine.xy*c/31.;
   color=vec4(clamp(.5+.5*tilt,0.,1.),.5*large.z+.35*middle.z+.15*fine.z,1.);
+#ifdef FILM_DETAIL
+  // One reusable sheet of fine, filtered grain for the other finishes.
+  color.a=chance(floor(gl_FragCoord.xy)).x;
+#endif
 }`;
 
 // The depth pass and the visible pass must agree to the last bit.
@@ -112,6 +118,7 @@ uniform mat4 sunView, skyView;
 uniform sampler2DShadow sunMap, skyMap;
 uniform sampler2D relief, labels, basalt;
 uniform float share;
+${filmDetail}
 ${kinds}
 const float pi=3.14159265;
 // Corner and flat side of a mirror segment, and the radius of the hull.
@@ -175,6 +182,7 @@ vec3 creased(float scale) {
   return vec3(2.*(a.xy-.5)+1.6*(b.xy-.5),max(a.z,b.z));
 }
 vec3 foilOf(vec3 n,float scale,float depth) { return tilted(n,depth*creased(scale).xy); }
+${telescopeCoatings}
 
 // Rows of cells with cut corners, two bright busbars and hair-fine fingers.
 // Each cell is glued at its own slight angle.
@@ -319,13 +327,9 @@ vec3 inSecondary(vec3 d) {
   // Around it lies the dark, and at its rim the glow of Earth and hull.
   vec3 rgb=space(d,.1)+vec3(.006,.004,.003)+vec3(.09,.058,.022)*sq(smoothstep(.30,1.,length(at.xy)/${secondaryMirror.radius.toFixed(2)}));
   if(d.z>=0.) return rgb;
-  vec2 q=vec2(p.x/1.5,p.y/1.7320508-p.x/3.)/pitch;
-  vec3 cube=vec3(q.x,q.y,-q.x-q.y), near=floor(cube+.5), off=abs(near-cube);
-  if(off.x>off.y && off.x>off.z) near.x=-near.y-near.z;
-  else if(off.y>off.z) near.y=-near.x-near.z;
-  else near.z=-near.x-near.y;
+  vec3 near=segmentAt(p);
   float shell=max(max(abs(near.x),abs(near.y)),abs(near.z));
-  vec2 centre=pitch*vec2(1.5*near.x,1.7320508*(near.y+.5*near.x));
+  vec2 centre=segmentCentre(near);
   vec2 v=abs(p-centre);
   float edge=max(v.y,v.x*.8660254+v.y*.5)-halfWidth*.965;
   float pixel=max(.004,fwidth(p.x)+fwidth(p.y));
@@ -334,7 +338,11 @@ vec3 inSecondary(vec3 d) {
   float sweep=dot(p,vec2(-.20,.17))+.10*(chance(near.xy+5.)-.5)+.16*dot(p-centre,vec2(-.5,.7));
   vec3 gold=mix(vec3(.16,.075,.018),vec3(1.5,1.02,.44),smoothstep(-.5,.55,sweep));
   gold+=vec3(.9,.8,.55)*exp(-sq((sweep-.22)*9.));
-  return mix(mix(rgb,vec3(.012,.010,.009),step(shell,2.5)),gold,hex);
+  vec3 surround=mix(rgb,vec3(.012,.010,.009),step(shell,2.5));
+#ifdef FILM_DETAIL
+  if(filmDetail()>0.) return coatedMirror(d,centre,edge,pixel,gold,surround,hex);
+#endif
+  return mix(surround,gold,hex);
 }
 
 float visible(sampler2DShadow map,mat4 view,vec3 p) {
@@ -351,8 +359,15 @@ float masking(float nl,float nv,float rough) {
 }
 void main() {
   vec3 v=normalize(eye-at), g=normalize(bend);
+#ifdef FILM_DETAIL
+  if(filmDetail()>0. && kind==secondary) g=dishNormal();
+#endif
   if(dot(g,v)<0.) g=-g;
   Surface s=surface(g);
+  float cavity=1.;
+#ifdef FILM_DETAIL
+  if(filmDetail()>0.) cavity=finishOptics(s);
+#endif
   if(dot(s.n,v)<.02) s.n=normalize(s.n+v*(.04-dot(s.n,v)));
   float nv=max(.02,dot(s.n,v));
   vec3 mirrorTint=mix(vec3(.045),s.base,s.metal), paint=s.base*(1.-s.metal)/pi;
@@ -387,6 +402,9 @@ void main() {
   vec3 fresnel=mirrorTint+(max(vec3(1.-s.rough),mirrorTint)-mirrorTint)*pow(1.-nv,5.);
   if(kind==secondary) rgb+=fresnel*inSecondary(r);
   else rgb+=fresnel*surroundings(r,s.rough)*mix(open,1.,.12*(1.-s.rough));
+#ifdef FILM_DETAIL
+  if(filmDetail()>0. && kind!=secondary) rgb+=glancingLight(s,r,nv,open);
+#endif
   // The coated front of the mirror is bright, and its rim shows it.
   if(kind==gold) rgb+=s.base*.75*smoothstep(-.35,.75,s.n.z+.35*r.z);
   // The front of the main mirror sends a little warm light up the struts.
@@ -401,7 +419,7 @@ void main() {
     vec3 side=vec3(normalize(sun.xy)*hullRadius,-1.75)-at;
     rgb+=vec3(1.,.95,.86)*.62/(1.+.55*dot(side,side))*max(0.,dot(s.n,normalize(side)))*(.4+.6*toSky)*(paint*pi+.25*mirrorTint);
   }
-  color=vec4(onto(rgb),1.)*share;
+  color=vec4(onto(rgb*cavity),1.)*share;
 }`;
 
 // From light to a print, with a little halo around the brightest spots.

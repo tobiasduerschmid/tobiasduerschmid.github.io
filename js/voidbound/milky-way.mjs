@@ -1,4 +1,5 @@
 import { bulkNoise, latticeNoise } from './orbit-noise.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 
 // The stars of the clip where the picture is about them, and the band of the Milky Way between them. Stars are points of light, drawn one by one: a few
 // bright ones, ever more faint ones, white, blue or old and orange, and most of them where the band is. The band is painted once on a map of its own,
@@ -28,6 +29,24 @@ void main() {
   vec3 c = glow*.62*mix(vec3(.42,.60,1.),vec3(1.,.90,.86),clamp(.9*exp(-off*off/(.5*wide*wide))*(.30+bulge),0.,.85));
   // Here and there a cloud of glowing gas.
   c += vec3(.50,.13,.26)*pow(cloudy(d*9.+47.,3),9.)*exp(-off*off/.006)*2.2;
+#ifdef FILM_DETAIL
+  // Resolve the edges of the dust lanes in the direction of the band.
+  // The tiny unresolved lights travel with the map and filter down with
+  // it. The bright stars in front still have their own positions.
+  vec3 dust = d*vec3(17.,44.,17.)+vec3(middle,fine,large)*2.7;
+  float veil = lumps(dust,6,.016);
+  float fibres = lumps(3.2*dust+2.6*veil,4,.06);
+  float core = exp(-off*off/.012);
+  float tornEdge = smoothstep(.03,.48,veil+.28*fibres);
+  float dark = (lane+.4*shreds)*tornEdge*core;
+  vec3 old = vec3(1.,.73,.47), young = vec3(.42,.67,1.);
+  float knots = smoothstep(.27,.65,cloudy(d*31.+9.,4)-.35*veil);
+  vec3 clusters = mix(young,old,.78*core)*(.35+.95*knots);
+  float field = lattice(gl_FragCoord.xy).x;
+  c = c*(1.18+.36*fibres-.30*veil)*exp(-dark*vec3(.84,1.2,1.42))
+    + glow*clusters*(.08+.22*core+pow(field,12.)*.82);
+  c += vec3(.57,.105,.19)*glow*core*smoothstep(.28,.58,veil-.52*fibres);
+#endif
   color = vec4(sqrt(clamp(c,0.,1.)),glow);
 }`;
 
@@ -84,8 +103,12 @@ function scattered(many) {
 
 /** The band and the stars. LATER compiles in the background. */
 export function createNightSky(gl, later, { small = false } = {}) {
-  const size = small ? [1024, 256] : [2048, 512], many = small ? 14000 : 36000, painter = later(gl, bandShader), points = later(gl, starFragment, starVertex);
-  const at = name => points.uniforms[name] ??= gl.getUniformLocation(points.program, name), strips = 4; let picture, vao, buffer;
+  const fine = hasFilmDetail(gl) && !small;
+  const size = small ? [1024, 256] : fine ? [4096, 1024] : [2048, 512];
+  const many = small ? 14000 : 36000, painter = later(gl, bandShader), points = later(gl, starFragment, starVertex);
+  const at = name => points.uniforms[name] ??= gl.getUniformLocation(points.program, name);
+  const strips = fine ? 16 : 4;
+  let picture, vao, buffer;
   const steps = [
     () => { vao = gl.createVertexArray(); gl.bindVertexArray(vao); buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, scattered(many), gl.STATIC_DRAW); for (const [slot, n, from] of [[0, 4, 0], [1, 1, 16]]) { gl.enableVertexAttribArray(slot); gl.vertexAttribPointer(slot, n, gl.FLOAT, false, 20, from); } gl.bindVertexArray(null); },
     () => { picture = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, picture); gl.texStorage2D(gl.TEXTURE_2D, 1+Math.floor(Math.log2(size[0])), gl.RGBA8, ...size); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); },

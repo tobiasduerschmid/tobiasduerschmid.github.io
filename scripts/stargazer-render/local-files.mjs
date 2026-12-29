@@ -12,7 +12,7 @@ import { root } from './job.mjs';
 const contentTypes = {
   '.mjs':'text/javascript', '.js':'text/javascript', '.json':'application/json',
   '.css':'text/css', '.webp':'image/webp', '.png':'image/png', '.jpg':'image/jpeg',
-  '.woff2':'font/woff2', '.svg':'image/svg+xml', '.wasm':'application/wasm',
+  '.woff2':'font/woff2', '.ttf':'font/ttf', '.svg':'image/svg+xml', '.wasm':'application/wasm',
 };
 
 // Edited geometry always travels as a pair. Never combine a replacement
@@ -40,16 +40,23 @@ async function resources({project,cache,overrides}) {
   if (cache) {
     roots.unshift(['/master/photos/',resolve(cache,'photos')],['/master/textures/',resolve(cache,'textures')],['/master/',resolve(cache,'models')]);
   }
-  // Selected alternate edits may have new footage but use this renderer.
+  // The fixed-width camera shipped with film-work. Keep it together with
+  // its own model worker and shaders. Only pre-recorder edits borrowed
+  // the entire camera from this checkout.
+  const legacy = project !== root && !(await stat(resolve(project,'js/voidbound/film-work.mjs')).catch(() => null));
   const common = new Set(['vista','clip-pictures','cold-plates','film-stage','film-playback','film-work','frame-clock','render-forecast','frame-budget']);
   return async pathname => {
     const found = roots.find(([prefix]) => pathname.startsWith(prefix));
     if (!found) return;
     const [prefix,dir] = found;
-    const name = decodeURIComponent(pathname.slice(prefix.length));
+    let name = decodeURIComponent(pathname.slice(prefix.length));
     if (prefix.startsWith('/scripts/') && !name.endsWith('.mjs')) return;
     if (name.split('/').some(part => part.startsWith('.') || !part)) return;
-    const shared = prefix === '/js/' && /^voidbound\/[\w-]+\.mjs$/.test(name) && common.has(name.slice(10,-4));
+    // Older edits have only the compact sky. Use their own painting,
+    // without raising the recorder's missing-resource alarm mid-take.
+    if (project !== root && prefix === '/assets/voidbound/' && name === 'retina/space.webp'
+        && !(await stat(resolve(dir,name)).catch(() => null))) name = 'space.webp';
+    const shared = legacy && prefix === '/js/' && /^voidbound\/[\w-]+\.mjs$/.test(name) && common.has(name.slice(10,-4));
     const file = resolve(dir,name);
     const useRenderer = shared || (project !== root && prefix === '/js/' && !(await stat(file).catch(() => null)));
     let base = useRenderer ? resolve(root,'js') : dir;

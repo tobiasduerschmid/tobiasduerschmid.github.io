@@ -1,6 +1,8 @@
 import { orbitalSun, earthMotion, orbitExposure, sunlightShader } from './scene-sun.mjs';
 import { skyMotion } from './discovery.mjs';
 import { earthGlobe } from './earth-globe.mjs';
+import { earthLight } from './earth-light.mjs';
+import { filmDetail } from './film-detail.mjs';
 import { layerLookups } from './earth-layers.mjs';
 import { starPoint } from './star-points.mjs';
 
@@ -45,6 +47,10 @@ vec3 stars(vec2 p, float cell, float size, float pick) {
 }
 
 ${skyMotion}
+${filmDetail}
+// The crest of a cloud sees the sunrise before the ground beneath it.
+struct Dawn { float light; float gold; float crest; vec3 sun; vec3 crestSun; };
+${earthLight}
 // The Moon, a ball of rock with the Sun almost behind it. D is the way from its
 // middle in units of its radius, PIXEL the size of a pixel in them.
 vec3 moon(vec3 sky, vec2 d, float pixel) {
@@ -56,6 +62,9 @@ vec3 moon(vec3 sky, vec2 d, float pixel) {
   float craters = textureLod(clouds,d*.61+vec2(.11,.23),3.).r;
   vec3 rock = mix(vec3(.86,.80,.72),vec3(.40,.39,.40),smoothstep(.22,.50,seas))*(.72+.62*craters);
   vec3 seen = rock*(2.*pow(light,.60)+vec3(.030,.038,.056)); // earthlight on the dark side
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) seen=lunarLight(n,toSun,rock,pixel);
+#endif
   return mix(sky,seen,clamp((1.-r)/pixel+.5,0.,1.));
 }
 
@@ -90,7 +99,6 @@ vec3 sky(vec2 p, float launch) {
 // What a spot gets of the morning. The blue light of the sky comes first and
 // reaches far. Then the low Sun floods the land with gold: "gold" is how much
 // of it arrives on the ground, "crest" on the clouds, which see the Sun earlier.
-struct Dawn { float light; float gold; float crest; vec3 sun; vec3 crestSun; };
 // Rose at the border of the light, then copper, then gold.
 vec3 sunColour(float gold) {
   return mix(mix(vec3(.60,.20,.26),vec3(1.,.38,.11),smoothstep(.02,.34,gold)),vec3(1.,.61,.23),smoothstep(.35,1.,gold));
@@ -217,9 +225,22 @@ vec3 earth(vec2 q, float depth, vec2 delta, float launch) {
   vec2 sunward = restingSpot(normalize(low+.0015*sunRay),turned+drift)-cloud;
   vec4 skyHere = texture(weatherLayer,cloud);
   float bank = skyHere.r;
-  float edge = 1.5*(bank-texture(weatherLayer,cloud+sunward).r);
-  float swell = textureLod(weatherLayer,cloud,3.).r-textureLod(weatherLayer,cloud+5.*sunward,3.).r;
-  float shade = min(1.,1.25*max(cloudiness(textureLod(weatherLayer,cloud+2.5*sunward,1.5).r),.7*cloudiness(textureLod(weatherLayer,cloud+7.*sunward,3.).r)));
+  // Limit the height gradient to the neighbouring texels. Perspective
+  // stretches the sheet near the horizon, but must not split a crest.
+  float extent=length(sunward*vec2(textureSize(weatherLayer,0)));
+  vec2 slope=sunward/max(1.,extent/1.45);
+  float edge = 1.5*(bank-texture(weatherLayer,cloud+slope).r);
+  float swell = textureLod(weatherLayer,cloud,3.).r-textureLod(weatherLayer,cloud+4.*slope,3.).r;
+  // One soft penumbra per bank. Do not stamp the contours of two
+  // displaced cloud masks into the coastline.
+  float shade = cloudiness(textureLod(weatherLayer,cloud+2.65*slope,2.8).r);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    bank=foldCloud(cloud,bank);
+    edge=.83*edge+.67*(texture(weatherLayer,cloud-slope).r-skyHere.r)+.87*(bank-skyHere.r);
+    swell=.61*swell+.39*(textureLod(weatherLayer,cloud-4.*slope,3.).r-textureLod(weatherLayer,cloud,3.).r);
+  }
+#endif
 
   vec4 ground = texture(groundLayer,st);
   vec4 detail = texture(detailLayer,st);
@@ -236,6 +257,17 @@ vec3 earth(vec2 q, float depth, vec2 delta, float launch) {
   float glow = spread(detailLayer,st,4.*plate).r, wide = spread(detailLayer,st,12.*plate).r;
   vec2 place = geography(spot,turned.x);
   float modern = smoothstep(.3,.7,textureLod(clouds,place*vec2(13.,7.),3.).r);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    // Resolve streets within each pool without introducing or moving a
+    // single lamp. Preserve the built-in shutter during the fast ascent.
+    float local=spread(detailLayer,st,2.3).r;
+    float clarity=(1.-falling)*smoothstep(.02,.18,lamps);
+    lamps=max(0.,lamps+.22*clarity*(lamps-local));
+    glow*=.94+.27*modern;
+    surface+=vec3(.46,.21,.073)*wide*(1.-dawn.gold)*.39;
+  }
+#endif
   surface += cities(lamps,glow,modern,dawn);
   float glint = glitter(delta,depth,launch);
   // Two swells that cross at an angle. One alone would show the mirrored
@@ -250,6 +282,15 @@ vec3 earth(vec2 q, float depth, vec2 delta, float launch) {
   vec4 sky = weather(bank,edge,swell,glint,air,wide,dawn);
   // The storm is a closed deck and stands out white.
   sky.rgb += skyHere.a*(vec3(.025,.030,.039)+takeoff.sunrise*vec3(.027,.017,.009)*clamp(1.+3.*edge,.2,2.4));
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    surface+=ground.a*bayLight(sea,dawn.light,glint,smoothstep(.02,.45,detail.g),shade,waves);
+    if (launch<.5) {
+      surface+=ground.a*takeoff.sunrise*sunPath(delta,depth,waves,shade);
+      sky.rgb=mix(sky.rgb,grazingLight(sky.rgb,bank,edge,swell,skyHere.a,glint,air,dawn),takeoff.sunrise);
+    }
+  }
+#endif
   surface = mix(surface,sky.rgb,sky.a);
   vec4 tall = tallClouds(skyHere.g,skyHere.b,wide);
   surface = mix(surface,tall.rgb,tall.a);
@@ -331,6 +372,27 @@ void main() {
             + vec3(.125,.184,.188) * exp2(-a*.24)
             + (1.-launch)*(vec3(.0225,.117,.189)*exp2(-a*.11)+vec3(.09,.189,.207)*exp2(-a*.5));
   scene += limb * (.04 + .96*day) * (1.-sunlight);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0.) {
+    // A sliver of airglow above the denser Rayleigh layer. The bands
+    // follow Earth's curved limb as it slips away at launch.
+    float high=depth+.024*radius;
+    float band=exp2(-sq(high/(.003*radius)));
+    float blue=exp2(-sq((depth+7.)/8.));
+    scene+=(vec3(.017,.052,.044)*band+vec3(.019,.049,.107)*blue)
+      *(.21+.79*day)*(1.-sunlight);
+    // Thin sunlit layers hug the actual horizon. On the night side the
+    // upper air stays blue while the first direct light is copper.
+    if (launch<.5) {
+      float along=exp2(-sq(delta.x/293.))*takeoff.sunrise;
+      float stratum=exp2(-sq((depth+3.)/(2.8+pixel)));
+      float mist=exp2(-sq((depth+12.)/11.));
+      vec3 dusk=vec3(.69,.24,.032)*mist+vec3(.81,.54,.18)*stratum;
+      scene*=1.-along*exp2(-sq(depth/34.))*vec3(.0,.27,.51);
+      scene+=(1.-scene)*dusk*along;
+    }
+  }
+#endif
   if (launch > .5 && depth < 60.) scene = 1.-(1.-min(scene,vec3(1.)))*(1.-.78*dawnLayers(delta,-depth));
   // Light scattered along the atmospheric tangent. The lens resolves
   // diffraction across both the horizon and the foreground hull later.
@@ -341,6 +403,14 @@ void main() {
     radial(delta,vec2(122.,85.))*.81*skyLight);
   scatter += mix(vec3(1.,.58,.199),vec3(1.,.43,.075),rich)*radial(delta,vec2(72.,42.))*(1.13+.6*rich);
   float direct = (launch > .5 ? 1. : mix(.68,1.,dawn(time)))*takeoff.sunrise;
+#ifdef FILM_DETAIL
+  if (filmDetail()>0. && launch<.5) {
+    // Let the gold fall off to burnt orange before reaching the blue
+    // of space. Keep the horizon bright but the ocean legible below it.
+    scatter*=mix(vec3(1.45,.91,.48),vec3(.58,.38,.23),ground);
+    scatter+=vec3(1.,.31,.042)*radial(delta,vec2(173.,22.))*.58;
+  }
+#endif
   scene = 1.-(1.-min(scene,vec3(1.)))*exp2(-scatter*1.12*direct);
   scene += vec3(.324,.366,.388)*radial(delta,vec2(24.,17.)*(1.+.5*rich))*(1.+rich)*direct;
   scene += vec3(.69,.74,.78)*(1.-smoothstep(9.-pixel,9.+pixel,length(delta))) * (1.-ground)*takeoff.sunrise;

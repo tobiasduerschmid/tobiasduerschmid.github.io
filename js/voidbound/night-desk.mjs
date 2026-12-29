@@ -1,4 +1,6 @@
 import { createCathedralSheet } from './cathedral-sheet.mjs';
+import { filmDetail } from './film-detail.mjs';
+import { deskMaterials } from './night-desk-materials.mjs';
 import { programsAhead } from './programs-ahead.mjs';
 import { shellLook, shellPicture } from './shell-picture.mjs';
 import { eye, lens, level, pane, sheet, things } from './night-desk-layout.mjs';
@@ -15,6 +17,11 @@ const paper = { speed:22, pens:446 }, comb = { ends:86, apart:10.9 }, thirdLine 
 const vec = values => `vec3(${values.map(v => v.toFixed(5)).join(',')})`, vec2 = values => `vec2(${values.map(v => v.toFixed(1)).join(',')})`;
 const thing = name => { const { box, corner, fine } = things[name]; return `Thing(vec4(${box.map(v => v.toFixed(1)).join(',')}),${vec2(corner)},${fine.toFixed(2)})`; };
 
+function layer(name, cup = 0) {
+  const { distances, distance, nearer = 0 } = things[name];
+  return `lay(rgb,${thing(name)},${vec2(distances)},${distance-nearer}.,p,${cup});`;
+}
+
 const grains = `
 float spot(vec2 c) { uvec2 q = uvec2(ivec2(c)); uint h = q.x*1597334677u+q.y*3812015801u; h ^= h>>16; h *= 2246822519u; h ^= h>>13; return float(h*3266489917u)*(1./4294967296.); }
 float grain(vec2 p) { vec2 i = floor(p), f = p-i; f = f*f*(3.-2.*f); return mix(mix(spot(i),spot(i+vec2(1,0)),f.x),mix(spot(i+vec2(0,1)),spot(i+1.),f.x),f.y); }
@@ -27,6 +34,7 @@ precision highp float; precision highp int;
 in vec2 uv;
 out vec4 color;
 uniform float time;
+${filmDetail}
 ${grains}
 float soft(vec2 p) { return .62*grain(p)+.38*grain(mat2(1.5,1.1,-1.1,1.5)*p+5.); }
 // A veil: air that turns in itself carries it along, first in broad folds, then in finer ones.
@@ -46,6 +54,17 @@ void main() {
   vec2 q = vec2(x/(1.+.7*high),p.y+58.*time);
   float body = exp(-pow(abs(x)/wide,2.6));
   float some = .8*veil(q,1.,high)+.6*veil(q*1.3+vec2(0.,10.*time),2.3,high);
+#ifdef FILM_DETAIL
+  if (filmDetail()>0. && body>.004) {
+    // Fold a finer wisp into each moving plume. Both are carried by
+    // the authored draft. No independent noise in screen time.
+    vec2 flow=q*vec2(.040,.015);
+    float turn=soft(flow+4.3);
+    float wisp=soft(vec2(flow.x+turn*2.6,flow.y)*2.3);
+    float thread=exp2(-220.*(wisp-.46)*(wisp-.46));
+    some*=.83+.33*turn+.61*thread;
+  }
+#endif
   // It comes in breaths, and thins out as it mixes with the air.
   some *= .30+1.1*smoothstep(.30,.68,grain(vec2(x*.012+4.,(p.y+58.*time)*.0095)));
   color = vec4(1.-exp(-1.7*some*body*smoothstep(0.,.10,high)*pow(1.-high,1.5)));
@@ -57,7 +76,9 @@ in vec2 uv;
 out vec4 color;
 uniform sampler2D sheet, steam;
 uniform float time, drift, pan, pixel; // the size of a pixel in units
+${filmDetail}
 ${grains}
+${deskMaterials}
 const vec2 sheetSize = ${vec2(sheet.size)};
 // How far a dim has come at a place of the comb, 0 to 1 from one to the next.
 float dipAt(float x) { float k = abs(fract(x)-.5); return smoothstep(.34,.10,k); }
@@ -73,12 +94,18 @@ vec4 look(Thing a, vec2 p) {
 bool holds(Thing a, vec2 p) { vec2 q = (p-a.box.xy)/a.box.zw; return all(greaterThan(q,vec2(0.))) && all(lessThan(q,vec2(1.))); }
 // Lays one thing over the picture, each part of it shifted by its own distance. USUAL is where the thing stands, FAR the
 // corner of the picture of its distances.
-void lay(inout vec3 rgb, Thing a, vec2 far, float usual, vec2 p) {
+void lay(inout vec3 rgb, Thing a, vec2 far, float usual, vec2 p, int cup) {
   vec2 at = vec2(p.x-pan+drift*${lens}./usual,p.y);
   if (any(lessThan(at,a.box.xy-20.)) || any(greaterThan(at,a.box.xy+a.box.zw+20.))) return;
   float z = usual-128.+255.*textureLod(sheet,vec2(far.x+clamp((at.x-a.box.x)*a.fine*.25,.5,a.box.z*a.fine*.25-.5),sheetSize.y-far.y-clamp((at.y-a.box.y)*a.fine*.25,.5,a.box.w*a.fine*.25-.5))/sheetSize,0.).g;
   at.x = p.x-pan+drift*${lens}./z;
-  if (holds(a,at)) { vec4 c = look(a,at); rgb = mix(rgb,c.rgb,c.a); }
+  if (holds(a,at)) {
+    vec4 c = look(a,at);
+#ifdef FILM_DETAIL
+    if (filmDetail()>0. && cup!=0) c.rgb=glaze(c.rgb,at,cup==2);
+#endif
+    rgb = mix(rgb,c.rgb,c.a);
+  }
 }
 const vec3 paneAt = ${vec(pane.at)}, paneAlong = ${vec(pane.along)}, paneUp = ${vec(pane.up)};
 const vec2 paneSize = ${vec2(pane.size)};
@@ -136,7 +163,12 @@ void main() {
   rgb = mix(rgb,net.rgb/max(net.a,.001),net.a*before)+vec3(.26,.115,.022)*exp(-max(0.,r-.9)*2.6)*mix(.35,1.,before);
   // The desk lies flat: every row has its distance.
   if (p.y > ${things.desk.box[1]}.) {
-    float z = ${eye*lens}./(max(p.y,556.)-${level}.); vec4 c = look(${thing('desk')},vec2(p.x-pan+drift*${lens}./z,p.y));
+    float z = ${eye*lens}./(max(p.y,556.)-${level}.);
+    vec2 desk=vec2(p.x-pan+drift*${lens}./z,p.y);
+    vec4 c = look(${thing('desk')},desk);
+#ifdef FILM_DETAIL
+    if (filmDetail()>0.) c.rgb=waxedWood(c.rgb,desk,z);
+#endif
     rgb = mix(rgb,beforeExposure(c.rgb),c.a);
     // It mirrors the lines of the panel, softly and only where the housing does not stand before them.
     float far; vec2 g = onPane(p,-1.,far);
@@ -159,7 +191,10 @@ void main() {
     rgb = mix(rgb,glass,pane);
   }
   rgb = exposed(rgb);
-  ${['pane', 'bird', 'cold', 'fresh'].map(name => `lay(rgb,${thing(name)},${vec2(things[name].distances)},${things[name].distance-(things[name].nearer ?? 0)}.,p);`).join('\n  ')}
+  ${layer('pane')}
+  ${layer('bird')}
+  ${layer('cold', 1)}
+  ${layer('fresh', 2)}
   // Steam scatters the light onwards, so it shines most right before the star.
   vec2 at = vec2(p.x-pan+drift*${lens}./1139.,p.y); float s = texture(steam,vec2(at.x/1600.,1.-at.y/900.)).r;
   float lit = .30+.95*exp(-length(at-vec2(1270.,220.))/190.);
@@ -169,14 +204,23 @@ void main() {
   color.rgb += (fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
 }`;
 
-export function createNightDesk(gl, compile, { small = false } = {}) {
-  const [steamWide, steamHigh] = small ? [640, 360] : [1200, 675], empty = gl.createVertexArray();
+export function createNightDesk(gl, compile, { small = false, targetWidth, fineFrame = () => false } = {}) {
+  const empty = gl.createVertexArray();
   const programs = programsAhead(gl, compile, { show:[film], vapour:[steamInk] }), shell = createCathedralSheet(gl, compile);
   const own = new Map();
-  let steam, buffer;
+  let steam, buffer, steamWide, steamHigh;
+  function sizeSteam(width) {
+    const wide = small ? 640 : width >= 2560 ? 1920 : 1200;
+    if (wide === steamWide) return;
+    steamWide = wide;
+    steamHigh = wide*9/16;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, steam);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, wide, steamHigh, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+  }
   function makeRoomForSteam() {
     steam = gl.createTexture(); buffer = gl.createFramebuffer();
-    gl.bindTexture(gl.TEXTURE_2D, steam); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, steamWide, steamHigh);
+    sizeSteam(targetWidth);
     for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, key, value);
     const screen = gl.getParameter(gl.FRAMEBUFFER_BINDING);
     gl.bindFramebuffer(gl.FRAMEBUFFER, buffer); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, steam, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, screen);
@@ -191,6 +235,7 @@ export function createNightDesk(gl, compile, { small = false } = {}) {
       own.set('space', textures.get('space')); shell.expose(own, 0, 256, false, seconds);
       gl.bindFramebuffer(gl.FRAMEBUFFER, screen); gl.viewport(...view);
       for (const off of [gl.DEPTH_TEST, gl.CULL_FACE, gl.SCISSOR_TEST, gl.BLEND]) gl.disable(off);
+      sizeSteam(fineFrame() ? view[2] : 0);
       gl.colorMask(true, true, true, true); gl.bindVertexArray(empty);
       gl.bindFramebuffer(gl.FRAMEBUFFER, buffer); gl.viewport(0, 0, steamWide, steamHigh); programs.use('vapour'); gl.uniform1f(programs.at('vapour', 'time'), seconds+20); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindFramebuffer(gl.FRAMEBUFFER, screen); gl.viewport(...view); programs.use('show');

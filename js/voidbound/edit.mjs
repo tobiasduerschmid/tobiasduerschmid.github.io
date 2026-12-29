@@ -115,7 +115,7 @@ function camera(id) {
     case 'shipyard': return trajectory([end, dockStop]);
     // His eyes lift as the incoming call resolves into Sophia's voice.
     case 'distress': return trajectory([at(1)+.12, 5.96], [at(1)+3, 8.84]);
-    // All the render passes, including debris, hit the hull breach together.
+    // All the render passes, including debris, reach the impact together.
     case 'crossing': return trajectory([lead/1000+jumpStart-1.43, 2.1], [at(3), 4.7], [at(4), 6], [end, 8.7]);
     default: {
       const start = clockStart(id);

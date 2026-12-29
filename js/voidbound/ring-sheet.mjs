@@ -77,6 +77,14 @@ void layer(vec2 at, float cells, float which, float crowd, inout vec4 seen, inou
     vec2 lean = d/bumpy+.35*(vec2(noise(q*13./size*.3),noise(q*13./size*.3+40.))-.5);
     // Light from ahead catches the far sides and runs along the tops.
     float day = clamp(1.05*lean.y+.24*up,0.,1.);
+#ifdef FILM_DETAIL
+    // A broken face of ice catches the low star. Bake its glint into the
+    // tile so a distant point receives exactly the mean light of the chips.
+    float facet = cos(floor(2.2*a+3.*h.w)*1.9+11.*h.x);
+    float flank = smoothstep(-.17,.63,lean.y+.24*up+.20*facet);
+    day = mix(day,flank*(.32+.52*up+.36*max(0.,facet)),.53);
+    day += .22*smoothstep(.54,.96,r)*max(0.,lean.y);
+#endif
     if (height < tall) cover *= .15;
     seen = mix(seen,vec4(seen.x,1.,day,h.y),cover);
     tall = max(tall,height*cover);
@@ -181,5 +189,32 @@ vec4 ringAt(vec3 ray, float way, float pixel) {
     seen.rgb = mix(seen.rgb,one,(i == 0 ? .44 : .72)*there);
     seen.a = max(seen.a,.96*there);
   }
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    // Streaks of dark material break up the bright lanes. Map them in
+    // orbital coordinates so they bend with the ring. Both gradients are
+    // in the ring plane, including the long footprint towards the horizon.
+    vec2 tangent = vec2(-outward.y,outward.x);
+    vec2 alongLane = tangent*2.864789/orbit+outward*4.1;
+    vec2 curl = vec2(orbit*113.,along*2.864789+orbit*4.1);
+    vec2 cx = vec2(dot(wide,outward)*113.,dot(wide,alongLane));
+    vec2 cy = vec2(dot(deep,outward)*113.,dot(deep,alongLane));
+    float folds = textureGrad(clouds,curl,cx,cy).r;
+    float wake = (folds-.42)*(1.-smoothstep(.0018,.011,radial));
+    seen.rgb *= 1.+.30*wake;
+    // A layer of individual shards above the dust. Shadow, coverage and
+    // scattered light are filtered together, even when a shard is edge-on.
+    float visible = smoothstep(.00013,.00053,across)*(1.-smoothstep(.0011,.009,across/slant));
+    if (visible > 0.) {
+      vec4 chips = textureGrad(ringRubble,st*5.3+.17,sx*6.7,sy*6.7);
+      float grains = visible*min(1.,1.7*matter)*smoothstep(.025,.33,lane.x);
+      float shimmer = max(0.,chips.z-.20*chips.y);
+      float occlusion = .27*(1.-chips.x)+.38*chips.y;
+      vec3 frost = mix(tint,vec3(.81,.84,.94),.37*chips.w);
+      vec3 shine = frost*(light*vec3(1.55,1.18,.77)*shimmer+night*.62*chips.y);
+      seen.rgb += grains*(shine-seen.rgb*occlusion);
+    }
+  }
+#endif
   return vec4(1.-exp(-1.32*seen.rgb),seen.a);
 }`;

@@ -1,3 +1,5 @@
+import { filmDetail } from './film-detail.mjs';
+
 // A small asteroid, and the pieces it breaks into. The same function gives the
 // outline of the mesh and, pixel by pixel, the relief on it: a lump of rock
 // with broken sides, old craters, pits and grain. All of it follows from one
@@ -115,7 +117,9 @@ void main() {
   float id = 22000.+64.*float(number), seconds = sinceHit(time);
   bool approach = number < drifting, collision = number == 0;
   float birth = .015*randomAt(id);
-  if (collision ? seconds >= 0. : !approach && seconds <= birth) {
+  // The draw pass keeps the incoming rock through the exact contact
+  // frame. Fragments each have their own release time after contact.
+  if (!approach && seconds <= birth) {
     gl_Position = vec4(2.,2.,2.,1.);
     return;
   }
@@ -124,20 +128,20 @@ void main() {
   fresh = approach ? 0. : 1.;
   place = float(number-1);
   float weight = pow(randomAt(id+8.),2.);
-  float size = collision ? 50. : approach ? 5.5+14.*weight : 4.5+13.*weight;
+  float size = collision ? rockRadius : approach ? 5.5+14.*weight : 4.5+13.*weight;
   // It turns about one axis for ever, a large one slowly.
   vec3 axis = rockWay(id,80);
   float turning = collision ? 1.3 : approach ? .3+1.1*randomAt(id+13.) : .8+3.2*randomAt(id+13.)/(.5+weight);
   float angle = 6.2831853*randomAt(id+12.)+seconds*turning;
   vec3 at = approach ? incomingAt(id,time,collision)
-    : looseAt(id,birth,seconds,(70.+230.*randomAt(id+7.))*(1.-.55*weight));
+    : reboundAt(rockCentre,id,seconds-birth,(70.+230.*randomAt(id+10.))*(1.-.55*weight));
   vec3 middle = freeEye(vec3(0.),time);
   mat3 keel = mat3(freeEye(vec3(1.,0.,0.),time)-middle,freeEye(vec3(0.,1.,0.),time)-middle,freeEye(vec3(0.,0.,1.),time)-middle);
   toEye = keel*mat3(turnedBy(vec3(1.,0.,0.),axis*angle),turnedBy(vec3(0.,1.,0.),axis*angle),turnedBy(vec3(0.,0.,1.),axis*angle));
   vec3 d = onBall(gl_VertexID,mesh.x);
   stone = d*rockSurface(d,rock,fresh,1.6/float(mesh.x)).x;
   point = freeEye(at,time)+toEye*stone*size;
-  heat = approach ? 0. : .5*exp(-2.4*(seconds-birth));
+  heat = approach ? 0. : .22*exp(-5.6*(seconds-birth));
   gl_Position = jumpClip(point);
 }`;
 
@@ -203,6 +207,7 @@ void main() {
 // DRAWN is a constant of the program: the rock that hits is worked out pixel by
 // pixel, the others are read from the sheet.
 export const asteroidFragment = `
+${filmDetail}
 in vec3 stone;
 in vec3 point;
 flat in float rock;
@@ -244,6 +249,34 @@ void main() {
   // The grain is lit a little past the edge of night, as on real rough ground.
   float smoothDay = dot(round,star), day = mix(dot(n,star),smoothDay,.3);
   float lit = smoothstep(-.28,.42,day)*(.26+.74*max(0.,day))*smoothstep(-.42,.16,smoothDay);
+#ifdef FILM_DETAIL
+  if (drawn && filmDetail() > 0.) {
+    // On the approaching rock the old crater rims cast shadows across the
+    // powder in the hollows. Trace only towards the star, in the coordinates
+    // of this tumbling rock, against the same surface that made its outline.
+    float visible = 1.-smoothstep(.020,.070,pixel);
+    if (visible > 0. && lit > .001) {
+      vec3 sun = transpose(toEye)*star;
+      float clear_ = 1.;
+      for (int i=0; i<3; ++i) {
+        float reach = .08*exp2(float(i));
+        vec3 p = stone+reach*sun;
+        float far = length(p);
+        float height = rockSurface(p/far,rock,fresh,max(pixel,.014)).x;
+        clear_ = min(clear_,smoothstep(-.22,.035,(far-height)/reach));
+      }
+      lit *= mix(1.,.24+.76*clear_,visible);
+    }
+    float veins = rockNoise(d*12.+vec3(18.,6.,34.))-.5;
+    float crystals = rockNoise(d*38.+veins*2.);
+    float pits = 1.-smoothstep(.021,.14,abs(veins+.04*(crystals-.5)));
+    float fine = 1.-smoothstep(.007,.025,pixel);
+    tone.rgb *= 1.+visible*(.34*veins+.13-.32*pits)+fine*.54*(crystals-.5);
+    // A little cold reflected light along a fresh fracture picks it out
+    // against the dark, without another flash as the rock meets the ship.
+    tone.rgb += vec3(.045,.067,.105)*visible*tone.a*(1.-pits);
+  }
+#endif
   // By night it has the glow of the nebula from above on the left, and what
   // the hull beside it throws back. Hollows see less of both.
   float open = relief.w;

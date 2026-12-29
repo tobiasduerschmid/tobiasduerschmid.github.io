@@ -1,4 +1,5 @@
 import { sunlight } from './ship-light.mjs';
+import { hullInputs } from './wanderer-coating.mjs';
 import { dockCamera, orbitalSun, rescueSun, riftSource } from './scene-sun.mjs';
 import { firstArm, hullFrame, instrumentDrive } from './wanderer-frame.mjs';
 import { driveClock } from './jump-drive.mjs';
@@ -6,7 +7,7 @@ import { armDrive } from './ring-arms.mjs';
 import { jumpTravel } from './flight-time.mjs';
 import { hullStrike } from './hull-strike.mjs';
 
-// Ship, breach, and ejected parts share one physical coordinate system.
+// Ship, impact and fragments share one physical coordinate system.
 // Both camera and residual motion are continuous through the failed burn.
 export const jumpCamera = `
 ${hullFrame}
@@ -71,6 +72,7 @@ invariant gl_Position;
 layout(location=0) in vec3 place;
 layout(location=1) in float kind;
 layout(location=2) in vec2 detail;
+${hullInputs}
 out vec3 eye;
 out vec3 world;
 out vec2 local;
@@ -159,4 +161,5 @@ void main() {
   local = detail;
   material = floor(finish);
   shade = fract(finish);
+  readFinish();
 }`;

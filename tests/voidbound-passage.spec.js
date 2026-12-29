@@ -357,6 +357,27 @@ test('the rock flies in on a straight line before it strikes', async ({ page }) 
   }
 });
 
+test('the glancing blow leaves no glowing opening after the contact flash', async ({ page }) => {
+  const [before, spark, ...after] = await page.evaluate(async ({ width, height }) => {
+    const { draw, marks } = window.film;
+    // Follow the whole stretch of starboard plating that crosses the contact
+    // point during recoil. Exclude the sun and the exhaust to either side.
+    const warm = [];
+    for (const offset of [-.1,.05,.55,.95,1.4]) {
+      const ctx = await draw(marks.hullStrike+offset);
+      const { data } = ctx.getImageData(.55*width,.24*height,.24*width,.31*height);
+      let count = 0;
+      for (let i=0; i<data.length; i+=4) {
+        if (data[i]>170 && data[i]>1.35*data[i+2]) count++;
+      }
+      warm.push(count/(data.length/4));
+    }
+    return warm;
+  }, { width, height });
+  expect(spark, 'the contact flash stands out from the navigation lamps').toBeGreaterThan(before+.006);
+  for (const glow of after) expect(glow, 'the plating is dark again').toBeLessThan(.01);
+});
+
 test('seeking into the passage shows the same picture as playing to it', async ({ page }) => {
   const largest = await page.evaluate(async () => {
     const { draw, gray, count, marks } = window.film;

@@ -3,6 +3,7 @@ import { carryOver, dimming, lightLost } from './count.mjs';
 import { sceneTime, timing } from './edit.mjs';
 import { dawnWatch, portraitWeight } from './film-angles.mjs';
 import { filmPlayback } from './film-playback.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 import { reelWork } from './film-work.mjs';
 import { createGuide } from './opening-guides.mjs';
 import { constrainedDevice } from './render-budget.mjs';
@@ -47,9 +48,12 @@ export async function createClipPictures(host, view, reel) {
   const { cuts, cover, darkens } = reel, shots = [...new Set(cuts.map(({ pictured }) => pictured))];
   const adjustable = !view.recordWidth && view.filmTarget;
   const small = adjustable && constrainedDevice();
+  // While a seek loads, the camera canvas is hidden and reports zero
+  // width. Size the first exposure from the visible film frame instead.
   const playback = adjustable
-    ? filmPlayback(view.filmTarget,reelWork(reel,id => small ? 0 : timing(id).dissolve/1000),small ? 1 : 2)
+    ? filmPlayback(() => view.filmTarget(host),reelWork(reel,id => small ? 0 : timing(id).dissolve/1000),small ? 1 : 2)
     : undefined;
+  const filmLevel = () => reel.fine ? playback?.level ?? 2 : 0;
   const scenery = document.createElement('div');
   scenery.className = 'clip-scenery';
   host.append(scenery);
@@ -74,7 +78,7 @@ export async function createClipPictures(host, view, reel) {
     const { shot, pictured, scene } = cut, voice = time-cut.voice, plates = carries && shot === cuts[0].shot ? carries(voice) : dimming(shot, voice);
     return {
       shot, scene, voice, elapsed:time-cut.from, seconds:sceneTime(pictured.id, time-cut.camera), receiver:portraits?.receiver(shot, voice),
-      count:{ plates, light:lightLost(shot, plates), watch:dawnWatch(shot, voice), filmWidth:playback?.width },
+      count:{ plates, light:lightLost(shot, plates), watch:dawnWatch(shot, voice), filmWidth:playback?.width, filmLevel:filmLevel() },
     };
   }
 
@@ -132,13 +136,18 @@ export async function createClipPictures(host, view, reel) {
     const next = cuts[place+1];
     if (!next || readying === next || next.scene === cuts[place].scene) return;
     readying = next;
-    void view.prepare(next.scene,undefined,playback?.idle);
+    void view.prepare(next.scene,{ filmLevel:filmLevel() },playback?.idle);
   }
 
   /** The picture of the cover lives until the film begins. */
   function behindCover() {
     waiting = true;
     const begun = performance.now(), { scene, receiver } = momentOf(cutAt(reel, cover.time), cover.time);
+    // The opening's poster is this same hillside. Only lift it when
+    // the live view is in place. Other posters show later scenes.
+    if (scene === 'lost' && filmLevel() === 2 && hasFilmDetail(view.filmTarget?.()?.gl)) {
+      scenery.classList.add('is-live-hill');
+    }
     people.style.opacity = 0;
     guide();
     (function draw() {
@@ -146,7 +155,8 @@ export async function createClipPictures(host, view, reel) {
       const seconds = (performance.now()-begun)/1000, { seconds:clock, count, voice } = cover.waits(seconds);
       if (cover.time === 0) waited = seconds;
       view.refresh(performance.now());
-      view(scenery, scene, clock, count, undefined, receiver, 1000/30, voice);
+      const waits = typeof count === 'number' ? { plates:count, light:count } : count;
+      view(scenery, scene, clock, { ...waits, filmLevel:filmLevel() }, undefined, receiver, 1000/30, voice);
       requestAnimationFrame(draw);
     })();
   }
@@ -162,9 +172,11 @@ export async function createClipPictures(host, view, reel) {
       warmed = true;
       behindCover();
       await view.warm(shots, async () => {
+        // Leave room for each beat of the live star behind the cover.
+        if (cover.counts && playback) return playback.idle(() => signal.aborted);
         await new Promise(resolve => setTimeout(resolve, 2));
         return !signal.aborted;
-      });
+      },filmLevel());
     },
     dispose() {
       gone = true;

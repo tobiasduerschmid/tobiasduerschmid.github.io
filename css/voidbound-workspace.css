@@ -101,12 +101,12 @@
 #prologue[data-scene=reunion] { --shot: url('../assets/voidbound/reunion.webp'); }
 #prologue[data-scene=orders] { --shot: url('../assets/voidbound/flight/vent.webp'); }
 #prologue[data-scene=departure] { --shot: url('../assets/voidbound/flight/departure.webp'); }
-#prologue[data-scene=jump] { --shot: url('../assets/voidbound/jump.webp'); }
+#prologue[data-scene=jump] { --shot: url('../assets/voidbound/flight/jump-ready.webp'); }
 #prologue[data-scene=blackout] { --shot: url('../assets/voidbound/retina/blackout.webp'); }
 #prologue[data-scene=signal] { --shot: url('../assets/voidbound/signal.webp'); }
 #prologue[data-scene=bridge] { --shot: url('../assets/voidbound/retina/bridge.webp'); }
 #prologue[data-scene=pioneer] { --shot: url('../assets/voidbound/pioneer.webp'); }
-#prologue[data-scene=rescue] { --shot: url('../assets/voidbound/rescue.webp'); }
+#prologue[data-scene=rescue] { --shot: url('../assets/voidbound/flight/rescue.webp'); }
 /* The clip after the first exercise has one still for each scene, for every kind of
    player, and a second one where its picture cuts within a shot. scripts/render-voidbound-stills.mjs renders them. */
 #prologue[data-scene=fans] { --shot: url('../assets/voidbound/flight/clip-fans.webp'); }

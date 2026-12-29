@@ -1,4 +1,5 @@
 import { waitForCard } from './card-pace.mjs';
+import { filmDetail } from './film-detail.mjs';
 
 // The star: everything about how its face looks and moves, for every scene that shows it. Whoever draws it gets its programs ready with `starPrograms`, paints what they
 // read with `paintStar`, puts `livingFire` into a shader of its own, and hands the pictures over with `hand`.
@@ -40,6 +41,23 @@ void main() {
   // No granule has straight sides, some are hotter than others, and thin cracks run into them.
   vec2 rice = cellAt(m*88.+3.*w+1.1*(vec3(n3(m*230.),n3(m*230.+9.),n3(m*230.+17.))-.5)); float cracks = 1.-abs(2.*n3(m*260.+5.)-1.);
   color.g = clamp(pow(smoothstep(.0,.72,rice.x),.72)*(.70+.45*rice.y)*(1.-.35*pow(cracks,5.)),0.,1.);
+#ifdef FILM_DETAIL
+  // Hot loops ride above the photosphere. Build their long, curling strands in
+  // the same cube as the cells so both advection and mip filtering apply to
+  // them. A folded field gives each tuft its own direction across the sphere.
+  vec3 drift = vec3(n3(m*4.+7.),n3(m*4.+23.),n3(m*4.+31.))-.5;
+  vec3 turn = m*6.4+1.65*drift+.34*w;
+  float loops = n3(turn.yzx+24.);
+  float flux = n3(turn)+.28*n3(2.04*turn.yzx+41.)+.087*(n3(3.71*turn.zxy+17.)-.5)+.088*(grain-.5);
+  float band = 6.2831853*(flux*5.4+.22*v.z);
+  float edge = max(0.,cos(band)), hollow = max(0.,cos(band+1.66));
+  float tuft = smoothstep(.28,.71,loops)*(.6+.8*n3(turn*2.5+9.));
+  float strand = max(0.,cos(2.5*band+2.4*w.y+.8*v.x));
+  // The cooler underside lies next to a bank of light. At a distance the
+  // bright and dark sides merge, retaining the star's original luminosity.
+  color.r = clamp(color.r+(.28+.64*tuft)*(.104*edge*edge-.081*hollow),0.,1.);
+  color.g = clamp(.78*color.g+.10+.53*tuft*(strand*strand-.25),0.,1.);
+#endif
 }`;
 // Where the magnetic field holds the heat back there are spots. They come in ragged groups along two belts, as on the Sun: some large ones, drawn out from east to west and grown together, and small pores around them.
 const spots = Array.from({ length:15 }, (_, i) => {
@@ -149,11 +167,22 @@ export function *paintStar(gl, size, use, at) {
   };
 }
 
+// The shell in the window (alone) is baked ahead of time and cached between
+// mirror turns. Give every part of that picture the same finish, including the
+// star in reflection. The moving face and the live camera use the frame budget.
+export const starDetail = `
+${filmDetail}
+uniform float alone;
+#ifdef FILM_DETAIL
+bool fineStar() { return alone > .5 || filmDetail() > 0.; }
+#endif`;
+
 /**
  * The face of the star at M, as an amount of light, dark red in its depth and white where it wells up. LEVEL is 1 where we look straight down on it. LOD says how
  * coarse: how many texels of the cube of its heat are under a pixel, as a power of two. LIVES is 0 for an even face, on which a living one can be laid later.
  */
 export const livingFire = `
+${starDetail}
 ${solidNoise}
 uniform samplerCube heatMap, cellMap;
 uniform float heatFine; // how many texels the cube of the heat has for each radian
@@ -198,6 +227,34 @@ vec3 fireOf(vec3 m, float level, float lod, float lives) {
     heat += fine_;
     // The spots stay where they are, and so do the bright veins beside them. A spot is not black: it glows too, only less than all around it.
     vec2 marks = textureLod(cellMap,m,max(0.,lod-1.)).ba; heat = mix(heat,.10+.16*heat,.86*marks.x)+.27*min(1.,grain*grain)*marks.y*(1.-marks.x);
+#ifdef FILM_DETAIL
+    if (fineStar()) {
+      // The top layer of gas hangs above the denser one. Looking obliquely
+      // through it reveals a hotter fringe beside each dark filament.
+      float arc = exp2(lod)/heatFine;
+      float slant = 1.-min(1.,level);
+      float activity = min(1.,grain*grain)*(1.-smoothstep(.003,.012,arc));
+      vec3 rise = .0075*slant*cross(m,vec3(.37,.80,-.46));
+      float high = mix(textureLod(heatMap,early+rise,lod).r,textureLod(heatMap,late+rise,lod).r,share);
+      float low = mix(first_.r,second_.r,share);
+      float facula = clamp((high-low)*1.7,-.12,.18);
+      float flare = marks.y*(1.-marks.x);
+      heat += activity*(facula+.22*flare*slant-.10*marks.x);
+      // Below the resolution of the cubemap, a filament splits into fibres.
+      // Their positions follow both currents. Fade before the Nyquist limit.
+      float fineGas = activity*(1.-smoothstep(.00045,.00195,arc));
+      if (fineGas > 0.) {
+        vec3 bend = 2.*vec3(n3(27.*m+7.),n3(27.*m+17.),n3(27.*m+23.));
+        vec2 lanes = vec2(n3(early*182.+bend),n3(late*182.+bend));
+        vec2 rifts = abs(lanes-.5);
+        float thread = mix(rifts.x,rifts.y,share);
+        heat += fineGas*(.10*(smoothstep(.006,.10,thread)-.72)+.045*(mix(lanes.x,lanes.y,share)-.5));
+      }
+      // Keep structure in the white cores. Gradual darkening over the disc
+      // gives the glowing atmosphere at the limb a cooler layer behind it.
+      heat -= min(1.,grain)*(.18*max(0.,heat-.86)+.108*slant*slant);
+    }
+#endif
     // Towards its edge one looks through cooler gas: so it is a ball.
     heat *= mix(.80,1.,smoothstep(0.,.62,level));
   }

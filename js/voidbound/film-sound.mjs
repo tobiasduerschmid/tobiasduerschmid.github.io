@@ -1,7 +1,7 @@
 // The sound of a film comes in up to three recordings that begin together: the voices, the music and the sound effects. All go
 // through the game's mixer, so the audio settings hold for each of them; there the effects belong to the music. The voices are the
 // clock of the pictures, and the others keep to them.
-import { music, voices } from './mixer.mjs';
+import { music, prepareMixer, voices } from './mixer.mjs';
 
 // Safari can report media times in steps. Allow a short discrepancy before
 // seeking, measured in seconds of dialogue so a slow frame rate costs no extra beats.
@@ -78,7 +78,12 @@ export function createFilmSound(spoken, score, effects, stopped) {
       effectsLevel = film.effectsLevel ?? 1;
     },
     /** From now on the recordings may use the connection. */
-    fetch() { for (const one of [spoken, ...others()]) one.preload = 'auto'; },
+    fetch() {
+      // Opening the audio device can take a whole dim of the counting
+      // star. Prepare it under the cover. Only Play connects the tracks.
+      if (!connected) prepareMixer();
+      for (const one of [spoken, ...others()]) one.preload = 'auto';
+    },
     /** Once more, after a file could not be loaded. */
     reload() {
       for (const one of [spoken, ...others()]) if (one.error || one.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {

@@ -4,6 +4,7 @@ import {
 } from './flight-time.mjs';
 import { passageTension } from './jump-drive.mjs';
 import { closeIn } from './hull-strike.mjs';
+import { dishTorn } from './wanderer-frame.mjs';
 
 const rift = new Image();
 const ship = new Image();
@@ -16,24 +17,18 @@ export function prepareJump(refresh) {
   ship.src = new URL('../../assets/voidbound/jump.webp', import.meta.url).href;
 }
 
-// Survey points on the 1672 × 941 jump plate, including the two open drive hoops.
-// Keep the ship in front of the current even when the camera crops to portrait.
-const silhouette = `
-  M176 508 Q201 412 346 365 L423 332 514 310 553 297 631 286
-  Q649 252 679 229 L682 207 687 226 713 213 715 202 718 211
-  Q821 169 915 234 Q986 168 1076 238 L1106 238 1073 215 1108 204
-  L1119 200 1120 166 1126 195 1132 159 1138 199 1144 164 1148 197
-  L1214 212 1173 235 1201 243 1230 240 1237 211 1244 240
-  Q1351 234 1465 210 Q1362 285 1272 336 L1162 402 1040 465 927 520 800 589 663 650
-  Q530 717 390 686 L211 577 Z
-  M650 283 L676 249 672 282 Z
-  M694 270 L693 235 709 226 707 251 Z
-  M724 222 Q800 189 868 269 L737 282 729 260 Z
-  M927 246 Q993 176 1066 263 L1009 266 1000 244 997 262 990 218
-  L984 261 979 242 972 267 963 221 959 269 948 271 Z`;
-const hull = new Path2D(silhouette);
-const space = new Path2D(silhouette);
-space.rect(0, 0, 1672, 941);
+// scripts/render-voidbound-jump.mjs exposes the ship against a clear sky.
+// The lower corners of the same image carry the dish and the boulder.
+export const jumpPlate = {
+  crop:[192,56,1296,668], dish:[48,784,96,96], rock:[1520,784,128,128],
+  bow:[1465,210], mount:[685,193], rockLead:.112,
+};
+const { crop,dish,rock,bow,mount,rockLead } = jumpPlate;
+const glints = [[988,138],[1193,261],[1122,136],[1296,239],[1347,151]];
+const strike = [1114,345];
+// Measured from the leading ridge of the tilted rock sprite to its centre.
+const stoneAtHit = [strike[0]+19,strike[1]+34];
+
 const turn = Math.PI * 2;
 const wrap = value => value - Math.floor(value);
 const seed = n => wrap(Math.sin(n * 45.7 + 7.5) * 8791.3);
@@ -186,7 +181,8 @@ function starTrails(ctx, time, travel, drop) {
   }
 }
 
-const engines = [[251, 525, -0.31, 18], [382, 570, -0.46, 24], [535, 595, -0.55, 18]];
+// Project each turbine in thrustChambers and the axis through its mouth.
+const engines = [[302,558,-.274,49],[417,398,-.227,51],[599,589,-.319,52]];
 
 function drive(ctx, x, y, angle, radius, time, power) {
   ctx.save();
@@ -200,6 +196,10 @@ function drive(ctx, x, y, angle, radius, time, power) {
     ctx.scale(1, 1.13);
     bloom(ctx, 0, 0, radius*3.6, radius*3.6, '#071120', smooth(impact,cutoff,time));
     ctx.restore();
+  }
+  if (!power) {
+    ctx.restore();
+    return;
   }
   bloom(ctx, 0, 0, 107, 91, '#09efdd', power * 0.47);
   bloom(ctx, 0, 0, radius * 2.5, radius * 2, '#a9ffff', power * 0.87);
@@ -228,77 +228,67 @@ function drive(ctx, x, y, angle, radius, time, power) {
   ctx.restore();
 }
 
-function reflections(ctx, time, travel, failure, thrust) {
-  // Bands of reflected light pass from the bow to the stern, timed to
-  // consecutive waves of dust. Narrow specular glints follow the hoop edges.
-  ctx.save();
-  ctx.clip(hull, 'evenodd');
+// Only the soft glints need a scratch surface, at a quarter of the
+// linear resolution. The full-resolution ship keeps its own alpha.
+let light;
+function reflections(screen, travel, lightLevel) {
+  const [left,top,width,height] = crop;
+  light ??= surface(width/4,height/4).getContext('2d');
+  const ctx = light;
+  ctx.setTransform(.25,0,0,.25,-left/4,-top/4);
+  ctx.clearRect(...crop);
+  ctx.globalCompositeOperation = 'lighter';
   const wave = 1500 - 1510 * wrap(travel * 0.56 + 0.16);
   const energy = smooth(1500, 1310, wave) * smooth(245, 383, wave);
-  bloom(ctx, wave, 538 - wave * 0.232, 218, 247, '#ffb569', (0.29 + 0.19 * failure) * energy);
-  bloom(ctx, 1320, 226, 690, 334, '#ff8b36', 0.06 + 0.28 * failure);
-  for (const [x, y] of [[794, 201], [956, 310], [1008, 208], [1106, 269], [1184, 213]]) {
-    const glint = 0.16 + 0.84 * smooth(203, 0, Math.abs(wave - x));
+  bloom(ctx, wave, 538 - wave * 0.232, 218, 247, '#ffb569', .29*energy*lightLevel);
+  bloom(ctx, 1320, 226, 690, 334, '#ff8b36', .06*lightLevel);
+  for (const [x, y] of glints) {
+    const glint = lightLevel * (0.16 + 0.84 * smooth(203, 0, Math.abs(wave - x)));
     bloom(ctx, x, y, 34, 31, '#ff9756', glint);
     bloom(ctx, x, y, 109, 3, '#fff1cf', glint);
   }
-  ctx.restore();
-  for (const engine of engines) drive(ctx, ...engine, time, thrust);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(ship, ...crop, ...crop);
+  screen.drawImage(ctx.canvas, ...crop);
 }
 
-function fragment(ctx, x, y, index, age, scale = 1) {
-  // A tumbling plate foreshortens as its sunlit face rolls edge-on.
-  const roll = Math.cos(index + age * (4 + seed(index + 5) * 6));
-  const size = scale * (2 + 6 * seed(index + 9)) / (1.2 - 0.46 * age);
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.translate(x, y);
-  ctx.rotate(-0.44 + age * (seed(index + 6) - 0.5) * 6);
-  ctx.scale(size, size * (0.06 + 0.52 * Math.abs(roll)));
-  ctx.beginPath();
-  ctx.moveTo(-1.1, -0.3);
-  ctx.lineTo(0.74, -0.68);
-  ctx.lineTo(1.24, 0.2);
-  ctx.lineTo(-0.3, 0.84);
-  ctx.closePath();
-  ctx.fillStyle = roll > 0 ? '#49516e' : '#101222';
-  ctx.fill();
-  ctx.lineWidth = 0.27;
-  ctx.strokeStyle = roll > 0 ? '#ffe4ac' : '#e77a3c';
-  ctx.stroke();
-  ctx.restore();
+// The contact flash follows the hull for a fraction of a second. The
+// boulder disintegrates outside it and the sparks streak along its side.
+function flash(ctx, seconds) {
+  const burst = smooth(0,.04,seconds)*smooth(.19,.04,seconds);
+  bloom(ctx, ...strike, 140, 105, '#ffac5a', burst*.68);
+  bloom(ctx, ...strike, 35, 21, '#fff2da', burst);
 }
 
-const wound = [961, 448];
-
-// The glow behind the torn plates turns with the ship.
-function torn(ctx, seconds) {
-  const heat = smooth(0, .06, seconds)*(.3 + .7*Math.exp(-1.6*seconds));
-  const burst = smooth(0, .05, seconds)*Math.exp(-7*seconds);
-  bloom(ctx, ...wound, 144 + 130*burst, 132 + 120*burst, '#ff6025', heat);
-  bloom(ctx, ...wound, 47 + 60*burst, 38 + 50*burst, '#fff2da', heat);
-}
-
-// Sparks and pieces of the hull. Nothing slows them down out here.
-function splinters(ctx, seconds) {
-  for (let i = 0; i < 320; i++) {
-    const birth = i % 5 ? .16*seed(i)**2 : .1 + 3.9*seed(i)**2;
-    const age = seconds - birth, shard = i % 7 === 0, life = shard ? 5 : .5 + 1.9*seed(i + 71);
+function ricochet(ctx, seconds) {
+  for (let i = 0; i < 14; i++) {
+    const angle = -2.34+2.35*seed(i+37);
+    const distance = seconds*(190+440*seed(i+99));
+    const size = 6+14*seed(i+9);
+    ctx.save();
+    ctx.translate(stoneAtHit[0]+distance*Math.cos(angle),stoneAtHit[1]+distance*Math.sin(angle));
+    ctx.rotate(i+seconds*(6*seed(i+5)-3));
+    ctx.scale(1,.56+.4*seed(i+6));
+    ctx.drawImage(ship,...rock,-size,-size,2*size,2*size);
+    ctx.restore();
+  }
+  if (seconds >= .88) return;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 128; i++) {
+    const age = seconds-.085*seed(i)**2;
+    const life = .14+.65*seed(i+71)*seed(i+73);
     if (age <= 0 || age >= life) continue;
-    const speed = shard ? 50 + 120*seed(i + 99) : 90 + 620*seed(i + 99)**1.5;
-    const angle = -1.25 + 1.75*seed(i + 37);
+    const speed = 130+850*seed(i+99)**1.5;
+    const angle = -2.5+2.38*seed(i+37);
     const vx = Math.cos(angle)*speed, vy = Math.sin(angle)*speed;
-    const x = wound[0] + age*vx, y = wound[1] + age*vy;
-    ctx.globalAlpha = smooth(0, .05, age)*smooth(life, .4*life, age);
-    if (shard) {
-      fragment(ctx, x, y, i, Math.min(1, .4*age));
-      continue;
-    }
+    const x = strike[0]+age*vx, y = strike[1]+age*vy;
+    ctx.globalAlpha = smooth(0,.03,age)*(1-age/life);
     ctx.strokeStyle = age < .3*life ? '#fff2da' : i % 3 ? '#ffb050' : '#ff7a38';
-    ctx.lineWidth = 2 + seed(i + 8)*3.6;
+    ctx.lineWidth = 1.1+seed(i+8)*1.6;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x - vx*Math.min(age, 1/16), y - vy*Math.min(age, 1/16));
+    ctx.lineTo(x-vx*Math.min(age,1/36), y-vy*Math.min(age,1/36));
     ctx.stroke();
   }
 }
@@ -309,6 +299,19 @@ function knock(ctx, seconds) {
   ctx.translate(690 - 14*seconds, 452 - 6*seconds);
   ctx.rotate(-.045*seconds);
   ctx.translate(-690, -452);
+}
+
+// Once loose the dish no longer follows the ship's roll. Project the
+// first second of followSky's trajectory through the plate camera.
+function antenna(ctx, hit) {
+  const age = Math.max(0,hit-dishTorn);
+  ctx.save();
+  knock(ctx, Math.min(hit,dishTorn));
+  ctx.translate(mount[0]-201*age,mount[1]-142*age);
+  ctx.rotate(1.7*age);
+  ctx.scale(1,.12+.88*Math.abs(Math.cos(1.1*age)));
+  ctx.drawImage(ship,...dish,-dish[2]/2,-dish[3]/2,dish[2],dish[3]);
+  ctx.restore();
 }
 
 // The rift texture has its vanishing point at (1392,283). Register that
@@ -398,12 +401,11 @@ function lensEdge(ctx, rim, radius, stretch) {
   ctx.restore();
 }
 
-function crossing(ctx, time, travel, drop, layered) {
+function crossing(ctx, time, travel, drop) {
   const beta = cameraBeta(time);
   const entry = warpEntry(time);
   const radius = warpRadius(time);
   const rim = entry > 0 && entry < 1 ? aperture(time) : null;
-  if (!layered) ctx.clip(space, 'evenodd');
   if (entry < 1) {
     stars ??= nightSky();
     const scale = Math.sqrt((1-beta)/(1+beta));
@@ -429,8 +431,7 @@ function crossing(ctx, time, travel, drop, layered) {
   if (entry > 0) {
     ctx.save();
     if (rim) ctx.clip(rim);
-    if (layered) sky(ctx, travel, drop);
-    else ctx.clearRect(0, 0, 1672, 941);
+    sky(ctx, travel, drop);
     ctx.globalCompositeOperation = 'lighter';
     whirlpool(ctx, time, travel, fieldLoss(time));
     // Approximate the shader with one radial color blend over the gas.
@@ -461,40 +462,13 @@ function crossing(ctx, time, travel, drop, layered) {
   starTrails(ctx, time, travel, drop);
 }
 
-// Cache the clipped hull once. Feather only the exhaust at each nozzle so
-// the painted plasma blends into its moving tail at low thrust, too.
-function isolateHull() {
-  const sprite = surface(1320, 560);
-  const ctx = sprite.getContext('2d');
-  ctx.translate(-165, -145);
-  ctx.clip(hull, 'evenodd');
-  ctx.drawImage(ship, 0, 0);
-  ctx.globalCompositeOperation = 'destination-out';
-  for (const [x, y, angle] of engines) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.scale(1, .69);
-    const fade = ctx.createRadialGradient(-112, 0, 68, -112, 0, 103);
-    fade.addColorStop(0, '#000');
-    fade.addColorStop(1, '#0000');
-    ctx.fillStyle = fade;
-    ctx.fillRect(-220, -104, 220, 208);
-    ctx.restore();
-  }
-  return sprite;
-}
-
-let skin;
-
 // The vanishing point stays ahead of the plate's navigation boom.
 // Leave room for the beam even in the cropped portrait view.
-const bow = [1465,210], aim = [1660,152];
+const aim = [1660,152];
 function projectShip(ctx, scale, near) {
   ctx.translate(1466 + 50*near, 209 + 110*near);
   ctx.scale(scale, scale);
   ctx.translate(-aim[0], -aim[1]);
-  skin ??= isolateHull();
   ctx.imageSmoothingQuality = 'medium';
 }
 
@@ -533,23 +507,23 @@ function openPassage(ctx, time, scale) {
 
 /** Sample the jump directly from the narration clock, including paused and silent play. */
 export function jumpFlight(ctx, seconds, width = 1672) {
-  const time = jumpTime(seconds);
+  // Use the shader clock's precision. Converting voice time back to the
+  // picture clock can otherwise put the contact frame just past the hit.
+  const time = Math.fround(jumpTime(seconds));
   const hit = (time - impact)*secondsPerFilm;
-  const failure = smooth(0, 3.1, hit);
   const travel = tunnelTravel(time);
   const velocity = tunnelSpeed(time);
-  // The width is known before the picture has arrived. Cutting the ship out
-  // that early would keep an empty hull for the rest of the shot.
-  const layered = [rift, ship].every(image => image.complete && image.naturalWidth);
+  // Leave the complete still in place until both moving layers arrive.
+  if (!ship.complete || !ship.naturalWidth || !rift.complete || !rift.naturalWidth) return;
   const framing = Math.min(1, Math.max(.26, (.86*width-106)/(aim[0]-176)));
   // The camera draws near once the corridor is gone.
   const near = smooth(closeIn.from, closeIn.from + closeIn.lasts, time);
   const scale = framing * closeIn.nearer**near * 840 / (910 - 26 * jumpApproach(time) + jumpDistance(time));
-  const drop = layered ? 178 * smooth(1540, 880, width) : 0;
+  const drop = 178 * smooth(1540, 880, width);
   ctx.scale(1600 / 1672, 900 / 941);
   // Portrait already has a right-hand anchor. A narrow landscape crop
   // is centered, so pan enough to keep the gate inside the picture.
-  if (layered && ctx.canvas.width > ctx.canvas.height) ctx.translate(Math.min(0,width/2-718),0);
+  if (ctx.canvas.width > ctx.canvas.height) ctx.translate(Math.min(0,width/2-718),0);
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.rect(0, 0, 1672, 941);
@@ -557,37 +531,44 @@ export function jumpFlight(ctx, seconds, width = 1672) {
   ctx.save();
   ctx.translate(0, drop);
   ctx.save();
-  crossing(ctx, time, travel, drop, layered);
+  crossing(ctx, time, travel, drop);
   ctx.restore();
   ctx.save();
-  if (layered) projectShip(ctx, scale, near);
+  projectShip(ctx, scale, near);
   ctx.save();
   knock(ctx, hit);
-  if (layered) ctx.drawImage(skin, 165, 145);
-  // In ship coordinates the last fragment keeps moving even after
-  // the view down the corridor has come to rest.
-  if (time > emerged && time < impact) {
-    const approach = (time-emerged)/(impact-emerged);
-    ctx.globalAlpha = smooth(0,.4,approach);
-    fragment(ctx, 961 + 525*(1-approach), 448 - 209*(1-approach), 9, time-5, 5);
-    ctx.globalAlpha = 1;
+  ctx.drawImage(ship, ...crop, ...crop);
+  if (time > emerged && time <= impact) {
+    // The rock comes in from below on the starboard side. Its leading
+    // face touches the plating aft of the bay, clear of the open rings.
+    const left = (impact-time)/(impact-emerged);
+    const radius = 55-7*left;
+    ctx.save();
+    ctx.globalAlpha = smooth(1,.6,left);
+    ctx.translate(stoneAtHit[0]+288*left,stoneAtHit[1]+486*left);
+    ctx.rotate(1.3*(hit+rockLead));
+    ctx.drawImage(ship,...rock,-radius,-radius,2*radius,2*radius);
+    ctx.restore();
   }
   ctx.globalCompositeOperation = 'lighter';
-  const thrust = (.3 + .68*smooth(.061, .68, velocity))*(1-smooth(impact, cutoff, time));
-  reflections(ctx, time, travel, failure, thrust);
-  if (hit > 0) torn(ctx, hit);
+  const power = 1-smooth(impact, cutoff, time);
+  const thrust = (.3 + .68*smooth(.061, .68, velocity))*power;
+  if (power) reflections(ctx, travel, power);
+  for (const engine of engines) drive(ctx, ...engine, time, thrust);
+  if (hit > 0 && hit < .19) flash(ctx, hit);
   ctx.restore();
-  if (hit > 0) splinters(ctx, hit);
+  antenna(ctx, hit);
+  if (hit > 0) ricochet(ctx, hit);
   ctx.restore();
   ctx.globalCompositeOperation = 'lighter';
-  if (layered) openPassage(ctx, time, scale);
+  openPassage(ctx, time, scale);
   const visible = smooth(0, 180, warpRadius(time));
   bloom(ctx, 1466, 209, 185, 126, '#ffac55', visible*.32);
   bloom(ctx, 1466, 209, 96, 58, '#ffecbd', visible*.83);
   bloom(ctx, 1466, 209, 449, 4, '#ffbd77', visible*.66);
   ctx.restore();
 
-  // Keep the sky opaque above the old CSS plate, even under the captions.
+  // Keep the sky opaque above the waiting still, even under the captions.
   const fade = ctx.createLinearGradient(0, 465, 0, 935);
   fade.addColorStop(0, '#03091300');
   fade.addColorStop(1, '#030913');

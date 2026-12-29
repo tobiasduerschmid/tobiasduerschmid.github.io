@@ -1,5 +1,6 @@
-import { girderLow, girderTop, ribWays, starSize } from './cathedral-shape.mjs';
-import { livingFire, solidNoise } from './star-gas.mjs';
+import { girderLow, girderTop, inmost, ribWays, starSize } from './cathedral-shape.mjs';
+import { bronzeFinish, mirrorFinish } from './cathedral-materials.mjs';
+import { livingFire, solidNoise, starDetail } from './star-gas.mjs';
 
 // The shaders of cathedral.mjs. The star is in the middle and the shell has the radius 1, see cathedral-shape.mjs.
 //
@@ -111,6 +112,7 @@ uniform float bent, skyIn, shimmer, flash, seams, hems, coat, astray, matte; uni
 uniform vec4 oneStar; // with 1 at the end: the mirrors show the star as if all of them stood at this place. Then its image is one round disc, over however many it goes // COAT draws only what lies on a near mirror: its edge, its panels, and a trace of colour
 ${surroundings}
 ${meeting}
+${mirrorFinish}
 /**
  * Between shut mirrors is a dark slender gap, as deep as their girder, and in it burns the light inside: a white-gold core as thin as a razor, warm gold beside it, and a glow that lies along the gap on the faces of
  * the mirrors. MOST is how wide a pixel is, in heights of the mirror. In alpha: how much it covers.
@@ -149,6 +151,12 @@ void main() {
     vec3 beside = abs(fract(bary*5.+.5)-.5)/(5.*w); float panel = exp(-pow(min(beside.x,min(beside.y,beside.z)),2.)*.8)*.30*near_*ajar, groove = exp(-pow((edge-5.)/1.5,2.))*.75*near_*ajar, hem = exp(-pow(edge-1.9*near_,2.)*mix(.30,.42,near_))*ajar; // on a near one the whole line lies inside the edge: half cut off it would flicker from one row of pixels to the next
     vec3 light = vec3(2.6,1.9,.95)*hem*mix(.05,.37,near_)*mix(.25,1.,opened)+vec3(.0035,.0050,.0120)*(.4+c)*ajar+gap.rgb+worn.rgb;
     color = vec4(packed(light),max(max(max(panel,groove),max(gap.a,worn.a)),max(hem*.5*near_,.05*ajar)));
+#ifdef FILM_DETAIL
+    if (fineStar() && min(w.x,min(w.y,w.z)) < .023) {
+      vec4 finish = silvering(w,graze,closed,most);
+      color = vec4(packed(finish.rgb),finish.a)+color*(1.-finish.a);
+    }
+#endif
     // Before the fire of the star an edge is lost. So it can get a line of gold, about a pixel wide, and a dark groove just inside it.
     // It is a gleam, not a frame: the sides that look to the star have it, and those that cross its glow, and along each side it dies away.
     float keen = clamp((hems-1.)*.5,0.,1.)*ajar*smoothstep(40.,90.,wide);
@@ -170,6 +178,18 @@ void main() {
     vec3 dull = vec3(.024,.029,.044)*(.4+1.1*across*across)*(.7+.6*mine.x)+vec3(.62,.27,.075)*pow(lit,1.4)*(.75+.5*mine.x);
     rgb = mix(rgb,dull,matte);
   }
+#ifdef FILM_DETAIL
+  if (fineStar() && bare < .5) {
+    // A matte plate can catch a little light along its ground edge without
+    // betraying what is on its other side through the long lens.
+    float lit = .5+.5*dot(n,-up);
+    float side = (.28+.72*lit)*opened;
+    float frosted = smoothstep(6.,28.,wide)*matte;
+    rgb *= 1.-.36*frosted*rim;
+    rgb += vec3(.17,.094,.028)*rim*side*frosted;
+    rgb += vec3(.006,.013,.048)*(.28+.72*mine.x)*(.20+.8*graze)*(.35+.65*opened);
+  }
+#endif
   // Light that comes up between them runs over some, where the angle fits, in groups along a curve.
   float tilt = abs(sin(mine.y)), fits = .5+.25*sin(dot(place,vec3(9.,4.,-6.))+2.2*sin(dot(place,vec3(-3.,8.,5.))))+.25*sin(dot(place,vec3(-13.,17.,9.))), wreath = exp(-abs(length(cross(fromEye,ray))/S-1.03)*7.)*step(1.,length(fromEye)), takes = smoothstep(.80-.22*wreath,.93-.16*wreath,fits+.20*(mine.x-.5)+.12*wreath*(fract(mine.x*37.)-.3))*smoothstep(.04,.30,tilt)*opened;
   // It is a piece of the star again, that another mirror threw there, cut off by a sharp round edge.
@@ -209,11 +229,12 @@ void main() {
 export const boneShader = head+`
 in vec3 place, n, onBar, spot; flat in vec4 metal; in float covers, shaded;
 out vec4 color;
-uniform float ember, warmth, cool, within, ribs, glows; uniform vec3 warmWay; uniform mat3 look; uniform float alone;
+uniform float ember, warmth, cool, within, ribs, glows; uniform vec3 warmWay; uniform mat3 look;
 const vec3 ribWays[6] = vec3[6](${ribWays.map(v => `vec3(${v.map(x => x.toFixed(6)).join(',')})`).join(',')}); // across the planes of the great circles
 ${surroundings}
 uniform samplerCube bones;
 uniform int kind; // 1 for a rib of the vault, 2 for a boss, 0 for all else
+${bronzeFinish}
 /**
  * The metal at Q, along a part and across it. It is clad in plates, laid in rows like the skin of a ship, each of its own cut, shade and polish, and brushed along the part. TONE and SHINE are around 1, LINE is how
  * dark a joint is there, and LEANS how the plate lies, for no two lie quite alike: what is mirrored in them breaks at the joints. What is finer than a pixel, FOOT wide, is left out.
@@ -227,6 +248,9 @@ void clad(vec2 q, vec2 size, float foot, out float tone, out float shine, out fl
   float fins = own.x > .80 ? fine*smoothstep(.0004,.0009,min(to.x,to.y)) : 0.; if (fins > 0.) line = max(line,.65*fins*smoothstep(.55,.80,abs(fract(q.x/.00125)-.5)*2.));
   float cloudy = n2(q*vec2(34.,60.)+9.)*.6+n2(q*vec2(110.,190.))*.4, brushed = fine > 0. ? n2(vec2(q.x*46.,q.y*1900.))-.5 : 0., streaks = smoothstep(.0030,.0008,foot)*(n2(vec2(q.x*15.,q.y*420.+5.))-.5);
   tone = 1.+seen*.30*(own.x-.5)+.34*(cloudy-.5)+.16*fine*brushed; shine = 1.+seen*.7*(own.y-.5)+1.1*(cloudy-.5)+.75*streaks+.6*fine*brushed; leans = seen*(own-.5)*.075+vec2(0.,.05*fine*brushed);
+#ifdef FILM_DETAIL
+  if (fineStar() && foot < .00054) foldedEdge(to,foot,tone,shine,leans);
+#endif
 }
 /** Tracery as in a cathedral's windows: how far P is from its lines, in widths of a bay. In each bay stand two lancets in a larger one, with a ring above them. P.y is 0 at their foot, and the arch begins at SPRING. */
 float tracery(vec2 p, float spring) {
@@ -253,6 +277,14 @@ void main() {
   }
   // Where on the part this is: around a ring, along a rib, or along a bar.
   float round_ = length(spot.xz); vec2 on_ = kind == 2 && round_ > .012 ? vec2(atan(spot.z,spot.x)*max(.016,floor(round_*200.)/200.),spot.y+round_) : kind == 1 ? vec2(atan(spot.x,spot.y)*.9,(.962-length(spot.xy))/(.045+.046*pow(min(1.,abs(atan(spot.x,spot.y))/.46),2.4))*.052+abs(spot.z)) : vec2(onBar.x*(kind == 2 ? 1. : .5),onBar.y*min(onBar.z,.012));
+#ifdef FILM_DETAIL
+  // Each of the three turned rings has one continuous cladding around its
+  // bevels. The angular scale stays constant across a ring's thickness.
+  if (fineStar() && kind == 2 && !bar && round_ > .012) {
+    float radius = round_ > .069 ? ${inmost.bossRadius.toFixed(4)} : round_ > .034 ? .050 : .019;
+    on_.x = atan(spot.z,spot.x)*radius;
+  }
+#endif
   float tone, shine, line; vec2 leans; clad(on_,kind == 2 ? vec2(.0230,.0052) : kind == 1 ? vec2(.0300,.0064) : vec2(.0260,.0050),foot,tone,shine,line,leans);
   { vec3 one = normalize(cross(f,abs(f.y) < .9 ? vec3(0.,1.,0.) : vec3(1.,0.,0.))); f = normalize(f+leans.x*one+leans.y*cross(one,f)); r = reflect(ray,f); d = dot(f,-up); }
   shine = clamp(shine,.15,1.9)*(1.-.8*line); base *= max(.3,tone)*(1.-.85*line); base *= 1.+(kind > 0 ? .10 : .22)*close*brushed; polish *= 1.+.4*close*brushed;
@@ -307,6 +339,15 @@ void main() {
   // An ember is never one even strip: it is darkest at its edges, and here and there the heat has gone.
   float embers = 1.; if (bar) { float seen_ = smoothstep(.55,.12,fine_), lies = n2(vec2(onBar.x*19.,onBar.y*.8+3.))*.65+n2(vec2(onBar.x*61.,onBar.y*2.2+9.))*.35; float broad = n2(vec2(onBar.x*6.5+7.,2.)), glowing_ = .10+1.05*smoothstep(.22,.85,broad); embers = glowing_*(1.-.72*onBar.y*onBar.y)*mix(.62,(.10+2.*lies*lies)*(1.+.7*close*brushed),seen_); if (mass) embers = mix(embers,.42,.75); else embers *= mix(1.1,3.2,opened); }
   rgb += vec3(1.15,.085,.010)*glows*hot*mix(.62,1.,opened)*mix(.30,1.,smoothstep(.1,1.2,far))*stepsBack*embers*(.55+4.*base.r+2.6*veins)+vec3(1.7,.165,.018)*embers*ember*rests*pow(max(0.,d),2.)*(.03+base*.8);
+#ifdef FILM_DETAIL
+  if (fineStar()) {
+    rgb = burnished(rgb,on_,foot,d,fresnel,clear_,lets,polish,line,off,gold_);
+  }
+  // On a subpixel truss the sample can lie beyond the bar's edge. A
+  // negative ember there would invert the HDR packing denominator and turn
+  // a shadow into a white flash, also spreading into adjacent samples.
+  rgb = max(vec3(0.),rgb);
+#endif
   color = vec4(packed(rgb),max(covers,alone));
 }`;
 /** The skeleton for the cube `bones`: how bright it is, and that it is there. */
@@ -316,7 +357,7 @@ void main() { float d = max(0.,dot(normalize(n),-normalize(place))); float v = s
 
 // ---- Sky, lights and film ---------------------------------------------------------------------------------------------------
 export const nightShader = head+`
-in vec2 uv; out vec4 color; uniform mat3 look; uniform vec4 lens; uniform float corona, halo, drown, glows, alone; // ALONE leaves out what lies beside the ball
+in vec2 uv; out vec4 color; uniform mat3 look; uniform vec4 lens; uniform float corona, halo, drown, glows;
 ${surroundings}
 void main() {
   vec3 ray = normalize(look*vec3((uv*2.-1.)*vec2(800.,lens.y)-lens.zw,lens.x)), p = fromEye; float b = dot(p,ray), c = dot(p,p)-b*b, off = sqrt(max(0.,c)); bool outside = dot(p,p) > 1.;
@@ -329,6 +370,21 @@ void main() {
     // Its edge is no line: small flames stand on it, close together, and each lives for some seconds.
     float flames = .55*n2(vec2(a*95.+300.,seconds*.22))+.45*n2(vec2(a*260.+900.,seconds*.40)), tall_ = .0035+.030*flames*flames;
     rgb += ahead*mix(vec3(3.4,.95,.22),vec3(3.2,.26,.14),smoothstep(0.,1.6,k/tall_))*glows*exp(-k/tall_)*1.1;
+#ifdef FILM_DETAIL
+    if (fineStar() && k < .26) {
+      // A forest of short spicules seen edge-on. Use directions on the
+      // sphere so that the corona stays put as the camera rolls past it.
+      float foot = pixelAt*length(p)/S;
+      vec3 curl = cross(e,vec3(.4,.8,-.1));
+      vec3 wind = e+curl*k*(.36+.64*n3(e*7.+seconds*.07));
+      float plume = n3(26.*wind+vec3(0.,seconds*.10,-4.));
+      float jets = n3(118.*wind+vec3(seconds*.25,7.,2.));
+      float tipped = mix(.5,jets,1.-smoothstep(.002,.008,foot));
+      float height = .005+.022*plume*plume+.020*tipped*tipped;
+      float stream = (.35+tipped*tipped)*(.2+plume)*exp(-k/height);
+      rgb += vec3(3.7,.57,.087)*stream*ahead*glows*(1.-smoothstep(.16,.26,k));
+    }
+#endif
     rgb += ahead*corona*(outside ? smoothstep(1.,.80,off) : 1.)*(vec3(3.6,1.1,.15)*exp(-k*48.)+vec3(.45,.125,.016)*exp(-k*8.)*(.35+1.3*rays)+vec3(.12,.036,.007)*exp(-k*1.5)*(.15+1.7*rays*rays));
     if (outside) { float q = max(0.,off-1.); rgb += ahead*halo*opened*exp(-max(0.,1.-off)*14.)*(vec3(.40,.14,.026)*exp(-q*22.)+vec3(.14,.047,.010)*exp(-q*5.)*(.3+1.6*rays*rays)); }
   }
@@ -339,21 +395,50 @@ void main() {
 export const gasVertex = head+`
 ${camera}
 uniform vec3 foot, along; uniform vec2 size; uniform float glows, bright; out vec2 q; out float strong;
+#ifdef FILM_DETAIL
+out vec3 sight;
+#endif
 void main() {
-  vec2 k = vec2(gl_VertexID&1,gl_VertexID>>1); q = vec2((k.x*2.-1.)*1.4,k.y*1.45-.10); gl_Position = put(foot*(${S}+q.y*size.y)+along*q.x*size.x);
+  vec2 k = vec2(gl_VertexID&1,gl_VertexID>>1); q = vec2((k.x*2.-1.)*1.4,k.y*1.45-.10);
+  vec3 at = foot*(${S}+q.y*size.y)+along*q.x*size.x;
+  gl_Position = put(at);
+#ifdef FILM_DETAIL
+  sight = at-from;
+#endif
   // One sees them where they stand out beyond the edge. Before the face of the star they are lost in its light.
   strong = glows*bright*(1.-smoothstep(.02,.30,dot(foot,normalize(from))-${S}/length(from)));
 }`;
 export const gasShader = head+`
 in vec2 q; in float strong; out vec4 color; uniform float own, seconds;
+#ifdef FILM_DETAIL
+in vec3 sight; uniform vec3 fromEye;
+#endif
+${starDetail}
 ${packing}
 ${noise}
 void main() {
   // Gas that streams along the field from one foot to the other: many fine threads side by side, uneven, torn, with a thin veil between them.
   float s = length(q), way = atan(q.y,q.x)/3.14159, fall = abs(way-.5)*2., runs = own > .5 ? 1. : -1.; s += .20*(n2(vec2(way*2.6+own*31.+9.,.4+seconds*.03))-.5)+.06*(n2(vec2(way*9.+own*11.+30.,2.+seconds*.07))-.5);
   float thick = 1.-abs(2.*n2(vec2(way*3.4+own*40.,s*23.+own*9.))-1.), thin = 1.-abs(2.*n2(vec2(way*7.+own*70.,s*61.))-1.), hair = 1.-abs(2.*n2(vec2(way*12.+9.,s*140.+own*5.))-1.);
+#ifdef FILM_DETAIL
+  if (fineStar()) {
+    // Replace unresolved threads with their average light. At the feet of
+    // each arch the same threads turn over into a denser stream of plasma.
+    float width = fwidth(s);
+    thick = mix(thick,.75,smoothstep(.010,.046,width));
+    thin = mix(thin,.75,smoothstep(.004,.017,width));
+    hair = mix(hair,.72,smoothstep(.002,.008,width));
+  }
+#endif
   float veil = smoothstep(.42,.74,s)*smoothstep(1.16,.92,s+.10*(n2(vec2(way*17.+own*50.,seconds*.10))-.5)), flows = n2(vec2(way*5.5-runs*seconds*.30+40.,s*5.+own*9.)), knots = n2(vec2(way*34.-runs*seconds*.95+60.,s*26.));
   float k = veil*(.07+.85*pow(thick,5.)+.62*pow(thin,5.)+.34*pow(hair,4.))*(.12+1.75*flows*flows)*(1.+1.6*pow(knots,6.))*(1.+1.1*smoothstep(.45,1.,fall))*smoothstep(-.03,.06,q.y);
+#ifdef FILM_DETAIL
+  if (fineStar()) {
+    // Do not double-expose the bright disc at the feet of a prominence.
+    float limb = length(cross(normalize(sight),fromEye))/${S};
+    k *= mix(.018,1.,smoothstep(.992,1.012,limb));
+  }
+#endif
   // At its feet, where the gas is dense, it burns orange.
   vec3 burns = mix(vec3(2.6,.27,.15),vec3(3.1,.92,.20),smoothstep(1.05,-.05,q.y));
   color = vec4(packed((burns*k+vec3(2.2,.95,.30)*k*k*.10)*strong),0.);
@@ -401,12 +486,26 @@ vec3 developed(vec3 c) {
   return c;
 }`;
 export const filmShader = head+`
-in vec2 uv; out vec4 color; uniform sampler2D scene, glow; uniform float glowing, exposure, vignette, alone;
+in vec2 uv; out vec4 color; uniform sampler2D scene, glow; uniform float glowing, exposure, vignette;
+${starDetail}
 ${packing}
 ${developing}
 float grain(vec2 p) { return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main() {
-  vec4 seen = texelFetch(scene,ivec2(gl_FragCoord.xy),0); float covers = alone > .5 ? seen.a : 1.; if (covers <= 0.) { color = vec4(0.); return; }
+  vec4 seen = texelFetch(scene,ivec2(gl_FragCoord.xy),0);
+#ifdef FILM_DETAIL
+  if (fineStar()) {
+    // A subpixel truss or a glint can land on just one of the four samples.
+    // Suppress these outliers in the compressed image, before HDR expansion.
+    // Uniform regions and soft gradients retain their full contrast.
+    vec2 dx = .57/vec2(textureSize(scene,0)), dy = vec2(dx.x,-dx.y);
+    vec4 nearby = .25*(textureLod(scene,uv-dx,0.)+textureLod(scene,uv+dx,0.)
+                     +textureLod(scene,uv-dy,0.)+textureLod(scene,uv+dy,0.));
+    float contrast = dot(abs(nearby.rgb-seen.rgb),vec3(.33,.59,.08));
+    seen = mix(seen,nearby,.48*smoothstep(.04,.41,contrast));
+  }
+#endif
+  float covers = alone > .5 ? seen.a : 1.; if (covers <= 0.) { color = vec4(0.); return; }
   vec3 c = unpacked(seen.rgb/covers), g = .40*textureLod(glow,uv,0.).rgb+.26*textureLod(glow,uv,1.).rgb+.17*textureLod(glow,uv,2.).rgb+.10*textureLod(glow,uv,3.).rgb+.07*textureLod(glow,uv,4.).rgb;
   c = (c+g*glowing)*exposure;
   c = developed(c);

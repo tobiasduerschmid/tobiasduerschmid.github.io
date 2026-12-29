@@ -1,4 +1,5 @@
 import { stickers } from './buoy-parts.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 import { write } from './handwriting.mjs';
 import { noiseShader } from './night-noise.mjs';
 
@@ -128,7 +129,11 @@ export const inkRows = { names:[0,246,2048], note:[246,328,1640], opticalRing:[5
 
 /** Everything that is written on her, white on black. */
 export function inkTexture(gl) {
-  const ctx = paper(...inkSize), { names, note, opticalRing, heatRing, stickers:grid } = inkRows;
+  // In the close-up one turn around a lens can exceed 4,000 pixels.
+  // Keep the artwork and its UV layout identical at both resolutions.
+  const scale = hasFilmDetail(gl) && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 2*inkSize[0] ? 2 : 1;
+  const ctx = paper(...inkSize.map(size => size*scale)), { names, note, opticalRing, heatRing, stickers:grid } = inkRows;
+  ctx.scale(scale,scale);
   ctx.fillRect(0, 0, ...inkSize);
   ctx.fillStyle = ctx.strokeStyle = '#fff';
   ctx.font = `700 168px ${family}`;

@@ -1,14 +1,32 @@
 // Build the next shot without taking time from the current speaker.
 // Transfer the typed arrays once. WebGL resources stay on the player.
-import { buildShip } from './wanderer-geometry.mjs';
 import { spaceTelescope } from './space-telescope-shape.mjs';
 import { receiverMesh } from './receiver-geometry.mjs';
 import { surfacePixels } from './character-layers.mjs';
 
 self.onmessage = async ({ data: { scene, compact } }) => {
-  if (scene === 'ship' || scene === 'close-ship') {
-    const ship = buildShip(scene === 'close-ship' ? (await import('./wanderer-detail.mjs')).closeDesign : undefined);
-    self.postMessage(ship,[ship.points.buffer]);
+  if (scene === 'boarding') {
+    try {
+      const { flightHull } = await import('./other-astronomers/boarding-hull.mjs');
+      const points = flightHull();
+      self.postMessage(points,[points.buffer]);
+    } catch {
+      // An unavailable module worker leaves the main thread to build it.
+      self.postMessage(undefined);
+    }
+    return;
+  }
+  if (scene === 'flight-ship' || scene === 'ship') {
+    try {
+      const read = scene === 'flight-ship' ? (await import('./wanderer-flight-model.mjs')).flightModel
+        : (await import('./wanderer-compact.mjs')).compactModel;
+      const ship = await read();
+      const buffers = [ship.points.buffer];
+      if (ship.finishes) buffers.push(ship.finishes.buffer);
+      self.postMessage(ship,buffers);
+    } catch {
+      self.postMessage(null);
+    }
     return;
   }
   if (scene === 'telescope') {

@@ -1,16 +1,13 @@
 import { sunlightShader } from './scene-sun.mjs';
 
-// Physical bridge lighting for the final display-resolution pass. The bridge
-// and survey views share the same consoles, seat and window surround.
-export const consoleLight = `
-uniform float count;
-${sunlightShader}
-const vec3 instrumentBlue = vec3(.052,.77,1.);
+// The pilot's displays. The close view in holo-develop projects the same
+// traces again at the finer pitch of its moving camera.
+export const consoleDisplays = (large, pixel) => `const vec3 instrumentBlue = vec3(.052,.77,1.);
 const vec3 instrumentGold = vec3(1.,.435,.087);
 
 // The large edition of the plate has the grain of its metal and the marks on
 // its screens painted in, see scripts/refine_voidbound_bridge.py.
-bool finePlate() { return textureSize(plate,0).x > 2000; }
+bool finePlate() { return ${large}; }
 
 float deckGlow(vec2 p,vec2 extent) {
   p /= extent;
@@ -18,7 +15,7 @@ float deckGlow(vec2 p,vec2 extent) {
 }
 
 float deckLine(float d,float width) {
-  float pixel = 1672./resolution.x;
+  float pixel = ${pixel};
   return (1.-smoothstep(max(0.,width-.56*pixel),width+.56*pixel,abs(d))) *
     min(1.,width*2./pixel);
 }
@@ -79,7 +76,14 @@ vec3 signalScope(vec2 q,vec3 glass,float side,float t) {
   float guides = deckLine(mod(q.y+3.,6.)-3.,.22)+deckLine(mod(q.x+3.,6.)-3.,.22);
   return glass*.37+vec3(.003,.055,.079)+instrumentBlue*
     (.19*guides+.71*deckLine(trace,.54)+.24*exp(-abs(trace)*.46));
-}
+}`;
+
+// Physical bridge lighting for the final display-resolution pass. The bridge
+// and survey views share the same consoles, seat and window surround.
+export const consoleLight = `
+uniform float count;
+${sunlightShader}
+${consoleDisplays('textureSize(plate,0).x > 2000', '1672./resolution.x')}
 
 // Lamp centres are measured on the glass and on the rack under each desk.
 // Each die has a bright centre inside the wider amber diffusion lens.

@@ -1,4 +1,5 @@
 import { bindDetail, chartReader, detailReader } from './chart-reader.mjs';
+import { hasFilmDetail } from './film-detail.mjs';
 import { guideStar } from './discovery.mjs';
 import { landmarks } from './night-chart.mjs';
 import { noiseShader } from './night-noise.mjs';
@@ -34,6 +35,15 @@ vec3 dust(vec2 q) {
   float threads=torn(s/vec2(74.,33.)+.7*warp+57.);
   float depth=.85*smoothstep(-.05,.42,lanes)+.8*smoothstep(.62,1.02,threads);
   float light=exp(1.15*clouds);
+#ifdef FILM_DETAIL
+  // Scattered light wraps the edges of each cold dust lane. Work
+  // in chart space so the stars and their extinction stay registered.
+  vec2 ridge=s/vec2(27.,8.)+.83*warp+lanes*.38;
+  float folds=cloudy(ridge,4);
+  float dustLine=smoothstep(.12,.63,folds+.51*lanes);
+  depth+=.47*dustLine;
+  light*=exp(.15*folds+.14*cloudy(2.6*ridge+threads,3)+.075);
+#endif
   // Dust takes the blue first, so a thin edge looks amber.
   return 1.08*light*exp(-depth*vec3(.86,1.,1.1));
 }`;
@@ -135,6 +145,15 @@ void main() {
   float shape=lens.y>0. ? .55*smoothstep(lens.y+.7,lens.y-.7,r) : exp2(-r*r/(lens.x*lens.x));
   // The brightest burn to white in the middle and tint the air around them.
   float around=halo*(exp2(-r*r/(9.*lens.x*lens.x))+.3*exp2(-r*r/(36.*lens.x*lens.x)));
+#ifdef FILM_DETAIL
+  if (lens.y==0.) {
+    // A narrow point and a much fainter aureole share the exposure of
+    // the old disc. A defocused reverse shot keeps its original bokeh.
+    float d=r*r/(lens.x*lens.x);
+    shape=1.38*exp2(-1.88*d)+.095*exp2(-.4*d);
+    around*=1.07;
+  }
+#endif
   vec3 core=mix(light,vec3(max(light.r,max(light.g,light.b))),step(.0001,halo)*.6);
   color=vec4(core*shape+light*light*around,r<2.2*lens.x ? beat : 0.);
 }`;
@@ -160,6 +179,7 @@ function stars(compact) {
 }
 
 export function skyPainter(gl,compile,compact) {
+  const fine=hasFilmDetail(gl) && !compact;
   const background=compile(gl,skyShader), points=compile(gl,starFragment,starVertex);
   const field=pointsOfLight(gl,stars(compact));
   return {
@@ -174,7 +194,9 @@ export function skyPainter(gl,compile,compact) {
       // Only a large screen has the pixels to show more than one size.
       const radius=large=>Math.max(1.3,large*plate.size[0]/3456);
       gl.uniform1f(halo,0);
-      gl.uniform2f(lens,1.3,blur);
+      // Preserve the star's energy when a supersampled master is
+      // reduced to 4K. Otherwise the faint ones vanish at four samples.
+      gl.uniform2f(lens,fine && !blur ? radius(1.16) : 1.3,blur);
       field.draw(leaders+seconds);
       gl.uniform2f(lens,radius(1.7),blur);
       field.draw(leaders,seconds);

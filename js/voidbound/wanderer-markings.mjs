@@ -55,10 +55,13 @@ export function lettering({ quad }, text, { from, to, low, high, lift }) {
 export function paintedField({ quad }, { from, to, low, high, lift }) {
   const steps = Math.ceil(Math.abs(high-low)/.12);
   const stops = [from,...frames.map(([x]) => x).filter(x => x > from && x < to),to];
+  // The lamps are over one plate. Their pools must not repeat at each of
+  // the subdivisions that let the plate follow the curve of the hull.
+  const field = (x,angle) => [...skin(x,angle,lift),(x-from)/(to-from),(angle-low)/(high-low)];
   stops.slice(1).forEach((end,i) => {
     for (let k=0; k<steps; k++) {
       const [a,b] = [mix(low,high,k/steps),mix(low,high,(k+1)/steps)];
-      quad(shaded(marking,0),skin(stops[i],a,lift),skin(end,a,lift),skin(end,b,lift),skin(stops[i],b,lift));
+      quad(shaded(marking,0),field(stops[i],a),field(end,a),field(end,b),field(stops[i],b));
     }
   });
 }

@@ -1,4 +1,5 @@
 import { room } from './bridge-room.mjs';
+import { filmDetail } from './film-detail.mjs';
 import { bulkNoise, latticeNoise } from './orbit-noise.mjs';
 import { hallFire } from './light-hall-shell.mjs';
 import { floats } from './light-hall-places.mjs';
@@ -123,8 +124,25 @@ out vec4 color;
 uniform float hides;
 uniform sampler2D halfShell;
 uniform vec2 size; // of the picture, in pixels
+uniform vec2 horizontal; // the part of its width used by the shell
 ${covered}
-void main() { color = texture(halfShell,gl_FragCoord.xy/size)*open(); }`;
+${filmDetail}
+void main() {
+  vec2 uv = gl_FragCoord.xy/size;
+  uv.x = uv.x*horizontal.x-horizontal.y;
+  vec4 sample_ = texture(halfShell,uv);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0. && hides > .5) {
+    // A small optical blur keeps the finest lines of the turning net
+    // from sparkling. Filter coverage and light together at silhouettes.
+    vec2 p = .67/vec2(textureSize(halfShell,0));
+    vec4 near = texture(halfShell,uv+p)+texture(halfShell,uv-p)
+              + texture(halfShell,uv+vec2(p.x,-p.y))+texture(halfShell,uv+vec2(-p.x,p.y));
+    sample_ = .39*sample_+.1525*near;
+  }
+#endif
+  color = sample_*open();
+}`;
 
 export const faceVertex = start+`
 layout(location=0) in vec4 a; // corners; light
@@ -162,6 +180,7 @@ flat in float deep;
 out vec4 color;
 uniform float hides, inside, pixel, swells;
 ${covered}
+${filmDetail}
 void main() {
   vec3 step_ = fwidth(corner), sides = corner/step_;
   // Farther plates are softer and dimmer.
@@ -182,6 +201,19 @@ void main() {
   // One that leans is a mirror full of cold light, with a gleam across it.
   float lies = corner.x-corner.y;
   vec3 mirror = vec3(.72,.87,1.)*((.60+1.0*state.w)*(.55+.7*smoothstep(-.7,.9,lies+.5*corner.z)+.35*exp(-pow((lies-.25)/.16,2.)))+.9*rim);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    // A thin silvered lip and a dark groove just behind it. Both travel
+    // with the actual plate, as does the white reflection of the window.
+    float edge = min(near,sides.z);
+    float seam = 1.-smoothstep(.08,.27,max(step_.x,max(step_.y,step_.z)));
+    float bevel = seam*exp(-.9*(edge-1.7)*(edge-1.7));
+    float band = lies+.26*corner.z-.32;
+    c *= 1.-.49*bevel;
+    mirror *= mix(vec3(.60,.77,.94),vec3(1.42,1.31,1.16),exp(-17.*band*band))*(1.-.55*bevel);
+    mirror += vec3(.8,.94,1.)*(rim+.6*hinge)*(.62+.25*state.w);
+  }
+#endif
   float there = state.x*open();
   color = vec4((1.-exp(-mix(c,mirror,state.z)))*there,there);
 }`;
@@ -216,10 +248,25 @@ out vec4 color;
 uniform float hides, pixel;
 ${covered}
 ${notHidden}
+${filmDetail}
 void main() {
   // The dash is a comet: a bright, broader head, and a tail that fades behind it.
   float ahead = at.x-runs.y, head = runs.z*exp(-ahead*ahead/.00022), tail = ahead < 0. ? runs.z*exp(ahead/.09) : 0.;
+#ifdef FILM_DETAIL
+  // Fade the tail into the head to avoid a hard cross-section in each
+  // travelling highlight. Its centre and length are unchanged.
+  if (filmDetail() > 0.) tail = runs.z*exp(min(0.,ahead)/.09)*(1.-smoothstep(-.008,.008,ahead));
+#endif
   float wide = max(1.05,.8*pixel)*(1.+.9*max(head,.75*tail)), r = abs(at.y)/wide, body = exp(-1.1*r*r)+.10*exp(-.42*r)*smoothstep(9.,5.,abs(at.y));
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    // Concentrate the same light into a fine core and a softer halo.
+    // Keep the combined energy steady as the rays sweep across the room.
+    float narrow = 1.-smoothstep(.42,1.10,pixel/wide);
+    float haze = exp(-.074*r*r)*(1.-smoothstep(5.,9.,abs(at.y)));
+    body = mix(body,.78*exp(-1.32*r*r)+.36*exp(-5.4*r*r)+(.086-.022*head)*haze,narrow);
+  }
+#endif
   color = vec4(1.-exp(-(light.rgb*(1.5*light.a+4.*tail)+mix(light.rgb,vec3(1.),.6)*6.*head)*body*smoothstep(0.,.02,runs.x-at.x)*notHidden(there)*open()),1.);
 }`;
 
@@ -302,6 +349,7 @@ flat in float shines;
 out vec4 color;
 uniform float hides, seconds, strength, swells;
 ${covered}
+${filmDetail}
 ${latticeNoise}
 ${bulkNoise}
 void main() {
@@ -309,6 +357,20 @@ void main() {
   vec2 way = q*vec2(1.,-1.)/max(r,.01);
   float streams = lump(vec3(way*2.3,.05*seconds))+.6*lump(vec3(way*5.5,.08*seconds+7.));
   vec3 corona = vec3(1.,.44,.10)*(.62*exp(-off_*15.)+.38*exp(-off_*4.6)*(1.+.35*streams)+.10*exp(-off_*1.4)*(1.+.8*streams*smoothstep(0.,.4,off_))+swells*.50*exp(-off_*4.5))*smoothstep(1.13,.35,off_)*smoothstep(.93,1.01,r);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0. && r > .93 && r < 1.8) {
+    // A short fringe of magnetically swept gas is visible through the
+    // image. Keep the long, straight demonstration rays distinct above it.
+    float drift = lump(vec3(way*8.+2.*off_,seconds*.057));
+    vec2 flow = way+vec2(-way.y,way.x)*off_*(.45*drift+.12*streams);
+    float gas = lump(vec3(flow*32.,seconds*.16-4.*off_));
+    float fibres = lump(vec3(flow*95.,seconds*.19-8.*off_+16.));
+    float ridge = smoothstep(.24,.86,gas+.42*fibres+.28*streams);
+    float wind = smoothstep(.93,1.01,r)*(1.-smoothstep(.45,.8,off_));
+    corona *= 1.+wind*exp(-4.*off_)*(.24*gas+.18*fibres-.18);
+    corona += vec3(1.,.64,.25)*wind*ridge*exp(-8.5*off_)*.26;
+  }
+#endif
   color = vec4((1.-exp(-corona*strength))*shines*open(),0.);
 }`;
 
@@ -332,7 +394,17 @@ flat in float light;
 out vec4 color;
 uniform float hides;
 ${covered}
-void main() { color = vec4(1.-exp(-vec3(1.,.62,.24)*.13*light*open()*exp(-3.*at.y*at.y)*(1.-at.y*at.y)*pow(1.-at.x,1.6)*smoothstep(0.,.06,at.x)),1.); }`;
+${filmDetail}
+void main() {
+  float beam = exp(-3.*at.y*at.y)*(1.-at.y*at.y);
+#ifdef FILM_DETAIL
+  if (filmDetail() > 0.) {
+    float halo = exp(-1.7*at.y*at.y)*(1.-at.y*at.y);
+    beam += .48*halo+.25*exp(-17.*at.y*at.y-5.*at.x);
+  }
+#endif
+  color = vec4(1.-exp(-vec3(1.,.62,.24)*.13*light*open()*beam*pow(1.-at.x,1.6)*smoothstep(0.,.06,at.x)),1.);
+}`;
 
 // ---- The hall ----
 
@@ -340,6 +412,7 @@ void main() { color = vec4(1.-exp(-vec3(1.,.62,.24)*.13*light*open()*exp(-3.*at.
 // it meets. In alpha is what stands before the light: the chair.
 /** SAMPLES of every pixel: 4, or 1 for weak computers. */
 export const hallShader = samples => room+`
+${filmDetail}
 uniform sampler2D deck, night, dayOutside, areas, ground, mirror;
 uniform vec3 from, toRight, toTop, toAhead, look;
 uniform vec3 star, moon, shellOn; // the star, the moon that lights up, and where the shell is in the picture
@@ -424,6 +497,20 @@ vec4 shade(vec2 m) {
     vec3 sum = vec3(0.);
     ${[[-2.2, .07], [-1.4, .13], [-.7, .19], [0, .22], [.7, .19], [1.4, .13], [2.2, .07]].map(([k, w], i) => `{ vec2 b = (at_+blur*vec2(${[.8, -.9, .4, 0, -.5, .9, -.7][i].toFixed(1)},${k.toFixed(1)}))/vec2(1600.,900.); sum += ${w}*smoothstep(-.02,.06,b.y)*textureLod(mirror,vec2(b.x,1.-b.y),4.2).rgb; }`).join('\n    ')}
     c += sum*(.25+1.0*joint)*(1.+.5*grain)*1.15*smoothstep(-6.,22.,down)*exp(-max(down,0.)/190.);
+#ifdef FILM_DETAIL
+    if (filmDetail() > 0.) {
+      // The deck was turned on a lathe. A fine circular grain interrupts
+      // the reflection. Its frequency falls away at a grazing angle.
+      float foot_ = pixel*t/(look.x*max(.015,-ray.y));
+      float grooves = (1.-smoothstep(.012,.030,foot_))*cos(122.*ring_+.45*tile);
+      float brush = cloud(p*vec2(.11,1.05)+42.)-.5;
+      c *= 1.+joint*power*(.065*grooves+.15*brush);
+      // A softer pool of warm light where the nine projector beams rise.
+      vec2 base = q.xz-vec2(star.x,max(star.z,5.6));
+      float pool = exp(-36.*dot(base,base));
+      c += golden*power*pool*(.036+.34*joint);
+    }
+#endif
   }
   // Space outside is far away, dark, and out of focus. It does not move when one walks.
   if (glass > .01) {

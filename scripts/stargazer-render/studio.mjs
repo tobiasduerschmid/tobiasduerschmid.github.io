@@ -21,6 +21,13 @@ export async function withStage(job,work,sink) {
       });
       page.on('response',r => { if (r.status() >= 400) failures.push(r.status()+' '+r.url()); });
       await page.goto(origin+'/');
+      // The crew names and the counting strip inherit the game's type
+      // and gold ink. Wait for both weights before measuring a label.
+      if (job.id === 'opening' || job.id === 'dead-air') {
+        await page.addStyleTag({ url:origin+'/css/song-video-fonts.css' });
+        await page.addStyleTag({ url:origin+'/css/voidbound.css' });
+        await page.evaluate(() => Promise.all([500,700].map(weight => document.fonts.load(weight+' 16px Inter'))));
+      }
       await page.addStyleTag({ url:origin+'/css/voidbound-film.css' });
       if (job.mode === 'photos') {
         const folder = join(job.overrides ?? job.cache,'photos');
