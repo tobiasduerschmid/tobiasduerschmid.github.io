@@ -4,7 +4,7 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
 import { film } from './light-fineness.mjs';
-import { tower, gallery, lantern, route } from './gathering-windows.mjs';
+import { tower, gallery, lantern, route, cabin } from './gathering-windows.mjs';
 import { landings, shells } from './gathering-towers.mjs';
 
 const passing=/* glsl */`
@@ -53,6 +53,42 @@ const routeVertex=/* glsl */`
     casting=vec4(radius,trim.z,trim.w,normal.x);
     barrel=vec2(0.);
     castUV=vec2(uv.x,panel.z*.625)+trim.w*vec2(.071,.031);
+    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+  }`;
+
+const carriageVertex=/* glsl */`
+  ${passing}
+  attribute vec4 start, bend, end, ride, arc, arcEnd;
+  uniform float seconds;
+  // Invert travelled distance on eight equal-length sections. Match the
+  // speeds at the joins so the carriages keep their pitch through a bend.
+  float derivative(float t){
+    return .0625*arcEnd.w/length(mix(bend.xyz-start.xyz,end.xyz-bend.xyz,t));
+  }
+  float parameter(float u){
+    float section=min(7.,floor(8.*u)), f=u*8.-section;
+    vec4 lo=u<.5?vec4(0.,arc.xyz):vec4(arc.w,arcEnd.xyz);
+    vec4 hi=u<.5?arc:vec4(arcEnd.xyz,1.);
+    int i=int(mod(section,4.));
+    float slope=mix(derivative(lo[i]),-derivative(hi[i]),f);
+    return mix(lo[i],hi[i],smoothstep(0.,1.,f))+f*(1.-f)*slope;
+  }
+  void main(){
+    float centre=ride.x+ride.y*seconds;
+    float t=parameter(clamp(centre+(position.x-.5)*ride.z,0.,1.));
+    vec4 a=mix(start,bend,t), b=mix(bend,end,t), p=mix(a,b,t);
+    vec3 way=normalize(b.xyz-a.xyz);
+    vec3 side=normalize(vec3(way.z,0.,-way.x)), down=cross(side,way);
+    // Follow the rail around a bend with the car hanging below the stays.
+    // At a terminus the whole car disappears inside the landing.
+    float dock=smoothstep(0.,.02,min(t,1.-t));
+    world=p.xyz+down*(p.w+.355)+dock*.292*(side*position.y+down*position.z);
+    outward=normal.y*side+normal.z*down+way*(normal.x*.292/(arcEnd.w*ride.z));
+    float head=.5+(position.x-.5)*sign(ride.y);
+    panel=vec4(head,-normal.z,ride.w,uv.y);
+    barrel=vec2(0.);
+    casting=vec4(.292,.75,0.,1.);
+    castUV=vec2(uv.x,position.x);
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
   }`;
 
@@ -182,5 +218,6 @@ export function cityMetal(banks){
     })),
     gallery:material(gallery),
     lantern:material(lantern),route:material(route,routeVertex),
+    train:material(cabin,carriageVertex,{seconds:{value:0}}),
   };
 }

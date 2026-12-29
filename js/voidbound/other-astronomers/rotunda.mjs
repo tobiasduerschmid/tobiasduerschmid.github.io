@@ -5,6 +5,7 @@ import { picture } from './assets.mjs';
 import { wetGlass } from './glass-optics.mjs';
 import { inRoom, roomLight } from './lantern-light.mjs';
 import { lanternShapes, pieces } from './lantern-model.mjs';
+import { orrery, graduations } from './orrery.mjs';
 import { barred, shafts } from './lantern-shafts.mjs';
 import { bronze, nacre, rock } from './materials.mjs';
 import { engrave, finishFor } from './surface-detail.mjs';
@@ -134,7 +135,11 @@ export async function rotunda(scene, { renderer, rest = async () => {} } = {}) {
     sky:() => inRoom(new T.MeshStandardMaterial({ side:T.DoubleSide }), light, { baked:false, takes:.16, skin:night }), globes:() => shining(light, 0, 9), slits:() => shining(light, 1, 6),
   };
   const still = metal(); moving = inRoom(bronze({ normalMap:relief, normalScale:new T.Vector2(.6, .6) }), light, { baked:false, skin:old, uniforms:{ tone:{ value:tone } } });
-  for (const mesh of Object.values(meshes)) mesh.material = kinds[mesh.name]?.() ?? (/^rings-\d/.test(mesh.name) ? moving : still);
+  const scale = engrave(graduations);
+  const dial = scale ? inRoom(bronze({ normalMap:relief, normalScale:new T.Vector2(.6, .6) }), light,
+    { baked:false, skin:old+scale, uniforms:{ tone:{ value:tone } } }) : moving;
+  for (const mesh of Object.values(meshes)) mesh.material = kinds[mesh.name]?.() ?? (/^rings-\d/.test(mesh.name) ? dial : still);
+  const turn = orrery(instrument, hoops, rings.turnOn);
 
   // The same lamps for whatever moves in the room, and for the water round them.
   const lamps = inside.about.lamps.map(({ at, radius }) => {
@@ -161,14 +166,13 @@ export async function rotunda(scene, { renderer, rest = async () => {} } = {}) {
       for (const lamp of lamps) { lamp.color.copy(lampColour); lamp.intensity = lamp.userData.strength*(lamp.position.x > 1 ? .4 : 1); }
       shine.color.copy(glass); shine.intensity = 9*near; shine.position.x = -aside;
     },
-    /** The two rings of the sky creep, the planets run round their star, the inner ones faster, as they do. */
     /** 2 draws everything, 1 leaves out the smallest things, 0 the thin struts, too. Only swimmers' own light with shadows is computed, and not at 0. */
     fineness(level) {
       light.uniforms.fine.value = level > 1 ? 1 : 0; beam.castShadow = level > 0; hanging.fineness(level);
       for (const name of ['lines', 'rails']) meshes[name].visible = level > 0;
       for (const { geometry } of Object.values(meshes)) if (geometry.userData.grades) geometry.setDrawRange(0, geometry.userData.grades[level]);
     },
-    turn(time) { for (const [i, hoop] of hoops.entries()) hoop.rotation[rings.turnOn[i]] = [.35, 1.75, 2.1, 4.0, .6][i] + time*[.006, -.004, .020, .034, .066][i]; },
+    turn,
     dispose() { light.dispose(); },
   };
 }

@@ -95,7 +95,7 @@ const gather = (moments, reach) => `
       if(lot>=.30||flux<=0.) return;
       // They stand a little apart from each other, as the stars of a young cluster do.
       vec3 apart=chance-.5;
-      eye.xyz+=apart*scale*.020;
+      eye.xyz+=mat3(modelViewMatrix)*apart*.020;
       gl_PointSize=2.6;
       gl_Position=projectionMatrix*eye;
       matter.a=kept*flux*(.05+1.3*pow(lot/.30,7.));

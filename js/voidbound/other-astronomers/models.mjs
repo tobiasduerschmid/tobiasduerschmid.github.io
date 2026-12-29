@@ -4,6 +4,7 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { createGalaxy } from './cosmos-galaxy.mjs';
 import { infall } from './cosmos-infall.mjs';
+import { discMotion, settled } from './cosmos-orbits.mjs';
 import { createGlass } from './cosmos-glass.mjs';
 import { alongPath } from './cosmos-path.mjs';
 import { createWeb } from './cosmos-web.mjs';
@@ -54,7 +55,10 @@ export async function createModels({ renderer, rest }) {
   const angle = time => .5+.012*(time+12);
   web.clouds[0].rotation.set(.15, angle(1.25), .1);
   galaxy.position.copy(bright);
-  galaxy.rotation.set(-1.02, .16, .70);
+  const discOrientation = .70;
+  galaxy.rotation.set(-1.02, .16, discOrientation);
+  const axis = new T.Vector3(0,0,1).applyQuaternion(galaxy.quaternion);
+  const spin = new T.Quaternion();
   galaxy.scale.setScalar(.52);
   const gas = await infall(web,galaxy,epoch);
   scene.add(galaxy);
@@ -87,24 +91,33 @@ export async function createModels({ renderer, rest }) {
     // Nothing moves until gravity pulls. The orchestra gathers there, .4 s after the border, and the first knots catch fire. It gathers
     // a second time at 10.9 s: then the galaxy stands in its full light, and we begin to leave it.
     const run = ease(-.2, 7.2, time), born = ease(2.95, 6.7, time), away = ease(11.2, 14.4, time), swell = ease(8.6, 11, time);
-    left.growth.value = T.MathUtils.lerp(gas.growth,.64,ease(gas.start,7.2,time));
+    // Keep the three-dimensional web and its reflection on the same
+    // axis as the disc. Reconstruct from film time on every seek.
+    const motion = discMotion(time);
+    left.growth.value = T.MathUtils.lerp(gas.growth,.64,ease(gas.start,settled,time));
     right.growth.value = .012;
     left.hollow.value = ease(gas.start,5.9,time);
     left.ignite.value = ease(.4, 3.2, time);
     right.amount.value = 1-.86*ease(0, 15, time);
-    web.clouds[0].rotation.y = angle(time);
+    web.clouds[0].rotation.set(.15, angle(motion.sample), .1);
+    web.clouds[0].quaternion.premultiply(spin.setFromAxisAngle(axis,motion.webAngle));
     web.clouds[1].rotation.y = 2.1+.012*(time+12);
     scene.userData.look.exposure = 1.12;
     scene.userData.look.vibrance = .23+.47*run-.42*away;
     view(camera, eye, target, lean);
     [[bright, left], [dark, right]].forEach(([at, { slice }]) => slice.value.set(Math.max(.25, camera.position.distanceTo(at)), radius*.42));
     epoch.value = time;
+    galaxy.rotation.z = discOrientation + motion.angle;
+    gas.update(motion);
     galaxy.visible = time>gas.start;
     galaxy.brightness.value = ease(2.9,5.8,time)*(1.08+.65*swell);
     // Both balls are the lamps of the room: first with the last warmth of their beginning, then the left one with its stars.
     const ember = 1-ease(-3.5, 1.4, time), cold = 1-ease(1, 9, time);
     glass.light.ember.value = .33*ember;
-    glass.light.brightness.value = 1.22-.19*born;
+    // Expose for the spiral as the camera enters it, then bring back
+    // the outer web as the full sphere comes back into view.
+    const closeUp = ease(3.85,6.1,time)*(1-ease(9.75,12.45,time));
+    glass.light.brightness.value = (1.22-.19*born)*(1-.69*closeUp);
     glow.color.copy(afterglow).lerp(gold, run);
     glow.intensity = 43*ember+78*run+39*swell;
     mist.color.copy(blue).lerp(afterglow, .41*ember);

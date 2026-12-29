@@ -31,17 +31,6 @@ export function spiral(kind) {
         return 12.;
       #endif
     }
-    float pattern(float r){
-      float tilt=seed;
-      #ifdef FORMING
-        // A more open pattern in the hot, turbulent early disc.
-        tilt-=.24*(epoch-7.)+.92*(1.-smoothstep(4.,8.,epoch))*log(.18+1.55*r);
-      #endif
-      return tilt;
-    }
-    float orbitalRate(float r){
-      return inversesqrt(r*r+.025);
-    }
     float winding(float r){
       float bend=.147*sin(12.*r+seed)+.064*sin(29.*r-seed);
       float end=barred?.188:.079;

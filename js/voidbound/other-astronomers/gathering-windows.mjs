@@ -164,6 +164,25 @@ export const lantern=/* glsl */`
   glow+=amber*(.028+.049*patina.b)*ring;
 `;
 
+export const cabin=/* glsl */`
+  float h=panel.y, t=panel.x;
+  float pixel=fwidth(t), high=fwidth(h);
+  float cabin=slit(t-.5,.338,pixel);
+  float glass=cabin*slit(h-.067,.395,high);
+  float ribs=grille(t*7.,.062,pixel*7.);
+  float sill=slit(h+.409,.037,high);
+  float collar=slit(abs(t-.5)-.385,.036,pixel);
+  float keel=slit(h+.675,.117,high)*cabin;
+  float bow=slit(t-.855,.087,pixel)*panel.z;
+  vec3 pearl=vec3(.224,.712,.79);
+  rubbed=collar+.58*ribs+.75*sill;
+  access=(1.-.83*glass)*(.36+.76*panel.w);
+  glow=pearl*(.049+.104*front)*panel.w;
+  glow+=vec3(1.,.606,.257)*glass*(1.-.78*ribs)*(.79+1.17*front);
+  glow+=vec3(.046,.843,1.)*(keel*1.53+.16*collar+.25*sill);
+  glow+=vec3(.45,.97,1.)*bow*slit(h,.47,high)*1.86;
+`;
+
 export const route=/* glsl */`
   float t=panel.y, u=4.*panel.x;
   float along=panel.z*2.34;

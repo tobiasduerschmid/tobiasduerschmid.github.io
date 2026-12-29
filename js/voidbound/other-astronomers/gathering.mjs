@@ -81,7 +81,7 @@ export function audience(scene){
   // Two neighbouring balconies light the edges of the meeting. Keep the
   // sources out of the frame and let the lamp itself own the middle.
   const banks=balconyLights();
-  const {group:skyline,ready:cityReady}=nightCity(banks);
+  const {group:skyline,ready:cityReady,move:moveTrains}=nightCity(banks);
   scene.add(skyline);
   scene.add(banks);
   // The blue hour: the last light above is violet and teal, and the water takes so little from the lantern that its gold arrives as gold.
@@ -176,6 +176,7 @@ export function audience(scene){
     const here=evening=frame.name==='crowd';
     glow.intensity=here?1310:0;
     banks.visible=skyline.visible=here;
+    if(here) moveTrains(frame.seconds);
     update?.(frame,here);
   },{ready});
 }

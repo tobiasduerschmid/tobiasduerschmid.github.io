@@ -8,6 +8,20 @@ const smooth = x => {
   return u*u*(3-2*u);
 };
 
+// The forming galaxy is a time-lapse. Slow the collapse to a still in
+// the rotating disc, keeping the same velocity at both ends of the blend.
+// Seven seconds is the reference orientation for the close-up.
+const begin = 3.65, duration = 2.5;
+export const settled = begin+duration;
+const phase = time => -.24*(time-7);
+export function discMotion(time) {
+  const u = Math.max(0, Math.min(1, (time-begin)/duration));
+  // Integral of one minus smoothstep.
+  const sample = time < begin ? time : begin+duration*u*(1-u*u*(1-.5*u));
+  const angle = phase(time), infallAngle = -phase(sample);
+  return { angle, sample, infallAngle, webAngle:angle+infallAngle };
+}
+
 // A cored logarithmic halo gives a nearly flat outer rotation curve.
 // The softened central mass (Plummer radius .12) accumulates later.
 // Each midpoint uses a single field for all the parcels.

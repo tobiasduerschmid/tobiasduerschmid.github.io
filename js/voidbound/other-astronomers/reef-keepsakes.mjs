@@ -2,6 +2,7 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { sequence } from './sea.mjs';
 import { instrumentBatches } from './instrument-detail.mjs';
+import { spectrometer } from './reef-spectrometer.mjs';
 import { archives } from './reef-archive.mjs';
 import { halos } from './detector-water.mjs';
 
@@ -206,6 +207,7 @@ export function keepsakes(room,relief,format) {
   const kit = ornaments(relief);
   const grow = seaPens(room,kit,format.capture ? 3 : format.best,batches), drift = motes(room);
   const mobile = hangingLamp(room,kit);
+  const observe = spectrometer(room,kit,batches,format);
   const shelf = new T.Group(), lamps = archives(shelf,kit);
   batches.join(shelf);
   batches.join(mobile);
@@ -233,6 +235,7 @@ export function keepsakes(room,relief,format) {
     starlight.intensity = 1.46*close*light;
     garden.intensity = 1.45*close*light;
     grow(time,old);
+    observe(time,old);
     drift(time,light*close);
     mobile.rotation.y = -1.16+.095*Math.sin(time*.86);
     glow.intensity=4.4*light;

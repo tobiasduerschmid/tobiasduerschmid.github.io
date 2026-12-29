@@ -2,7 +2,7 @@
 // Read all the sockets from that curve. The stays then meet the castings
 // exactly, including those on the far side of a leaning tower.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { terrace, twist } from './gathering-towers.mjs';
+import { landings, terrace, twist } from './gathering-towers.mjs';
 
 export const routes=()=>({start:[],bend:[],end:[],trim:[],side:[]});
 
@@ -104,4 +104,60 @@ export function crossing(spans,stays,way,tint,r,braced){
     c[1]=(a[1]+b[1])*.5;
     arch(stays,[a,c,b],tint);
   }
+}
+
+// Long lines use the existing terrace levels as stations. Bow the track
+// out towards open water to clear the spires between the two terminals.
+const expressLines=[
+  {range:54, from:[1,1], to:[3,2], bow:1.4, cars:3, speed:2.33, passes:2.16},
+  {range:54, from:[10,2],to:[12,2],bow:10.7,cars:3, speed:-2.52,passes:2.64},
+  {range:72, from:[3,1], to:[6,2], bow:2.3, cars:3, speed:-2.6, passes:1.49},
+  {range:94, from:[21,2],to:[26,2],bow:6.7, cars:5, speed:3.54, passes:1.93},
+  {range:117,from:[4,2], to:[10,2],bow:4.3, cars:4, speed:3.93, passes:3.17},
+  {range:117,from:[23,2],to:[26,2],bow:1.3, cars:3, speed:-2.79,passes:2.42},
+];
+
+function expressTrack(row,{from,to,bow}){
+  const station=([index,level])=>{
+    const site=row[index], deck=terrace(site,landings(site.profile)[level]);
+    return [deck.x,deck.top,deck.z,.147];
+  };
+  const a=station(from), b=station(to);
+  const bend=[(a[0]+b[0])*.5,(a[1]+b[1])*.5-.237*(b[0]-a[0]),(a[2]+b[2])*.5+bow,.078];
+  return [a,bend,b];
+}
+
+/** Each train passes the middle of its span once, at a fixed shot time.
+ * Its cars share the bridge's curve even when the preview omits the stays. */
+export function transit(spans,stays){
+  const cars={start:[],bend:[],end:[],ride:[],arc:[],arcEnd:[]};
+  function dispatch([a,b,c],{cars:count,speed,passes}){
+    const curve=new T.QuadraticBezierCurve3(...[a,b,c].map(p=>new T.Vector3().fromArray(p)));
+    const length=curve.getLength(), pitch=1.69/length;
+    const stops=Array.from({length:7},(_,i)=>curve.getUtoTmapping((i+1)/8));
+    for(let i=0;i<count;i++){
+      const offset=((count-1)*.5-i)*pitch*Math.sign(speed);
+      cars.start.push(...a);
+      cars.bend.push(...b);
+      cars.end.push(...c);
+      cars.ride.push(.5+offset-passes*speed/length,speed/length,pitch,i===0?1:0);
+      cars.arc.push(...stops.slice(0,4));
+      cars.arcEnd.push(...stops.slice(4),length);
+    }
+  }
+  return {
+    cars,
+    local(range,i,way){
+      if(range===54&&i===10) dispatch(way,{cars:2,speed:1.32,passes:1.52});
+      if(range===72&&i===6) dispatch(way,{cars:2,speed:-1.47,passes:2.94});
+    },
+    express(range,row){
+      for(const line of expressLines){
+        if(line.range!==range) continue;
+        const way=expressTrack(row,line);
+        crossing(spans,stays,way,.81,1.52,true);
+        dispatch(way,line);
+      }
+    },
+  };
 }

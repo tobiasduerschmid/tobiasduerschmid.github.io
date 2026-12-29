@@ -21,7 +21,9 @@ import { createSwimmer, signal } from './swimmer.mjs';
 import { plankton, sequence } from './sea.mjs';
 import { underWater, water } from './water.mjs';
 
-const child = .6, adult = 1.25;
+// One scale at both visits keeps the new youngster a measure of how much
+// the three-spotted astronomer has grown against the same brass window.
+const child = .46, adult = 1.25;
 /** Everybody who has a part of his own. The child and the astronomer are the same being, years apart. */
 function family(scene) {
   const cast = {

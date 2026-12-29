@@ -29,32 +29,30 @@ export const population = `
     float age=elapsed(r);
     float time=epoch-7.;
     float life=(.72+.19*cos(1.36*time+site.y*71.))*(.31+2.28*pow(complex.x,3.));
-    // The hottest stars are short lived. Their association crosses the
-    // density wave and disperses over a fraction of an orbit.
+    // The offsets inside each association stay fixed in disc space.
     float born=age+.52*(site.z-.5)+.19*(group.z-.5);
     lit=life*smoothstep(-.21,1.1,born)*supply*(1.-smoothstep(.68,.98,r));
     lit*=smoothstep(barred?.145:.072,barred?.263:.196,r);
-    float delay=(orbitalRate(r)-.24)*(.009+.115*group.x);
+    float delay=(inversesqrt(r*r+.025)-.24)*(.009+.115*group.x);
     theta-=delay;
     vec2 centre=turn(theta)*vec2(r,0.);
     vec3 p=vec3(centre,midplane(centre,r));
     p.z+=(.019+.013*r)*(complex.z+group.z-1.);
     float spread=.004+.037*group.y*group.y;
     p+=fine*spread*vec3(1.,1.,.72);
-    p.xy=turn(pattern(length(p.xy)))*p.xy;
+    p.xy=turn(seed)*p.xy;
     return p;
   }
 
-  // Old field stars continue to orbit through the pattern, at a radius
-  // dependent rate, in a thicker disc and an oblate central population.
+  // The thicker disc and the oblate bulge share the parent rotation
+  // with the gas, dust and young stars, even close to the centre.
   vec3 fieldStar(vec3 a,vec3 b,vec3 fine,out float lit){
-    float r=.96*a.x, rate=orbitalRate(r);
-    float theta=2.*pi*a.y+seed-rate*(epoch-7.);
+    float r=.96*a.x;
+    float theta=2.*pi*a.y+seed;
     vec3 p=vec3(r*cos(theta),r*sin(theta),(.047+.053*r)*fine.z);
     if(a.z<.28){
       p=vec3(fine.xy,.71*fine.z)*(.062+.23*b.x);
       r=length(p.xy);
-      p.xy=turn(-orbitalRate(r)*(epoch-7.))*p.xy;
     }
     lit=.71*core*smoothstep(.11,1.84,elapsed(r))*(1.-smoothstep(.46,.97,r));
     return p;
@@ -68,7 +66,7 @@ export const population = `
     float t=clamp(-p.z*z/(z*z+.003),0.,min(.54,length(eye-p)));
     vec3 q=p+direction*t;
     float r=length(q.xy);
-    vec2 ground=turn(-pattern(r))*q.xy;
+    vec2 ground=turn(-seed)*q.xy;
     float side=gasDepth(p.z-midplane(ground,r),r,elapsed(r))*z;
     float cover=1.-smoothstep(-.86,.91,side);
     vec2 crest=ridges(ground,r,0.);

@@ -4,7 +4,7 @@ import { createFilm } from './film.mjs';
 
 export function createLivePictures(host, timeline) {
   const film = createFilm(host, timeline);
-  let taken = false;
+  let taken = false, opening;
   host.querySelector('canvas').addEventListener('webglcontextlost', () => { taken = true; });
 
   /** The player builds the pictures anew, once, after an error that carries this mark. */
@@ -15,15 +15,19 @@ export function createLivePictures(host, timeline) {
   async function open(time) {
     checkCard();
     // A set that has failed to load stays failed for this film. A new one asks for it again.
+    // During a seek the player can still ask for frames. Keep the last picture until
+    // the newest seek has finished uploading its geometry and compiling its shaders.
+    const ticket = opening = {};
     try { await film.open(time); }
     catch (error) { throw again(error); }
+    finally { if (opening === ticket) opening = undefined; }
     checkCard();
   }
   return {
     open,
     show(time) {
       checkCard();
-      if (!film.show(time)) return false;
+      if (opening || !film.show(time)) return false;
       film.anticipate(time);
       return true;
     },

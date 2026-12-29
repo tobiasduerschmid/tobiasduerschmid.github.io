@@ -64,7 +64,7 @@ export function createFilm(host,timeline,capture) {
     const previous=cue(frame.from-.001), on=frame.seconds+.001;
     return {frame:{...previous,seconds:previous.seconds+on,time:previous.time+on,progress:previous.progress+on/previous.duration},mix:ease(0,duration,frame.seconds)};
   }
-  const ready=new Set(), opened=new WeakSet();
+  const ready=new Set(), opened=new WeakMap();
   let displayed = 0;
   function show(time){
     const frame=cue(time), set=sets.get(factory.get(frame.name));
@@ -99,7 +99,9 @@ export function createFilm(host,timeline,capture) {
     for(const at of [previous?.frame,frame]) if(at&&!gone){
       const set=await prepare(at.name);
       if(gone) return;
-      if(!opened.has(set)){ opened.add(set); await lensOf.warm(set,[at],rests(24),()=>gone); }
+      // A second seek into the same set must wait for the first warm-up too.
+      if(!opened.has(set)) opened.set(set,lensOf.warm(set,[at],rests(24),()=>gone));
+      await opened.get(set);
     }
   }
   async function still(time){

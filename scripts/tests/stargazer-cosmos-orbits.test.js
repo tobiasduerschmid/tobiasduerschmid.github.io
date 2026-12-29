@@ -102,3 +102,36 @@ test('Older stars keep inclined orbits as younger stars settle into a disc', asy
   assert.ok(radius > .2 && radius < .8, `Disc radius ${radius}`);
   assert.ok(rms(old) > .04 && rms(young) < .02, `Heights, old ${rms(old)}, young ${rms(young)}`);
 });
+
+test('The nucleus, infalling clusters and surrounding web turn together throughout the spiral close-up and pullback', async () => {
+  const { discMotion } = await orbits;
+  const first = discMotion(7);
+  const step = discMotion(8).angle - first.angle;
+  assert.ok(step < 0, 'The visible spiral must keep turning clockwise');
+  for (const time of [10.9, 7.25, 11.35, 8, 14.6, 9.5, 7, 20.5]) {
+    const pose = discMotion(time);
+    const travel = step * (time - 7);
+    assert.ok(Math.abs(pose.angle - first.angle - travel) < 1e-10, 'Disc rate at ' + time);
+    assert.ok(Math.abs(pose.webAngle - first.webAngle - travel) < 1e-10, 'Outer knots at ' + time);
+    assert.ok(Math.abs(pose.infallAngle - first.infallAngle) < 1e-10, 'Extra rotation on clusters at ' + time);
+    assert.equal(pose.sample, first.sample, 'A rotating orbit would add its own velocity at ' + time);
+  }
+});
+
+test('Falling gas settles into the disc without reversing, double rotation or an abrupt stop', async () => {
+  const { discMotion, settled } = await orbits;
+  const dt = 1/60;
+  let before = discMotion(2), previousRate = 1;
+  assert.equal(before.sample, 2, 'Follow the original infall');
+  assert.equal(before.angle + before.infallAngle, 0, 'No additional spin during infall');
+  for (let time = 2 + dt; time < settled + 2*dt; time += dt) {
+    const now = discMotion(time);
+    const rate = (now.sample - before.sample)/dt;
+    assert.ok(rate >= -1e-10 && rate <= previousRate + 1e-10, 'Collapse clock at ' + time);
+    assert.ok(previousRate - rate < .05, 'Sudden change in speed at ' + time);
+    assert.ok(Math.abs(now.angle + now.infallAngle - now.webAngle) < 1e-10, 'Knot detaches at ' + time);
+    before = now;
+    previousRate = rate;
+  }
+  assert.ok(previousRate < 1e-10, 'Infall has finished');
+});

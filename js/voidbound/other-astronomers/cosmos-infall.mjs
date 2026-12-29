@@ -9,7 +9,7 @@ import { opticsSize } from './light-fineness.mjs';
 const vertexShader = `
   uniform highp sampler2D tracks;
   uniform vec2 dates;
-  uniform float epoch, pixels, weight;
+  uniform float epoch, trackTime, pixels, weight;
   out vec3 light;
   out float sharp;
   out vec3 grain;
@@ -34,10 +34,14 @@ const vertexShader = `
     int row=gl_InstanceID, i=gl_VertexID;
     uint seed=uint(row*128+i);
     vec3 sample1=random3(seed),sample2=random3(seed+122413u);
-    float t=(epoch-dates.x)*dates.y;
+    float t=(trackTime-dates.x)*dates.y;
     vec4 centre=path(row,t);
     float r=length(centre.xyz);
-    float age=centre.w;
+    // Exposure and stellar evolution continue on film time after the
+    // orbits settle. A parcel without a birth date stays diffuse.
+    int last=textureSize(tracks,0).x-1;
+    bool ignites=texelFetch(tracks,ivec2(last,row),0).w>=0.;
+    float age=ignites?centre.w+(epoch-trackTime):-1.;
     float born=smoothstep(-.065,.10,age);
     float dense=1.-smoothstep(.08,1.65,r);
     float forming=exp(-abs(age)*3.3);
@@ -45,8 +49,8 @@ const vertexShader = `
     // and downstream. Young associations disperse after formation.
     vec3 tangent=path(row,t+1.).xyz-path(row,t-1.).xyz;
     vec3 cloud=sample1+sample2-1.;
-    vec3 p=centre.xyz+cloud*(mix(.093,.033,dense)+.020*max(0.,age));
-    p+=tangent*(sample2.z-.5)*(3.9+1.5*max(age,0.));
+    vec3 p=centre.xyz+cloud*(mix(.093,.033,dense)+.020*max(0.,centre.w));
+    p+=tangent*(sample2.z-.5)*(3.9+1.5*max(centre.w,0.));
     vec4 eye=modelViewMatrix*vec4(p,1.);
     float size=length(modelMatrix[0].xyz), depth=-eye.z/size;
     float emission=smoothstep(dates.x,dates.x+1.15,epoch)*smoothstep(.18,.66,depth);
@@ -72,9 +76,9 @@ const vertexShader = `
       diameter=scale*(.0036+.008*sample1.z);
       float massive=pow(sample2.x,9.);
       // Short-lived blue stars light each knot first. The long-lived
-      // population stays on its original, often highly inclined orbit.
+      // population retains its three-dimensional distribution.
       vec3 stars=mix(vec3(.42,.73,1.53),vec3(1.1,.66,.30),smoothstep(.22,2.,age));
-      light=stars*born*(.13+4.3*massive)*(.083+.917*exp(-max(age,0.)*1.14));
+      light=stars*born*(.13+4.3*massive)*(.067+.933*exp(-max(age,0.)*1.14));
       light+=mix(vec3(.024,.08,.25),vec3(.29,.23,.19),dense)*(.44+.56*massive)*(1.-born);
       light+=vec3(1.1,.42,.34)*forming*(.09+massive);
     }
@@ -115,7 +119,7 @@ const fragmentShader = `
 
 /** Cloud and galaxy transforms must describe the instant of hand-off. */
 export async function infall(web,galaxy,epoch) {
-  const source = web.clouds[0];
+  const source = web.clouds[0], trackTime = {value:0};
   source.updateMatrix();
   galaxy.updateMatrix();
   const toDisc = galaxy.matrix.clone().invert().multiply(source.matrix);
@@ -128,7 +132,7 @@ export async function infall(web,galaxy,epoch) {
   const pixels = {value:1}, weight = {value:1}, size = new T.Vector4();
   const material = new T.ShaderMaterial({
     glslVersion:T.GLSL3, vertexShader, fragmentShader,
-    uniforms:{ tracks:{value:tracks}, fog:{value:await turbulence()}, dates:{value:new T.Vector2(start,(width-1)/(end-start))}, epoch,pixels,weight },
+    uniforms:{ tracks:{value:tracks}, fog:{value:await turbulence()}, dates:{value:new T.Vector2(start,(width-1)/(end-start))}, epoch,trackTime,pixels,weight },
     transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,
   });
   const points = new T.Points(geometry,material);
@@ -141,6 +145,11 @@ export async function infall(web,galaxy,epoch) {
   galaxy.add(points);
   return {
     start,growth,
+    update({ sample, infallAngle }) {
+      trackTime.value = sample;
+      // Cancel only the part already in the simulated paths.
+      points.rotation.z = infallAngle;
+    },
     setFineness(level) {
       geometry.instanceCount = Math.min(height,opticsSize([256,384,512][level],768));
       weight.value = 512/geometry.instanceCount;

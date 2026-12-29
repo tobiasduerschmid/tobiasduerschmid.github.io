@@ -7,6 +7,7 @@ import { lanternShapes, pieces } from './lantern-model.mjs';
 import { lighterForms } from './model-detail.mjs';
 import { bronze, nacre } from './materials.mjs';
 import { inShelf } from './reef-archive.mjs';
+import { orrery, graduations, porcelain } from './orrery.mjs';
 import { keepsakes } from './reef-keepsakes.mjs';
 import { inGlass, reflectedView } from './recording-mirror.mjs';
 import { patched } from './reef-surface.mjs';
@@ -163,7 +164,18 @@ function glowing(material, map, most, lamps, close, council) {
       // continuously with the radius of this particular rose.
       float secondary=lineAt(374.*ridges+.81*sin(radial*47.));
       colour*=1.+secondary*(.031+.041*lip)*vec3(.62,.92,1.2);`)}
-      amber*=mix(vec3(1.),colour,close);
+      // In the wide daylight view the shell still has thickness. Less
+      // blue reaches the eye through a long path under each bronze rib.
+      float translucency=close;
+      ${engrave(`
+      float afternoon=(1.-council)*(1.-close);
+      float growth=mineral(paneAt*1.24+.65*stuffWide);
+      float petal=.5+.5*lineAt(12.*atan(shellUV.y,shellUV.x)+1.5*growth+.8*radial);
+      float bank=.42*lip+.28*rim+.19*(1.-petal)+.16*growth;
+      amber*=exp(-vec3(.24,.81,1.09)*bank*afternoon);
+      translucency+=.51*afternoon;
+      `)}
+      amber*=mix(vec3(1.),colour,translucency);
       diffuseColor.rgb*=mix(vec3(1.),colour*.72,close);
       totalEmissiveRadiance+=amber*(.34+.60*height+l*l*lampMost*.45)*lamps*exp((water.clear-lampTakes())*path);`,
       // The blue veil in front of a bright pane is washed out by the glow.
@@ -514,6 +526,8 @@ export async function reefLantern(scene, rest, mirror, format) {
     vertex:{ begin_vertex:'inlay=mask.zw;toStar=mat3(modelViewMatrix)*(-position);' },
     fragment:{ emissivemap_fragment:`
       vec3 tint=mix(vec3(.76,.17,.027),vec3(.015,.58,.72),1.-smoothstep(.03,.3,abs(inlay.y-.66)));
+      ${engrave(graduations)}
+      ${engrave(porcelain)}
       float daySide=smoothstep(-.31,.82,dot(normal,toStar/max(length(toStar),.001)));
       totalEmissiveRadiance+=(.094+1.04*daySide)*tint*step(.16,inlay.y)+vec3(4.,1.36,.18)*inlay.x;` },
   });
@@ -564,6 +578,7 @@ export async function reefLantern(scene, rest, mirror, format) {
       if (cuts[name] && !format.capture) sectors.push(reflection);
     }
   }
+  const turn = orrery(instrument, hoops, rings.turnOn);
   const solids = root.children.filter(mesh => /^(ribs|caps|great-ring|floor|ceiling|stone|racks|rails|lines)$/.test(mesh.name));
   const reduced = lighterForms([...solids,...reflections.children.filter(mesh => mesh.name === 'caps')],format,.33,.001);
   // What the lamps throw on whoever hangs before the panes, and on the rock below.
@@ -604,7 +619,8 @@ export async function reefLantern(scene, rest, mirror, format) {
       const simple = way.every(point => point.length() > 44);
       const far = camera.position.length(), level = simple ? 0 : fineness;
       choose(fineness);
-      for (const mesh of room) mesh.visible = far < 26;
+      instrument.visible = far < 26;
+      for (const mesh of room) mesh.visible = instrument.visible;
       spill.value = glow*(1-.80*atPane);
       shine(fineness === 2 && far < 40 && camera.position.y > -4.6);
       plainOne.userData.show(simple);
@@ -635,7 +651,7 @@ export async function reefLantern(scene, rest, mirror, format) {
       reflected.visible = atPane > 0;
       reflected.color.setRGB(.13,.67,1);
       reflected.intensity = (old ? 215 : 236)*atPane;
-      hoops.forEach((hoop, i) => { hoop.rotation[rings.turnOn[i]] = [.35,1.75,2.1,4,.6][i]+time*[.006,-.004,.020,.034,.066][i]; });
+      turn(time);
     },
   };
 }

@@ -3,8 +3,8 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { sequence } from './sea.mjs';
 import { film } from './light-fineness.mjs';
-import { houses, shells, landings, terrace, arcade, beacon, span } from './gathering-towers.mjs';
-import { anchor, arch, buttresses, crossing, routes, vaults } from './gathering-arches.mjs';
+import { houses, shells, landings, terrace, arcade, beacon, span, carriage } from './gathering-towers.mjs';
+import { anchor, arch, buttresses, crossing, routes, vaults, transit } from './gathering-arches.mjs';
 import { cityMetal } from './gathering-metal.mjs';
 
 const sites=()=>({foot:[],shape:[]});
@@ -32,10 +32,12 @@ export function nightCity(banks){
   const random=sequence(7381);
   const group=new T.Group(), front=district(), back=district();
   const spans=routes(), stays=routes(), pods=sites(), seats=[];
+  const lines=transit(spans,stays);
   for(const [range,count] of [[54,14],[72,22],[94,29],[117,33],[147,39],[185,48]]){
     // Fixed for the entire shot, even as the camera crosses the crowd.
     const near=range<100, {towers,decks}=near?front:back;
     const detailed=film.ultra?range<=147:range<73;
+    const row=[];
     let last;
     const hill=random()*7;
     for(let i=0;i<count;i++){
@@ -57,6 +59,7 @@ export function nightCity(banks){
       const y=d*skyline-high*(pod?1.12:.85)-1.8;
       tower.foot.push(x,z,y,bottom);tower.shape.push(r,lean,turn,tint);
       const site={x,z,y,bottom,lean,r,turn,tint,profile:shells[type]}, ledges=landings(site.profile);
+      row.push(site);
       if(near||film.ultra) terraces(decks,ledges,site);
       // A smaller landing collars the narrow roofs where the aerials
       // meet the spire. The open work above stays clear of the glass.
@@ -103,13 +106,15 @@ export function nightCity(banks){
         const deck=Math.min(last.y,y)-d*(.034+.13*random());
         const way=[[last.x,deck,last.z,.089*r],[(last.x+x)/2,deck-2.8*r,(last.z+z)/2,.041*r],[x,deck,z,.089*r]];
         crossing(spans,stays,way,tint,r,detailed);
+        lines.local(range,i,way);
         seats.push([last,way[0]],[site,way[2]]);
       }
       last=site;
     }
+    lines.express(range,row);
   }
   for(const [site,point] of seats) anchor(stays,site,point);
-  const {tower,gallery,lantern,route,ready}=cityMetal(banks);
+  const {tower,gallery,lantern,route,train,ready}=cityMetal(banks);
   for(const section of [front,back]){
     const near=section===front;
     section.towers.forEach((items,i)=>install(group,houses(shells[i],near),items,tower[i]));
@@ -118,6 +123,7 @@ export function nightCity(banks){
   install(group,beacon(),pods,lantern);
   install(group,span(false),spans,route);
   install(group,span(true),stays,route);
+  install(group,carriage(),lines.cars,train);
   group.visible=false;
-  return {group,ready};
+  return {group,ready,move(seconds){train.uniforms.seconds.value=seconds;}};
 }

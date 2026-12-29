@@ -7,8 +7,8 @@ import { opticsSize } from './light-fineness.mjs';
 import { engrave, finishFor } from './surface-detail.mjs';
 import { sequence, ease } from './sea.mjs';
 import { bowl, front, glassAt, glassRadius, thick } from './rotunda.mjs';
+import { peakGroups as groups } from './peak-groups.mjs';
 
-const groups = [2, 3, 5, 7, 11];
 /** Where the rows stand on the glass, in metres. */
 export const pitch = .57, height = .80, foot = k => 2.62 - 1.08*k, width = .056;
 /** Height of the eye from which both plates are compared. The second plate lies nearer to it, so its peaks stand a little closer together to cover the others exactly. */

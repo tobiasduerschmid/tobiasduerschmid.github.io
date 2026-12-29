@@ -109,6 +109,22 @@ export function beacon(){
   return cast(outline,film.ultra?32:16,.18);
 }
 
+// A broad glass cabin under a narrow dorsal fin that grips the guideway.
+// The two short necks sit immediately either side of the moving joint.
+export function carriage(){
+  const profile=[[0,.22,0],[.042,.25,0],[.095,.65,0],[.18,.91,0],[.33,1,0],
+    [.67,1,0],[.82,.91,0],[.905,.65,0],[.958,.25,0],[1,.22,0]];
+  const rings=stations(profile,false);
+  return grid(16,rings.length-1,(u,row,p,n,uv)=>{
+    const [h,r,,slope]=rings[row], angle=2*Math.PI*u;
+    const side=Math.cos(angle), down=Math.sin(angle);
+    const fin=.43*Math.max(0,-down)**8;
+    p.push(h,r*side,r*(down-fin));
+    n.push(-slope,side,down);
+    uv.push(u,r);
+  });
+}
+
 // Swollen joints where each flying buttress meets the shell. The gauge
 // derivative tilts the normal at each socket, independent of its size.
 export function span(fine){
