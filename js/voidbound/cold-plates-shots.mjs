@@ -52,8 +52,8 @@ const onlyEngine = (stage, view) => {
   const picture = stage.engine('film', view);
   return picture && stage.paint('pictures', 0, { layers:[{ picture }] });
 };
-/** The bridge with its window, from the engine. */
-const bridgeView = (stage, time, seconds, { most, finer } = {}) => stage.engine('film', { most, finer, scene:'bridge', seconds, window:{ ...cameras.worldAt(time) }, ...cameras.lightAt(time) });
+/** The bridge with its window, from the engine. The plates of the star are dark panels in it until Sophia finds out that they are mirrors. */
+const bridgeView = (stage, time, seconds, { most, finer } = {}) => stage.engine('film', { most, finer, scene:'bridge', seconds, window:{ ...cameras.worldAt(time) }, mirrors:time >= phrases.mirrors, ...cameras.lightAt(time) });
 /** The star for a painter of the hall: how far its plates are shut, and how much of its light still gets there. */
 const starAt = time => ({ shut:countAt(time), starlight:cameras.starlightAt(time) });
 /** One picture melts into another, and K says how far it has. Both paint the whole scenery. */
@@ -398,14 +398,14 @@ export const shots = [
         gaze:soft(time, line(1).begins+3.4, line(1).begins+4.9)*(1-.35*soft(time, line(40).begins-.3, line(40).begins+1.6)), release:soft(time, ends(1)-.05, ends(1)+.75) });
     } },
   // Across the bridge one console is lit. Somebody else is awake.
-  { name:'one console', from:oneConsole, needs:bridgeNeeds,
+  { name:'one console', from:oneConsole, needs:{ ...bridgeNeeds, mirrors:false },
     // The green world lies bright in the window. We go back from her, and before the first dim she lifts her cheek out of her hand and looks up.
     draw(stage, time) {
       dark(stage.foreground(), 1-soft(time, oneConsole, oneConsole+.5));
       return bridgeAt(stage, time, 20+time-dawn, { looks:soft(time, 26.3, 27.3), ...cameras.fromHerConsole(time), opened:cameras.fromHerConsole(time-shutter).cut });
     } },
   // The cut lies in the dark of the second dim, and she comes out of it with the light.
-  { name:'Sophia looks up', from:sophiaCut, fine:.5, needs:faceNeeds,
+  { name:'Sophia looks up', from:sophiaCut, fine:.5, needs:{ ...faceNeeds, mirrors:false },
     draw(stage, time) {
       const shut = shutAt(time), k = 1-.88*shut, f = 1-.60*shut;
       large(stage, time, 3, { size:1080*(1+.004*(time-sophiaCut)), x:170, sink:150, light:{ ...faceLight([.8, -.4], [2.3*k, 1.65*k, .98*k], [.50*f, .56*f, .62*f]), mirrors:inEyes.star([.7, -.5], cameras.starlightAt(time), { below:true }) } });

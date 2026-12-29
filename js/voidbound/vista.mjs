@@ -76,6 +76,7 @@ export { compile };
 //               the moon. CALM leaves out the wreckage of the jump, which stays on that orbit.
 //   camera      the time on the way of the camera, if it is another one than that of the scene.
 // SIMPLE leaves out what costs most of voyage-look.mjs. A weak device gets it like that anyway.
+// MIRRORS is true as soon as the crew knows that the plates of the shell are mirrors. Until then they look like dark panels.
 const bothOf = (count = 0) => typeof count === 'number' ? { plates:count, light:count } : { plates:0, light:0, ...count };
 
 // All shots share a 16:9 gate. Object-fit crops it exactly like the underlying still.
@@ -804,7 +805,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     shipNear = warp && seconds > impact;
     const docking = scene === 'rescue';
     const outside = outsideShaders.has(source);
-    const { plates, light, standpoint:placed, outlook, camera = seconds } = bothOf(count), more = asksForMore(scene, count);
+    const { plates, light, standpoint:placed, outlook, camera = seconds, mirrors = false } = bothOf(count), more = asksForMore(scene, count);
     if (more && !voyage) {
       if (voyage === null) throw new Error('Voyage look unavailable');
       void loadVoyage();
@@ -963,7 +964,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       if (showsStar(scene)) {
         upload('alloy');
         // Close by nobody sees it. Two seconds before the cut back it gets ready, larger than before.
-        if (scene !== 'shell' || !standpoint?.telescope || seconds > closeTo-2) orbit.exposeShell(textures, plates, shellAcross(scene, camera, placed)*canvas.width, fixedWidth, seconds);
+        if (scene !== 'shell' || !standpoint?.telescope || seconds > closeTo-2) orbit.exposeShell(textures, plates, shellAcross(scene, camera, placed)*canvas.width, fixedWidth, seconds, !mirrors);
       }
     }
     if (scene === 'shell' && !placed) {
@@ -1361,7 +1362,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         if (!await next()) return;
       }
       // The star, as large as the next shot sees it.
-      if (showsStar(scene)) for (const _ of orbit.shellAhead(textures, shellAcross(scene, 0, bothOf(count).standpoint)*wantedWidth())) if (!await next()) return;
+      if (showsStar(scene)) for (const _ of orbit.shellAhead(textures, shellAcross(scene, 0, bothOf(count).standpoint)*wantedWidth(), !bothOf(count).mirrors)) if (!await next()) return;
       if (scenes[scene][0] !== earthShader) return;
       // The dissolve to an orbit draws two shots at once and has no time left
       // for the fine city lights.

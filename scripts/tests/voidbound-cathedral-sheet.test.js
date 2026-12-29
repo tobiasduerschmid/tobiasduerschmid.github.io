@@ -96,3 +96,19 @@ test('while the plates turn a fast screen gets a new picture only now and then, 
   painter.expose(textures, .3, 512, true);
   assert.ok(video.drawn.length > before);
 });
+
+// The opening and the first clip show dark panels. That they are mirrors is found out in Cold Plates, whose first shots still show the panels.
+test('the plates change from dark panels to mirrors once, and what was made ahead has the right ones', async () => {
+  const { painter, textures, video } = await sheet();
+  painter.expose(textures, 0, 512, true, 1, true);
+  const panels = video.drawn.length;
+  painter.expose(textures, 0, 512, true, 1, false);
+  const mirrors = video.drawn.length;
+  assert.ok(mirrors > panels, 'the same star at the same moment is drawn anew');
+  painter.expose(textures, 0, 512, true, 1, false);
+  assert.equal(video.drawn.length, mirrors);
+  for (const _ of painter.ahead(textures, 1024, true));
+  const before = video.drawn.length;
+  painter.expose(textures, 0, 1024, true, 0, true);
+  assert.equal(video.drawn.length, before);
+});

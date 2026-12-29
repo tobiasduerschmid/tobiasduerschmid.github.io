@@ -42,7 +42,8 @@ const view = (() => {
 })();
 
 /** Shut it is nearly black before the nebula: its mirrors show only a hint of the sky. */
-const light = shut => ({ nights:1-.80*shut, shimmer:.8*(1-.9*shut), cool:1.8*(1-.6*shut), starGain:.67, glowing:.085, grain:1.25 });
+// Until the crew finds out in Cold Plates what the plates are, nobody shall see it: then they are MATTE, dark panels without a gleam or an image, as through the telescope (cathedral-telescope.mjs).
+const light = (shut, matte) => ({ nights:1-.80*shut, shimmer:.8*(1-.9*shut), cool:1.8*(1-.6*shut), starGain:.67, glowing:.085, grain:1.25, ...matte && { matte:1, flash:0, shimmer:0 } });
 
 /** Draws the picture and keeps it, at the two sizes that were needed last. */
 export function createCathedralSheet(gl, compile) {
@@ -95,16 +96,16 @@ export function createCathedralSheet(gl, compile) {
     return sheet;
   }
   /** Gets the picture of this size ready, part by part, while the film shows another one. */
-  function *ahead(textures, wanted) {
+  function *ahead(textures, wanted, matte = false) {
     const size = sizeOf(wanted);
     while (!advance()) yield;
     if (sheets.has(size)) return;
-    draw(take(size), size, 0, textures.get('space'), 0);
+    draw(take(size), size, 0, textures.get('space'), 0, matte);
     yield;
   }
-  function draw(sheet, size, shut, nebula, seconds) {
-    const state = { ...view, ...light(shut), alone:size, shut };
-    if (sheet.drawn !== shut) drawBall(sheet, size, shut, nebula, state);
+  function draw(sheet, size, shut, nebula, seconds, matte) {
+    const state = { ...view, ...light(shut, matte), alone:size, shut };
+    if (sheet.drawn !== shut || sheet.matte !== matte) drawBall(sheet, size, shut, nebula, state);
     // In a film that stands still nothing moves.
     else if (sheet.seconds === seconds) return;
     sheet.seconds = seconds;
@@ -120,6 +121,7 @@ export function createCathedralSheet(gl, compile) {
   function drawBall(sheet, size, shut, nebula, state) {
     // The gas in the mirrors can come later than the first picture, and in a rehearsal the sheet stays empty.
     sheet.drawn = nebula && !isRehearsal(gl) ? shut : undefined;
+    sheet.matte = state.matte === 1;
     space = nebula;
     gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.ballFrame);
     gl.viewport(0, 0, size, size);
@@ -129,14 +131,14 @@ export function createCathedralSheet(gl, compile) {
   }
   /**
    * The picture with the plates shut as far as SHUT says, SIZE texels across, and the gas of the star at SECONDS. Call it before the frame is begun. A fast
-   * screen gets a new one only for every second picture, which nobody can see. A picture that has no next one needs it AT ONCE.
+   * screen gets a new one only for every second picture, which nobody can see. A picture that has no next one needs it AT ONCE. MATTE hides that the plates are mirrors, see `light`.
    */
-  function expose(textures, shut, wanted, atOnce, seconds = 0) {
+  function expose(textures, shut, wanted, atOnce, seconds = 0, matte = false) {
     const size = sizeOf(wanted);
     while (!advance(true));
     const sheet = take(size);
     if (atOnce || sheet.drawn === undefined || performance.now()-sheet.at > soonest) {
-      draw(sheet, size, shut, textures.get('space'), seconds);
+      draw(sheet, size, shut, textures.get('space'), seconds, matte);
       sheet.at = performance.now();
     }
     textures.set(shellPicture, sheet.image);

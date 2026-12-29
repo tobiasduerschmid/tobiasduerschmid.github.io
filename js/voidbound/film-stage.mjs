@@ -228,13 +228,13 @@ export function createFilmStage(host, painters, { view, faces, recordWidth = vie
   }
 
   /**
-   * NEEDS of a shot: { engine:scene, painters:[names], pictures:[names], drawings:[addresses] }. Resolves with whether everything is there. The
+   * NEEDS of a shot: { engine:scene, mirrors:false if the plates of the star do not look like mirrors yet, painters:[names], pictures:[names], drawings:[addresses] }. Resolves with whether everything is there. The
    * engine has room for one scene beside the one that is shown, so ask it only for the very next one.
    */
   async function prepare(needs, { signal, patient = true, engine:wanted = true } = {}) {
     const stop = stopped(signal);
     const idle = patient && playback ? stale => playback.idle(() => stop() || stale()) : undefined;
-    if (needs.engine && wanted && !stop()) await view.prepare(needs.engine, { standpoint:{}, outlook:{}, simple:small, shell:createCathedralSheet },idle);
+    if (needs.engine && wanted && !stop()) await view.prepare(needs.engine, { standpoint:{}, outlook:{}, mirrors:needs.mirrors ?? true, simple:small, shell:createCathedralSheet },idle);
     if (stop()) return false;
     await Promise.all([...(needs.pictures ?? []).map(name => picture(name, stopped(signal), patient)), ...(needs.drawings ?? []).map(drawing)]);
     const all = [];
@@ -294,14 +294,14 @@ export function createFilmStage(host, painters, { view, faces, recordWidth = vie
   }
 
   /** A view of the engine, handed to the painters as the texture NAME. Undefined while the engine still loads. A view that will be far out of focus needs only so many pixels in a row as MOST says, and one of which only a part will be seen is drawn FINER. */
-  function engine(name, { finer = 1, most = Infinity, scene, seconds, voice, speech, from, window:glass, plates = 0, light = plates }) {
+  function engine(name, { finer = 1, most = Infinity, scene, seconds, voice, speech, from, window:glass, plates = 0, light = plates, mirrors = true }) {
     // On the bridge of this clip the moon hangs in every window, see bothOf in vista.mjs.
     if (view.needsFallback()) throw new Error('The camera of the game cannot draw');
     engineRoom.style.width = engineRoom.style.height = `${100*Math.min(finer, most/(host.clientWidth*devicePixelRatio))}%`;
     // And the star stands in the shell of cathedral.mjs, see cathedral-sheet.mjs.
     // Keep the extra detail in the area that will be enlarged by a crop.
     const filmWidth = playback?.width && 16*Math.ceil(playback.width*finer/16);
-    const count = { simple:small, shell:createCathedralSheet, plates, light, standpoint:from, outlook:scene === 'bridge' ? glass ?? {} : undefined, filmWidth };
+    const count = { simple:small, shell:createCathedralSheet, plates, light, mirrors, standpoint:from, outlook:scene === 'bridge' ? glass ?? {} : undefined, filmWidth };
     if (view(engineRoom, scene, seconds, count, undefined, speech, undefined, voice)) {
       drawnFor = shown;
       return hand(name, engineRoom.querySelector('canvas'));
