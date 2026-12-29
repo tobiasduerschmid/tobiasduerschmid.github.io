@@ -264,6 +264,9 @@ export function lens(host, capture, shots){
       renderer.clear();
       renderer.render(scene, camera);
     }
+    // Optical effects on the lens see the resolved exposure, including
+    // reflections. They should never appear in the scene's own mirrors.
+    if (set.filterLens) picture = set.filterLens(renderer, picture, frame);
     watery?.apply();
     const lensOfCamera = camera.projectionMatrix.elements, opening = new T.Vector2(1/lensOfCamera[0], 1/lensOfCamera[5]);
     const focus = Math.max(camera.userData.focus ?? 1, .02), strength = camera.userData.aperture*.0375/focus**.75;

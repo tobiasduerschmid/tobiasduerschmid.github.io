@@ -28,7 +28,7 @@ function terraces(decks,ledges,site){
   }
 }
 
-export function nightCity(banks){
+export function nightCity(banks,{harbour=false}={}){
   const random=sequence(7381);
   const group=new T.Group(), front=district(), back=district();
   const spans=routes(), stays=routes(), pods=sites(), seats=[];
@@ -49,7 +49,7 @@ export function nightCity(banks){
       const skyline=Math.min(.477,(towersAbove?.465:rise)*T.MathUtils.smoothstep(Math.abs(s),.02,.29));
       const r=(.013+.027*random())*d*Math.sqrt(60/d);
       const type=Math.floor(4*random()), lean=(random()-.5)*r*1.6;
-      const tint=random()<.6?random()*.21:.76+.24*random(), bottom=-.33*d;
+      const tint=random()<.6?random()*.21:.76+.24*random(), bottom=harbour?-34:-.33*d;
       const tower=towers[type], turn=random()*6;
       const centre=x+lean;
       // The roofs fork into open seed pods, harps and swept antennae.
@@ -114,7 +114,7 @@ export function nightCity(banks){
     lines.express(range,row);
   }
   for(const [site,point] of seats) anchor(stays,site,point);
-  const {tower,gallery,lantern,route,train,ready}=cityMetal(banks);
+  const {tower,gallery,lantern,route,train,ready}=cityMetal(banks,{harbour});
   for(const section of [front,back]){
     const near=section===front;
     section.towers.forEach((items,i)=>install(group,houses(shells[i],near),items,tower[i]));

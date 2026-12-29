@@ -77,7 +77,7 @@ export async function createTogether({ scene, renderer, light, shell }) {
     camera.userData.focus = eye[2];
     camera.userData.aperture = fineness > 0 ? .134 : 0;
     scene.userData.look.bloom = .72;
-    // While she speaks of us the mirror covers their half. With "They grew up in water" it goes, and the light passes over to them.
+    // While she speaks of us the mirror covers their half. With "They grew up in the sea" it goes, and the light passes over to them.
     const goes = ease(crosses - .35, crosses + 1.9, seconds);
     const sunlight = .065 + .935*goes;
     bounce.intensity = .16 + .10*goes;

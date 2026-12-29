@@ -23,6 +23,7 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { model } from './assets.mjs';
 import { bronze, nacre } from './materials.mjs';
 import { copies, inGroup, tau, vector } from './set.mjs';
+import { pressureCase } from './vessel-case.mjs';
 import { createCrew } from './vessel-crew.mjs';
 import { createFire } from './vessel-fire.mjs';
 import { createHull } from './vessel-glass.mjs';
@@ -143,6 +144,7 @@ export async function createVessel({ crew:manned = true, looksFrom, operator } =
     trim = covers.trim;
     root.add(twelve(covers.plates, covers.material));
   }
+  root.add(fittings(pressureCase(about.wall),lamp));
   root.add(fine, light, shadow, engines, fittings(trim, lamp), inside, new T.Mesh(stem(about.bulk), glow), ...hull.meshes, fire.mesh);
   for (const tank of about.tanks) root.add(new T.Mesh(egg(tank), shell));
   // Two lamps for whatever is no metal: the crew, and the tanks from between them.

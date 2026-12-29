@@ -18,8 +18,8 @@ function angleAt(t) {
     + 84*window(189.62,214.22,.72,1.2)            // surface reflections
     + 48*window(198.8,204.3,1.3,1.1)
     + (63+45*ease((217.32-t)/1.26))*window(214.22,226.61,1/3,.72)
-    + 93*window(299.99,308.55,.48,.64)           // moving archive plates
-    + 72*window(321.25,329.92,.5,.75);
+    + 93*window(299.99,307.60,.48,.64)           // moving archive plates
+    + 72*window(325.70,337.87,.5,.75);
 }
 
 // Resolve the fastest rigging and water crossings with more time slices.

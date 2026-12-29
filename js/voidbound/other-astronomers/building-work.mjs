@@ -109,7 +109,7 @@ export async function createWork({ scene, light, shell }) {
     distant.holdOn('left', farHand);
     lines[0].lay(near, vector(-3.6,1.9,-4.5), seconds);
     lines[1].lay(distant, hitch, seconds);
-    ice.blow(distant, seconds, 6.4);
+    ice.blow(distant, seconds, .38);
     light.follow(shell, camera, seconds, { eye:placed.clone().multiplyScalar(1.32).toArray(), turns, ...grownTo(.42 + .03*part), detail:[.5, .8, 1.1][fineness], vague:true, once:fineness ? undefined : 'work', halo:0, starGain:.55, grain:1.1, nights:.6, vignette:.1 }, near.root.position);
   }
   return { root, draw };

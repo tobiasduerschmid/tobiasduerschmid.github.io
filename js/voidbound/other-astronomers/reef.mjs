@@ -30,6 +30,8 @@ function family(scene) {
     child:createSwimmer({ marked:true, seed:0, young:1 }), astronomer:createSwimmer({ marked:true, seed:0 }),
     elder:createSwimmer({ seed:1 }), watcher:createSwimmer({ seed:2 }), little:createSwimmer({ seed:5, young:1 }),
   };
+  // The adult wears the same three marks. His light organs have matured beneath them.
+  cast.astronomer.mesh.material.defines.MATURE_DISPLAY = 1;
   scene.add(...Object.values(cast).map(one => one.root));
   // Whoever is not placed in a picture is not there.
   function familyAt(time, fineness, shadows) {

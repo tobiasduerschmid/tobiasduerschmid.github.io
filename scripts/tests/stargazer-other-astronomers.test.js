@@ -117,7 +117,9 @@ test('The first weld lands on “Generations later” and the wide shot follows 
   const reveal = shot('star').from;
   const assemblySeconds = reveal - assembly;
 
-  assert.ok(Math.abs(welding - builders.from - 6.02) < .001, 'Keep the full 6.02 seconds of the greeting');
+  const comparison = lines.find(line => line.words.startsWith('We grew up'));
+  assert.ok(builders.from <= comparison.at && comparison.until < welding, 'Both suits stay in view for the full comparison');
+  assert.ok(welding - comparison.until >= .25, 'Let the last word clear before the weld');
   assert.equal(invitation.at, welding, 'Start the invitation on the first weld');
   assert.ok(welding < assembly && assembly < invitation.until, 'Start the truss while Sophia is still speaking');
   assert.equal(at(swell).name, 'building');
@@ -125,4 +127,107 @@ test('The first weld lands on “Generations later” and the wide shot follows 
   assert.equal(builders.from + builders.duration, reveal, 'Cut directly from assembly to the star');
   assert.ok(invitation.until < reveal && reveal < counting.at, 'Reveal the star in the musical pause');
   assert.equal(at(counting.at).name, 'star');
+});
+
+test('The archive, offshore flight and weld leave room for the recorded commentary', async () => {
+  const { shot, lines, cues } = await film();
+  const { flightTime, moments, ignition } = await import('../../js/voidbound/other-astronomers/launch-path.mjs');
+  const launch = shot('launch');
+  const during = at => flightTime(at - launch.from, launch.duration);
+  const archive = lines.findIndex(line => line.words.startsWith('Our astronomer put all three'));
+  const [plates, fuel, suits, invitation] = lines.slice(archive);
+  const { otherAstronomers } = await import('../../js/voidbound/other-astronomers-film.mjs');
+  const answer = otherAstronomers.englishCaptions.find(c => c.words.endsWith('rocket fuel.'));
+  assert.ok(plates.until <= launch.from && launch.from + 1 <= fuel.at, 'Establish the window before the next line');
+  assert.ok(during(answer.at) < ignition && during(answer.until) >= ignition, 'Light the engines on “rocket fuel”');
+  const rail = shot('building');
+  assert.ok(during(rail.from - 3) >= moments.out, 'Give the crew at least three seconds in orbit after cutoff');
+  assert.ok(rail.from < suits.at && suits.at - rail.from <= .4, 'Start “We grew up” just after the two-shot appears');
+  assert.ok(rail.from - answer.until >= 5, 'Allow the rocket to finish its ascent before the two-shot');
+  assert.equal(invitation.at, cues.beat2);
+});
+
+test('The flight captions follow the spoken phrases and the light crosses the rail on “They grew up”', async () => {
+  const { lines, shot } = await film();
+  const { otherAstronomers } = await import('../../js/voidbound/other-astronomers-film.mjs');
+  const launch = shot('launch');
+  const rail = shot('building');
+  const [weld] = rail.innerCuts;
+  const during = entry => entry.at >= launch.from && entry.at < weld;
+  const takes = lines.filter(during);
+  const captions = otherAstronomers.englishCaptions.filter(during);
+  assert.equal(captions.map(c => c.words).join(' '), takes.map(t => t.words).join(' '));
+  assert.ok(captions.every(c => c.at < c.until && c.until <= weld));
+  const air = captions.find(c => c.words.startsWith('We grew up'));
+  const water = captions.find(c => c.words.startsWith('They grew up'));
+  const fuel = captions.find(c => c.words.endsWith('rocket fuel.'));
+  const question = captions.find(c => c.words.endsWith('into space.'));
+  const answer = captions.find(c => c.words.startsWith("They'd split seawater"));
+  const aside = captions.find(c => c.words === "They didn't split all of it.");
+  assert.ok(question.at >= launch.from && answer.at - question.until >= 1.5, 'Clear the question for the pause before the answer');
+  assert.ok(answer.until <= fuel.at && aside.at - fuel.until >= 2.5, 'Leave a stretch of the climb to the score');
+  assert.ok(aside.until < rail.from && air.at > rail.from, 'Save the comparison for the two-shot');
+  assert.equal(air.at, takes[1].at);
+  assert.ok(Math.abs(rail.from + rail.lightAt - water.at) < 1 / 60);
+});
+
+test('Leaving the observatory, the camera can see the offshore launch before it crosses the channel', async () => {
+  const { PerspectiveCamera, Vector3 } = await import('../../js/vendor/three/0.185.1/three.module.min.js');
+  const { bankOffset, harbourBearing, home, observatory } = await import('../../js/voidbound/other-astronomers/launch-channel.mjs');
+  const { cameraAt, moments } = await import('../../js/voidbound/other-astronomers/launch-path.mjs');
+  const { ground } = require('../../assets/voidbound/other-astronomers/models/launch-cradle.json');
+  const { high, low } = require('../../assets/voidbound/other-astronomers/models/vessel.json');
+  const window = new Vector3(...observatory).add(new Vector3(...bankOffset));
+  window.y += ground;
+  window.applyAxisAngle(new Vector3(0, 1, 0), harbourBearing);
+  const { eye, target, wide } = cameraAt(0);
+  const camera = new PerspectiveCamera(wide, 16 / 9, .3, 2500);
+  camera.position.set(...eye);
+  camera.lookAt(...target);
+  camera.updateMatrixWorld();
+  const landmark = window.project(camera);
+  assert.ok(landmark.x > -1 && landmark.x < 0 && Math.abs(landmark.y) < 1 && Math.abs(landmark.z) < 1);
+  for (const end of [low, high]) {
+    const ship = new Vector3(0, end, 0).project(camera);
+    assert.ok(ship.x > 0 && ship.x < 1 && Math.abs(ship.y) < 1 && Math.abs(ship.z) < 1,
+      'Both ends of the ship should be visible across the water from the amber window');
+  }
+  assert.ok(Math.hypot(...home) > 10 * (high - low), 'The launch must be well offshore');
+  assert.ok(Math.hypot(...cameraAt(moments.free).eye) < high - low, 'Arrive at the cradle before release');
+});
+
+test('The water-filled ship coasts clear of the surface before ignition, even when seeking', async () => {
+  const { shot } = await film();
+  const { cameraAt, heightAt, thrustAt, moments, ignition, waterRate, flightTime } = await import('../../js/voidbound/other-astronomers/launch-path.mjs');
+  const { low, high } = require('../../assets/voidbound/other-astronomers/models/vessel.json');
+  const { free, nose, foot, out } = moments;
+  const close = (x, y) => assert.ok(Math.abs(x - y) < .001, `Expected ${y}, got ${x}`);
+  assert.ok(free < nose && nose < foot && foot < ignition && ignition < out);
+  close(heightAt(free), heightAt(0));
+  close(heightAt(nose) + high, 0);
+  close(heightAt(foot) + low, 0);
+  assert.ok(cameraAt(free).eye[1] + heightAt(free) < 0, 'Release is underwater');
+  assert.ok(cameraAt(nose).eye[1] + heightAt(nose) > 0, 'Look back from the air as the nose emerges');
+
+  // A free coast under Earth-like gravity, before the orbital time lapse.
+  const midpoint = (foot + ignition) / 2;
+  const step = (ignition - foot) * waterRate / 2;
+  const acceleration = (heightAt(ignition) - 2 * heightAt(midpoint) + heightAt(foot)) / step ** 2;
+  close(acceleration, -9.81);
+  close(heightAt(ignition) + low, 12);
+  assert.equal(thrustAt(foot, low), 0);
+  assert.ok(thrustAt(ignition + .2, low) > .99);
+  const { duration } = shot('launch');
+  const time = frame => flightTime(frame / 60, duration);
+  let next = Infinity;
+  for (let frame = Math.floor(duration * 60); frame >= 0; frame--) {
+    const t = time(frame);
+    assert.ok(t < next, 'The camera path must always progress');
+    next = t;
+    const power = thrustAt(t, low);
+    const bottom = heightAt(t) + low;
+    assert.ok(Number.isFinite(bottom) && power >= 0 && power <= 1);
+    if (t < ignition || bottom <= 12 || t >= out) assert.equal(power, 0, 'Unexpected exhaust at ' + t);
+    if (t > free) assert.ok(heightAt(t) > heightAt(time(frame - 1)), 'Reversed at ' + t);
+  }
 });

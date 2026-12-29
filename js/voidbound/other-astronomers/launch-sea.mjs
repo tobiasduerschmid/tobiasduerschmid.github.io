@@ -5,6 +5,8 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
 import { film, opticsSize } from './light-fineness.mjs';
 import { reflectedHull, vesselReflection } from './launch-reflection.mjs';
+import { dawnSky } from './launch-dawn.mjs';
+import { cloudField, marineClouds } from './launch-weather.mjs';
 import { airOf, radius, skyOf } from './launch-air.mjs';
 import { wholeScreen } from './cosmos-fog.mjs';
 import { cells, gas as turbulence } from './launch-gas.mjs';
@@ -18,13 +20,38 @@ export function sunFrom(high, out) {
   return out.set(-Math.sin(sunAngle)*Math.cos(up), Math.sin(up), -Math.cos(sunAngle)*Math.cos(up));
 }
 
+// Steam, droplets and the white sea catch the blue core of the jet.
+// The hot core is below the bell, with a small gap before the plume.
+export const jetSpill = /* glsl */`
+  uniform float engineLight, vesselAt;
+  vec3 lightFromJet(vec3 p) {
+    float below = vesselAt - 45. - p.y;
+    if(engineLight<=0. || below < -4. || below>250.) return vec3(0.);
+    float wide = 6. + min(11.,max(below,0.)*.16);
+    float core = exp(-dot(p.xz,p.xz)/(wide*wide));
+    return vec3(.21,.62,1.4)*engineLight*core*4.2*exp(-max(below,0.)*.028)*smoothstep(-4.,5.,below);
+  }`;
+
 const seaLight = /* glsl */`
   precision highp sampler3D;
   ${airOf}
   ${skyOf}
-  uniform sampler2D ripples; uniform sampler3D gas; uniform float seconds, vesselAt;
+  uniform sampler2D ripples; uniform sampler3D gas; uniform float seconds;
+  ${jetSpill}
+  ${cloudField}
   const vec3 jade=vec3(.006,.141,.229); // blue with a breath of jade: most of what one sees of it is the sky
   vec3 sunHere(float h,float up){return sunLight*${starLight.toFixed(1)}*sunLeftAt(h,up);}
+  // A patch of changing wind can span hundreds of metres. Keep it
+  // fixed in sea coordinates across the detailed mesh and the planet.
+  vec3 windBand(vec2 p, float foot) {
+    mat2 bias=mat2(.87,.49,-.49,.87);
+    vec2 km=bias*p*.001;
+    vec2 curl=textureLod(ripples,km*.028,log2(max(1.,foot*.014))).xy-.5;
+    vec2 line=km*vec2(.28,.087)+curl*.044;
+    vec3 band=textureLod(ripples,line,log2(max(1.,foot*.142))).xyz-.5;
+    vec3 crossSea=textureLod(ripples,bias*km*.108+.22,log2(max(1.,foot*.056))).xyz-.5;
+    return band+.74*crossSea+vec3(.48*curl,.12*curl.y);
+  }
   // Slopes of the waves at a place in metres. What is smaller than a point of the picture makes the water rougher instead.
   vec2 waves(vec2 p,float foot,out float rough){
     vec2 sum=vec2(0.); rough=.0016;
@@ -45,6 +72,13 @@ const seaLight = /* glsl */`
       }
       rough+=.00024*(1.-kept);
     #endif
+    float far=smoothstep(.25,2.8,foot);
+    if (far>0.) {
+      vec3 squall=windBand(p,foot);
+      float chop=clamp(1.+1.04*squall.z,.51,1.71);
+      rough*=mix(1.,chop,far);
+      sum+=squall.xy*(.12*far);
+    }
     return sum;
   }
   // The vessel and the light in it, as the water shows them turned upside down.
@@ -54,7 +88,7 @@ const seaLight = /* glsl */`
   vec4 vesselIn(vec3 place,vec3 way,float rough){
     if(vesselAt>400.) return vec4(0.);
     float flat_=max(dot(way.xz,way.xz),1e-4), t=max(-dot(place.xz,way.xz)/flat_,0.); vec3 q=place+way*t; float y=(q.y-vesselAt)/45., soft=1.5+t*sqrt(rough)*.9;
-    float wide=7.2*sqrt(max(1.-y*y,0.)), in_=(1.-smoothstep(wide-soft,wide+soft,length(q.xz)))*smoothstep(1.05,.9,abs(y))*step(.01,t)*min(1.,8./(6.+soft));
+    float wide=7.2*sqrt(max(1.-y*y,0.)), in_=(1.-smoothstep(wide-soft,wide+soft,length(q.xz)))*(1.-smoothstep(.9,1.05,abs(y)))*step(.01,t)*min(1.,8./(6.+soft));
     return vec4(mix(vec3(.05,.10,.075),vec3(.52,.30,.13),smoothstep(-.2,.5,y)*.8)*.6*in_,in_*.85);
   }
   #endif
@@ -62,16 +96,25 @@ const seaLight = /* glsl */`
     float rough; vec2 slope=bent+waves(place.xz,foot,rough); vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
     float cosv=max(dot(n,-way),.02); n=normalize(n-way*max(0.,.04-dot(n,-way))); vec3 r=reflect(way,n); r.y=max(r.y,.006+.35*sqrt(rough)*(1.-cosv)); r=normalize(r);
     float f=.02+.98*pow(1.-clamp(dot(n,-way),0.,1.),5.)/(1.+9.*rough);
-    vec3 sun=sunHere(.004,toSun.y), above=airAt(vec3(0.,1.,0.)), sky=.55*airAt(r)+.45*airAt(normalize(r+vec3(0.,.16,0.))); vec4 ship=vesselIn(place,r,rough); sky=sky*(1.-ship.a)+ship.rgb;
+    vec3 sun=sunHere(.004,toSun.y), above=airAt(vec3(0.,1.,0.)), sky=.55*airAt(r)+.45*airAt(normalize(r+vec3(0.,.16,0.)));
+    sky=reflectedWeather(place,r,sky);
+    vec4 ship=vesselIn(place,r,rough);
+    sky=sky*(1.-ship.a)+ship.rgb;
     // The mirror image of the sun, broken by all the slopes that are too small to be seen.
-    vec3 h=normalize(toSun-way); vec2 s=-h.xz/max(h.y,.05)-slope; float spread=rough*2., glint=exp(-dot(s,s)/spread)/(3.14159*spread);
+    vec3 h=normalize(toSun-way); vec2 s=-h.xz/max(h.y,.05)-slope;
+    // While the water sheet drains, it spreads the reflected solar disc.
+    float spread=rough*2.+.007*(1.-smoothstep(7.14,7.43,seconds));
+    float glint=exp(-dot(s,s)/spread)/(3.14159*spread);
     vec3 glitter=sun*min(glint/(4.*max(cosv,.08)*pow(max(h.y,.2),4.)),420.)*(.02+.98*pow(1.-clamp(dot(h,toSun),0.,1.),5.));
     vec3 light=sun*max(dot(n,toSun),0.)/3.14159+above*1.1;
     float through=pow(max(dot(way,toSun),0.),3.)*smoothstep(.02,.35,length(slope));
     vec3 body=jade*(light*1.25+sun*.20*through);
     // Foam is full of small bubbles: light that enters comes out again on every side.
     vec3 white=vec3(.86,.93,.95)*(light*1.5+sun*.13*(1.+max(dot(way,toSun),0.)))*(.42+1.05*textureLod(ripples,place.xz*.33,log2(max(foot*170.,1.))).z);
-    return mix(body*(1.-f)+sky*f+glitter*(1.-foam),white,foam);
+    // The sea reflects the pink dawn and the cooler shade of the cloud banks.
+    vec3 reflected = sky*mix(vec3(1.,.75,.68),vec3(.48,.56,.83),smoothstep(.03,.34,r.y));
+    vec3 dawn=mix(body*(1.-f)+reflected*f+.79*glitter*(1.-foam),white,foam);
+    return dawn+lightFromJet(place)*(.17+.83*foam);
   }`;
 
 const weather = /* glsl */`
@@ -122,6 +165,8 @@ const world = `
     float b=up*(R+high), c=(high-h)*(2.*R+high+h), d=b*b-c; if(d<0.) return -1.;
     float s=sqrt(d); return farSide?-b+s:(b<0.?c/(-b+s):-b-s);
   }
+  ${dawnSky}
+  ${marineClouds}
   vec4 clouds(vec3 way,float hit){
     float from,to;
     if(high<cloudLow){ if(hit>0.) return vec4(0.,0.,0.,1.); from=toShell(cloudLow,way.y,true); to=toShell(cloudHigh,way.y,true); }
@@ -204,12 +249,29 @@ const world = `
         // From high above single waves are gone and what is left is the colour of the water and a broad shine.
         vec3 sun=sunHere(.01,up), h=normalize(toSun-way); float over=max(dot(n,h),.05), bent=(1.-over*over)/(over*over);
         // The same broken mirror as near by, with every wave too small to be seen.
-        float shine=min(exp(-bent/.0144)/(3.14159*.0144)/(4.*max(facing,.08)*pow(over,4.)),60.);
+        vec3 wind=windBand(n.xz*(R*1000.),pixel*hit*1000./sqrt(max(facing,.02)));
+        float spread=.0144*clamp(1.+wind.z,.52,1.65);
+        vec2 slope=n.xz-h.xz/over-.12*wind.xy;
+        float shine=min(exp(-mix(dot(slope,slope),bent,smoothstep(45.,120.,high))/spread)
+          /(3.14159*spread)/(4.*max(facing,.08)*pow(over,4.)),60.);
         vec3 wide=jade*(sun*max(up,0.)*1.25+sun*.06)*(.8+.5*(textureLod(gas,n*9.,0.).r-.5))+sun*shine*(.02+.98*pow(1.-clamp(dot(h,toSun),0.,1.),5.))+sun*vec3(.004,.010,.016)*pow(1.-facing,3.)+vec3(.0016,.0085,.0120);
         behind=mix(behind,wide,smoothstep(30.,60.,hit));
       }
+      // As short waves merge into a broad reflection, shoals of white
+      // caps and long, smooth water lanes interrupt the path of the sun.
+      float rising=smoothstep(.55,1.98,high)*(1.-smoothstep(8.,36.,high));
+      if(rising>0.){
+        vec2 place=n.xz*R;
+        float footprint=pixel*hit*1000./sqrt(max(facing,.02));
+        vec3 stream=windBand(place*731.,footprint);
+        float broken=smoothstep(-.28,.32,.7*stream.z+.6*stream.y);
+        float slick=textureLod(gas,vec3(.012*place,.52),0.).r;
+        float caps=smoothstep(.54,.81,slick+.24*broken);
+        behind*=mix(1.,.27+.83*broken+.35*slick,rising);
+        behind+=vec3(.014,.038,.057)*rising*(caps+.22*broken);
+      }
       // Seen from above, the gleam of the sun is broad and golden, not white, and it lies under the clouds: even a thin veil scatters it away.
-      float top=max(behind.r,max(behind.g,behind.b)), kept=mix(1.,.062*log(1.+6.*top)/max(top,.01),smoothstep(.03,.25,top)*smoothstep(3.,45.,high));
+      float top=max(behind.r,max(behind.g,behind.b)), kept=mix(1.,.062*log(1.+6.*top)/max(top,.01),smoothstep(.03,.25,top)*(.73*smoothstep(.55,2.67,high)+.27*smoothstep(3.,45.,high)));
       float gleam=smoothstep(.03,.25,top); behind=mix(behind*kept,vec3(1.,.62,.27)*top*kept,gleam*smoothstep(10.,60.,high)*.8)*mix(1.,cloud.a*cloud.a*cloud.a,gleam*smoothstep(1.,6.,high));
       solid=1.;
     } else {
@@ -219,6 +281,7 @@ const world = `
       behind=disc*(sunLight*round_*mix(900.,34.,thin)+vec3(1.,.55,.16)*rim*2.6*thin+sunLight*(9.*exp(-(1.-c)*2600.)+1.1*exp(-(1.-c)*150.))*(1.-thin));
     }
     vec3 light=behind*cloud.a*left_+cloud.rgb*left_+air*mix(vec3(1.),hit>0.?vec3(.30,.44,.74):vec3(.62),smoothstep(20.,150.,high));
+    if(hit<=0.) light=sunriseBanks(way,dawn(way,light));
     float dim=dot(air,vec3(.3,.6,.1));
     color=vec4(light,solid>.5?1.:1.-cloud.a*dot(left_,vec3(.333))*exp(-dim*26.));
   }`;
@@ -255,7 +318,7 @@ export async function createSea(air, heave, fineness = 2) {
   const uniforms = {
     ...mirror?.uniforms,
     lensOffset:{ value:new T.Vector2() },
-    ...air.uniforms, ripples:{ value:ripples }, gas:{ value:gas }, seconds:{ value:0 }, vesselAt:{ value:0 },
+    ...air.uniforms, ripples:{ value:ripples }, gas:{ value:gas }, seconds:{ value:0 }, vesselAt:{ value:0 }, engineLight:{ value:0 },
     lens:{ value:new T.Vector2() }, toWorld:{ value:new T.Matrix3() }, eye:{ value:new T.Vector3() }, pixel:{ value:.001 }, disc:{ value:1 }, skinned:{ value:0 }, octaves:{ value:11 }, elsewhere:{ value:new T.Vector3(.94, .67, .13) }, shift:{ value:0 },
   };
   const all = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({

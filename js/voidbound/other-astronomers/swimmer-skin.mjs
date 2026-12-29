@@ -185,6 +185,42 @@ vec3 readSkin(vec3 eye, vec3 n) {
     skin.rough += .061*cos(arc)*pads;
     skin.colour *= 1.+.052*cos(arc)*pads;
   #endif
+  #ifdef MATURE_DISPLAY
+    // Permanent rows of lanterns on the returning astronomer. Use the resting
+    // membrane so the fine branches bend with the ribs, even in a steep bank.
+    float dorsal = clear*(1.-limb)*smoothstep(-.08,.32,vUp);
+    float root = smoothstep(.086,.225,u);
+    float fade = 1.-smoothstep(.43,.68,u);
+    float canopy = dorsal*root*fade*smoothstep(.05,.17,chord)*(1.-smoothstep(.90,1.,chord));
+    float vane = 10.*chord - .55*sin(3.14159*u) + .17*drift + .075*(deep.b-.5);
+    float spiral = 18.3*u + .21*sin(8.3*chord+5.*u) + .34*cos(3.14159*vane);
+    // The pearls break up into smaller cells along each branch. At a distance
+    // their light merges into the tissue rather than winking on and off.
+    float pitch = max(fwidth(vane),fwidth(spiral));
+    float separate = 1.-smoothstep(.19,.68,pitch);
+    float branch = fract(vane)-.5;
+    float bud = fract(spiral)-.5;
+    float seed = 106.*branch*branch + 62.*bud*bud;
+    float bead = mix(.039,exp(-seed),separate);
+    float filament = branch-.17-.095*bud;
+    float sideBuds = mix(.018,exp(-188.*filament*filament-172.*bud*bud),separate);
+    float line = mix(.22,exp(-64.*branch*branch),separate);
+    float veil = mix(.43,exp(-16.*branch*branch),separate);
+    float path = .5+.5*cos(10.*u-3.6*chord+.82*drift-.7*vVoice.w);
+    float tide = .74+.19*vVoice.w+.22*path;
+    vec3 marine = mix(vec3(.18,.18,1.),vec3(.003,.86,.89),smoothstep(.01,.76,path+.12*chord));
+    float granules = .67+.33*smoothstep(.21,.64,wide.b+.28*(cells.b-.5));
+    vec3 current = mix(marine,vec3(.51,1.,.94),.45);
+    skin.glow += canopy*tide*granules*(1.-.60*inner.g)*
+      (marine*(.049*veil+.123*line)+current*bead*(.53+1.56*path) + mix(marine,vec3(.62,.76,1.),.39)*sideBuds*(.59+.27*drift));
+
+    // The real recessed lenses flank the spine, all the way to the crown.
+    // Leave their dark rims and the ivory marks intact during the greeting.
+    float trail = dorsal*(1.-smoothstep(.61,.89,vRest.z))*fade;
+    float pulse = .5+.5*sin(6.9*vRest.z-.83*vVoice.w+.38*drift);
+    skin.glow += trail*lens*mix(vec3(.14,.35,1.),vec3(.12,1.,.88),pulse)
+      *(.94+1.13*pulse+.28*vVoice.w);
+  #endif
   if (vVoice.x > .001) {
     float ray = chord*10. - .55*sin(3.14159*u) + .42*(layers.g-.5) + .19*drift;
     float along = mix(vRest.z*.5+.5,u,wing) + .12*(deep.b-.5);

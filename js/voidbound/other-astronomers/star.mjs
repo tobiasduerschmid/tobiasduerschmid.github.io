@@ -25,7 +25,7 @@ const way = {
   lean:curve([0, 1], [.20, -.05]),
   focal:curve([0, .7, 1], [900, 1010, 1010]),
   // How far below the middle of the picture the planet's middle lies, in degrees.
-  planet:curve([.30, .66, 1], [104, 75.6, 74.8]),
+  planet:curve([.30, .66, 1], [104, 74.3, 73.4]),
 };
 
 /** What the painter of the shell needs to know about the camera: eye, [right, up, ahead] and the focal length in a picture 1600 wide. */
@@ -84,7 +84,7 @@ export async function createStar({ renderer }) {
   const said = await sentence();
   const shell = await risingShell({ renderer });
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(50, 16/9, .1, 10);
-  const planet = await createPlanet();
+  const planet = await createPlanet({ orbital:true });
   planet.renderOrder = 2;
   scene.add(shell.sheet, planet);
   // The picture of the shell was approved with its own glow and its own darker corners. The lens adds nothing.
@@ -104,7 +104,7 @@ export async function createStar({ renderer }) {
     camera.fov = 2*Math.atan(450/view.focal)*180/Math.PI;
     camera.updateProjectionMatrix();
     camera.userData.aperture = 0;
-    // The planet lies between us and the star, so its near side is in shadow and only its rim is lit.
+    // At this grazing angle the sun lights the upper cloud decks and the thin rim of air.
     const { centre, sun, toPlanet, brightness } = planet.uniforms, rises = way.planet(progress)*Math.PI/180;
     planet.visible = progress > .3;
     centre.value.set(-.16, -Math.sin(rises), -Math.cos(rises)).normalize().multiplyScalar(1.22);

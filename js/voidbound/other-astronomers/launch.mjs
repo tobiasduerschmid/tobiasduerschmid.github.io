@@ -6,7 +6,7 @@ import { createCrossing } from './launch-crossing.mjs';
 import { createDeep } from './launch-deep.mjs';
 import { heave } from './launch-heave.mjs';
 import { createMirrors } from './launch-mirrors.mjs';
-import { cameraAt, heightAt, moments } from './launch-path.mjs';
+import { cameraAt, flightTime, heightAt, moments, thrustAt } from './launch-path.mjs';
 import { createSea, starLight, sunFrom } from './launch-sea.mjs';
 import { createSpray } from './launch-spray.mjs';
 import { createSteam } from './launch-steam.mjs';
@@ -29,9 +29,9 @@ const blue = new T.Color(.17, 1.04, 1.83), gold = new T.Color(1.62, .63, .10);
 const below = new T.Vector3(-.62, .42, -.66).normalize();
 
 // What a metre of this water takes, compared with the water of the city, for red, green and blue.
-const clearness = { eye:new T.Vector3(.44, .36, .36), day:new T.Vector3(.36, .31, .44), sun:new T.Vector3(.50, .55, .62) };
+const clearness = { eye:new T.Vector3(.355, .292, .31), day:new T.Vector3(.36, .31, .44), sun:new T.Vector3(.50, .55, .62) };
 
-/** Far from the city and its life the water is much clearer: one sees a hundred metres, and the morning reaches the ground. */
+/** Dawn reaches the seabed along the open water of the launch channel. */
 function clearer(scene) {
   const { water } = scene.userData, fill = scene.onBeforeRender;
   const clear = () => {
@@ -93,9 +93,10 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
   const spray = createSpray(sea), steam = await createSteam(sea);
   dry.add(sky, sea.all, sea.skin, spray.root, steam.root);
   const splashOnLens = createCrossing(sea.uniforms.ripples.value);
-  scene.add(wet, dry, vessel.root, splashOnLens.mesh);
+  scene.add(wet, dry, vessel.root);
   const deep = await createDeep({ ...vessel.light, tanks:vessel.about.tanks.map(([y]) => y), sun, fineness:begin });
   wet.add(deep.root);
+  const nearWindow = new T.Vector3();
   await rest();
   /** Lets the sun shine on the vessel from the direction WAY. */
   function aim(way) {
@@ -108,6 +109,9 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
   scene.updateMatrixWorld();
   const mirrors = await mirrorsOnTheWay({ renderer, rest, scene, water, air, sea });
   scene.environment = mirrors.texture;
+  const engine = new T.PointLight(0x6ac4ff,0,38,1.75);
+  engine.position.set(0,vessel.about.engines.mouth-1.36,0);
+  vessel.root.add(engine);
   const shade = new T.HemisphereLight(0x3666ed, new T.Color(.038, .43, .84), 0);
   scene.add(shade);
   scene.userData.ownMirrors = true;
@@ -119,7 +123,8 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
   sun.shadow.normalBias = .06;
   sun.shadow.bias = -.0004;
 
-  function update({ seconds:t, time = t, fineness = 2 }) {
+  function update({ seconds, duration, time = seconds, fineness = 2 }) {
+    const t = flightTime(seconds, duration);
     const high = heightAt(t), shift = Math.max(0, high - roof), { eye, target, wide } = cameraAt(t), y = high - shift;
     vessel.root.position.y = y;
     if (camera.fov !== wide) { camera.fov = wide; camera.updateProjectionMatrix(); }
@@ -136,11 +141,18 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
       }
     }
     operator.update(camera, time, ease(0,3,-lens), distance);
-    camera.userData.aperture = under ? .8*(1 - ease(2, 5, t)) : 0;
+    // Begin on the familiar amber glass. Pull focus across the elevated
+    // line in optical power so the distant tower resolves gradually.
+    const rack = ease(.57,1.86,t);
+    if(rack<1) {
+      const depth = -nearWindow.copy(deep.window).applyMatrix4(camera.matrixWorldInverse).z;
+      camera.userData.focus = 1/T.MathUtils.lerp(1/Math.max(depth,18),1/camera.userData.focus,rack);
+    }
+    camera.userData.aperture = under ? (.46+.34*rack)*(1 - ease(2, 5, t)) : 0;
     aim(below);
-    immerse(t, hourAt(t));
+    immerse(t, hourAt(t), .63*(1-ease(1.5,4.1,t)));
     // From so deep down the bright place in the surface is small and far away. It grows as we rise.
-    surface.lowSun.value *= .30 + .25*ease(4, 6.8, t);
+    surface.lowSun.value *= .24 + .26*ease(4, 6.8, t);
     sun.color.lerp(gold, .4);
     surface.sky.value.multiplyScalar(.22);
     surface.sunlight.value.lerp(gold, .5).multiplyScalar(1.3);
@@ -148,7 +160,10 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     wet.visible = under;
     dry.visible = !under;
     scene.userData.water = under ? water : undefined;
-    scene.userData.look = under ? { haze:1.42, exposure:1.16, clarity:.88 } : { clarity:.75, haze:0, shade:t > 9.5 && fineness > 1 ? .8 : 0, lampHaze:0 };
+    scene.userData.look = under ? {
+      haze:1.17*ease(0,8,-lens), lampHaze:.42*ease(0,8,-lens),
+      exposure:1+.115*ease(0,8,-lens), clarity:1.05,
+    } : { clarity:.75, haze:0, shade:t > 9.5 && fineness > 1 ? .8 : 0, lampHaze:0 };
     if (!under) {
       scene.fog.density = 0;
       air.draw(renderer, Math.max(lens, 2)/1000, sunFrom(Math.max(lens, 2)/1000, toSun));
@@ -163,11 +178,14 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     uniforms.shift.value = shift;
     uniforms.vesselAt.value = high;
     mirrors.mix(under ? -1 : rungOf(lens/1000));
-    const fire = ease(moments.foot - .02, moments.foot + .16, t)*(1 - ease(moments.out - .3, moments.out, t));
-    splashOnLens.update(t);
+    const fire = thrustAt(t, vessel.about.low);
+    uniforms.engineLight.value = fire;
+    engine.intensity = (960+1340*(1-ease(moments.foot+.18,moments.foot+.53,t)))*fire;
     if (under) deep.update(t, fineness);
     else { spray.update(t, fineness); steam.update(renderer, camera, { seconds:t, high, power:fire, fineness }); }
-    sea.skin.visible = lens < 60000;
+    // Once even the bottom of the frame looks beyond the 170 m wake,
+    // the planet shader alone owns the ocean and the weather over it.
+    sea.skin.visible = lens < 490;
     uniforms.skinned.value = +sea.skin.visible;
     sky.brightness = ease(8000, 60000, high);
     sky.visible = sky.brightness > .001;
@@ -179,9 +197,9 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     // The cabin light reaches the backs of the crew. A blue reflection from
     // the ocean below brings out the markings on the wings turned towards us.
     vessel.lamps[0].intensity *= 1 + 1.10*orbit;
-    shade.intensity = 3.25*orbit;
+    shade.intensity = 3.25*orbit + 1.2*ease(6.8,7.65,t)*(1-orbit);
     scene.environmentIntensity = 1 + 2.6*orbit;
-    if (!under) sea.mirror?.draw(renderer, scene, camera, high, [dry, splashOnLens.mesh]);
+    if (!under) sea.mirror?.draw(renderer, scene, camera, high, [dry]);
   }
-  return { scene, camera, update, dispose() { for (const thing of [air, sea, sky, mirrors, steam, operator]) thing.dispose(); } };
+  return { scene, camera, update, filterLens:splashOnLens.draw, dispose() { for (const thing of [air, sea, sky, mirrors, steam, operator, splashOnLens]) thing.dispose(); } };
 }
