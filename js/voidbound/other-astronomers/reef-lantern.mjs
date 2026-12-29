@@ -3,12 +3,16 @@ import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
 import { shaftBronze } from './detector-dive.mjs';
-import { lanternShapes } from './lantern-model.mjs';
+import { lanternShapes, pieces } from './lantern-model.mjs';
+import { lighterForms } from './model-detail.mjs';
 import { bronze, nacre } from './materials.mjs';
 import { inShelf } from './reef-archive.mjs';
+import { orrery, graduations, porcelain } from './orrery.mjs';
 import { keepsakes } from './reef-keepsakes.mjs';
-import { inGlass } from './recording-mirror.mjs';
+import { inGlass, reflectedView } from './recording-mirror.mjs';
 import { patched } from './reef-surface.mjs';
+import { film, opticsSize } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 
 const golden = 'vec3(1.,.60,.26)';
 
@@ -22,12 +26,116 @@ function lamplit(material, map, most, lamps, strength) {
   });
 }
 
+// On the outside the same map as in the rotunda registers to the bronze
+// relief. Red marks old skin, green oxidation, and blue the exposed cuts.
+// Blender also marks the polish and growth of each individual casting.
+const seaBronze = /* glsl */`
+  if (council>.5) {
+    vec3 grain=texture2D(castTone,vNormalMapUv).rgb;
+    vec3 wide=texture2D(castTone,vNormalMapUv*.219+.37).rgb;
+    float height=abs(vWet.y), radius=length(vWet.xz);
+    float crown=smoothstep(4.08,4.48,height);
+    float flange=(1.-smoothstep(.09,.19,abs(height-3.95)))*smoothstep(6.65,7.08,radius);
+    // Deposits collect beside the twenty-four standing seams. The raised
+    // rib itself is scoured bright, down to the foot of the roof.
+    float section=atan(vWet.x,vWet.z)*3.81971863;
+    float seam=abs(fract(section+.5)-.5)*radius*.26179939;
+    float pixel=length(fwidth(vWet));
+    float scored=crown*smoothstep(.27,.33,castWear.y)*(1.-smoothstep(.41,.47,castWear.y));
+    float pitch=clamp(radius*.2,.22,1.);
+    float raised=scored*smoothstep(.35,.39,castWear.y);
+    ${film.ultra ? '' : `
+    // In single-sample playback a narrow rib can flash in and out. Spread
+    // the reflected light across its footprint on the adjacent roof.
+    float foot=max(.0001,fwidth(section)*radius*.26179939);
+    float sampled=.07*pitch/foot;
+    float gleam=(1.-smoothstep(0.,.061*pitch+.76*foot,seam))*min(1.,sampled);
+    raised=mix(scored*gleam,raised,smoothstep(.35,1.48,sampled));
+    `}
+    float sheltered=exp(-12.*abs(seam-.075*pitch))*scored;
+    // Gold along the rolled edges of the 26 cm uprights and the central
+    // roses takes the oblique light of the shell behind the metal.
+    float upright=(1.-smoothstep(3.64,3.78,height))*smoothstep(.42,.49,castWear.y);
+    float rib=abs(fract(.5*section)-.5)*radius*.52359878;
+    float lip=upright*(1.-smoothstep(.006,.015+.32*pixel,abs(rib-.114)));
+    float rose=castWear.x*(1.-smoothstep(.32,.39,height));
+    float old=smoothstep(.17,.92,.65*grain.r+.53*wide.r+.21*sheltered);
+    float rubbed=clamp(castWear.x+raised*.84+.62*grain.b+.73*lip-.30*old,0.,1.);
+    float oxide=clamp((.78*grain.g+.68*wide.g)*(.69+castWear.y)+.30*sheltered-rubbed,0.,1.);
+    vec3 alloy=mix(vec3(.32,.18,.073),vec3(.084,.049,.027),old);
+    alloy=mix(alloy,vec3(.65,.37,.126),rubbed);
+    diffuseColor.rgb=mix(alloy,vec3(.047,.143,.115)*(.76+.77*grain.b),oxide);
+    metalnessFactor=mix(.85+.13*rubbed,.15,oxide);
+    roughnessFactor=mix(clamp(.36+.17*old+.23*oxide-.14*rubbed,.23,.84),.43,.72*flange);
+    ${engrave(`
+    // Hammer marks too wide for the engraved grain perturb the sky itself.
+    vec3 casts=vWet*5.8;
+    float hammer=mineral(casts)+.27*mineral(casts*2.71);
+    normal=raisedBy(normal,-vViewPosition,.0058*hammer,seenAt(casts)*(1.-.45*flange));
+    `)}
+    // Broad sky light on the sea side, a warm bank of windows on the
+    // opposite shore. Rough oxide scatters both without a sharp glint.
+    vec3 eye=normalize(cameraPosition-vWet);
+    vec3 facing=inverseTransformDirection(normal,viewMatrix);
+    vec3 ray=reflect(-eye,facing);
+    float grazing=max(0.,1.-abs(dot(facing,eye)));
+    float polish=1.-roughnessFactor;
+    vec3 shore=vec3(.12,.21,.33)*(.38+.62*smoothstep(-.65,.75,facing.y));
+    // The long-range lights on the two balconies also stand in for their
+    // broad banks of windows. Reuse their positions and colour in view space.
+    #if NUM_POINT_LIGHTS > 0
+      vec3 viewRay=reflect(-normalize(vViewPosition),normal);
+      for (int source=0;source<NUM_POINT_LIGHTS;source++) {
+        if (pointLights[source].distance>20.) {
+          vec3 bank=pointLights[source].position+vViewPosition;
+          float lobe=pow(max(0.,dot(viewRay,normalize(bank))),4.+15.*polish);
+          shore+=pointLights[source].color*(.36*lobe/(dot(bank,bank)+256.));
+        }
+      }
+    #endif
+    float high=pow(max(0.,dot(ray,normalize(vec3(-.27,.84,.47)))),8.+28.*polish);
+    shore+=vec3(.27,.37,.48)*high;
+    vec3 reflectance=mix(diffuseColor.rgb,vec3(.60,.63,.68),pow(grazing,4.));
+    totalEmissiveRadiance+=crown*shore*reflectance*(.53+1.67*polish*polish);
+    totalEmissiveRadiance+=vec3(.98,.66,.18)*(.76*lip+1.32*rose)*(.62+.39*grain.r-.48*oxide);
+  }`;
+
+// At the gathering an extra lamp shines through the spread wings. Each
+// translucent panel is a fan of nacre around the bronze rose at its centre.
+// Its twelve lobes follow the spokes, with a half-bay 7*pi/12 metres wide.
+const honey = /* glsl */`
+  if (council>.5) {
+    vec2 rose=vec2(bay,paneAt.y*.545674);
+    float radius=length(rose), angle=atan(rose.y,rose.x);
+    float fibre=stuffWhat.b-.5, cloud=stuffWide-.5;
+    float age=sin(7.*atan(paneAt.x,paneAt.z)+.41*paneAt.y);
+    float lobes=.5+.5*cos(12.*angle+.76*sin(6.*angle+radius*4.)+2.2*fibre+.63*cloud+.37*age);
+    float petal=exp(-3.*(radius-.38)*(radius-.38))*(lobes-.5);
+    float ring=1.-smoothstep(.004,.018+fwidth(radius),abs(radius-.226));
+    float fringe=smoothstep(.60,1.02,max(abs(bay),abs(shellUV.y)));
+    float heat=clamp(.78-.39*lip-.40*fringe+.33*petal+.51*cloud+.27*core+.09*age,0.,1.);
+    vec3 amberGlass=mix(vec3(.158,.012,.002),vec3(.57,.206,.013),heat);
+    float grain=.027*contour+.21*vein+.85*fibre;
+    // The thick seat under each upright shades a little of the nacre.
+    float seat=1.-smoothstep(.04,.21,1.-abs(bay));
+    float edge=1.-smoothstep(.015,.22,1.-abs(shellUV.y));
+    amberGlass*=exp(-vec3(.29,.63,.84)*(seat+edge));
+    ${engrave(`
+    // Small accumulations of pearl deepen the amber between growth lines.
+    float fold=mineral(paneAt*3.9);
+    float lamella=lineAt(113.*ridges+fold*3.4+fibre*3.);
+    grain+=.24*(fold-.5)+.066*lamella+.16*(mineral(paneAt*17.)-.5)*seenAt(paneAt*17.);
+    `)}
+    gl_FragColor.rgb*=amberGlass*(1.+grain);
+    gl_FragColor.rgb+=vec3(2.,1.16,.095)*(ring+.24*gilded+.66*max(0.,petal));
+  }`;
+
 /** Panes of nacre on the side of the city: the whole room glows through them, brighter where a lamp hangs near. */
-function glowing(material, map, most, lamps, close) {
+function glowing(material, map, most, lamps, close, council) {
   return patched(material, 'glowing', {
-    uniforms:{ lampPicture:{ value:map }, lampMost:{ value:most }, lamps, close },
+    uniforms:{ lampPicture:{ value:map }, lampMost:{ value:most }, lamps, close, council },
     declare:'varying vec2 lampAt;varying vec3 paneAt;\n', vertexDeclare:'attribute vec2 uv1;\n', vertex:{ begin_vertex:'lampAt=uv1;paneAt=position;' },
-    fragmentDeclare:'uniform sampler2D lampPicture;uniform float lampMost,lamps,close;\n',
+    fragmentDeclare:'uniform sampler2D lampPicture;uniform float lampMost,lamps,close,council;\n',
     fragment:{ emissivemap_fragment:`
       float l=texture2D(lampPicture,lampAt).r, height=exp(-.05*(paneAt.y+1.)*(paneAt.y+1.));
       // Amber through the distant shell, soft ivory when the camera reaches the window.
@@ -51,37 +159,155 @@ function glowing(material, map, most, lamps, close) {
       vec3 colour=mix(vec3(.98,.76,.69),vec3(.35,.12,.09),lip);
       colour+=vec3(.49,.43,.27)*core+vec3(.43,.24,.08)*(vein*.56+gilded);
       colour*=1.+.37*(stuffWide-.5)+.033*contour;
-      amber*=mix(vec3(1.),colour,close);
+      ${engrave(`
+      // Fine growth lines interrupt the red margins. Their thickness varies
+      // continuously with the radius of this particular rose.
+      float secondary=lineAt(374.*ridges+.81*sin(radial*47.));
+      colour*=1.+secondary*(.031+.041*lip)*vec3(.62,.92,1.2);`)}
+      // In the wide daylight view the shell still has thickness. Less
+      // blue reaches the eye through a long path under each bronze rib.
+      float translucency=close;
+      ${engrave(`
+      float afternoon=(1.-council)*(1.-close);
+      float growth=mineral(paneAt*1.24+.65*stuffWide);
+      float petal=.5+.5*lineAt(12.*atan(shellUV.y,shellUV.x)+1.5*growth+.8*radial);
+      float bank=.42*lip+.28*rim+.19*(1.-petal)+.16*growth;
+      amber*=exp(-vec3(.24,.81,1.09)*bank*afternoon);
+      translucency+=.51*afternoon;
+      `)}
+      amber*=mix(vec3(1.),colour,translucency);
       diffuseColor.rgb*=mix(vec3(1.),colour*.72,close);
-      totalEmissiveRadiance+=amber*(.34+.60*height+l*l*lampMost*.45)*lamps*exp((water.clear-lampTakes())*path);` },
+      totalEmissiveRadiance+=amber*(.34+.60*height+l*l*lampMost*.45)*lamps*exp((water.clear-lampTakes())*path);`,
+      // The blue veil in front of a bright pane is washed out by the glow.
+      opaque_fragment:honey, fog_fragment:'if(council>.5) gl_FragColor.b*=.33;' },
   });
 }
 
-/** Clear panes: only what they mirror. Their edges are a little green. */
+/** Swimmers outside the lantern are much nearer the pane than the operator.
+ *  Look back at them from the other side, using their actual skin, joints
+ *  and movements. The keeper inside is already seen through the glass. */
+export function visitorsAtGlass(renderer, { child, astronomer, little }) {
+  const { target, draw } = reflectedView(renderer);
+  const world = new T.Scene(), eye = new T.PerspectiveCamera(40,1,.03,60);
+  const facing = new T.Vector3(), centre = new T.Vector3(), pane = new T.Vector3(-7,0,0);
+  const uniforms = {
+    visitors:{ value:target.texture }, toVisitors:{ value:new T.Matrix4() },
+    visitorPlane:{ value:new T.Vector4() }, visitorLight:{ value:0 },
+  };
+  const glow = new T.DirectionalLight(0xffcb80,2.2);
+  glow.position.set(5,1,3);
+  world.add(glow, new T.HemisphereLight(0x8fceff,0x184679,1.2));
+  // Clones share the original animated materials. Keep their body mesh
+  // in sync when the player changes geometry detail during a shot.
+  const cast = [child,astronomer,little].map(({ root, mesh }) => {
+    const copy = root.clone();
+    world.add(copy);
+    return { root, copy, mesh, body:copy.children[root.children.indexOf(mesh)] };
+  });
+  function update(camera,axis,backing,visible) {
+    uniforms.visitorLight.value = 0;
+    if (!renderer || !visible || !(child.root.visible || astronomer.root.visible)) return;
+    centre.copy(child.root.visible ? child.root.position : astronomer.root.position);
+    const proximity = 1-T.MathUtils.smoothstep(centre.length(),13,17);
+    if (proximity<=0) return;
+    for (const { root, copy, mesh, body } of cast) {
+      copy.visible = root.visible;
+      copy.position.copy(root.position);
+      copy.quaternion.copy(root.quaternion);
+      copy.scale.copy(root.scale);
+      body.geometry = mesh.geometry;
+    }
+    // Mirror the viewpoint about the tangent at the occupied bay. The
+    // fragment shader adds the variable curvature of the shell itself.
+    facing.copy(axis).normalize();
+    const distance = camera.position.dot(facing)-T.MathUtils.lerp(7,pane.dot(facing),backing);
+    eye.position.copy(camera.position).addScaledVector(facing,-2*distance);
+    eye.lookAt(centre);
+    eye.updateMatrixWorld();
+    eye.fov = T.MathUtils.radToDeg(2*Math.atan(3.8/Math.max(.5,eye.position.distanceTo(centre))));
+    eye.updateProjectionMatrix();
+    uniforms.toVisitors.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
+    facing.subVectors(centre,eye.position).normalize();
+    uniforms.visitorPlane.value.set(facing.x,facing.y,facing.z,-centre.dot(facing));
+    uniforms.visitorLight.value = visible*proximity;
+    draw(world,eye);
+  }
+  return { uniforms, update, dispose() { target.dispose(); } };
+}
+
+const nearby = `
+  uniform sampler2D visitors;
+  uniform mat4 toVisitors;
+  uniform vec4 visitorPlane;
+  uniform float visitorLight;
+  vec4 visitorReturn(vec3 at, vec3 ray) {
+    if (visitorLight<=0.) return vec4(0.);
+    float cosine=dot(ray,visitorPlane.xyz);
+    float travel=-dot(vec4(at,1.),visitorPlane)/max(.001,cosine);
+    vec4 p=toVisitors*vec4(at+ray*travel,1.);
+    vec2 uv=.5*p.xy/max(.01,p.w);
+    float edge=1.-smoothstep(.40,.50,max(abs(uv.x),abs(uv.y)));
+    return texture2D(visitors,uv+.5,.55)*edge*visitorLight*smoothstep(0.,.25,travel)*smoothstep(0.,.15,cosine);
+  }
+  vec4 reflectedSwimmers(vec3 eye, vec3 m, float scatter, float illumination) {
+    vec4 image=reflectionOfOperator(paneAt,m,scatter);
+    image*=illumination;
+    image.rgb*=vec3(1.13,1.36,1.48);
+    vec4 local=visitorReturn(paneAt,reflect(-eye,m));
+    return image*(1.-local.a)+local;
+  }
+`;
+
+/** The silvered bay faces the approach. The next bay, thirty degrees
+ *  around the tower, has a much fainter polished lining. */
 function clear(mirror) {
   const glass=new T.MeshStandardMaterial({ color:0x0a1614, roughness:.08, metalness:0, transparent:true, opacity:.10, depthWrite:false, side:T.DoubleSide });
   if (!mirror) return glass;
   return patched(glass, 'silvered window', {
     uniforms:mirror, declare:'varying vec3 paneAt;\n', vertex:{begin_vertex:'paneAt=position;'},
-    fragmentDeclare:inGlass,
+    fragmentDeclare:inGlass+nearby,
     fragment:{ opaque_fragment:`
-      if (silver>0. && gl_FrontFacing) {
-        // The polished bay has a shallow concave backing. Farther around
-        // the tower use the true outside normal of the blown glass.
-        bool silvered=paneAt.x<-6.5 && abs(paneAt.z)<1.83;
-        vec3 m=silvered ? normalize(vec3(-1.,-.033-.018*paneAt.y,.39-.015*paneAt.z))
-                        : inverseTransformDirection(normal,viewMatrix);
-        vec4 image=reflectionOfOperator(paneAt,m);
-        if (!silvered) image*=.17;
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,image.rgb*vec3(.77,.97,1.16),image.a);
-        gl_FragColor.a+=.69*image.a;
+      if (gl_FrontFacing) {
+        vec3 eye=normalize(cameraPosition-paneAt);
+        vec3 outer=inverseTransformDirection(normal,viewMatrix);
+        float bay=step(paneAt.x,-6.5)*(1.-smoothstep(1.72,1.84,abs(paneAt.z)));
+        // The lacquer is shallowly dished, with its own optical axis.
+        vec3 m=bay>0. ? normalize(vec3(-1.,-.033-.018*paneAt.y,.39-.015*paneAt.z)) : outer;
+        // The operator swims out of the pool of light as the brass rib
+        // approaches. Let the reflection fade without dimming the room.
+        float sunlit=smoothstep(1.74,4.48,cameraPosition.z);
+        float illumination=mix(1.,mix(.14,1.,sunlit),bay);
+        vec4 image=reflectedSwimmers(eye,m,mix(.008,.00055,bay),illumination);
+        float cosine=dot(eye,outer);
+        float f=wetReflection(cosine,1.5,.32*bay);
+        // The four lobes of the outer shell each bend the light. A single
+        // smooth inner sheet returns a softer, continuous second image.
+        vec2 radial=normalize(paneAt.xz);
+        float adjacent=smoothstep(.966,.969,dot(radial,vec2(-.8660254,-.5)));
+        if (adjacent>0. && bay==0.) {
+          vec3 lining=normalize(vec3(-1.,-.045+.022*paneAt.y,-.24+.06*(paneAt.z+3.5)));
+          float total=wetReflection(cosine,1.5,.035*adjacent);
+          float share=(total-f)/total;
+          image=mix(image,reflectedSwimmers(eye,lining,.00145,1.),share);
+          m=normalize(mix(m,lining,share));
+          f=total;
+        }
+        vec3 sea=vec3(0.);
+        #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+          sea=getIBLRadiance(normalize(vViewPosition),mat3(viewMatrix)*m,.13);
+        #endif
+        vec3 light=sea*(1.-image.a)+image.rgb;
+        // Normal alpha blending: combine the faint green absorption with
+        // the reflected light once. The view through the pane stays continuous.
+        float opacity=gl_FragColor.a+(1.-gl_FragColor.a)*f;
+        gl_FragColor=vec4((gl_FragColor.rgb*gl_FragColor.a*(1.-f)+light*f)/opacity,opacity);
       }` },
   });
 }
 
 /** A copy of SHAPE without the triangles whose first corner GONE(x, y, z) names. The room of the night watch uses the same shapes, so they stay as they are. */
 function without(shape, gone) {
-  const own = shape.clone(), { array } = shape.index, at = shape.attributes.position, kept = new array.constructor(array.length), grades = [];
+  const own = new T.BufferGeometry(), { array } = shape.index, at = shape.attributes.position, kept = new array.constructor(array.length), grades = [];
   let many = 0;
   for (let i = 0; i < array.length; i += 3) {
     while (shape.userData.grades[grades.length] <= i) grades.push(many);
@@ -89,7 +315,7 @@ function without(shape, gone) {
   }
   while (grades.length < 3) grades.push(many);
   own.setIndex(new T.BufferAttribute(kept.slice(0, many), 1));
-  // A clone shares its userData with the original.
+  for (const [name, attribute] of Object.entries(shape.attributes)) own.setAttribute(name, attribute);
   own.userData = { ...shape.userData, grades };
   return own;
 }
@@ -106,7 +332,7 @@ function drawing(scene) {
   dots.push([-.035,-.055,2], [-.052,-.069,2], [-.028,-.072,2]);
   for (const [r, many] of [[.030,9],[.058,15]]) for (let i = 0; i < many; i++) { const a = i/many*6.28; dots.push([-.045+r*Math.cos(a)*(1+.05*Math.sin(3*a)), .085+r*.55*Math.sin(a), .8]); }
   dots.push([-.045,.085,3.2]);
-  const bead = new T.InstancedMesh(new T.IcosahedronGeometry(.0028, 1), new T.MeshBasicMaterial({ color:new T.Color(6.6,4.2,1.5) }), dots.length), place = new T.Matrix4();
+  const bead = new T.InstancedMesh(new T.IcosahedronGeometry(.0028, opticsSize(1,4)), new T.MeshBasicMaterial({ color:new T.Color(6.6,4.2,1.5) }), dots.length), place = new T.Matrix4();
   dots.forEach(([x,y,size], i) => bead.setMatrixAt(i, place.makeScale(size,size,size).setPosition(x, y, .012)));
   const plate = new T.Mesh(new T.BoxGeometry(.32,.36,.016), new T.MeshStandardMaterial({ color:0x073955, roughness:.31, metalness:.25, emissive:0x012339, emissiveIntensity:.54 }));
   const edge = new T.MeshStandardMaterial({ color:0xca9a61, roughness:.26, metalness:.7, emissive:0x965421, emissiveIntensity:.41 }), cord = new T.MeshStandardMaterial({ color:0x8e5829, roughness:.43, emissive:0x3d2006 });
@@ -115,8 +341,8 @@ function drawing(scene) {
   // The little chart hangs from a shell pin set into the curved pane.
   const loop = new T.CatmullRomCurve3([[-.105,.18],[-.072,.26],[0,.37],[.072,.26],[.105,.18]]
     .map(([x,y]) => new T.Vector3(x,y,0)));
-  const hook = new T.Mesh(new T.TubeGeometry(loop,28,.0035,6),cord);
-  const pin = new T.Mesh(new T.CylinderGeometry(.013,.032,.235,16),edge);
+  const hook = new T.Mesh(new T.TubeGeometry(loop,opticsSize(28,96),.0035,opticsSize(6,18)),cord);
+  const pin = new T.Mesh(new T.CylinderGeometry(.013,.032,.235,opticsSize(16,48)),edge);
   pin.rotation.x = Math.PI/2;
   pin.position.set(0,.37,-.106);
   const head = new T.Mesh(new T.IcosahedronGeometry(.021,2),new T.MeshStandardMaterial({
@@ -125,11 +351,16 @@ function drawing(scene) {
   head.position.set(0,.37,.011);
   holder.add(hook,pin,head);
   // Brass corner pins echo the brass wire on the little enamel swimmers.
-  const rivet = new T.SphereGeometry(.008,12,8);
+  const rivet = new T.SphereGeometry(.008,opticsSize(12,32),opticsSize(8,20));
   for (const u of [-.15,.15]) for (const v of [-.17,.17]) {
     const pin = new T.Mesh(rivet,head.material);
     pin.position.set(u,v,.009);
     holder.add(pin);
+    if (film.ultra) {
+      const collar=new T.Mesh(new T.TorusGeometry(.0082,.0017,12,32),edge);
+      collar.position.set(u,v,.009);
+      holder.add(collar);
+    }
   }
   // Years later: soft growth along its lower edge and up one side, but the drawing has been kept clean.
   const growth = new T.InstancedMesh(new T.IcosahedronGeometry(.011, 1), new T.MeshStandardMaterial({ color:0x4a4a26, roughness:1 }), 90), turned = new T.Object3D();
@@ -181,7 +412,7 @@ function beams(scene, lamps) {
 function starlit(seconds) {
   return patched(new T.MeshStandardMaterial({ color:0x9fc4d8, roughness:.12, metalness:0 }), 'star rope', {
     uniforms:{ clock:seconds }, declare:'varying float ropeAt;\n', vertex:{ begin_vertex:'ropeAt=position.y*.9+position.x*2.;' }, fragmentDeclare:'uniform float clock;\n',
-    fragment:{ emissivemap_fragment:'totalEmissiveRadiance+=vec3(.45,.68,1.)*(.05+.35*pow(.5+.5*sin(ropeAt*1.7+clock*1.3),12.));' },
+    fragment:{ emissivemap_fragment:'totalEmissiveRadiance+=vec3(.45,.68,1.)*(.05+.35*pow(clamp(.5+.5*sin(ropeAt*1.7+clock*1.3),0.,1.),12.));' },
   });
 }
 
@@ -223,15 +454,49 @@ function plainHouse(material) {
   return house;
 }
 
-export async function reefLantern(scene, rest, mirror) {
-  const [{ outside, inside }, map, { most }, relief] = await Promise.all([lanternShapes(rest), picture('lantern-glow'),
-    fetch((fileRoot + 'textures/lantern-glow.json')).then(answer => answer.json()), picture('lantern-metal-relief', { repeat:1/1.6 })]);
-  const close = { value:0 };
+export async function reefLantern(scene, rest, mirror, format) {
+  const [{ outside, inside }, map, { most }, tone, relief] = await Promise.all([lanternShapes(rest), picture('lantern-glow'),
+    fetch((fileRoot + 'textures/lantern-glow.json')).then(answer => answer.json()), picture('lantern-metal-tone', { repeat:1/1.6 }),
+    picture('lantern-metal-relief', { repeat:1/1.6 })]);
+  const close = { value:0 }, council = { value:0 };
   const ribs = without(outside.ribs, inBays([0,30,60])), seconds = { value:0 }, graded = [], room = [], lamps = { value:1 }, root = new T.Group(), instrument = new T.Group(), hoops = [], { rings } = outside.about;
   scene.add(root);
   instrument.position.set(...rings.at);
   root.add(instrument);
-  const metal = lamplit(bronze({ normalMap:relief }), map, most[0], lamps, 1), plain = bronze({ normalMap:relief }), shell = glowing(nacre({ side:T.DoubleSide, scale:4 }), map, most[0], lamps, close);
+  const metal = lamplit(bronze({ normalMap:relief }), map, most[0], lamps, 1), plain = bronze({ normalMap:relief }), shell = glowing(nacre({ side:T.DoubleSide, scale:4 }), map, most[0], lamps, close, council);
+  // At eye level the gap between the ends of the panes and the caps
+  // exposes slivers of the room. A turned bronze collar seals each joint.
+  const lip = [[6.61,3.68],[6.67,3.75],[6.72,3.78],[6.73,3.81],[6.75,3.84],[6.77,3.89]];
+  const collars = new T.InstancedMesh(new T.LatheGeometry(lip.map(([r,y]) => new T.Vector2(r,y)),144),plain,2);
+  collars.setMatrixAt(1,new T.Matrix4().makeRotationX(Math.PI));
+  collars.userData.throwsShadow = false;
+  root.add(collars);
+  // The flange catches the same warmer light as the panels beneath it.
+  patched(metal, 'evening bronze', {
+    uniforms:{ council, castTone:{ value:tone } },
+    declare:'varying vec2 castWear;\n', vertexDeclare:'attribute vec4 mask;\n', vertex:{ begin_vertex:'castWear=mask.xy;' },
+    fragmentDeclare:'uniform float council;uniform sampler2D castTone;\n',
+    fragment:{ normal_fragment_maps:seaBronze, opaque_fragment:`
+      if (council>.5) {
+        float height=abs(vWet.y), radius=length(vWet.xz);
+        float nearPane=smoothstep(5.,6.55,radius)*(1.-smoothstep(4.2,5.7,height));
+        float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+        vec3 glint=vec3(.38,.121,.012)*grazing*grazing;
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.89,.45,.125)+glint,nearPane);
+        ${engrave(`
+        // In the flat of each cap the same interlocking arches as on the
+        // glass are chased into the bronze between a pair of turned lines.
+        float band=radius-8.1;
+        float weave=.39*cos(36.*atan(vWet.x,vWet.z));
+        float cut=min(abs(abs(band)-.60),abs(abs(band)-abs(weave)));
+        float pixel=max(.012,fwidth(band)+fwidth(weave));
+        float stroke=(1.-smoothstep(.018,.021+pixel,cut))*(1.-smoothstep(.047,.14,pixel));
+        float bead=1.-smoothstep(.009,.022+pixel,abs(cut-.055));
+        float flange=(1.-smoothstep(.09,.16,abs(height-3.95)));
+        gl_FragColor.rgb*=1.+flange*(bead*vec3(.26,.19,.084)-.52*stroke);
+        `)}
+      }` },
+  });
   const plates = lamplit(new T.MeshStandardMaterial({ color:0x055274, roughness:.29, side:T.DoubleSide }), map, most[0], lamps, 1), dark = new T.MeshStandardMaterial({ color:0x05080a, roughness:.3 });
   // A frosted edge and two thin inlays on each night's set of glass records.
   // The engravings follow the actual width of the plates and soften at distance.
@@ -244,8 +509,14 @@ export async function reefLantern(scene, rest, mirror) {
       float line=1.-smoothstep(.006,.006+w,abs(h-.72-.054*shade));
       float trim=(stripes+.65*line)*max(0.,1.-w*15.);
       float comb=.5+.5*cos(58.*record.y+shade*11.);
-      float mark=pow(comb,7.)*smoothstep(.12,.2,h)*(1.-smoothstep(.24,.29,h));
+      float mark=pow(clamp(comb,0.,1.),7.)*smoothstep(.12,.2,h)*(1.-smoothstep(.24,.29,h));
       vec3 ink=vec3(.43,.19,.025)*(trim+.6*mark);
+      ${engrave(`
+      // Tiny tally marks in the interval between the two copper rules.
+      float ticks=record.y*117.+shade*13.;
+      float tooth=smoothstep(.36,.47,abs(fract(ticks)-.5))*(1.-smoothstep(.13,.52,fwidth(ticks)));
+      ink+=vec3(.13,.22,.24)*tooth*(1.-smoothstep(.007,.011,abs(h-.093)));
+      `)}
       diffuseColor.rgb*=mix(vec3(.22,.47,.72),vec3(.77,1.18,1.4),shade);
       totalEmissiveRadiance+=lamps*(ink+vec3(.002,.047,.095)*record.z*(.24+shade));` },
   });
@@ -255,6 +526,8 @@ export async function reefLantern(scene, rest, mirror) {
     vertex:{ begin_vertex:'inlay=mask.zw;toStar=mat3(modelViewMatrix)*(-position);' },
     fragment:{ emissivemap_fragment:`
       vec3 tint=mix(vec3(.76,.17,.027),vec3(.015,.58,.72),1.-smoothstep(.03,.3,abs(inlay.y-.66)));
+      ${engrave(graduations)}
+      ${engrave(porcelain)}
       float daySide=smoothstep(-.31,.82,dot(normal,toStar/max(length(toStar),.001)));
       totalEmissiveRadiance+=(.094+1.04*daySide)*tint*step(.16,inlay.y)+vec3(4.,1.36,.18)*inlay.x;` },
   });
@@ -265,14 +538,24 @@ export async function reefLantern(scene, rest, mirror) {
   const reflections = new T.Group(), deepMetal = shaftBronze();
   Object.assign(deepMetal, { transparent:true, depthWrite:false, depthFunc:T.EqualDepth });
   scene.add(reflections);
-  for (const [name, shape] of [...Object.entries({ ...outside, ribs, stem:without(outside.stem, (x, y) => y < -24.9) }), ...Object.entries({
+  const rich = [], sectors = [], view = new T.Frustum(), sight = new T.Matrix4();
+  const cuts = { ribs:6, caps:4 };
+  for (const [name, whole] of [...Object.entries({ ...outside, ribs, stem:without(outside.stem, (x, y) => y < -24.9) }), ...Object.entries({
     ...inside, racks:without(inside.racks,inShelf),
     plates:without(inside.plates,(x,y,z)=>inShelf(x,y,z,true)),
   })]) {
     // The cables belong to the way down, which detector-dive.mjs draws.
     if (name === 'about' || name === 'cables') continue;
+    if (cuts[name]) await rest();
+    const parts = cuts[name] && !format.capture ? pieces(whole, cuts[name], name === 'caps') : [whole];
+    for (const shape of parts) add(name, shape);
+  }
+  function add(name, shape) {
     const ring = /^rings-\d/.test(name), mesh = new T.Mesh(shape, skins[name] ?? (shape.attributes.uv1 ? metal : plain));
+    mesh.name = name;
     graded.push(shape);
+    if (['ribs','caps','rails'].includes(name)) rich.push(mesh);
+    if (cuts[name] && !format.capture) sectors.push(mesh);
     // The shadow comes from the plain house.
     mesh.userData.throwsShadow = name === 'stem';
     // From the city one sees only the nacre, not what stands behind it.
@@ -288,11 +571,16 @@ export async function reefLantern(scene, rest, mirror) {
     if (name === 'stem') mesh.rotation.y = -Math.PI/2;
     if (name === 'stem' || name === 'caps') {
       const reflection = new T.Mesh(shape, deepMetal);
+      reflection.name = name;
       reflection.rotation.copy(mesh.rotation);
       reflection.renderOrder = -1;
       reflections.add(reflection);
+      if (cuts[name] && !format.capture) sectors.push(reflection);
     }
   }
+  const turn = orrery(instrument, hoops, rings.turnOn);
+  const solids = root.children.filter(mesh => /^(ribs|caps|great-ring|floor|ceiling|stone|racks|rails|lines)$/.test(mesh.name));
+  const reduced = lighterForms([...solids,...reflections.children.filter(mesh => mesh.name === 'caps')],format,.33,.001);
   // What the lamps throw on whoever hangs before the panes, and on the rock below.
   const hung = [[-3.9,1.1,-2,95], [2.2,1,2,90], [0,-6.2,1.5,14]].map(([x,y,z,strength]) => {
     const lamp = new T.PointLight(new T.Color(1,.60,.26), strength, 0, 2);
@@ -300,7 +588,7 @@ export async function reefLantern(scene, rest, mirror) {
     scene.add(lamp);
     return { lamp, strength };
   });
-  const plainOne = plainHouse(plain), rich = root.children.filter(mesh => mesh.geometry === ribs || mesh.geometry === outside.caps || mesh.geometry === outside.rails);
+  const plainOne = plainHouse(plain);
   scene.add(plainOne);
   // A cool shaft grazes the swimmers through the opening between the bronze ribs.
   const reflected = new T.SpotLight(new T.Color(.29,.78,1), 0, 11, .43, .52, 2);
@@ -313,30 +601,42 @@ export async function reefLantern(scene, rest, mirror) {
   rim.position.set(-16,4.1,7);
   rim.target.position.set(-11.7,-2.2,6.5);
   scene.add(rim,rim.target);
-  const ornaments = new T.Group(), tend = keepsakes(ornaments,relief);
+  const ornaments = new T.Group(), tend = keepsakes(ornaments,relief,format);
   room.push(ornaments);
   root.add(ornaments);
   const years = drawing(scene);
   const spill = { value:1 }, shine = beams(scene, spill);
+  const choose = await reduced;
   let grade;
   return {
     /** GLOW: how brightly the lamps burn, 1 in the evening. */
-    update({ time, glow = 1, atPane = 0, approach = 0, old = false, fineness = 2, camera, way, dive = 0 }) {
+    update({ time, glow = 1, atPane = 0, approach = 0, old = false, crowd = false, fineness = 2, camera, way, dive = 0 }) {
+      council.value = Number(crowd);
+      collars.visible = crowd;
       reflections.visible = dive > 0;
       deepMetal.opacity = dive;
       // Use the same roof and instrument for the whole approach.
       const simple = way.every(point => point.length() > 44);
       const far = camera.position.length(), level = simple ? 0 : fineness;
-      for (const mesh of room) mesh.visible = far < 26;
+      choose(fineness);
+      instrument.visible = far < 26;
+      for (const mesh of room) mesh.visible = instrument.visible;
       spill.value = glow*(1-.80*atPane);
       shine(fineness === 2 && far < 40 && camera.position.y > -4.6);
       plainOne.userData.show(simple);
       for (const mesh of rich) mesh.visible = !simple;
+      // All these parts are fixed in world coordinates. Their thin boxes give
+      // a much tighter test than a sphere enclosing an entire brass arch.
+      view.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      for (const mesh of sectors) {
+        const shown = mesh.parent === reflections ? dive > 0 : mesh.visible;
+        mesh.visible = shown && view.intersectsBox(mesh.geometry.boundingBox);
+      }
       years(old);
       close.value = Math.max(atPane,approach);
       rim.intensity = 730*approach;
       rim.visible = approach > 0;
-      tend(time,glow*(1-dive),old,close.value);
+      tend(time,glow*(1-dive),old,close.value,level);
       seconds.value = time;
       if (level !== grade) for (const shape of graded) shape.setDrawRange(0, shape.userData.grades[level]);
       grade = level;
@@ -351,7 +651,7 @@ export async function reefLantern(scene, rest, mirror) {
       reflected.visible = atPane > 0;
       reflected.color.setRGB(.13,.67,1);
       reflected.intensity = (old ? 215 : 236)*atPane;
-      hoops.forEach((hoop, i) => { hoop.rotation[rings.turnOn[i]] = [.35,1.75,2.1,4,.6][i]+time*[.006,-.004,.020,.034,.066][i]; });
+      turn(time);
     },
   };
 }

@@ -5,6 +5,8 @@ import { airOf, skyOf } from './launch-air.mjs';
 import { moments } from './launch-path.mjs';
 import { starLight } from './launch-sea.mjs';
 import { sequence } from './sea.mjs';
+import { opticsSize } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 
 const law = /* glsl */`
   uniform sampler2D ripples; uniform float seconds, shift; uniform vec3 eye;
@@ -84,6 +86,13 @@ function drops(count, uniforms) {
         float r=dot(at,at), a=max(1.-r,0.); a*=a;
         float torn=texture(ripples,at*vec2(.11,.05)+look.zw*.1).z; a*=mix(1.,smoothstep(.25,.8,torn+.25*(1.-r)),look.y);
         a*=look.x; color=vec4(sprayLight(way,mix(1.,.3,look.y),openAt(where))*a*mix(1.35,1.,look.y),a);
+        ${engrave(`
+          // One side of a stretched drop reflects dawn, the other refracts it.
+          float focused=(1.-look.y)*(1.-smoothstep(.3,1.,length(fwidth(at))));
+          float crescent=exp(-47.*(r-.62)*(r-.62))*max(.06,at.y-at.x);
+          vec3 glint=sunLight*sunLeftAt(.02,toSun.y)*openAt(where);
+          color.rgb+=glint*focused*look.x*(.64*crescent+.21*exp(-r*5.));
+        `)}
       }`,
   }));
   return mesh;
@@ -91,7 +100,7 @@ function drops(count, uniforms) {
 
 /** A thin skin of water between the drops: the crown while it is still whole, and what runs down the hull. It tears where it gets thin. */
 function sheet(kind, uniforms) {
-  const around = 320, along = 60, shape = new T.PlaneGeometry(1, 1, around, along);
+  const around = opticsSize(320,896), along = opticsSize(60,200), shape = new T.PlaneGeometry(1, 1, around, along);
   return new T.Mesh(shape, new T.ShaderMaterial({
     ...blend, uniforms, side:T.DoubleSide,
     vertexShader:`
@@ -116,12 +125,17 @@ function sheet(kind, uniforms) {
         vec3 way=normalize(place-eye), n=normalize(cross(dFdx(place),dFdy(place))); if(dot(n,way)>0.) n=-n;
         vec3 a=texture(ripples,sheet.xy*vec2(1.,.55)).xyz, b=texture(ripples,sheet.xy*vec2(3.1,1.2)+.3).xyz, c=texture(ripples,sheet.xy*vec2(9.,2.7)+.6).xyz;
         float thick=a.z*.55+b.z*.33+c.z*.2, holes=smoothstep(.10,.34,thick-.22-.30*sheet.z)*sheet.w*smoothstep(-.4,.5,place.y); if(holes<.004) discard;
-        n=normalize(n+.8*vec3(a.x-.5+c.x-.5,b.y-.5,a.y-.5+c.y-.5)); float facing=max(dot(n,-way),0.), f=.02+.98*pow(1.-facing,5.);
+        n=normalize(n+.8*vec3(a.x-.5+c.x-.5,b.y-.5,a.y-.5+c.y-.5)); float facing=clamp(dot(n,-way),0.,1.), f=.02+.98*pow(1.-facing,5.);
         vec3 bright=reflect(way,n), sun=sunLight*${starLight.toFixed(1)}*sunLeftAt(.02,toSun.y);
         vec3 through=refract(way,n,.8); float ahead=pow(max(dot(normalize(way+n*.35),toSun),0.),6.);
         float white=smoothstep(.42,.75,c.z+.25*b.z)*.6;
         vec3 water=vec3(.05,.24,.18)*(airAt(vec3(0.,1.,0.))*1.1+sun*.10)+sun*vec3(.85,.80,.55)*ahead*.22*openAt(place)+airAt(normalize(vec3(bright.x,max(bright.y,.03),bright.z)))*f+sun*pow(max(dot(bright,toSun),0.),90.)*1.5;
         vec3 light=mix(water,sprayLight(way,.3,openAt(place)),white); float cover=holes*mix(.42+.5*f,.85,white);
+        ${engrave(`
+          float torn=holes*(1.-smoothstep(.09,.77,holes));
+          vec3 bend=airAt(normalize(vec3(through.x,max(through.y,.02),through.z)));
+          light+=bend*(1.-f)*.19+sun*openAt(place)*torn*(.15+.55*a.z);
+        `)}
         color=vec4(light*cover,cover);
       }`,
     defines:kind === 'crown' ? { CROWN:1 } : {},

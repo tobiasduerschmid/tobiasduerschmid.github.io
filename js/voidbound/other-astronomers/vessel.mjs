@@ -29,17 +29,28 @@ import { createHull } from './vessel-glass.mjs';
 import { createCabinWater } from './vessel-water.mjs';
 import { grownBronze, lampInside } from './vessel-metal.mjs';
 import { createWeavers, weaverScale } from './weaver.mjs';
+import { film, opticsSize } from './light-fineness.mjs';
+import { engrave, finish, finishFor } from './surface-detail.mjs';
 
 const warm = [1, .62, .30];
 
 /** Smooth round shapes are not stored: [radius, height] from bottom to top is enough. */
 const round = (outline, sides) => new T.LatheGeometry(outline.map(([r, y]) => new T.Vector2(Math.max(r, 1e-3), y)), sides);
-const egg = ([middle, wide, half]) => round(Array.from({ length:49 }, (_, i) => { const a = (i/48 - .5)*Math.PI; return [wide*Math.cos(a), middle + half*Math.sin(a)]; }), 72);
+function egg([middle, wide, half]) {
+  const steps = opticsSize(48,128);
+  return round(Array.from({ length:steps + 1 }, (_, i) => {
+    const a = (i/steps - .5)*Math.PI;
+    return [wide*Math.cos(a), middle + half*Math.sin(a)];
+  }), opticsSize(72,240));
+}
 /** A stem with buds of shell. */
-const stem = bulk => round(Array.from({ length:260 }, (_, i) => {
-  const y = i/259*33, bud = Math.max(...Array.from({ length:10 }, (_, k) => Math.exp(-(Math.abs((y - 1.6 - 3.35*k)/.62)**2.6))));
-  return [.016 + .185*bud, bulk + 2.2 + y];
-}), 14);
+function stem(bulk) {
+  const steps = opticsSize(259,904);
+  return round(Array.from({ length:steps + 1 }, (_, i) => {
+    const y = i/steps*33, bud = Math.max(...Array.from({ length:10 }, (_, k) => Math.exp(-(Math.abs((y - 1.6 - 3.35*k)/.62)**2.6))));
+    return [.016 + .185*bud, bulk + 2.2 + y];
+  }), opticsSize(14,48));
+}
 
 function twelve(shape, material) {
   const mesh = new T.InstancedMesh(shape, material, 12), turn = new T.Matrix4();
@@ -70,15 +81,17 @@ function fittings(shape, lamp) {
   const alloy = new T.MeshStandardMaterial({ metalness:1, side:T.DoubleSide });
   alloy.onBeforeCompile = shader => {
     shader.uniforms.cabinLight = lamp.lampLight;
-    shader.vertexShader = 'attribute vec4 tint, surface; varying vec4 trim, enamel;\n' + shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntrim = surface; enamel = tint;');
-    shader.fragmentShader = 'varying vec4 trim, enamel; uniform vec3 cabinLight;\n' + shader.fragmentShader
+    const local = engrave('varying vec3 local;\n');
+    shader.vertexShader = local + 'attribute vec4 tint, surface; varying vec4 trim, enamel;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntrim = surface; enamel = tint;' + engrave('local=position;'));
+    shader.fragmentShader = local + finishFor('bronze') + 'varying vec4 trim, enamel; uniform vec3 cabinLight;\n' + shader.fragmentShader
       .replace('#include <map_fragment>', `
         diffuseColor.rgb *= enamel.rgb*(.34+.66*trim.x);
         totalEmissiveRadiance = enamel.rgb*trim.a*(1.1+2.8*cabinLight.r);
       `)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = trim.y;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = trim.z;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + finish('bronze','local','metalnessFactor'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         float rim=1.-clamp(dot(normal,geometryViewDir),0.,1.);
         vec3 bounce=mix(cabinLight*vec3(.105,.09,.11),vec3(.27,.53,.73),rim*rim);
@@ -86,7 +99,7 @@ function fittings(shape, lamp) {
         reflectedLight.indirectSpecular*=trim.x;`);
   };
   const parts = twelve(shape, alloy);
-  parts.castShadow = false;
+  parts.castShadow = film.ultra;
   return parts;
 }
 
@@ -98,10 +111,10 @@ async function dockWeavers({ height, radius }) {
   const rail = vector(0, height + 7.2, radius - .75), dock = vector(0, height + 4.2, radius + .77);
   const arm = new T.CubicBezierCurve3(rail, rail.clone().add(vector(0, -1.4, 0)),
     dock.clone().add(vector(0, 1.8, -.48)), dock.clone().add(vector(0, 0, -.25*weaverScale)));
-  copies(machines.root, new T.TubeGeometry(arm, 24, .034, 10), frame, bays.length, (pose, i) => {
+  copies(machines.root, new T.TubeGeometry(arm, opticsSize(24,96), .034, opticsSize(10,32)), frame, bays.length, (pose, i) => {
     pose.rotation.y = bays[i];
   });
-  copies(machines.root, new T.TorusGeometry(weaverScale, .022, 10, 52), frame, bays.length, (pose, i) => {
+  copies(machines.root, new T.TorusGeometry(weaverScale, .022, opticsSize(10,32), opticsSize(52,160)), frame, bays.length, (pose, i) => {
     pose.rotation.y = bays[i];
     pose.position.copy(dock).applyQuaternion(pose.quaternion);
     machines.pose(i, pose.position, pose.quaternion, { fold:1, pulse:.89 });
@@ -113,14 +126,24 @@ async function dockWeavers({ height, radius }) {
 
 export async function createVessel({ crew:manned = true, looksFrom, operator } = {}) {
   const shapes = await model('vessel'), { about } = shapes, root = new T.Group(), lamp = lampInside();
-  const metal = grownBronze(lamp), hull = await createHull(round(about.wall.filter(([y]) => y > about.low + 2).filter((_, i, all) => i % 2 === 0 || i === all.length - 1).map(([y, r]) => [r, y]), 96), lamp, operator), fire = createFire(about.engines);
+  const profile = about.wall.filter(([y]) => y > about.low + 2)
+    .filter((_, i, all) => film.ultra || i % 2 === 0 || i === all.length - 1).map(([y, r]) => [r, y]);
+  const metal = grownBronze(lamp), hull = await createHull(round(profile, opticsSize(96,480)), lamp, operator), fire = createFire(about.engines);
   const inside = new T.Mesh(shapes.inside, metal), glow = new T.MeshBasicMaterial({ color:0xffffff }), shell = lantern(nacre({ glow:.02, scale:2.6, envMapIntensity:.25 }));
   inside.receiveShadow = inside.castShadow = true;
-  // The fine ribs are only looked at. Shadows come from the light ones, which small computers see as well.
+  // The player shadows simplified ribs. For the master use the actual lattice.
   const fine = twelve(shapes.frame, metal), light = twelve(shapes.light, metal), shadow = twelve(shapes.light, new T.MeshBasicMaterial({ colorWrite:false, depthWrite:false }));
   const engines = twelve(shapes.engine, metal);
-  fine.castShadow = light.castShadow = false;
-  root.add(fine, light, shadow, engines, fittings(shapes.fittings, lamp), inside, new T.Mesh(stem(about.bulk), glow), ...hull.meshes, fire.mesh);
+  fine.castShadow = film.ultra;
+  light.castShadow = false;
+  let trim=shapes.fittings;
+  if (film.ultra) {
+    const { cabinGills } = await import('./vessel-gills.mjs');
+    const covers = cabinGills(trim, about.wall);
+    trim = covers.trim;
+    root.add(twelve(covers.plates, covers.material));
+  }
+  root.add(fine, light, shadow, engines, fittings(trim, lamp), inside, new T.Mesh(stem(about.bulk), glow), ...hull.meshes, fire.mesh);
   for (const tank of about.tanks) root.add(new T.Mesh(egg(tank), shell));
   // Two lamps for whatever is no metal: the crew, and the tanks from between them.
   const cabin = new T.PointLight(new T.Color(...warm), 0, 26, 1.6), below = new T.PointLight(new T.Color(...warm), 0, 22, 1.6);
@@ -154,11 +177,11 @@ export async function createVessel({ crew:manned = true, looksFrom, operator } =
     fire.burn(seconds, power, air);
     hull.show(glass);
     if (people) people.root.visible = seen;
-    if (seen) people?.update(seconds, open, close && fineness > 1);
+    if (seen) people?.update(seconds, open, film.ultra || (close && fineness > 1));
     inside.castShadow = engines.castShadow = fineness > 1;
     fine.visible = fineness > 1;
     light.visible = light.castShadow = !fine.visible;
-    shadow.visible = fine.visible;
+    shadow.visible = fine.visible && !film.ultra;
   }
   update({ seconds:0 });
   return { root, update, about, crew:people, lamps:[cabin, below], light:lamp };

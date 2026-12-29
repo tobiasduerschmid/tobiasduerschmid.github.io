@@ -620,18 +620,20 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
 
   // Keep the back buffer at display density. A cut, decode or resize isn't overload.
   // CALM says that nothing costly is in the picture and that every softness shows.
-  function resize(scene, outgoing, cadence, shared, calm) {
+  function resize(scene, outgoing, cadence, shared, calm, filmWidth) {
     const now = performance.now();
     // Two shots in one frame say nothing about what the next one will cost.
     const elapsed = !shared && !outgoing && !calm && active === scene ? now - last : 0;
-    scale = fixedWidth ? 1 : shared ?? sampleScale(scene, elapsed, cadence, leastScale(scene));
+    // A story reel has already budgeted all passes, portraits and dissolves.
+    // Gameplay continues to tune the lighting pass independently.
+    scale = fixedWidth || filmWidth ? 1 : shared ?? sampleScale(scene, elapsed, cadence, leastScale(scene));
     if (!outgoing) last = now;
-    const width = wantedWidth();
+    const width = fixedWidth || !filmWidth ? wantedWidth() : Math.min(filmWidth,wantedWidth());
     // The bridge header takes a little height from the final shot. Reuse
     // the film buffer for that small crop instead of reallocating at handoff.
     // On a phone the camera's strip gets lower while it leaves the last
     // observation. There the first buffer serves until the papers are gone.
-    const keepFilm = !fixedWidth && width < canvas.width
+    const keepFilm = !fixedWidth && !filmWidth && width < canvas.width
       && (scene === 'bridge' && width >= .9 * canvas.width || papersShown);
     if (width !== canvas.width && !keepFilm) {
       canvas.width = width;
@@ -780,7 +782,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
 
   /** Gets the card and what it can do. False if there is none. */
   function openCard() {
-    if (!gl) gl = rehearsal?.context(canvas) ?? canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true });
+    if (!gl) gl = rehearsal?.context(canvas) ?? canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, preserveDrawingBuffer:!!fixedWidth });
     if (!gl) { disabled = true; return false; }
     if (gl.isContextLost()) return false;
     if (!budget) meetCard(gl);
@@ -876,7 +878,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     launch(state);
     // Before the passage opens and after it has closed there are only stars and
     // the ship. A star is a pixel or two wide: drawn coarser, it is a blob.
-    const size = resize(scene, outgoing, cadence, shared, warp && !warpEntry(seconds));
+    const size = resize(scene, outgoing, cadence, shared, warp && !warpEntry(seconds), count?.filmWidth);
     if (!outgoing && (active !== scene || more)) models(scene, build, given, more, simplified(count));
     if (ventScenes.has(scene)) {
       lens ??= optics(gl,build);
@@ -1184,6 +1186,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     return shown;
   }
   paint.refresh = sampleScale.refresh;
+  paint.recordWidth = fixedWidth;
+  paint.filmTarget = () => gl && budget && !gl.isContextLost() && {gl,width:wantedWidth()};
   /** Can the card draw two shots, and is the outgoing scene still on it? */
   paint.overlaps = scene => !budget?.constrained && (!scene || active === scene || retainedScene === scene);
   // A crew interview borrows this context. Move it back before the interview
@@ -1295,7 +1299,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   // Decode in parallel, then spread GPU work across idle periods. Cancel
   // speculative uploads if the viewer skips ahead or leaves the intro.
   // COUNT is that of its first picture, if it asks for more than others. { standpoint:{}, outlook:{}, simple } is enough.
-  paint.prepare = async (scene, count) => {
+  paint.prepare = async (scene, count, idle) => {
     // A film can need its first view of the engine in the middle, when there is no time for all this.
     if (!budget && asksForMore(scene, count)) openCard();
     if (!budget || disabled || !scenes[scene] || gl.isContextLost()) return;
@@ -1306,7 +1310,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     const stale = () => job.signal.aborted || active !== from || disabled || gl.isContextLost();
     const next = async () => {
       await cardIsFree(gl, stale);
-      return !stale();
+      return !stale() && (!idle || await idle(stale));
     };
     const more = asksForMore(scene, count);
     const close = more && !simplified(count);
@@ -1320,7 +1324,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     try {
       if (more) {
         await loadVoyage();
-        if (!voyage || stale()) return;
+        if (!voyage || stale() || (idle && !await idle(stale))) return;
         lens ??= optics(gl, buildAhead);
       }
       for (const _ of programsAhead(scene, more, simplified(count))) if (!await next()) return;
@@ -1330,7 +1334,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         await uploadGently(key, next);
       }
       const prepared = await model;
-      await betweenFrames();
+      if (idle) { if (!await next()) return; }
+      else await betweenFrames();
       if (stale()) return;
       awaited = scene;
       if (scene === 'bridge' && !textures.has('tally')) {
@@ -1351,7 +1356,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       if (!plates.length) return;
       // Two painters at once would cost the running film a frame.
       await reaction?.settled();
-      if (stale()) return;
+      if (stale() || (idle && !await next())) return;
       for (const plate of plates) while (!plate.advance(textures) || plate.unfinished) {
         if (!await next()) return;
       }

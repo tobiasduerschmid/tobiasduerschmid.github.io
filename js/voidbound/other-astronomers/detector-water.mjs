@@ -59,7 +59,13 @@ export function snowfall({ count = 5200, extent = 26 } = {}) {
         float d = -a.z, size = .0018+.0065*pow(seed.w,6.); 
         float least = 1.1*d/(projectionMatrix[1][1]*screen), wide = max(size,least), blur = .0035*abs(1.-d/7.);
         wide += blur*d*.35;
-        vec2 trace = a.xy/max(.2,-a.z)-b.xy/max(.2,-b.z); trace *= d; long_ = length(trace)/wide*.5;
+        vec2 trace = a.xy/max(.2,-a.z)-b.xy/max(.2,-b.z);
+        // A flake passing right by the lens is also far out of focus.
+        // Spread its light according to the fraction of the frame crossed
+        // during the exposure, independently of the size of the image.
+        float crossing = smoothstep(.018,.098,.5*projectionMatrix[1][1]*length(trace));
+        wide *= 1.+1.25*crossing;
+        long_ = length(trace)*d/wide*.5;
         vec2 along = long_ > .01 ? normalize(trace) : vec2(1.,0.);
         q = position.xy*vec2(1.+long_,1.);
         a.xy += (along*q.x+vec2(-along.y,along.x)*q.y)*wide; gl_Position = projectionMatrix*a;
@@ -67,6 +73,7 @@ export function snowfall({ count = 5200, extent = 26 } = {}) {
         if (p.y > ${(-322).toFixed(1)}) { float k = floor((-18.-p.y)/20.); way = deepChainWay(p,k); light += deepChainShine(way,k); way = deepChainWay(p,k+1.); light += deepChainShine(way,k+1.); way = deepTopWay(p); light += deepTopShine(way); }
         else { way = deepSpokeWay(p,0.); light += deepSpokeShine(way); way = deepSpokeWay(p,1.); light += deepSpokeShine(way); way = deepKnotWay(p); light += deepKnotShine(way); }
         light = (light+deepDay(p.y)*4.)*exp(-deepLoss*d)*(size*size)/(wide*wide)/(1.+long_*.6)*smoothstep(.35,1.6,d)*(1.-smoothstep(extent*.36,extent*.5,length(p-cameraPosition)))*.16*strength;
+        light /= 1.+3.2*crossing*max(light.r,max(light.g,light.b));
       }`,
     fragmentShader:`
       varying vec2 q; varying vec3 light; varying float long_;

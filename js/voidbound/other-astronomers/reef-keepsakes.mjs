@@ -1,6 +1,8 @@
 // Small things kept by the night watch. Distances and bearings follow lantern_room.py.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { sequence } from './sea.mjs';
+import { instrumentBatches } from './instrument-detail.mjs';
+import { spectrometer } from './reef-spectrometer.mjs';
 import { archives } from './reef-archive.mjs';
 import { halos } from './detector-water.mjs';
 
@@ -83,36 +85,9 @@ function hangingLamp(room, kit) {
   return mobile;
 }
 
-// Each rigid assembly moves as one. Batch the filigree once, in its local space.
-function joinParts(parent) {
-  const sets = new Map();
-  parent.updateMatrixWorld(true);
-  const local = parent.matrixWorld.clone().invert();
-  parent.traverse(part => {
-    if (!part.isMesh) return;
-    if (!sets.has(part.material)) sets.set(part.material,[]);
-    sets.get(part.material).push(part);
-  });
-  parent.clear();
-  for (const [material, parts] of sets) {
-    const shapes = [...new Set(parts.map(part => part.geometry))];
-    const vertices = shapes.reduce((total,g) => total+g.attributes.position.count,0);
-    const indices = shapes.reduce((total,g) => total+(g.index?.count ?? 0),0);
-    const batch = new T.BatchedMesh(parts.length,vertices,indices,material);
-    const ids = new Map(shapes.map(g => [g,batch.addGeometry(g)]));
-    for (const part of parts) {
-      const id = batch.addInstance(ids.get(part.geometry));
-      batch.setMatrixAt(id,part.matrixWorld.premultiply(local));
-    }
-    batch.perObjectFrustumCulled = false;
-    batch.sortObjects = false;
-    parent.add(batch);
-  }
-}
-
 // A colony of sea pens held in a shell collar on the inner wall.
 // It has grown to meet the swimmers on the mobile by the second visit.
-function seaPens(room, {brass,shell,wire}) {
+function seaPens(room, {brass,shell,wire}, detail, detailBatches) {
   const holder = new T.Group(), plume = new T.Group();
   holder.position.set(-3.72,-1.72,-5.16);
   holder.rotation.y = -2.25;
@@ -134,15 +109,16 @@ function seaPens(room, {brass,shell,wire}) {
     const count = Math.round(10*height);
     for (let i=0; i<count; i++) for (const side of [-1,1]) {
       const along=(i+.5+.33*side)/count, q=.25+.7*along;
-      const [x,y,z]=at(q), fin=new T.PlaneGeometry(1,1,2,10);
+      const [x,y,z]=at(q), rows=[6,8,10,32][detail], half=detail===3 ? 4 : 1;
+      const fin=new T.PlaneGeometry(1,1,2*half,rows);
       const colors=[], length=(.106+.158*Math.sin(Math.PI*along))*(.8+.15*height);
       const bend=side*(.33+.65*Math.sin(3.2*i+index));
-      for (let j=0;j<=10;j++) for (let k=-1;k<=1;k++) {
-        const t=j/10, edge=Math.sin(Math.PI*t)**.75, fold=1-Math.abs(k);
+      for (let j=0;j<=rows;j++) for (let h=-half;h<=half;h++) {
+        const k=h/half, t=j/rows, edge=Math.sin(Math.PI*t)**.75, fold=1-Math.abs(k);
         const dx=side*length*(.53*t+.15*Math.sin(Math.PI*t))+.034*k*edge;
         const dy=length*t*(.59+.39*t)+.016*edge*k;
         const dz=length*bend*t+.018*fold*edge;
-        fin.attributes.position.setXYZ(j*3+k+1,x+dx,y+dy,z+dz);
+        fin.attributes.position.setXYZ(j*(2*half+1)+h+half,x+dx,y+dy,z+dz);
         const v=(.18+.82*t)*(.42+.46*fold);
         colors.push(.016*v,.52*v,.63*v);
       }
@@ -151,12 +127,13 @@ function seaPens(room, {brass,shell,wire}) {
       put(plume,fin,frond);
       if ((i+index+(side>0?1:0))%3===1) {
         const p=fin.attributes.position;
-        pearl(plume,p.getX(31),p.getY(31),p.getZ(31),.009,i%3===0?honey:light);
+        const tip=p.count-1-half;
+        pearl(plume,p.getX(tip),p.getY(tip),p.getZ(tip),.009,i%3===0?honey:light);
       }
     }
     pearl(plume,...at(1),.016,honey);
   }
-  joinParts(plume);
+  detailBatches.join(plume);
   holder.add(plume);
   return (seconds,old) => {
     plume.scale.setScalar(old ? 1.07 : .78);
@@ -225,13 +202,15 @@ function ornaments(relief) {
   return { ...kit, bell:bell.bind(null,kit) };
 }
 
-export function keepsakes(room,relief) {
+export function keepsakes(room,relief,format) {
+  const batches = instrumentBatches(format);
   const kit = ornaments(relief);
-  const grow = seaPens(room,kit), drift = motes(room);
+  const grow = seaPens(room,kit,format.capture ? 3 : format.best,batches), drift = motes(room);
   const mobile = hangingLamp(room,kit);
+  const observe = spectrometer(room,kit,batches,format);
   const shelf = new T.Group(), lamps = archives(shelf,kit);
-  joinParts(shelf);
-  joinParts(mobile);
+  batches.join(shelf);
+  batches.join(mobile);
   room.add(shelf);
   lamps.push({at:mobile.position.toArray(),size:1.12,strength:1.56},{at:[-4.6,-.9,-2],size:1.74,strength:2.5});
   const group = halos(lamps,{ colour:[1,.45,.086] });
@@ -251,10 +230,12 @@ export function keepsakes(room,relief) {
   starlight.position.set(-4.6,-.78,-2);
   starlight.userData.noHaze=true;
   room.add(starlight);
-  return (time, light, old, close) => {
+  return (time, light, old, close, level) => {
+    batches.refine(level);
     starlight.intensity = 1.46*close*light;
     garden.intensity = 1.45*close*light;
     grow(time,old);
+    observe(time,old);
     drift(time,light*close);
     mobile.rotation.y = -1.16+.095*Math.sin(time*.86);
     glow.intensity=4.4*light;

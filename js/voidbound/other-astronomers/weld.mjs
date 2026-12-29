@@ -1,6 +1,7 @@
 // At each contact a few droplets of molten foil coast out along ballistic
 // paths. Age is derived from film time so a seek gives the same weld.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { engrave } from './surface-detail.mjs';
 
 export function welds(count) {
   const pieces = 18, shape = new T.PlaneGeometry(1,1);
@@ -32,6 +33,15 @@ export function welds(count) {
       void main(){
         float light = heat * max(0.,1.-dot(uvWeld,uvWeld));
         gl_FragColor = vec4(vec3(7.,2.2,.26)*light,1.);
+        ${engrave(`
+          // Bright liquid leads the trail. At its rear the same drop has
+          // cooled to dull orange during the exposure.
+          float front=smoothstep(-.89,.87,uvWeld.x);
+          float warm=clamp(.47*heat+.48*front,0.,1.);
+          vec3 steel=mix(vec3(5.6,.87,.09),vec3(7.,3.2,.71),warm);
+          float core=exp(-27.*dot(uvWeld-vec2(.48,0.),uvWeld-vec2(.48,0.)));
+          gl_FragColor.rgb=steel*light*(.69+.58*front)+vec3(1.9,1.4,.83)*core*heat;
+        `)}
       }`
   });
   const mesh = new T.InstancedMesh(shape,metal,count*pieces), data = new T.Color();

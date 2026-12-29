@@ -1,5 +1,6 @@
 // Metals need something to mirror, and shade needs light from every side. Each scene in the water is given its own surroundings,
 // painted from its water and its lamps at the beginning of every shot, so that a second that is opened directly gets the same ones.
+import { opticsSize } from './light-fineness.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 
 const ball = new T.SphereGeometry(1, 12, 8);
@@ -30,7 +31,7 @@ export function surroundings(renderer, scene, eye = new T.Vector3(), painter = n
     around.onAfterRender = water.leave;
   }
   if (balls.length) around.add(...balls);
-  const target = painter.fromScene(around, 0, .05, 400, { size:128, position:eye });
+  const target = painter.fromScene(around, 0, .05, 400, { size:opticsSize(128,512), position:eye });
   for (const { material } of balls) material.dispose();
   return target;
 }

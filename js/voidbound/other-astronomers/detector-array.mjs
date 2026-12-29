@@ -1,4 +1,6 @@
 // The telescope: a net of cables in triangles round a great knot, and from every crossing a taut line of glass eyes, down into the dark.
+import { opticsSize, film } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { inGlass } from './recording-mirror.mjs';
 import { model } from './assets.mjs';
@@ -10,12 +12,17 @@ import { arrayCrew, WORKPLACE } from './detector-crew.mjs';
 
 const SIDE = 7, REACH = 104, EYES = 30, APART = 3.3, FIRST = 3.4;
 
+// Distances in metres. Near and middle choose a solid mesh for a whole
+// pass. The last two control continuous fades into the water.
+const playback = [
+  { near:2.2, middle:6, far:18, glass:6 },
+  { near:2.4, middle:10, far:30, glass:10 },
+  { near:3.2, middle:24, far:70, glass:20 },
+];
+const recording = { near:7, middle:32, far:87, glass:26 };
+
 /** The eye that comes closest to the camera. */
 export const HERO = new T.Vector3(SIDE*Math.sqrt(3)/2, NET.height - FIRST - APART*4, 38.5);
-
-// The camera passes the first of these two eyes and stops at the second. Keep the
-// individual dishes and their cage on both throughout the approach.
-const closeUp = (x, y, z) => Math.abs(x - HERO.x) < .1 && Math.abs(y - HERO.y) < .1 && (z === HERO.z || z === HERO.z + SIDE);
 
 /** The crossings of the net. Under the twelve spokes there are no lines: these are the ways through the telescope. */
 function crossings() {
@@ -62,6 +69,7 @@ export function standing(geometry, material, poses) {
 /** Many copies that can change to a simpler shape: returns the mesh, and a switch. */
 export function plainly(mesh, simple) {
   const full = mesh.geometry;
+  mesh.userData.forms = [full, simple];
   return { mesh, simplify(yes) { mesh.geometry = yes ? simple : full; } };
 }
 
@@ -78,16 +86,14 @@ function crowd(geometry, material, most) {
   return { mesh, place, most, many:0 };
 }
 const turned = {
-  declareVertex:'attribute vec4 place; varying float deepAwake;\n',
+  declareVertex:'attribute vec4 place; uniform float alone; varying float deepAwake, deepBody;\n',
   turned:'mat3(cos(place.w*43.9823),0.,sin(place.w*43.9823),0.,1.,0.,-sin(place.w*43.9823),0.,cos(place.w*43.9823))',
   vertex:`
-    { float a = place.w*43.9823; mat2 m = mat2(cos(a),sin(a),-sin(a),cos(a)); transformed.xz = m*transformed.xz; vec3 o = objectNormal; o.xz = m*o.xz; vNormal = normalMatrix*o; transformed += place.xyz; deepAwake = step(.9,fract(place.w*17.)); }`,
+    { float a = place.w*43.9823; mat2 m = mat2(cos(a),sin(a),-sin(a),cos(a)); transformed.xz = m*transformed.xz; vec3 o = objectNormal; o.xz = m*o.xz; vNormal = normalMatrix*o; transformed += place.xyz; deepAwake = step(.9,fract(place.w*17.));
+      deepBody = 1.-smoothstep(alone*.75,alone,distance(cameraPosition,place.xyz)); }`,
 };
 
-/** The distance from which on a sphere is only its glint. */
-const glintsAlone = { value:70 };
-
-function glints(eyes) {
+function glints(eyes, alone) {
   const square = new T.PlaneGeometry(2, 2), sprites = places => {
     const shape = new T.InstancedBufferGeometry();
     shape.index = square.index;
@@ -98,7 +104,7 @@ function glints(eyes) {
   };
   const awake = Float32Array.from({ length:eyes.length/4 }, (_, i) => i).filter(i => eyes[4*i + 3]*17 % 1 > .89), all = sprites(eyes);
   const few = sprites(Float32Array.from([...awake].flatMap(i => [...eyes.subarray(4*i, 4*i + 4)])));
-  const uniforms = { screen:{ value:1080 }, alone:glintsAlone, ...workLamps };
+  const uniforms = { screen:{ value:1080 }, alone, ...workLamps };
   const make = which => {
     const mesh = new T.Mesh(which === 'awake' ? few : all, new T.ShaderMaterial({
       transparent:true, depthWrite:false, blending:T.AdditiveBlending, uniforms,
@@ -114,7 +120,7 @@ function glints(eyes) {
           vec3 way = ${which === 'knot' ? 'deepKnotWay(c)' : 'deepSpokeWay(c,0.)'};
           vec3 to = normalize(way), half_ = normalize(to+eye);
           // Water and glass are nearly alike, so little comes back, except at a flat angle.
-          float back = .035+.6*pow(1.-max(0.,dot(half_,eye)),3.);
+          float back = .035+.6*pow(1.-clamp(dot(half_,eye),0.,1.),3.);
           // Where no sphere is drawn any more, its glint stands for all of it.
           float instead = smoothstep(alone*.75,alone,d); back = mix(back,.030*clamp(d/45.,.30,1.),instead);
           vec3 at = c+half_*.212; light = ${which === 'knot' ? 'deepKnotShine(way)*1.7' : 'deepSpokeShine(way)*1.1'}*back; float size = mix(.012,.12,instead);`}
@@ -127,28 +133,34 @@ function glints(eyes) {
     }));
     mesh.frustumCulled = false;
     mesh.renderOrder = 3;
-    mesh.onBeforeRender = renderer => { uniforms.screen.value = renderer.getDrawingBufferSize(new T.Vector2()).y; };
+    mesh.onBeforeRender = renderer => { uniforms.screen.value = renderer.getRenderTarget()?.height ?? renderer.domElement.height; };
     return mesh;
   };
   return ['knot', 'spoke', 'awake'].map(make);
 }
 
 /** The glass itself: clear in the middle, bright at a flat angle, with the lamps in it, fine scratches, and the picture of the other eyes that the camera of the sphere took. */
-function shell(around, operator) {
+function shell(around, operator, glassUntil, signal) {
   return new T.ShaderMaterial({
-    transparent:true, depthWrite:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-    uniforms:{ around, ...workLamps, ...operator },
+    // The dishes have already drawn. Leave the front surface in depth so
+    // ropes and points of light behind the rim cannot cut across the glass.
+    transparent:true, depthWrite:true, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
+    uniforms:{ around, glassUntil, signal, ...workLamps, ...operator },
     vertexShader:`
-      attribute vec4 place; varying vec3 at, n, local; varying float seed;
-      void main() { n = normalize(position); local = n; seed = place.w; at = position+place.xyz; gl_Position = projectionMatrix*viewMatrix*vec4(at,1.); }`,
+      attribute vec4 place; varying vec3 at, n, local; varying float seed, sheen; uniform float glassUntil;
+      void main() {
+        n = normalize(position); local = n; seed = place.w; at = position+place.xyz;
+        sheen = 1.-smoothstep(glassUntil*.68,glassUntil,distance(cameraPosition,place.xyz));
+        gl_Position = projectionMatrix*viewMatrix*vec4(at,1.);
+      }`,
     fragmentShader:`
-      varying vec3 at, n, local; varying float seed; uniform samplerCube around;
+      varying vec3 at, n, local; varying float seed, sheen; uniform samplerCube around; uniform vec4 signal;
       ${deepLight}
-      ${operator ? inGlass : ''}
+      ${inGlass}
       float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       void main() {
         vec3 eye = normalize(cameraPosition-at), m = normalize(n), mirror = reflect(-eye,m), sum = vec3(0.), way, l; float c = clamp(dot(m,eye),0.,1.);
-        float back = .025+.975*pow(1.-c,4.);
+        float back = wetReflection(c,1.76,.006);
         // Scratches of many years lie round the light, as on every polished ball.
         vec2 s = vec2(atan(local.z,local.x)*3.,local.y*3.); float sc = 0.;
         vec2 s1 = mat2(.8,.6,-.6,.8)*s*9., s2 = mat2(.3,.95,-.95,.3)*s*7.;
@@ -157,9 +169,47 @@ function shell(around, operator) {
         sc += step(.80,hash(floor(vec2(s1.x*.35,s1.y+.25*sin(s1.x*.7+seed*9.)))+seed))*smoothstep(w1*1.5,0.,abs(a1-.5))*.012/w1;
         sc += step(.84,hash(floor(vec2(s2.x*.4,s2.y+.3*sin(s2.x*.5+seed*5.)))+seed))*smoothstep(w2*1.5,0.,abs(a2-.5))*.012/w2;
         sc = min(sc,1.);
-        #define LAMP(w, light) { way = w; l = light; vec3 h = normalize(normalize(way)+eye); float k = max(0.,dot(m,h)); sum += l*(pow(k,2600.)*60.+pow(k,220.)*.35+pow(k,14.)*sc*.16)*(.05+back); }
-        LAMP(deepSpokeWay(at,0.),deepSpokeShine(way)) LAMP(deepSpokeWay(at,1.),deepSpokeShine(way)) LAMP(deepKnotWay(at),deepKnotShine(way)) LAMP(deepCrew.xyz-at,deepShine(way,deepCrew.w,.8,11.)) LAMP(deepNear.xyz-at,deepShine(way,deepNear.w,.5,7.))
-        sum += textureCube(around,vec3(-mirror.x,mirror.yz)).rgb*(back*3.4+.045);
+        // The pinprick of a lamp on a small eye can be narrower than a
+        // pixel. Broaden both lobes by the normal variance in that pixel
+        // and lower their peaks to preserve the integrated light.
+        vec3 dx=dFdx(m), dy=dFdy(m);
+        float variance=(dot(dx,dx)+dot(dy,dy))/24.;
+        vec2 power=vec2(2600.,220.), weight=1./(1.+variance*power);
+        #define LAMP(w, light) { way = w; l = light; vec3 h = normalize(normalize(way)+eye); float k = clamp(dot(m,h),0.,1.); sum += l*(dot(pow(vec2(k),power*weight),vec2(60.,.35)*weight)+pow(k,14.)*sc*.16)*(.05+back); }
+        LAMP(deepSpokeWay(at,0.),deepSpokeShine(way)) LAMP(deepSpokeWay(at,1.),deepSpokeShine(way)) LAMP(deepKnotWay(at),deepKnotShine(way)) LAMP(deepCrew.xyz-at,deepShine(way,deepCrew.w,.8,11.))
+        // Cross-polarize the inspection light. Suppress the direct reflection
+        // over the photocathodes while leaving the oblique rim and the
+        // light that reaches the metalwork inside the sphere intact.
+        float inspectionReturn = 1.-smoothstep(.75,.95,c);
+        LAMP(deepNear.xyz-at,deepShine(way,deepNear.w,.5,7.)*inspectionReturn)
+        vec3 net=textureCube(around,vec3(-mirror.x,mirror.yz)).rgb;
+        ${engrave(`
+        // Follow the weak return from the second interface of the sapphire
+        // wall. Trace both intersections in units of the 210 mm sphere.
+        vec3 ray=refract(-eye,m,1.333/1.76);
+        float projection=-dot(m,ray), radius=.188/.210;
+        float travel=projection-sqrt(max(0.,projection*projection+radius*radius-1.));
+        vec3 hit=m+ray*travel;
+        vec3 backRay=reflect(ray,normalize(hit));
+        float outward=dot(hit,backRay);
+        vec3 exitFace=normalize(hit+backRay*(sqrt(outward*outward+1.-radius*radius)-outward));
+        vec3 returnRay=refract(backRay,-exitFace,1.76/1.333);
+        if(dot(returnRay,returnRay)>.01) {
+          vec3 lining=textureCube(around,vec3(-returnRay.x,returnRay.yz)).rgb;
+          net=mix(net,lining*vec3(.91,.97,1.),.18*(1.-back));
+        }
+        `)}
+        vec4 image=reflectionOfOperator(at,m,.002+.006*sc);
+        // The housing catches blue light from the net even when the
+        // travelling inspection lamp is far away on the other line.
+        vec3 lamp=deepNear.xyz-cameraPosition;
+        float lit=clamp(deepNear.w/(2.+4.*dot(lamp,lamp)),0.,1.);
+        float forward=(mat3(viewMatrix)*eye).z;
+        float nearLight=1.-smoothstep(1.1,3.7,distance(cameraPosition,at));
+        image*=mix(.09,1.,smoothstep(.79,.902,forward))*(1.-.36*sc);
+        float returnLight=(.10+.112*lit)*nearLight*nearLight;
+        sum+=net*(back*3.4+.045)*(1.-image.a);
+        sum+=image.rgb*vec3(.78,1.,1.08)*(back+(1.-back)*returnLight);
         // The thick wall is seen edge on at the rim: it takes a little light away.
         float rim = 1.-smoothstep(.05,.42,c);
         // Reflected blue from the net lies inside a finer line of gold from
@@ -167,10 +217,20 @@ function shell(around, operator) {
         float shoulder = smoothstep(-.85,.56,mirror.y);
         sum += vec3(.009,.108,.34)*pow(1.-c,2.6)*(.42+.91*shoulder);
         sum += vec3(.46,.19,.038)*rim*pow(max(0.,dot(mirror,normalize(vec3(-.35,.92,-.20)))),9.);
-        vec4 image=vec4(0.);
-        ${operator ? 'image=reflectionOfOperator(at,m)*(1.-smoothstep(3.5,3.8,distance(cameraPosition,at)));' : ''}
-        sum+=image.rgb*vec3(.51,.77,1.);
-        gl_FragColor = vec4(deepWater(sum,distance(cameraPosition,at)),rim*.60+.03+image.a*.84);
+        // Carry the travelling pulse onto the actual glass, behind the
+        // cage ribs. The amber lamp takes over as the crest dissipates.
+        if (signal.w>-.034 && signal.w<.42) {
+          float t=signal.w, r=distance(at,signal.xyz);
+          float front=max(t,0.)*.96, width=.016+front*.13;
+          float crest=(r-front)/width;
+          float gain=smoothstep(-.034,0.,t)*(1.-smoothstep(.04,.42,t));
+          sum+=gain*vec3(.08,.66,1.)*(exp(-crest*crest)*.056/width+exp(-r*r/.008)*.45);
+        }
+        // Beyond the inner radius of the shell, the view is through solid
+        // sapphire. The rows behind it dissolve into the blue shoulder.
+        float wall = 1.-smoothstep(.415,.55,c);
+        float opacity=1.-(1.-min(1.,wall+back))*(1.-returnLight*image.a);
+        gl_FragColor = vec4(deepWater(sum,distance(cameraPosition,at)),opacity)*sheen;
       }`,
   });
 }
@@ -232,11 +292,21 @@ export async function createArray(rest = async () => {}, operator) {
   await rest();
   const root = new T.Group(), points = crossings(), random = sequence(5), lines = points.filter(point => !point.spoke);
   const metal = await metalwork({ net:true });
-  const around = new T.WebGLCubeRenderTarget(512, { type:T.HalfFloatType, generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter }), nothing = new T.WebGLCubeRenderTarget(4), seen = { value:nothing.texture };
+  const around = new T.WebGLCubeRenderTarget(opticsSize(512,1024), { type:T.HalfFloatType, generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter }), nothing = new T.WebGLCubeRenderTarget(4), seen = { value:nothing.texture };
+  const maximum = film.ultra ? recording : playback[2];
+  let detail = maximum;
+  const glintsAlone = { value:detail.far }, glassUntil = { value:detail.glass };
+  const response = { value:new T.Vector4(0,0,0,-1) }, answer = { value:0 };
+  function signal(point, age, on) {
+    response.value.set(point.x,point.y,point.z,age);
+    answer.value = on;
+  }
   const eyeMetal = await metalwork({
-    net:true, ...turned, crusted:.6, glow:2.2, uniforms:{ deepAround:seen }, declare:'uniform samplerCube deepAround;\n',
+    net:true, ...turned, crusted:.6, glow:2.2, uniforms:{ deepAround:seen, alone:glintsAlone, response, answer },
+    declare:'uniform samplerCube deepAround; varying float deepAwake, deepBody; uniform vec4 response; uniform float answer;\n',
     more:`
-      if (lamp) totalEmissiveRadiance *= deepAwakeHere;
+      diffuseColor.a *= deepBody;
+      if (lamp) totalEmissiveRadiance *= .02+deepAwake*1.4;
       // The amber light sits deep inside, between the dishes and at the bottom of each. From there it climbs their dark gold and is soon lost.
       float deep = exp(-max(0.,length(laidAt)-.1675)/.0052); bool dish = metal > .97;
       if (!lamp && metal < .01 && laidTint.r < .02) totalEmissiveRadiance += vec3(1.,.42,.08)*(.02+.30*laidSurface.x*laidSurface.x);
@@ -246,9 +316,16 @@ export async function createArray(rest = async () => {}, operator) {
         vec3 back = inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix); 
         vec3 seen = textureCube(deepAround,vec3(-back.x,back.yz)).rgb; seen *= seen/(seen+.25);
         totalEmissiveRadiance += laidTint*vec3(1.,.95,.58)*(seen*3.2*deepOpen+vec3(1.,.60,.20)*(deep*.40+.004));
+        // The dishes themselves carry the amber response, brightest at
+        // their bases and fainter up the flared gold walls.
+        if (answer>0.) {
+          vec3 gap=deepAt-response.xyz;
+          float charge=answer*exp(-dot(gap,gap)/.076);
+          totalEmissiveRadiance+=vec3(1.,.48,.09)*charge*(.24+.94*deep)*(.58+.42*deepOpen);
+        }
       } else if (!lamp) diffuseColor.rgb *= .42;`,
   });
-  eyeMetal.onBeforeCompile = (before => function (shader, renderer) { before.call(this, shader, renderer); shader.fragmentShader = 'varying float deepAwake;\n#define deepAwakeHere (.02+deepAwake*1.4)\n' + shader.fragmentShader; })(eyeMetal.onBeforeCompile);
+  eyeMetal.transparent = true;
 
   const height = k => NET.height - FIRST - APART*k, exchanged = ({ x, z }, k) => k === WORKPLACE.eye && Math.hypot(x - WORKPLACE.x, z - WORKPLACE.z) < .1;
   // Turn the eye so its nearest cage rib passes beside the reflected lens.
@@ -271,18 +348,14 @@ export async function createArray(rest = async () => {}, operator) {
     ...lines.map(({ x, z }) => ({ from:[x, NET.height - .3, z], to:[x, NET.height - FIRST - APART*EYES - 6, z], radius:.017 })),
   ], { net:true, cuts:4 }));
 
-  let glassUntil = 20;
-  const levels = [
-    { until:3.2, crowds:[crowd(dishes, eyeMetal, 40), crowd(eye.cage, eyeMetal, 40)] },
-    { until:24, crowds:[crowd(eye.middle, eyeMetal, 2600)] },
-    { until:70, crowds:[crowd(eye.far, eyeMetal, 14000)] },
-  ];
-  // Near spheres exist twice, for fast and for slow computers.
-  const rich = levels[0].crowds, plain = [crowd(plainDishes, eyeMetal, 40), crowd(eye.cage0, eyeMetal, 40)];
-  const glass = crowd(eye.glass, shell(seen, operator), 1600);
-  glass.mesh.renderOrder = 3;
-  const crowds = [...levels.flatMap(level => level.crowds), ...plain, glass];
-  const sparks = glints(all);
+  const rich = [crowd(dishes, eyeMetal, 40), crowd(eye.cage, eyeMetal, 40)];
+  const plain = [crowd(plainDishes, eyeMetal, 40), crowd(eye.cage0, eyeMetal, 40)];
+  const middle = [crowd(eye.middle, eyeMetal, opticsSize(2600,all.length/4))];
+  const far = [crowd(eye.far, eyeMetal, opticsSize(14000,all.length/4))];
+  const glass = crowd(eye.glass, shell(seen, operator.uniforms, glassUntil, response), opticsSize(1600,all.length/4));
+  glass.mesh.renderOrder = 2.5;
+  const crowds = [...rich, ...middle, ...far, ...plain, glass];
+  const sparks = glints(all, glintsAlone);
   root.add(...crowds.map(crowd => crowd.mesh), ...sparks, halos([
     ...lamps.map(({ at }) => ({ at, size:6.4, strength:1.8 })),
     ...Array.from({ length:12 }, (_, k) => { const a = (k + .5)*Math.PI/6; return { at:[2.78*Math.cos(a), NET.height - .56, 2.78*Math.sin(a)], size:3.6, strength:.8 }; }),
@@ -291,21 +364,78 @@ export async function createArray(rest = async () => {}, operator) {
 
   const frustum = new T.Frustum(), matrix = new T.Matrix4(), here = new T.Vector3();
   const add = (crowd, k) => { if (crowd.many < crowd.most) { crowd.place.array.set(all.subarray(k, k + 4), 4*crowd.many++); } };
-  /** Gives every eye in the picture the detail that its distance needs. EVERYTHING: also those that the camera does not see. Thousands are asked in every picture, so this is plain counting. */
-  function sort(camera, everything = false) {
+  /** Visit the visible eyes within reach. Include the nearest just outside
+   * the picture in the distance used for the operator's reflection. */
+  function visibleEyes(camera, reachSquared, visit, everything = false) {
+    let closest = Infinity;
     if (!everything) frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     here.setFromMatrixPosition(camera.matrixWorld);
-    for (const crowd of crowds) crowd.many = 0;
-    const [near, middle, far] = levels, a = near.until**2, b = middle.until**2, c = far.until**2, d = glassUntil**2, planes = everything ? [] : frustum.planes;
+    const planes = everything ? [] : frustum.planes;
     eyes: for (let k = 0; k < all.length; k += 4) {
       const x = all[k], y = all[k+1], z = all[k+2], away = (x - here.x)**2 + (y - here.y)**2 + (z - here.z)**2;
-      if (away > c) continue;
-      for (const { normal, constant } of planes) if (normal.x*x + normal.y*y + normal.z*z + constant < -.4) continue eyes;
-      const featured = away < 16**2 && closeUp(x, y, z);
-      for (const crowd of (featured || away < a ? near : away < b ? middle : far).crowds) add(crowd, k);
-      if (featured || away < d) add(glass, k);
+      if (away > reachSquared) continue;
+      closest = Math.min(closest,away);
+      for (const { normal, constant } of planes) if (normal.x*x + normal.y*y + normal.z*z + constant < -.45) continue eyes;
+      visit(k,away);
     }
+    return Math.sqrt(closest)-.21;
+  }
+
+  // Choose a single solid mesh for each eye from its closest visible
+  // approach in this take. A seek or a shutter sample gets exactly the
+  // same mesh. Only glass reflectance and the distant glint change in flight.
+  const approach = new Float32Array(all.length/4).fill(Infinity);
+  async function plan(aim, from, until, step) {
+    const view = new T.PerspectiveCamera(50, 16/9, .05, 400);
+    const remember = (k, away) => { approach[k/4] = Math.min(approach[k/4], away); };
+    const steps = Math.ceil((until-from)/step);
+    for (let i = 0; i <= steps; i++) {
+      aim(view,from + (until-from)*i/steps);
+      visibleEyes(view, maximum.middle**2, remember);
+      if (i%4 === 3) await rest();
+    }
+  }
+
+  // During adaptive playback, let newly visible eyes use the new budget.
+  // Hold the shape of eyes already in view until they disappear. Neither
+  // cube-map capture nor offline rendering depends on this history.
+  let previous = film.ultra ? [] : Array(all.length/4).fill(null);
+  let current = previous.slice(), lastTime = -Infinity;
+  function sort(camera, everything = false) {
+    for (const crowd of crowds) crowd.many = 0;
+    const near = detail === playback[0] ? plain : rich;
+    const a = detail.near**2, b = detail.middle**2, d = glassUntil.value**2;
+    const remember = !film.ultra && !everything;
+    const gap = visibleEyes(camera, glintsAlone.value**2, (k, away) => {
+      const range = everything ? away : approach[k/4];
+      const shape = (remember && previous[k/4]) || (range < a ? near : range < b ? middle : far);
+      if (remember) current[k/4] = shape;
+      for (const crowd of shape) add(crowd, k);
+      if (away < d) add(glass, k);
+    }, everything);
+    if (remember) { previous.fill(null); [previous, current] = [current, previous]; }
     for (const { mesh, place, many } of crowds) { mesh.geometry.instanceCount = many; mesh.visible = many > 0; place.clearUpdateRanges(); place.addUpdateRange(0, many*4); place.needsUpdate = true; }
+    return gap;
+  }
+
+  // Both descents pass many eyes before settling on one. The nearest
+  // glass sets perspective, and a fast pass gives only a brief glint.
+  const toward = new T.Vector3(), axis = new T.Vector3();
+  function observe(camera, time, focus, speed) {
+    if (!film.ultra) {
+      const dt = time-lastTime;
+      lastTime = time;
+      const seek = dt < 0 || dt > .5;
+      if (seek) previous.fill(null);
+      const blend = seek ? 1 : 1-Math.exp(-dt*7);
+      glintsAlone.value = T.MathUtils.lerp(glintsAlone.value,detail.far,blend);
+      glassUntil.value = T.MathUtils.lerp(glassUntil.value,detail.glass,blend);
+    }
+    const gap = sort(camera);
+    const range = toward.subVectors(camera.position,focus).length();
+    camera.getWorldDirection(axis).negate().lerp(toward.normalize(),1-T.MathUtils.smoothstep(range,2,5));
+    const steady = 1-.92*T.MathUtils.smoothstep(speed,1.2,4);
+    operator.update(camera,time,steady*(1-T.MathUtils.smoothstep(gap,6,11)),gap,{ axis });
   }
 
   // The beams themselves are faint; one sees them mostly by what answers in them.
@@ -323,9 +453,9 @@ export async function createArray(rest = async () => {}, operator) {
   }
 
   /** Takes, once, the picture that the glass reflects at which the camera stops: all the others round it. */
-  async function mirror(renderer, scene, rest) {
+  async function mirror(renderer, scene, rest, focus = HERO) {
     const camera = new T.CubeCamera(.5, 200, around);
-    camera.position.copy(HERO);
+    camera.position.copy(focus);
     camera.updateMatrixWorld();
     sort(camera, true);
     glass.mesh.visible = false;
@@ -334,12 +464,12 @@ export async function createArray(rest = async () => {}, operator) {
     seen.value = around.texture;
   }
   function refine(fineness) {
-    [levels[0].until, levels[1].until, levels[2].until, glassUntil] = [[2.2, 6, 18, 6], [2.4, 10, 30, 10], [3.2, 24, 70, 20]][fineness];
-    levels[0].crowds = fineness === 0 ? plain : rich;
-    glintsAlone.value = levels[2].until;
+    detail = film.ultra ? recording : playback[fineness];
     for (const part of [knot, hangers]) part.simplify(fineness < 2);
     sparks[1].visible = fineness > 0;
     crew.refine(fineness);
   }
-  return { root, sort, mirror, work, refine, dispose() { around.dispose(); nothing.dispose(); } };
+  // Only the complete, static list can be used for navigation. Render
+  // buffers can be just as large but contain only what's in this frame.
+  return { root, eyes:new T.BufferAttribute(all,4), plan, observe, mirror, work, refine, signal, dispose() { around.dispose(); nothing.dispose(); } };
 }

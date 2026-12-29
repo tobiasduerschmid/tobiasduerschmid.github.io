@@ -2,6 +2,7 @@
 // and the hand that it stretches out comes to hang just over a crest.
 import { ease } from './sea.mjs';
 import { createSwimmer, signal } from './swimmer.mjs';
+import { reflectionOn } from './reef-reflection.mjs';
 import { between } from './tide-path.mjs';
 
 // Seconds of the shot, place, and turn: round the upright axis, nose down, and to the side.
@@ -13,11 +14,13 @@ const course = [
   [25.3,  1.26,.55,-.92,   2.37,-.27,.21],
 ];
 
+const trace = seconds => ease(20.2, 24.6, seconds);
 /** Where the fingers of its lowered hand hang over the sand, and how far the water has drawn behind them. */
-export const handAt = seconds => ({ x:.55, z:.60, hand:ease(20.2, 24.6, seconds) });
+export const handAt = seconds => ({ x:.55, z:.60, hand:trace(seconds) });
 
 export function createWatcher(scene) {
-  const { root, swim, draw } = createSwimmer({ seed:5 });
+  const { root, swim, draw, mesh } = createSwimmer({ seed:5 });
+  const bounce = reflectionOn(mesh.material,[1,.66,.29],.73);
   root.scale.setScalar(1.25);
   root.rotation.order = 'YXZ';
   scene.add(root);
@@ -27,8 +30,18 @@ export function createWatcher(scene) {
     const [x, y, z, yaw, pitch, roll] = between(course, seconds), rests = ease(15.6, 18.6, seconds);
     root.position.set(x, y + .012*Math.sin(seconds*.9)*rests, z);
     root.rotation.set(pitch, yaw, roll);
+    // The patch of sand just outside the moving shadow returns warm
+    // grazing light to the leading edge and the pads above the crest.
+    bounce.set(1.32,.02,.41,.59*rests);
     // Amber spreads as the watcher recognises the ridges, then ebbs as its fingers trace one.
     const curious = signal(seconds, 17.1, 1, .85, 6.6);
-    swim(seconds, { ...curious, glide:rests, energy:.55, look:.85*ease(16.4, 19.6, seconds), left:ease(11.5, 16, seconds), spread:.75 });
+    // Keep the far hand tucked clear of the tail. Finish the near arm's
+    // reach as the wing lifts, then tip the pads up to skim the crest.
+    const opening = ease(16.4, 19.6, seconds), tracing = trace(seconds);
+    swim(seconds, {
+      ...curious, glide:rests, energy:.55, look:.79*opening,
+      right:.11, left:.10 + .62*ease(11.5, 16, seconds) + .28*opening,
+      palm:.26*tracing, spread:1 - .25*opening,
+    });
   };
 }

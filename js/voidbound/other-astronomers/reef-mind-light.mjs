@@ -1,5 +1,6 @@
 // How light runs through the threads of living glass, in one formula for everything that shows it: the threads, the asking stone, and all that lies near a thread.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { opticsSize } from './light-fineness.mjs';
 
 /** What a thread knows of itself comes from tools/models/mind_net.py: SELF.x how far light has run to this point, SELF.y how far the branch still goes
  *  (both as the root of metres, so that light runs slowly near the wing and fast across the city), SELF.z its kind: 1 the answer, about .5 a rival, 0 a dead end. */
@@ -24,7 +25,7 @@ export function beatAt(place) {
   return light;
 }
 function rhythm() {
-  const size = 1024, values = new Uint8Array(size*4);
+  const size = opticsSize(1024,4096), values = new Uint8Array(size*4);
   for (let i = 0; i < size; i++) values.fill(Math.round(beatAt(i/size*length)*255), i*4, i*4+4);
   const map = new T.DataTexture(values, size, 1, T.RGBAFormat, T.UnsignedByteType);
   map.wrapS = T.RepeatWrapping;
@@ -44,7 +45,15 @@ export const thought = /* glsl */`
 #define THOUGHT
   uniform vec4 mind; uniform sampler2D rhythm;
   const vec3 asks=vec3(1.,.72,.29), weighs=vec3(1.,.73,.29), knows=vec3(1.,.52,.07);
-  float beatsAt(float x,float soft){return texture2D(rhythm,vec2(x/${length.toFixed(1)},.5),soft*4.2).r*(1.+soft*.9);}
+  float beatsAt(float x,float soft) {
+    vec2 uv=vec2(x/${length.toFixed(1)},.5);
+    if (soft==0.) return texture2D(rhythm,uv).r;
+    // Reflected light covers a fixed length of the thread. Derivatives of
+    // the interpolated volume jump between cells and made its light crawl
+    // in a checkerboard over the sand. Match the footprint at either quality.
+    float lod=log2(float(textureSize(rhythm,0).x)/4096.)+soft*5.6;
+    return textureLod(rhythm,uv,max(0.,lod)).r*(1.+soft*.9);
+  }
   float beatsAt(float x){return beatsAt(x,0.);}
   /** The light in a thread. OWN is a number between 0 and 1 that differs from place to place. SOFT 1 is the wide glow around a thread, in which single pulses melt together. */
   vec3 thoughtAt(vec3 self,float own,float soft){
@@ -98,7 +107,7 @@ export function lightNearThreads(scene, field, { low, cell, cells }, except = []
         { vec3 placeOf=cameraPosition-vViewPosition*mat3(viewMatrix); vec4 near=texture(nearThreads,(placeOf-${vec(low)})/${vec(size)});
           if (near.x>.004&&mind.y>0.) {
             // On the road, high above the sand, it comes from below, draws golden rims, and only when the answer is known.
-            float above=smoothstep(.80,.86,near.w)*smoothstep(.985,.94,near.w), under=(.45+1.5*max(0.,-(normal*mat3(viewMatrix)).y)+2.2*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.))*smoothstep(${when.answered.toFixed(2)},${(when.home+.6).toFixed(2)},mind.x);
+            float above=smoothstep(.80,.86,near.w)*smoothstep(.985,.94,near.w), under=(.45+1.5*max(0.,-(normal*mat3(viewMatrix)).y)+2.2*pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.))*smoothstep(${when.answered.toFixed(2)},${(when.home+.6).toFixed(2)},mind.x);
             irradiance+=thoughtAt(near.yzw,.5,1.)*near.x*near.x*mix(vec3(46.,20.,6.),vec3(46.,31.,15.)*under*${gilds},above);
           } }`);
     };

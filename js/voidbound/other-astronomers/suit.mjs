@@ -20,8 +20,9 @@ import { model } from './assets.mjs';
 import { bronze } from './materials.mjs';
 import { createSwimmer } from './swimmer.mjs';
 import { swimming } from './builder-stroke.mjs';
-import { ownStar } from './building-light.mjs';
+import { broadSun, ownStar } from './building-light.mjs';
 import { inWater, waterSkin } from './suit-water.mjs';
+import { film } from './light-fineness.mjs';
 
 const [shape, { about:rests }] = await Promise.all([model('suit'), model('builder')]);
 // Where on the arm a place lies, for the sleeves alone. Three.js would take "uv" for a picture.
@@ -114,7 +115,7 @@ function gearOf(moving, light) {
   metal.defines = { ...metal.defines, HAS_VALVES:1 };
   metal.side = T.DoubleSide;
   metal.customProgramCacheKey = () => 'gear of a suit';
-  return metal;
+  return broadSun(metal);
 }
 
 export async function createSuited({ marked = false, seed = 1, star } = {}) {
@@ -130,9 +131,24 @@ export async function createSuited({ marked = false, seed = 1, star } = {}) {
     if (!shader.vertexShader.includes(posed)) throw Error('The builder is posed in another way now.');
     shader.vertexShader = rolling + shader.vertexShader.replace(posed, posed + '\nroll(position, placeNow, objectNormal);');
   };
-  // Its body is only seen through the water, so it is drawn into the picture that the water looks up, and not a second time under it.
-  wearer.mesh.onBeforeRender = (renderer, scene, camera, geometry) => { if (now.detail.value && !renderer.getRenderTarget()?.texture.generateMipmaps) geometry.setDrawRange(0, 0); };
-  wearer.mesh.onAfterRender = (renderer, scene, camera, geometry) => geometry.setDrawRange(0, Infinity);
+  // The body is inside the water. The brass harness is outside. If the
+  // harness enters the transmission map it repeats across the shoulders
+  // each time a bent ray crosses a front rail or the edge of a cuff.
+  function waterLayer(mesh, inside) {
+    let count;
+    mesh.onBeforeRender = (renderer, scene, camera, geometry) => {
+      const transmission = !!renderer.getRenderTarget()?.texture.generateMipmaps;
+      if (now.detail.value && transmission !== inside) {
+        count = geometry.drawRange.count;
+        geometry.drawRange.count = 0;
+      }
+    };
+    mesh.onAfterRender = (renderer, scene, camera, geometry) => {
+      if (count !== undefined) geometry.drawRange.count = count;
+      count = undefined;
+    };
+  }
+  waterLayer(wearer.mesh, true);
   root.name = 'builder';
 
   const [skin, simple] = [false, true].map(simple => waterSkin({ moving, light, now, pictures, bubbles:shape.about.bubbles, simple })), skins = [];
@@ -147,7 +163,7 @@ export async function createSuited({ marked = false, seed = 1, star } = {}) {
   for (const part of ['hull','sleeve','other']) skins.push(add(shape[part], skin, false));
   for (const part of skins) part.name = 'skin';
   const metal = gearOf(moving, now);
-  for (const part of ['gear','cuffs']) add(shape[part], metal, true);
+  for (const part of ['gear','cuffs']) waterLayer(add(shape[part], metal, true), false);
 
   // The lamps of the harness light the one who wears it: from below the neck and from between the shoulders.
   const glow = [[0,-.24,-.60], [0,.30,-.36]].map(at => {
@@ -197,6 +213,7 @@ export async function createSuited({ marked = false, seed = 1, star } = {}) {
   }
   /** How much this computer can draw: 2, 1 or 0, as in frame.fineness. */
   function draw(level) {
+    if (film.ultra) level = 2;
     wearer.draw(level);
     now.detail.value = level;
     for (const part of skins) part.material = level ? skin : simple;

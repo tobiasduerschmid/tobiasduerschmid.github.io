@@ -1,4 +1,4 @@
-// The discovery: one camera move of 42 seconds from the first wing beat to the great picture, and later the second plate and the sky that goes out.
+// The discovery: one camera move from the first wing beat to the great picture, and later the second plate and the sky that goes out.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { signal } from './swimmer.mjs';
 import { ease } from './sea.mjs';
@@ -36,7 +36,7 @@ const swimmerTurn = way(
 /** Height of the picture in points for something one metre high at one metre's distance. */
 const pixels = (renderer, camera) => renderer.getDrawingBufferSize(new T.Vector2()).y*camera.projectionMatrix.elements[5]*.5;
 
-export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer, renderer }) {
+export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer, glassLight, renderer }) {
   const amber = new T.Color(1.31, .59, .129), water = new T.Color(.013, .235, .71), light = new T.Color(), lamp = new T.Color(), sea = new T.Color();
   // The blue window high on the far side skims the wing ridges as the
   // astronomer crosses the room. Its reflection fades with the open sea.
@@ -70,8 +70,14 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     };
   }
 
-  function discovery({ time, beats }) {
-    const warm = beats.map(at => ease(at - .15, at + .75, time)), all = warm.reduce((a, b) => a + b)/5, full = ease(137.6, 145, time)*all;
+  function discovery({ time:now, beats }) {
+    // The camera used to hold here for a much slower count. Take out the
+    // hold only while the display fills the frame, retaining both ends of
+    // the move at their original speed. Each row follows the voice itself.
+    const release = beats[4]+.69;
+    const time = now + (138.14-release)*ease(124.1,release,now);
+    const warm = beats.map(at => ease(at-.065, at+.135, now));
+    const all = warm.reduce((a, b) => a + b)/5, full = ease(137.6, 145, time)*all;
     lit(mix(8, 11, full), {
       sort:ease(116.7, 119.7, time), sink:ease(119.8, 121.8, time), part:ease(121.2, 124.1, time), warm, strength:mix(1, 1.35, all),
       dark:mix(mix(.63, .97, ease(119.4, 122.5, time)), .99, full), edge:mix(1, .55, ease(121, 124, time)), light:mix(.42, 3.52, full), haze:.39*(1 - ease(115.2, 118.6, time)),
@@ -79,19 +85,25 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     const [px, py, pz] = swimmerAt(time), [rx, ry, rz] = swimmerTurn(time);
     lookThrough(eye(time), aim(time), opening(time)[0], mix(.7, .25, ease(121, 124, time)), [[px, py, pz], ease(112.2, 114.6, time)]);
     room.beam(1 - ease(112.6, 115.5, time), [px, py, pz]); scene.environmentIntensity = mix(1.08, .38, ease(137, 142, time));
-    swimmer(clock, [px, py + .03*Math.sin(time*.9), pz], [rx, ry, rz], gesture(time));
+    const pose = gesture(time);
+    // The clustered bubbles just above the wrist cast blue back on the palm.
+    glassLight(-2.65, -.41, glassAt, 1.15*pose.palm);
+    swimmer(clock, [px, py + .03*Math.sin(time*.9), pz], [rx, ry, rz], pose);
     other.group.visible = false; sky.show(.35);
   }
 
   /** The second plate comes in from the left, lies down on the first one and is pushed until every peak covers a peak. */
+  const plateLight = (x, y, z, power) => glassLight(-3.05+x, -.59+y, glassAt+z, power);
   function comparison({ seconds }) {
     scene.environmentIntensity = .3;
     const s = seconds, near = ease(.4, 3.6, s), over = ease(5.0, 9.4, s), x = -mix(.95, .29, near)*(1 - over);
+    const y = -.10*(1 - near), z = .55*(1 - near), aligned = ease(8.4, 10.5, s);
     lit(8, { sort:1, sink:1, part:1, warm:[1, 1, 1, 1, 1], strength:1.3, dark:.99, light:1.5, edge:.45, haze:0 });
-    other.group.visible = true; other.move(x, -.10*(1 - near), .55*(1 - near)); other.brightness(mix(1.34, .55, ease(8.4, 10.5, s)));
+    other.group.visible = true; other.move(x, y, z); other.brightness(mix(1.34, .55, aligned));
     lookThrough([mix(-1.6, 0, ease(0, 9.5, s)), mix(1.0, eyeLevel, ease(0, 9.5, s)), mix(5.0, 5.6, ease(0, 9.5, s))], [mix(-.7, 0, ease(0, 9.5, s)), .66, glassAt], 40, .25);
     // One palm lies on the plate and takes it along.
-    swimmer(clock, [-4.1 + x, -1.25 - .10*(1 - near), -1.74 + .55*(1 - near)], [.06, -.10, .05], { energy:.25, left:.3, right:.9, palm:1, ...signal(s, 6, 1, .64, 4) }); room.beam(.16, [-4.1, -1.2, -1.7]);
+    plateLight(x, y, z, mix(1.18, .74, aligned));
+    swimmer(clock, [-4.1 + x, -1.25 + y, -1.74 + z], [.06, -.10, .05], { energy:.25, left:.3, right:.9, palm:1, ...signal(s, 6, 1, .64, 4) }); room.beam(.16, [-4.1, -1.2, -1.7]);
     sky.show(.35);
   }
 
@@ -99,11 +111,13 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
   function question({ seconds:s }) {
     const down = ease(0, 5.5, s), out = ease(2.8, 9.4, s), come = ease(0, 5.6, s);
     scene.environmentIntensity = mix(.30, .22, down);
+    const palm = 1 - ease(.2, 2.4, s);
+    plateLight(0, 0, 0, .74*palm);
     // At the end only the peaks are left, and the light that they throw on the one who looks at them.
     lit(8*(1 - out), { sort:1, sink:1, part:1, warm:[1, 1, 1, 1, 1], strength:1.3, dark:.99, light:mix(1.5, .05, out), edge:.45*(1 - .9*out), haze:0 }, mix(1, 60, out*out), 1 - .97*out, 2.2*out);
     other.group.visible = true; other.move(0, 0, 0); other.brightness(.55*(1 - .8*out));
     lookThrough([0, mix(eyeLevel, -1.6, down), mix(5.6, 6.6, down)], [0, mix(.66, .95, down), mix(glassAt, -2.6, down)], mix(40, 60, down), mix(.25, .30, down));
-    swimmer(clock, [mix(-4.1, 0, come), mix(-1.25, -2.68, come), mix(-1.74, -.5, come)], [mix(.06, .98, come), -.10*(1 - come), .05*(1 - come)], { energy:mix(.25, .35, come), left:mix(.3, .2, come), right:mix(.9, .2, ease(.2, 3, s)), palm:1 - ease(.2, 2.4, s), look:.72*ease(3, 6, s), ...signal(s, 3.5, 2, 1.18, 5.8) });
+    swimmer(clock, [mix(-4.1, 0, come), mix(-1.25, -2.68, come), mix(-1.74, -.5, come)], [mix(.06, .98, come), -.10*(1 - come), .05*(1 - come)], { energy:mix(.25, .35, come), left:mix(.3, .2, come), right:mix(.9, .2, ease(.2, 3, s)), palm, look:.72*ease(3, 6, s), ...signal(s, 3.5, 2, 1.18, 5.8) });
     room.beam(.16*(1 - come), [-4.1, -1.2, -1.7]); sky.show(mix(.35, 3.25, down), out);
   }
 

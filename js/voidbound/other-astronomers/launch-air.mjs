@@ -2,6 +2,7 @@
 // The colour of the sky changes slowly from one direction to the next, so for every picture it is computed once on a small sheet, fine at the horizon.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { pass } from './light-pass.mjs';
+import { opticsSize } from './light-fineness.mjs';
 
 /** In kilometres. */
 export const radius = 6000;
@@ -30,7 +31,7 @@ export const airOf = /* glsl */`
   }
   float horizon(float h){return -sqrt(h*(2.*R+h))/(R+h);}`;
 
-const sheet = `
+const sheet = steps => `
   in vec2 at;
   layout(location=0) out vec4 light;
   layout(location=1) out vec4 left_;
@@ -46,9 +47,9 @@ const sheet = `
     vec3 sum=vec3(0.), haze=vec3(0.), depth=vec3(0.);
     if(end>begin){
       float mid=clamp(-b,begin,end), before=begin;
-      for(int i=0;i<40;i++){
+      for(int i=0;i<${steps};i++){
         // Steps are short where the ray is deepest in the air.
-        float x=(float(i)+1.)/40., next, half_=.5;
+        float x=(float(i)+1.)/${steps}., next, half_=.5;
         if(high<30.) next=begin+(end-begin)*x*x;
         else next=x<half_?begin+(mid-begin)*(1.-pow(1.-x*2.,2.)):mid+(end-mid)*pow(x*2.-1.,2.);
         float t=(before+next)*.5, step_=next-before, h=max(0.,sqrt((R+high)*(R+high)+t*t+2.*t*b)-R);
@@ -80,9 +81,9 @@ export const skyOf = /* glsl */`
   vec3 leftAt(vec3 way){return textureLod(airLeft,onSheet(way),0.).rgb;}`;
 
 export function createAir(fineness = 2) {
-  const target = new T.WebGLRenderTarget(...fineness > 1 ? [192, 384] : [112, 224], { type:T.HalfFloatType, depthBuffer:false, count:2 });
+  const target = new T.WebGLRenderTarget(...opticsSize(fineness > 1 ? [192, 384] : [112, 224], [640, 1280]), { type:T.HalfFloatType, depthBuffer:false, count:2 });
   const uniforms = { airLight:{ value:target.textures[0] }, airLeft:{ value:target.textures[1] }, high:{ value:.01 }, toSun:{ value:new T.Vector3(0, .1, -1) }, sunLight:{ value:new T.Color(1, .96, .88) } };
-  const drawing = pass(sheet, { high:0, toSun:null, sunLight:null });
+  const drawing = pass(sheet(opticsSize(40,120)), { high:0, toSun:null, sunLight:null });
   return {
     uniforms,
     /** HIGH in kilometres, TOSUN a direction in the world. */

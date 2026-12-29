@@ -4,6 +4,7 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { sequence } from './sea.mjs';
 import { optics, water } from './water-optics.mjs';
+import { film } from './light-fineness.mjs';
 
 const drawing = {
   fragmentShader:`
@@ -13,6 +14,15 @@ const drawing = {
       float dot_=1.-smoothstep(.35,1.,r);
       // A bubble is a mirror at its rim, bright above where it sees the surface, and clear in the middle.
       float shell=smoothstep(.55,.92,r)*(1.-smoothstep(.93,1.,r))*(.45+.9*smoothstep(.4,-.9,p.y))+.9*exp(-dot(p-vec2(-.25,-.5),p-vec2(-.25,-.5))*26.);
+      #ifdef CAPTURE_DROPS
+        // Critical angle at a water-to-air interface on a sphere, sin(i)=r.
+        float pixel=max(fwidth(r),.007), rim=smoothstep(.752-pixel,.752+pixel,r);
+        float top=1.-smoothstep(-.86,.58,p.y);
+        float skin=(.17+.82*rim)*(.47+.94*top)*(1.-smoothstep(1.-pixel,1.+pixel,r));
+        float glint=exp(-dot(p+vec2(.26,.48),p+vec2(.26,.48))*44.);
+        float bottom=exp(-dot(p-vec2(.16,.61),p-vec2(.16,.61))*92.);
+        shell=mix(shell,skin+1.1*glint+.32*bottom,1.-smoothstep(.15,.45,pixel));
+      #endif
       float a=mix(dot_,shell,large);
       gl_FragColor=vec4(light.rgb*a,a*light.a);
     }`,
@@ -42,7 +52,7 @@ function cloud(count, seed, vertexShader, uniforms) {
   const random = sequence(seed), shape = new T.BufferGeometry();
   shape.setAttribute('position', new T.BufferAttribute(Float32Array.from({ length:count*3 }, random), 3));
   shape.setAttribute('own', new T.BufferAttribute(Float32Array.from({ length:count*4 }, random), 4));
-  const points = new T.Points(shape, new T.ShaderMaterial({ ...drawing, uniforms, vertexShader:common + vertexShader }));
+  const points = new T.Points(shape, new T.ShaderMaterial({ ...drawing, defines:film.ultra ? { CAPTURE_DROPS:1 } : {}, uniforms, vertexShader:common + vertexShader }));
   points.frustumCulled = false;
   points.renderOrder = 5;
   return points;

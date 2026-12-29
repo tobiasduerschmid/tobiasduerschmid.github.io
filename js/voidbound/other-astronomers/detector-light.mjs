@@ -1,6 +1,7 @@
 // The light of the deep. Lamps stand at fixed distances on the cables and under the great net, so every surface can find the lamps nearest to it by counting,
 // and hundreds of them cost no more than three or four. Water takes their light on the way there and on the way to the eye, red first.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { finish, finishFor } from './surface-detail.mjs';
 import { picture } from './assets.mjs';
 
 /** Lamps on the cables: height of the first, distance to the next, how many. */
@@ -122,10 +123,15 @@ export const carved = /* glsl */`
   }
 `;
 
+// A distant cage rib may cover only one corner of a pixel. Keep the
+// material and visibility on the rib, especially where visibility is
+// squared to light the detector. Share the qualifiers across both stages.
+const surfaceInputs = 'centroid varying vec3 laidAt, laidN, laidX, laidY, laidTint; centroid varying vec4 laidSurface;\n';
+
 /** Lays a relief map on a model from three sides, in the model's own metres, so that bent limbs show no seam. */
 export const laid = {
   /* FRAME is the turn of the single piece, if it has one of its own. */
-  declareVertex:'attribute vec4 tint, surface; varying vec3 laidAt, laidN, laidX, laidY, laidTint; varying vec4 laidSurface;\n',
+  declareVertex:'attribute vec4 tint, surface; ' + surfaceInputs,
   vertex:(turned = 'mat3(1.)') => `
     laidTint = tint.rgb*tint.rgb; laidSurface = surface; laidAt = position; laidN = normal;
     { mat3 frame = ${turned};
@@ -133,7 +139,7 @@ export const laid = {
         frame = mat3(instanceMatrix)*frame;
       #endif
       laidX = normalize(normalMatrix*frame[0]); laidY = normalize(normalMatrix*frame[1]); }\n`,
-  declare:`varying vec3 laidAt, laidN, laidX, laidY, laidTint; varying vec4 laidSurface;
+  declare:surfaceInputs + `
     vec3 laidWeight() { vec3 w = abs(normalize(laidN)); w *= w; w *= w; return w/(w.x+w.y+w.z); }
     /* Gives the slope as a direction in the model, and the third channel. */
     vec4 laidRelief(sampler2D map, float often, vec3 w) {
@@ -150,7 +156,7 @@ export async function metalwork({ net = false, vertex = '', declareVertex = '', 
   return deepen(new T.MeshStandardMaterial(), {
     net, uniforms:{ ...uniforms, deepMetal:{ value:map }, deepGlow:{ value:glow } },
     declareVertex:laid.declareVertex + declareVertex, vertex:laid.vertex(turned) + vertex,
-    declare:'uniform sampler2D deepMetal; uniform float deepGlow;\n' + declare + laid.declare,
+    declare:'uniform sampler2D deepMetal; uniform float deepGlow;\n' + declare + laid.declare + finishFor('bronze'),
     surface:`
       { vec3 w = laidWeight(); vec4 fine = laidRelief(deepMetal,1.25,w), wide = laidRelief(deepMetal,.31,w);
         float metal = laidSurface.z, shut = 1.-laidSurface.x, bare = smoothstep(.06,.5,laidSurface.y+(.5-wide.a)*.4);
@@ -162,6 +168,7 @@ export async function metalwork({ net = false, vertex = '', declareVertex = '', 
         roughnessFactor = clamp(laidSurface.w+(fine.a-.4)*.16+crust*.35-bare*metal*.10,.05,1.);
         deepOpen = mix(1.,laidSurface.x,.92);
         normal = laidOn(normal,(fine.xyz*.55+wide.xyz*.35)*metal);
+        ${finish('bronze','laidAt','metal')}
         if (lamp) { totalEmissiveRadiance = deepLamp*deepGlow*(.45+.85*pow(saturate(dot(normal,normalize(vViewPosition))),1.5)); diffuseColor.rgb = vec3(.02); }
         ${more} }`,
   });

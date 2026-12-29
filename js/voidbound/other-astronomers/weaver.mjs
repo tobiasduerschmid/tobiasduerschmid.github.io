@@ -1,13 +1,18 @@
-import { fileRoot } from './file-root.mjs';
 // A ceramic carapace cast in Blender and six independently hinged tools.
 // Local +Z points out of the rail. X follows it. The four corner feet
 // grip both rails while a pair of torches trace the joints between them.
+import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { welds } from './weld.mjs';
-import { answer } from './assets.mjs';
+import { answer, masterModel, sculptFor } from './assets.mjs';
+import { opticsSize } from './light-fineness.mjs';
+import { engrave, finishFor } from './surface-detail.mjs';
 
-async function shell() {
-  const bytes = await (await answer(fileRoot + 'models/solar-weaver.bin')).arrayBuffer();
+export async function shell() {
+  const master = await masterModel('solar-weaver');
+  if (master) return master.shell;
+  const sculpt = sculptFor('solar-weaver');
+  const bytes = await (await answer((fileRoot + 'models/solar-weaver.bin'))).arrayBuffer();
   const [n, triangles] = new Uint32Array(bytes, 0, 2);
   const shape = new T.BufferGeometry();
   shape.setAttribute('position', new T.BufferAttribute(new Float32Array(bytes, 8, n*3), 3));
@@ -15,6 +20,7 @@ async function shell() {
   shape.setAttribute('surface', new T.BufferAttribute(new Uint8Array(bytes, 8+n*24, n), 1));
   shape.setAttribute('occlusion', new T.BufferAttribute(new Uint8Array(bytes, 8+n*25, n), 1, true));
   shape.setIndex(new T.BufferAttribute(new Uint16Array(bytes, 8+n*26, triangles), 1));
+  await sculpt({ shell:shape });
   return shape;
 }
 
@@ -48,10 +54,11 @@ function enamel(starWay) {
     fragmentShader:`
       uniform vec3 starWay;
       varying vec3 N, V, finish, local;
+      ${finishFor()}
       void main(){
         float m = finish.x, ao = .5+.5*finish.y;
         vec3 n = normalize(N), v = normalize(V), r = reflect(-v,n);
-        float edge = pow(1.-max(0.,dot(n,v)),3.);
+        float edge = pow(1.-clamp(dot(n,v),0.,1.),3.);
         vec3 star = dot(starWay,starWay) > .5 ? mat3(viewMatrix)*starWay : normalize(vec3(.24,-.86,-.43));
         vec3 sky = normalize(vec3(-.55,.78,.31));
         vec3 honey = vec3(1.,.46,.115), ice = vec3(.30,.74,1.);
@@ -62,6 +69,17 @@ function enamel(starWay) {
         vec3 reflection = 5.*honey*pow(max(0.,dot(r,star)),12.) + 2.*ice*pow(max(0.,dot(r,sky)),18.)
                         + .6*ice*smoothstep(.4,.96,r.y) + 1.42*honey*smoothstep(.33,.92,dot(r,star));
         float metal = step(.5,m)*(1.-step(2.5,m));
+        ${engrave(`
+          // Glaze pools around the pores in the pale ceramic. The dark
+          // actuators have axial polish and a tighter reflection of the sun.
+          float speck=mineral(local*124.);
+          float glaze=smoothstep(.63,.94,speck)*seenAt(local*124.)*(1.-metal);
+          float lathe=lineAt(1460.*length(local.xy)+110.*local.z);
+          base*=1.-.19*glaze+.043*lathe*metal;
+          vec3 polish=reflect(-v,raisedBy(n,-V,.000016*speck,seenAt(local*124.)));
+          reflection+=honey*(.24+.67*metal)*pow(max(dot(polish,star),0.),96.);
+          reflection+=ice*.30*pow(max(dot(polish,sky),0.),78.);
+        `)}
         vec3 c = base*diffuse + reflection*mix(vec3(.14+.62*edge),sqrt(base),metal)
                + edge*(ice*.23+honey*max(0.,dot(n,star)));
         // Fine machining lines stay fixed to the part. Let them disappear
@@ -89,8 +107,8 @@ export async function createWeavers(count, { docked=false, starWay } = {}) {
     root.add(mesh);
     return mesh;
   };
-  const bodies = batch(await shell(), 1), joints = batch(new T.SphereGeometry(1, 12, 8), 18);
-  const shafts = batch(new T.CylinderGeometry(.84,1,1,10), 6*8+4*6);
+  const bodies = batch(await shell(), 1), joints = batch(new T.SphereGeometry(1, opticsSize(12,40), opticsSize(8,24)), 18);
+  const shafts = batch(new T.CylinderGeometry(.84,1,1,opticsSize(10,36)), 6*8+4*6);
   const jets = docked ? null : welds(count*2);
   if(jets) root.add(jets.mesh);
   const flares = !docked && batch(new T.PlaneGeometry(1,1), 2, new T.ShaderMaterial({
@@ -108,6 +126,11 @@ export async function createWeavers(count, { docked=false, starWay } = {}) {
       void main(){
         float d = length(offset);
         float ray = exp(-abs(offset.y)*60.-abs(offset.x)*4.);
+        ${engrave(`
+          float width=max(.016,fwidth(offset.y));
+          ray=exp(-abs(offset.y)/width-abs(offset.x)*4.)*(.016/width);
+          ray+=.13*exp(-abs(offset.x)/width-abs(offset.y)*7.)*(.016/width);
+        `)}
         gl_FragColor = vec4(vec3(.24,.74,1.)*(exp(-7.5*d)*1.8+ray)*smoothstep(0.,.6,1.-d),1.);
       }`
   }));

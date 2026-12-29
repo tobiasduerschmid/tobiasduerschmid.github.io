@@ -46,10 +46,10 @@ const began = (() => {
   return rose.clone().multiplyScalar(Math.cos(1.13)).addScaledVector(ahead, -Math.sin(1.13)).toArray();
 })();
 
-/** The moments of the film at which "They taught their star to count" begins and ends, if she says it. */
+/** The star dims at the beginning and end of Sophia’s count line. */
 async function sentence() {
   const { lines } = timeline;
-  return lines.find(({ words }) => words.startsWith('They taught their star to count'));
+  return lines[52];
 }
 
 /** The deepest moments of the two dims, in seconds of the shot. */

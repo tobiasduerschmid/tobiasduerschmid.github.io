@@ -11,11 +11,14 @@
 // With a MAP or NORMALMAP of your own the pattern stays away and you get the plain material.
 // To add to the shader, call the onBeforeCompile that is there before yours.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { picture } from './assets.mjs';
+import { picture, masterTexture } from './assets.mjs';
+import { engrave, finish, finishFor, organic } from './surface-detail.mjs';
+import { surfaceGradient } from './surface-gradient.mjs';
 
 export { surroundings } from './light-mirrors.mjs';
 
 const names = ['bronze', 'nacre', 'rock', 'sand'];
+const pearl = await masterTexture('shell-tablets');
 const pictures = Object.fromEntries(await Promise.all(names.map(async name => {
   const [color, normal, kind] = await Promise.all([picture('stuff-' + name + '-color', { color:true }), picture('stuff-' + name + '-normal'), picture('stuff-' + name + '-kind')]);
   return [name, { color, normal, kind }];
@@ -35,6 +38,7 @@ const placeOnShape = `
   vStuffUp=normal;`;
 
 const readStuff = `
+  ${surfaceGradient}
   uniform sampler2D stuffColor,stuffNormal,stuffKind; uniform float stuffScale,stuffSilt,stuffWear;
   vec3 stuffTint, stuffWhat, stuffSlope; // colour; roughness, second measure and height; how the height climbs along the axes of the shape
   float stuffWide;
@@ -58,7 +62,7 @@ const readStuff = `
   vec3 onStuff(vec3 n,float deep) {
     vec3 eye=-vViewPosition, px=dFdx(eye), py=dFdy(eye), a=cross(py,n), b=cross(n,px); float det=dot(px,a);
     vec2 climb=vec2(dot(stuffSlope,dFdx(vStuffAt)),dot(stuffSlope,dFdy(vStuffAt)))*deep;
-    return normalize(abs(det)*n-sign(det)*(climb.x*a+climb.y*b));
+    return fromGradient(n,det,climb.x*a+climb.y*b);
   }
   // How strongly the surface is bent, one divided by the radius in metres: above 0 on edges, below 0 in corners.
   float stuffBend(vec3 n) {
@@ -101,7 +105,20 @@ const shellLight = `
 
 function stuff(name, { scale = 1, silt:lies = 0, wear = 1, pane = false, ...options }) {
   const material = new T.MeshStandardMaterial({ roughness:1, ...options });
-  if (options.map || options.normalMap) return material;
+  if (options.map || options.normalMap) {
+    // Keep the maker's painted relief. In close-ups the recorder resolves
+    // finer cuts beneath it, attached to the object as the instrument turns.
+    const surface=finishFor(name);
+    if (!surface) return material;
+    material.customProgramCacheKey=()=> 'painted '+name;
+    material.onBeforeCompile=shader=>{
+      shader.vertexShader=onShape+shader.vertexShader.replace('#include <project_vertex>',placeOnShape);
+      shader.fragmentShader=onShape+surface+shader.fragmentShader.replace('#include <normal_fragment_maps>',
+        '#include <normal_fragment_maps>\n'+finish(name,'vStuffAt','metalnessFactor'));
+      if (name==='nacre' && pearl) lineShell(shader);
+    };
+    return material;
+  }
   const { color, normal, kind } = pictures[name], { look, touch, scale:metres } = kinds[name];
   if (pane) material.defines = { ...material.defines, PANE:1, USE_UV:'' };
   material.customProgramCacheKey = () => 'stuff ' + name;
@@ -111,10 +128,12 @@ function stuff(name, { scale = 1, silt:lies = 0, wear = 1, pane = false, ...opti
     const shell = name === 'nacre', { lights_physical_pars_fragment:physical } = T.ShaderChunk;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + onShape)
-      .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + readStuff)
+      .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + readStuff + finishFor(name))
       .replace('#include <map_fragment>', '#include <map_fragment>\n  readStuff();' + look)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal=onStuff(normal,1.);' + touch + silt);
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal=onStuff(normal,1.);'
+        + touch + silt + finish(name,'vStuffAt','.38+.62*metalnessFactor'));
     if (!shell) return;
+    if (pearl) lineShell(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', shellLight + physical.replace(/(reflectedLight\.directDiffuse \+= irradiance \* BRDF_Lambert\( material\.diffuse\w* \)[^;]*;)/, `$1
         reflectedLight.directDiffuse+=directLight.color*clamp((.25-dot(geometryNormal,directLight.direction))/1.25,0.,1.)*through()*.55;`))
@@ -129,6 +148,19 @@ function stuff(name, { scale = 1, silt:lies = 0, wear = 1, pane = false, ...opti
         material.specularColor=mix(material.specularColor,vec3(.085),.6)*(.35+1.5*film);`);
   };
   return material;
+}
+
+function lineShell(shader) {
+  shader.uniforms.tablets={ value:pearl };
+  shader.fragmentShader=organic+'uniform sampler2D tablets;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+    #include <emissivemap_fragment>
+    vec4 mica=grownOn(tablets,vStuffAt*.83);
+    float luster=mica.b-.55;
+    diffuseColor.rgb*=1.+luster*vec3(.12,.17,.21);
+    roughnessFactor=clamp(roughnessFactor-luster*.13,.09,1.);
+    normal=raisedBy(normal,-vViewPosition,.00028*mica.a,seenAt(vStuffAt*65.));
+    totalEmissiveRadiance*=1.-.21*luster;
+  `);
 }
 
 /** The dark metal of the builders. It looks like old bronze, as the great girders round the star do. */
@@ -153,7 +185,14 @@ export function glass({ thick = 1, refracts = false, ...options } = {}) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float glassThick; varying float vLayer;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float layers=vLayer*190., seen=1.-smoothstep(.6,2.5,fwidth(layers));
-        normal=normalize(normal+.006*seen*(sin(layers)+.6*sin(layers*.37+1.))*normalize((viewMatrix*vec4(.31,1.,.23,0.)).xyz));`)
+        vec3 growth=normalize((viewMatrix*vec4(.31,1.,.23,0.)).xyz);
+        normal=normalize(normal+.006*seen*(sin(layers)+.6*sin(layers*.37+1.))*growth);
+        ${engrave(`
+          float fine=layers*7.18+sin(layers)*.76;
+          float band=sin(fine)*(1.-smoothstep(.92,3.,fwidth(fine)));
+          normal=normalize(normal+.0014*band*growth);
+          roughnessFactor*=1.08+.08*band;
+        `)}`)
       // The longer the way through the glass, the more green stays in it. What it mirrors is added in full.
       .replace('#include <opaque_fragment>', `
         float across=1.-abs(dot(normal,normalize(vViewPosition)));

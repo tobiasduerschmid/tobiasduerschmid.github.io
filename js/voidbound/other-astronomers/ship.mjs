@@ -7,31 +7,63 @@
 // Metres. x runs along the keel from the stern (0) to the bow, y up, z to starboard, where the hangar is: ship.about.mouth says where.
 // Her frame is the frame of the scene, because her light is made in it: do not turn or move the root.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { picture } from './assets.mjs';
+import { picture, masterTexture } from './assets.mjs';
+import { formatOf } from './light-fineness.mjs';
+import { fresnel } from './glass-optics.mjs';
+import { gallery } from './ship-gallery.mjs';
 import { squeezedModel } from './ship-file.mjs';
+import { lighterForms } from './model-detail.mjs';
 
 export const golden = new T.Color(1, .47, .13);
 
+// The hull and survey pods share sprayed armour. The deck has a finer,
+// directional finish that breaks the reflections of the overhead lamps.
+const [enamel, satin] = await Promise.all([masterTexture('hull-enamel'), masterTexture('satin-metal')]);
+export const painted = code => enamel ? code : '';
+export const skylight = painted('attribute float skyAccess; centroid varying float visibleSky;');
+export const bakeSky = painted('visibleSky=skyAccess;');
+
+// Convert a filtered tangent-space slope into the frame of the surface.
+// The deck, plating and pod all have different UV scales.
+const spray = painted(`
+  uniform sampler2D coating;
+  centroid varying float visibleSky;
+  void coat(inout Surface s, vec2 uv, vec3 p, float weight) {
+    vec4 layer=texture2D(coating,uv);
+    vec3 x=dFdx(p), y=dFdy(p);
+    vec2 u=dFdx(uv), v=dFdy(uv);
+    vec3 a=cross(y,s.normal), b=cross(s.normal,x);
+    vec3 t=a*u.x+b*v.x, w=a*u.y+b*v.y;
+    vec2 slopes=layer.rg-vec2(128./255.);
+    vec3 tilt=t*slopes.x+w*slopes.y;
+    s.normal=normalize(s.normal+weight*.24*tilt*inversesqrt(max(1e-20,max(dot(t,t),dot(w,w)))));
+    s.colour*=1.+weight*(layer.a-.53)*.34;
+    s.rough=clamp(s.rough+weight*(layer.b-.50)*.32,.07,1.);
+  }
+`);
+
 /** What everything that flies beside her needs to be lit like her: the star with its hard shadows, the sky above, the golden ground below, and the light that falls out of the hangar. */
 export const shipLight = /* glsl */`
+  ${fresnel}
   uniform vec3 sunWay, sunLight, skyLight, groundLight;
   uniform highp sampler2DShadow shipShadow;
   uniform mat4 shipFromLight;
   const float PI=3.14159265;
-  // FINE is 2 on a fast computer, 1 or 0 on small ones.
-  #ifndef FINE
-  #define FINE 2
-  #endif
+  // No shader compilation while the pods are passing the camera.
+  uniform int detail;
   float shipShade(vec3 place, vec3 normal){
     float slope=1.-max(0.,dot(normal,sunWay));
-    vec3 p=(shipFromLight*vec4(place+normal*(.12+.40*slope),1.)).xyz;
+    float bias=max(1.,6144./float(textureSize(shipShadow,0).x));
+    vec3 p=(shipFromLight*vec4(place+normal*(.12+.40*slope)*bias,1.)).xyz;
     if(any(greaterThan(abs(p-.5),vec3(.5)))) return 1.;
-    if(FINE < 2) return texture(shipShadow,p);
+    if(detail < 2) return texture(shipShadow,p);
     vec2 t=.75/vec2(textureSize(shipShadow,0));
     return .25*(texture(shipShadow,p+vec3(-t.x,-t.y*.4,0.))+texture(shipShadow,p+vec3(t.x*.4,-t.y,0.))+texture(shipShadow,p+vec3(t.x,t.y*.4,0.))+texture(shipShadow,p+vec3(-t.x*.4,t.y,0.)));
   }
   struct Surface { vec3 colour; float rough, metal; vec3 normal; float above, below; vec3 lamps; float open; };
+  ${spray}
   vec3 lit(Surface s, vec3 place, vec3 toEye, float sun){
+    ${painted('s.open*=mix(1.,visibleSky,.52);')}
     vec3 n=s.normal, h=normalize(sunWay+toEye), f0=mix(vec3(.045),s.colour,s.metal), dull=s.colour*(1.-s.metal);
     float nl=max(0.,dot(n,sunWay)), nv=max(.02,abs(dot(n,toEye))), nh=max(0.,dot(n,h)), a=max(.05,s.rough*s.rough), a2=a*a, d=nh*nh*(a2-1.)+1.;
     float seen=.5/(nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2)+1e-4), miss=1.-max(0.,dot(toEye,h)), m2=miss*miss;
@@ -50,14 +82,18 @@ export const shipLight = /* glsl */`
 `;
 
 const vertexShader = /* glsl */`
+  ${skylight}
   attribute vec4 marks, lamps;
   uniform float reach;
   varying vec3 place, side;
   varying vec2 flatPlace;
-  varying vec4 mark, light;
+  // The lamps and baked visibility belong to the part of the hull that
+  // covers the pixel. Sampling beyond an edge can turn a seam into a lamp.
+  centroid varying vec4 mark, light;
   void main(){
     vec4 at=modelMatrix*vec4(position,1.);
     place=at.xyz; side=normal; flatPlace=uv*reach; mark=marks;
+    ${bakeSky}
     light=vec4(12.*lamps.rgb*lamps.rgb*vec3(1.4,1.02,.62),lamps.a);
     gl_Position=projectionMatrix*viewMatrix*at;
   }`;
@@ -65,7 +101,7 @@ const vertexShader = /* glsl */`
 const reading = /* glsl */`
   varying vec3 place, side;
   varying vec2 flatPlace;
-  varying vec4 mark, light;
+  centroid varying vec4 mark, light;
   ${shipLight}
   uniform float lampPower;
   // Turns a normal of a flat picture to where the picture lies in space.
@@ -85,12 +121,11 @@ const hardware = /* glsl */`
   void main(){
     vec3 n=normalize(side), toEye=normalize(cameraPosition-place), paint=texture2D(colour,flatPlace).rgb, shape=texture2D(form,flatPlace).rgb, kind=texture2D(finish,flatPlace).rgb;
     // The same pictures again, much smaller, break up what is even from near by.
-    #if FINE > 0
-    vec3 close=texture2D(finish,flatPlace.yx*5.3+.37).rgb;
-    float uneven=texture2D(finish,flatPlace*.23+mark.r).r;
-    #else
     vec3 close=vec3(.5); float uneven=.5;
-    #endif
+    if (detail>0) {
+      close=texture2D(finish,flatPlace.yx*5.3+.37).rgb;
+      uneven=texture2D(finish,flatPlace*.23+mark.r).r;
+    }
     Surface s;
     s.colour=paint*bright*(.30+1.30*mark.r)*(.80+.9*(uneven-.42))*(.90+.2*close.b);
     // Dark plates are bare gunmetal, light ones painted.
@@ -101,8 +136,9 @@ const hardware = /* glsl */`
     s.colour=mix(s.colour*(1.-.62*dirt),bare,worn*.75);
     s.rough=clamp(mix(kind.r-.16*gun+.12*dirt+.10*(close.r-.5),.36,worn),.16,1.);
     s.metal=max(max(kind.g*(1.-tarnish),worn*.8),gun*.5);
-    s.normal=FINE > 0 ? onSurface(n,(shape.xy*2.-1.)*1.15) : n;
+    s.normal=detail > 0 ? onSurface(n,(shape.xy*2.-1.)*1.15) : n;
     s.above=light.a; s.below=mark.a; s.lamps=light.rgb*lampPower; s.open=shape.b;
+    ${painted('coat(s,flatPlace*4.8+.35*mark.r,place,.82+.40*worn);')}
     float sun=dot(n,sunWay) > -.05 ? shipShade(place,n) : 0.;
     gl_FragColor=vec4(lit(s,place,toEye,sun),1.);
   }`;
@@ -116,6 +152,7 @@ const deckShader = /* glsl */`
     vec3 kind=texture2D(finish,flatPlace).rgb, fall=texture2D(floorLight,flatPlace).rgb;
     kind.r*=.72;
     Surface s=Surface(texture2D(colour,flatPlace).rgb,kind.r,kind.g,n,light.a,mark.a,fall*fall*vec3(18.,13.,8.)*lampPower,1.);
+    ${painted('coat(s,place.xz*.19,place,.34); n=s.normal; kind.r=s.rough;')}
     vec3 c=lit(s,place,toEye,dot(n,sunWay) > 0. ? shipShade(place,n) : 0.);
     // The lamps under the ceiling lie in the polished floor.
     vec3 r=reflect(-toEye,n); vec2 at=place.xz+r.xz*(hall.y-place.y)/max(.02,r.y);
@@ -135,14 +172,23 @@ const deckShader = /* glsl */`
 const glassShader = /* glsl */`
   uniform float glow, paneHigh;
   float chance(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+  ${gallery}
   void main(){
     vec3 n=normalize(side), eye=normalize(place-cameraPosition), along=normalize(cross(vec3(0.,1.,0.),n)), up=cross(n,along);
     float u=flatPlace.x, high=paneHigh, v=flatPlace.y*high, wide=4.8;
     if(dot(dFdx(place),along)*dFdx(u) < 0.) along=-along;
     vec3 way=vec3(dot(eye,along),dot(eye,up),max(.05,-dot(eye,n)));
-    float room=floor(u/wide), seed=floor(place.y*.31)+floor(place.x*.004)*7., lot=chance(vec2(room,seed)), kind=chance(vec2(room+31.,seed)), size=fwidth(u);
+    // Each strip's randomized UV offset selects rooms for the entire pane.
+    // A world-height seed used to turn lights off halfway up the glass.
+    float room=floor(u/wide), seed=step(0.,n.z)*19., lot=chance(vec2(room,seed)), kind=chance(vec2(room+31.,seed)), size=fwidth(u);
+    vec3 local=place-controlRoom;
+    if(all(lessThan(abs(local),vec3(28.1,3.3,.06)))) {
+      gl_FragColor=vec4(glow*controlLight(local,way,size),1.);
+      return;
+    }
     // Walks to the walls of the room.
-    vec3 from=vec3(mod(u,wide),v,0.), deep=vec3(wide,high+.35,4.2), far=(mix(vec3(0.),deep,step(0.,way))-from)/way;
+    vec3 from=vec3(mod(u,wide),v,0.), deep=vec3(wide,high+.35,4.2);
+    vec3 far=abs(mix(vec3(0.),deep,step(0.,way))-from)/max(abs(way),vec3(.000001));
     float t=min(far.z,min(far.x > 0. ? far.x : 99.,far.y > 0. ? far.y : 99.));
     vec3 hit=from+way*t;
     vec3 warm=mix(vec3(1.,.40,.09),vec3(1.,.60,.26),kind);
@@ -155,21 +201,25 @@ const glassShader = /* glsl */`
       room_+=vec3(.25,.6,.75)*step(.93,shelf)*.7;
     }
     if(far.y == t && way.y < 0.) room_*=.4;
-    #if FINE > 0
     // Somebody stands a metre behind the glass.
-    vec2 q=from.xy+way.xy*1.1/way.z-vec2(.8+3.2*lot,0.);
-    float body=max(smoothstep(.27,.20,abs(q.x))*smoothstep(1.52,1.45,q.y),smoothstep(.17,.11,length(q-vec2(0.,1.66))));
-    room_*=1.-.93*body*step(.80,kind);
-    #endif
+    if (detail>0) {
+      vec2 q=from.xy+way.xy*1.1/way.z-vec2(.8+3.2*lot,0.);
+      float body=max(smoothstep(.27,.20,abs(q.x))*smoothstep(1.52,1.45,q.y),smoothstep(.17,.11,length(q-vec2(0.,1.66))));
+      room_*=1.-.93*body*step(.80,kind);
+    }
     room_=mix(room_,warm*.52,smoothstep(.25,1.4,size));
     float on=mix(step(.24,lot)*(lot < .38 ? .22 : 1.),.72,smoothstep(2.,7.,size))*(.6+.8*chance(vec2(seed,room+7.)));
     // Frames between the panes, as much of them as one pixel sees.
     float edge=abs(fract(u/1.6)-.5)*1.6, pane=clamp((.71-edge)/max(size,.03)+.5,0.,1.); pane=mix(pane,.86,smoothstep(.6,1.6,size));
     // Far away the rows are thinner than a pixel and shine through it all the same.
     vec3 c=glow*room_*on*pane*(1.+2.2*smoothstep(.45,3.,size));
-    // Outside, the glass mirrors sky and ground.
-    float miss=1.-abs(dot(eye,n)), f=.04+.96*miss*miss*miss*miss*miss; vec3 r=reflect(eye,n);
-    c=c*(1.-f)+f*mix(groundLight,skyLight,smoothstep(-.1,.1,r.y))*pane+vec3(.004)*(1.-pane);
+    // These windows look out on space. A grazing return of the local sky
+    // veils the room, with a soft solar glint only on the sunlit hull.
+    vec3 r=reflect(eye,n), outside=mix(groundLight,skyLight,smoothstep(-.1,.1,r.y));
+    float f=mirrored(abs(dot(eye,n)),1.50);
+    float sun=pow(clamp(dot(r,sunWay),0.,1.),360.)/(1.+size*size);
+    if (sun>.0001 && dot(n,sunWay)>0.) outside+=sunLight*sun*shipShade(place,n);
+    c=c*(1.-f)+f*outside*pane+vec3(.004)*(1.-pane);
     gl_FragColor=vec4(c,1.);
   }`;
 
@@ -196,7 +246,12 @@ function shadowOf(renderer, meshes, way) {
   const seen = new T.Box3();
   for (let i = 0; i < 8; i++) seen.expandByPoint(new T.Vector3(i&1 ? box.max.x : box.min.x, i&2 ? box.max.y : box.min.y, i&4 ? box.max.z : box.min.z).applyMatrix4(eye.matrixWorldInverse));
   Object.assign(eye,{ left:seen.min.x, right:seen.max.x, bottom:seen.min.y, top:seen.max.y, near:-seen.max.z-5, far:-seen.min.z+5 }); eye.updateProjectionMatrix();
-  const target = new T.WebGLRenderTarget(8192,3072), depth = target.depthTexture = new T.DepthTexture(8192,3072,T.FloatType);
+  // Only depth is sampled. A single red channel suffices for the unused colour attachment.
+  const { best, capture } = formatOf(renderer);
+  const width = Math.min(renderer.capabilities.maxTextureSize, capture ? 8192 : [2048,4096,6144][best]);
+  const height = Math.round(width*3/8);
+  const target = new T.WebGLRenderTarget(width,height,{ format:T.RedFormat });
+  const depth = target.depthTexture = new T.DepthTexture(width,height,T.FloatType);
   depth.compareFunction = T.LessEqualCompare; depth.minFilter = depth.magFilter = T.LinearFilter;
   const stage = new T.Scene(), plain = new T.MeshBasicMaterial({ colorWrite:false, side:T.DoubleSide });
   for (const mesh of meshes) { const copy = new T.Mesh(mesh.geometry,plain); copy.position.copy(mesh.position); copy.scale.copy(mesh.scale); stage.add(copy); }
@@ -207,24 +262,26 @@ function shadowOf(renderer, meshes, way) {
   return { target, depth, matrix };
 }
 
-export async function stargazer({ renderer, sunWay = new T.Vector3(.92,.31,-.25), sunLight = golden.clone().multiplyScalar(12.5), skyLight = new T.Color(.022,.068,.185), groundLight = new T.Color(.066,.036,.014), lampPower = 1, clay = false }) {
+export async function stargazer({ renderer, sunWay = new T.Vector3(.92,.31,-.25), sunLight = golden.clone().multiplyScalar(12.5), skyLight = new T.Color(.022,.068,.185), groundLight = new T.Color(.066,.036,.014), lampPower = 1, clay = false, boarding = false }) {
   const loading = squeezedModel('ship',['marks','lamps']), root = new T.Group();
   const tiles = async name => ({ colour:{ value:await picture('ship-'+name+'-colour',{ color:true }) }, form:{ value:await picture('ship-'+name+'-form') }, finish:{ value:await picture('ship-'+name+'-finish') } });
   const [plates,works,bronze,deckColour,deckFinish,deckLight,letters] = await Promise.all([tiles('plates'),tiles('works'),tiles('bronze'),picture('ship-deck-colour',{ color:true }),picture('ship-deck-finish'),picture('ship-deck-light'),picture('ship-name')]);
   const { about, parts } = await loading;
   const shared = {
     sunWay:{ value:sunWay.clone().normalize() }, sunLight:{ value:sunLight }, skyLight:{ value:skyLight }, groundLight:{ value:groundLight }, lampPower:{ value:lampPower },
-    shipShadow:{ value:null }, shipFromLight:{ value:new T.Matrix4() },
+    shipShadow:{ value:null }, shipFromLight:{ value:new T.Matrix4() }, detail:{ value:2 },
+    coating:{ value:enamel },
   };
-  const make = (code, own, more) => new T.ShaderMaterial({ defines:{ FINE:2 }, vertexShader, fragmentShader:reading+code, uniforms:{ reach:{ value:1 }, ...shared, ...own }, side:T.DoubleSide, ...more });
+  const make = (code, own, more) => new T.ShaderMaterial({ vertexShader, fragmentShader:reading+code, uniforms:{ reach:{ value:1 }, ...shared, ...own }, side:T.DoubleSide, ...more });
   const { mouth } = about, ceiling = mouth.high[1]-1.75;
   const surfaces = {
     plates:make(hardware,{ ...plates, tarnish:{ value:0 }, gunmetal:{ value:1 }, bright:{ value:.78 }, dirty:{ value:1 }, bare:{ value:new T.Color(.36,.35,.34) } }),
     works:make(hardware,{ ...works, tarnish:{ value:.3 }, gunmetal:{ value:0 }, bright:{ value:1.1 }, dirty:{ value:.8 }, bare:{ value:new T.Color(.30,.30,.31) } }),
-    bronze:make(hardware,{ ...bronze, tarnish:{ value:.5 }, gunmetal:{ value:0 }, bright:{ value:1.02 }, dirty:{ value:.9 }, bare:{ value:new T.Color(.86,.56,.25) } }),
-    glass:make(glassShader,{ glow:{ value:3.4 }, paneHigh:{ value:2.3 } }),
+    bronze:make(hardware,{ ...bronze, coating:{ value:satin }, tarnish:{ value:.5 }, gunmetal:{ value:0 }, bright:{ value:1.02 }, dirty:{ value:.9 }, bare:{ value:new T.Color(.86,.56,.25) } }),
+    glass:make(glassShader,{ glow:{ value:3.4 }, paneHigh:{ value:2.3 },
+      controlRoom:{ value:new T.Vector3(mouth.along[0]+70,12.7,mouth.face-mouth.deep+5.4) } }),
     lamp:make(lampShader,{ glow:{ value:5 } }),
-    deck:make(deckShader,{ colour:{ value:deckColour }, finish:{ value:deckFinish }, floorLight:{ value:deckLight }, hall:{ value:new T.Vector4(mouth.along[0]+22,ceiling,mouth.face-mouth.deep+14,mouth.face-6) } }),
+    deck:make(deckShader,{ coating:{ value:satin }, colour:{ value:deckColour }, finish:{ value:deckFinish }, floorLight:{ value:deckLight }, hall:{ value:new T.Vector4(mouth.along[0]+22,ceiling,mouth.face-mouth.deep+14,mouth.face-6) } }),
     name:make(nameShader,{ letters:{ value:letters } },{ transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }),
   };
   if (clay) for (const name of ['plates','works','bronze','deck']) surfaces[name] = make(`void main(){ vec3 n=normalize(side); gl_FragColor=vec4(lit(Surface(vec3(.4),.6,0.,n,light.a,mark.a,light.rgb*lampPower,1.),place,normalize(cameraPosition-place),shipShade(place,n)),1.); }`,{});
@@ -235,15 +292,20 @@ export async function stargazer({ renderer, sunWay = new T.Vector3(.92,.31,-.25)
     Object.assign(mesh.userData,{ small:part.small, port:part.port });
     if (part.surface === 'name') mesh.renderOrder = 5;
   });
-  const shadow = shadowOf(renderer,root.children.filter(mesh => !/^(glass|name)/.test(mesh.name)),shared.sunWay.value);
+  const format = formatOf(renderer);
+  const hull = root.children.filter(mesh => !mesh.userData.small && !mesh.userData.port && /^(plates|works|bronze)$/.test(mesh.name));
+  const change = boarding && lighterForms(hull,format,.44,.0012);
+  const cast = root.children.filter(mesh => !/^(glass|name)/.test(mesh.name) && (format.best || !mesh.userData.small));
+  const shadow = shadowOf(renderer,cast,shared.sunWay.value);
+  const choose = await change;
   shared.shipShadow.value = shadow.depth; shared.shipFromLight.value.copy(shadow.matrix);
-  let fineness = 2;
   /** How finely this computer can draw her: 2 with everything, 1 and 0 with simpler paint, 0 also without what is smaller than a hatch. */
   function fine(level) {
-    if (level === fineness) return;
-    fineness = level;
-    for (const surface of Object.values(surfaces)) { surface.defines.FINE = level; surface.needsUpdate = true; }
+    if (level === shared.detail.value) return;
+    shared.detail.value = level;
+    if (choose) choose(level);
     for (const mesh of root.children) mesh.visible = level > 0 || !mesh.userData.small;
   }
-  return { root, about, light:shared, surfaces, fine, dispose() { shadow.target.dispose(); for (const surface of Object.values(surfaces)) surface.dispose(); } };
+  fine(format.level);
+  return { root, about, light:shared, surfaces, fine, format, dispose() { shadow.target.dispose(); for (const surface of Object.values(surfaces)) surface.dispose(); } };
 }

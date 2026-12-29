@@ -5,10 +5,11 @@ import { takeOf } from './library/first-word-acting.mjs';
 import { planTurns, trailing } from '../head-turn.mjs';
 import { lidFollow } from '../eye-motion.mjs';
 import { model, picture } from './assets.mjs';
-import { film } from './light-fineness.mjs';
+import { film, opticsSize } from './light-fineness.mjs';
 import { rests } from './light-prepare.mjs';
 import { filmCurve } from './lens.mjs';
 import { macroLens } from './glass-lens.mjs';
+import { defocusedSet } from './glass-backdrop.mjs';
 import { shining, worn } from './glass-metal.mjs';
 import { roomSeenInTime } from './glass-mirror.mjs';
 import { createPlate } from './glass-plate.mjs';
@@ -87,7 +88,7 @@ async function reader(world, renderer) {
   const map = new T.CanvasTexture(document.createElement('canvas')), uniforms = { portrait:{ value:map }, beam:{ value:0 }, strong:{ value:0 } };
   map.colorSpace = T.SRGBColorSpace;
   // The portrait comes as a picture for the screen, so it is taken back into light before the lens of the film develops it. Over the cheek that looks at the glass go the pale traces of the writing.
-  const material = new T.ShaderMaterial({ uniforms, transparent:true,
+  const material = new T.ShaderMaterial({ uniforms, transparent:true, depthFunc:T.AlwaysDepth,
     vertexShader:`
       varying vec2 at; varying vec2 depth;
       void main(){
@@ -100,9 +101,9 @@ async function reader(world, renderer) {
         // The lens holds on the eyes. The pinned hair and nape fall behind the plane of focus.
         float back=1.-smoothstep(.25,.49,at.x), neck=1.-smoothstep(.22,.39,at.y);
         vec4 c=texture2D(portrait,at);
-        if (c.a < .12) discard;
-        // The workshop glimpsed between wisps must keep its blur instead of snapping into focus.
-        float behind=max(.13*back,.081*neck)+.28*(1.-smoothstep(.12,.92,c.a));
+        if (c.a < .003) discard;
+        // Coverage changes how much we see of a strand, never its focal distance.
+        float behind=max(.13*back,.081*neck);
         gl_FragDepth=gl_FragCoord.z+.5*depth.y*(1./(depth.x+behind)-1./depth.x);
         // Keep the fine texture of the portrait under the wash of light.
         // Let the warmer light diffuse further into the shadow side.
@@ -130,7 +131,7 @@ async function reader(world, renderer) {
     uniforms.beam.value = beam;
     uniforms.strong.value = strong;
     // Pose, camera and changing illumination all sample the same instant, including in a 24 fps preview.
-    const pixels = portraitPixels(fine, renderer.domElement.height);
+    const pixels = opticsSize(portraitPixels(fine, renderer.domElement.height),4096);
     if (progress === painted && kept === pixels) return;
     painted = progress;
     const pose = readingPose(take, 4.29*progress);
@@ -150,7 +151,10 @@ async function workshop(world) {
   const warm = new T.PointLight(0xff9146, 2.9, 3.5, 2), cold = new T.PointLight(0x62d8ff, 2.3, 4, 2);
   warm.position.set(-.55, .32, -1.45);
   cold.position.set(1.3, .5, -1.6);
-  world.add(room, warm, cold);
+  const set = new T.Group();
+  set.add(room, warm, cold);
+  world.add(set);
+  return set;
 }
 
 const way = track([[0, .050, -.012, 1.073, .034, .002, 0, 22, 26, .012], [4.6, .010, .004, .955, .020, .010, 0, 22, 26, .004]]);
@@ -158,9 +162,15 @@ const way = track([[0, .050, -.012, 1.073, .034, .002, 0, 22, 26, .012], [4.6, .
 export async function createSophia({ renderer }) {
   const world = new T.Scene(), panes = new T.Scene(), sparks = new T.Scene(), camera = new T.PerspectiveCamera(22, 16/9, .02, 8);
   world.background = new T.Color(.0008, .0012, .0018);
-  const lens = macroLens({ world, panes, sparks, camera }), [expose, glass, touched] = await Promise.all([reader(world, renderer), model('glass-plate'), picture('glass-touched'), workshop(world)]);
+  const [expose, glass, touched, set] = await Promise.all([reader(world, renderer), model('glass-plate'), picture('glass-touched'), workshop(world)]);
   expose(0, 0, .5);
   const around = await roomSeenInTime(renderer, world, [.2, 0, .3], 128);
+  const room = new T.Scene();
+  room.background = world.background;
+  room.add(set);
+  const lens = macroLens({ world, panes, sparks, camera, before:device => backdrop.draw(device) });
+  const backdrop = defocusedSet(room, camera, lens);
+  world.add(backdrop.layer);
   const plate = createPlate({ lens, shape:glass.plate, touched, around:around.texture }), pages = [];
   panes.add(plate.pane);
   sparks.add(plate.sparks);
@@ -181,6 +191,6 @@ export async function createSophia({ renderer }) {
     stand(camera, way(seconds), straight);
     plate.stand(place, camera);
   }
-  function dispose() { lens.dispose(); around.dispose(); }
-  return { scene:lens.scene, inner:lens.inner, camera, update, dispose };
+  function dispose() { lens.dispose(); around.dispose(); backdrop.dispose(); }
+  return { scene:lens.scene, inner:[...lens.inner, room], camera, update, dispose };
 }

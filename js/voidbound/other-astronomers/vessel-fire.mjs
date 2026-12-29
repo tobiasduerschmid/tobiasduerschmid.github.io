@@ -1,11 +1,13 @@
 // Hydrogen that burns with oxygen: nearly invisible, a pale blue cone. In thick air the jet is squeezed again and again, and where it is squeezed
 // it shines; in thin air it opens wide and fades. Every jet is round, so the light along a line of sight through it has a closed form.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { opticsSize } from './light-fineness.mjs';
+import { engrave, finishFor } from './surface-detail.mjs';
 
 const long = 34, wide = 4.2;
 
 export function createFire({ radius, mouth }) {
-  const shape = new T.CylinderGeometry(wide, 1.05, long, 24, 1, false);
+  const shape = new T.CylinderGeometry(wide, 1.05, long, opticsSize(24,96), 1, false);
   shape.rotateX(Math.PI);
   shape.translate(0, -long/2, 0);
   const uniforms = { power:{ value:0 }, air:{ value:1 }, seconds:{ value:0 } };
@@ -22,6 +24,7 @@ export function createFire({ radius, mouth }) {
     fragmentShader:`
       varying vec3 at, eye; varying float own;
       uniform float power, air, seconds;
+      ${finishFor()}
       void main(){
         vec3 way=normalize(at-eye);
         // Where the line of sight comes nearest to the middle of the jet.
@@ -36,6 +39,18 @@ export function createFire({ radius, mouth }) {
         float tail=exp(-s*mix(.11,.085,air))*smoothstep(0.,.25,s)*smoothstep(${long.toFixed(1)},${(long*.6).toFixed(1)},s);
         float hot=exp(-s*1.3);
         vec3 light=vec3(.045,.16,.33)*(core+edge)*(1.+shake*3.)+vec3(.62,.80,1.)*knot+vec3(.75,.85,1.)*core*hot*1.6;
+        ${engrave(`
+          // Shock diamonds converge on the axis. The outer shear layer
+          // twists with the escaping plume and breaks up downstream.
+          vec3 plume=vec3(p.xz*3.2+own*2.,s*.67-seconds*8.);
+          float mix_=mineral(plume)+.33*mineral(plume*2.68);
+          float radius=off/max(girth,.1);
+          float shock=abs(radius-.81*abs(2.*fract(beat+.2)-1.));
+          float width=max(fwidth(shock),.046);
+          float glint=(1.-smoothstep(.0,width,shock))*(.046/width);
+          light*=1.+.30*(mix_-.65)*smoothstep(.12,.82,radius)*smoothstep(1.,7.,s);
+          light+=vec3(.18,.39,.75)*air*glint*exp(-.13*max(s,0.))*core;
+        `)}
         gl_FragColor=vec4(light*tail*power*.42*min(1./sqrt(flat_),3.),1.);
       }`,
   });

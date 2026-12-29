@@ -9,10 +9,22 @@ const directory = join(__dirname,'../../assets/voidbound/film');
 const json = async file => JSON.parse(await readFile(file,'utf8'));
 const load = name => import('../../js/voidbound/'+name+'.mjs');
 
-test('every human take follows its English recording and includes all facial controls', async () => {
+test('Sophia narrates The Other Astronomers over the current English recording', async () => {
+  // At the glass she reads silently. The voice-over has captions and a
+  // recording, while her reaction is directed independently of the words.
+  const { storyFilms } = await load('story-films');
+  const { astrophysicist } = await load('voyage');
+  const { recordings } = await load('film-recordings');
+  const { lines, sound } = storyFilms['last-light'];
+  const audio = await readFile(new URL(sound));
+  assert.equal(createHash('sha256').update(audio).digest('hex'),recordings['other-astronomers']);
+  assert.ok(lines.length > 0);
+  for (const { speaker, words } of lines) assert.deepEqual(speaker,astrophysicist,words);
+});
+
+test('every on-camera speaking take follows its English recording and includes all facial controls', async () => {
   const { lines } = await load('other-astronomers/library/first-word-lines');
   const { recordings } = await load('film-recordings');
-  const { timeline } = await load('other-astronomers/times');
   const { passageFilms } = await load('passage-films');
   const { openingAudio } = await load('opening-cues');
   const { filmControls } = await load('film-performance');
@@ -43,9 +55,6 @@ test('every human take follows its English recording and includes all facial con
   }
   await check('first-word',lines.filter(line => line.who !== 'kite').map(line => ({
     clip:'first-word-'+line.n, seconds:line.lasts,
-  })));
-  await check('other-astronomers',timeline.lines.map(({ at,until },i) => ({
-    clip:'other-astronomers-'+i, seconds:until-at,
   })));
   await check('passages',Object.values(passageFilms).flatMap(({ reel }) => {
     const { shot } = reel.cuts[0], { starts,duration } = openingAudio[shot.id];

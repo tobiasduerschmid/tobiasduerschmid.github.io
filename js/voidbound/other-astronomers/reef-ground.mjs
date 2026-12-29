@@ -1,15 +1,20 @@
 // The ground of the builders' home: basalt columns, an arch, sand, and the edge of the trench. tools/models/reef_ground.py builds it.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { picture } from './assets.mjs';
+import { picture, masterModel, sculptFor } from './assets.mjs';
 import { unpacked } from './reef-store.mjs';
 import { measured, patched, threeWays } from './reef-surface.mjs';
+import { engrave, finish, finishFor } from './surface-detail.mjs';
+import { film } from './light-fineness.mjs';
 
 /** Rock with what grows on it, and sand that has settled in the hollows. All in metres of the world. */
 export async function stony({ sandy = true } = {}) {
-  const [rock, growth, sand] = await Promise.all(['reef-rock','reef-growth','reef-sand'].map(name => picture(name)));
+  const [rock, growth, sand, deposits] = await Promise.all([
+    picture('reef-rock'),picture('reef-growth'),picture('reef-sand'),
+    film.ultra ? import('./reef-minerals.mjs').then(m=>m.seabed(sandy)) : {},
+  ]);
   const material = measured(new T.MeshStandardMaterial({ roughness:.92, metalness:0 }));
   return patched(material, 'stony' + sandy, {
-    uniforms:{ rockMap:{ value:rock }, growthMap:{ value:growth }, sandMap:{ value:sand } },
+    uniforms:{ rockMap:{ value:rock }, growthMap:{ value:growth }, sandMap:{ value:sand }, ...deposits.uniforms },
     declare:'varying vec3 groundAt,groundUp;\n',
     vertex:{ project_vertex:`
       vec4 placed=vec4(transformed,1.);vec3 turnedUp=objectNormal;
@@ -20,6 +25,8 @@ export async function stony({ sandy = true } = {}) {
     fragmentDeclare:`
       uniform sampler2D rockMap,growthMap,sandMap;
       ${threeWays}
+      ${deposits.declaration ?? ''}
+      ${finishFor('rock','sand')}
       vec3 slope;float rough;`,
     fragment:{
       color_fragment:`
@@ -41,6 +48,7 @@ export async function stony({ sandy = true } = {}) {
         vec3 color=mix(stone,skin,living);
         slope=mix(slope,crust.xyz*1.1+wide.xyz*.6,living);
         rough=mix(.80+.2*(1.-near.a),.95,living);
+        ${deposits.basalt ?? ''}
         ${sandy ? `
         // Sand lies where the maker of the ground laid it, and as dust on everything that is flat.
         vec4 ripple=texture2D(sandMap,p.xz*vec2(.42,.55)+.1*wide.xz);
@@ -51,10 +59,20 @@ export async function stony({ sandy = true } = {}) {
         float bank=smoothstep(.32,.68,.68*patches+.32*wide.a);
         vec3 grains=mix(vec3(.124,.165,.31),vec3(.48,.28,.156),bank)*(.67+.46*ripple.b);
         vec2 crest=1.-2.*ripple.rg;
-        color=mix(color,grains,bed);slope=mix(slope,vec3(-crest.x,0.,-crest.y)*.8,bed);rough=mix(rough,.97,bed);` : ''}
+        color=mix(color,grains,bed);slope=mix(slope,vec3(-crest.x,0.,-crest.y)*.8,bed);rough=mix(rough,.97,bed);
+        ${deposits.drift ?? ''}` : ''}
         diffuseColor.rgb=color;`,
       roughnessmap_fragment:'roughnessFactor=rough;',
-      normal_fragment_maps:'normal=normalize(normal+mat3(viewMatrix)*(slope-n*dot(slope,n)));',
+      normal_fragment_maps:`normal=normalize(normal+mat3(viewMatrix)*(slope-n*dot(slope,n)));
+        ${sandy ? engrave(`
+          vec3 stoneTone=diffuseColor.rgb, stoneNormal=normal;
+          float stoneRough=roughnessFactor;
+          basaltGrain(p,-vViewPosition,stoneTone,stoneRough,stoneNormal);
+          shellSand(p,-vViewPosition,diffuseColor.rgb,roughnessFactor,normal);
+          diffuseColor.rgb=mix(stoneTone,diffuseColor.rgb,bed);
+          normal=normalize(mix(stoneNormal,normal,bed));
+          roughnessFactor=mix(stoneRough,roughnessFactor,bed);
+        `) : finish('rock','p')}`,
     },
   });
 }
@@ -144,14 +162,35 @@ function built(place, facing, shade, index) {
   return shape;
 }
 
+export async function terrainMeshes() {
+  const { rows, about } = await unpacked('reef-ground');
+  const rock = await columns(rows,about,2,async () => {});
+  return { ...rock, sand:sands(rows,about,2), about:{} };
+}
+
 /** Returns { fine(level) }: 2, 1 or 0, how much this computer can draw. */
 export async function reefGround(scene, rest = async () => {}) {
+  const master = await masterModel('reef-ground');
+  if (master) {
+    const { shingle } = await import('./reef-shingle.mjs');
+    shingle(scene,master.sand);
+    const material = await stony();
+    for (const shape of Object.values(master)) if (shape.isBufferGeometry) {
+      const mesh = new T.Mesh(shape,material);
+      mesh.userData.throwsShadow = shape !== master.sand;
+      scene.add(mesh);
+    }
+    return { fine() {} };
+  }
+  const sculpt = sculptFor('reef-ground');
   const [{ rows, about }, material] = await Promise.all([unpacked('reef-ground', rest), stony()]);
   // All three are made now, so that nothing stops the film when it finds out how fast the computer is.
   const levels = [];
   for (const level of [0,1,2]) {
     const group = new T.Group();
-    for (const shape of [...await columns(rows, about, level, rest), sands(rows, about, level)]) {
+    const rock = await columns(rows, about, level, rest), sand = sands(rows, about, level);
+    if (level===2) await sculpt({ ...rock,sand },rest);
+    for (const shape of [...rock,sand]) {
       const mesh = new T.Mesh(shape, material);
       mesh.userData.throwsShadow = false;
       group.add(mesh);

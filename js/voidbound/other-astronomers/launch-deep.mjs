@@ -2,8 +2,9 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { model } from './assets.mjs';
 import { createBubbles } from './launch-bubbles.mjs';
-import { moments } from './launch-path.mjs';
-import { rock } from './materials.mjs';
+import { heightAt, moments } from './launch-path.mjs';
+import { launchYard } from './launch-yard.mjs';
+import { bronze, rock } from './materials.mjs';
 import { createSwimmer, signal } from './swimmer.mjs';
 import { grownBronze } from './vessel-metal.mjs';
 
@@ -152,12 +153,14 @@ export async function createDeep({ axis, lampLight, lampEnds, tanks, sun, finene
   ground.receiveShadow = true;
   // It lies nearly in the dark: small computers leave it out.
   ground.visible = fineness > 1;
-  standing.add(ground);
+  const yard = launchYard(shapes.about, angles, bronze({ silt:.08, wear:1.35, scale:2.6 }));
+  standing.add(ground, yard.root);
   const live = crowd(standing, fineness), bubbles = createBubbles({ comb:shapes.about.comb, angles, intakes:[tanks[0] + 5, tanks[1] + 3], free:moments.free, rise:moments.nose - moments.free, axis, lampLight, sun });
   const rays = dawn(sun);
   root.add(bubbles.root, rays.mesh);
   return { root, update(t, fineness) {
     rays.update(t, fineness);
+    yard.track(heightAt(t)-middle);
     fine.visible = fineness > 1;
     light.visible = !fine.visible;
     live(t);

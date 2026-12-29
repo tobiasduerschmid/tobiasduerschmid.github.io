@@ -13,7 +13,7 @@
 //   filled    [frame, width]       only this frame is filled in that way, or with -1 all of them. WIDTH: how far the front reaches at one moment
 //   once      'name'               paints only the first of all pictures with this name, for small computers: the star is so far away that it hardly moves
 //   sparks    1                    how bright the lights of the builders are along the growing ends
-import { film } from './light-fineness.mjs';
+import { film, formatOf } from './light-fineness.mjs';
 import { nextPicture as breath } from './light-prepare.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { createCathedral } from '../cathedral.mjs';
@@ -22,6 +22,7 @@ import { compile } from '../shader-program.mjs';
 import { filmCurve } from './light-curve.mjs';
 import { onBareCard } from './heavens.mjs';
 import { sparkLights } from './building-sparks.mjs';
+import { engrave } from './surface-detail.mjs';
 
 const eachFrame = rows*rows;
 
@@ -71,6 +72,19 @@ const boneSurface = text => must(afterHead(text, 'in float age; in float apron;'
   'color = vec4(packed(rgb),max(covers,alone));', `
   if(apron > .5 && age < -.004) discard;
   float fresh = age < 1. ? exp(-max(0.,age)*95.) : 0.;
+  ${engrave(`
+    // A double row of rivets follows every newly laid plate. The finish
+    // is pale where incandescent, turning copper as the seam cools.
+    vec2 grid=vec2(on_.x/.0038,on_.y/.0024);
+    vec2 head=fract(grid+vec2(.5,.26))-.5;
+    float resolved=1.-smoothstep(.14,.42,foot/.0024);
+    float edge=length(head*vec2(1.6,1.));
+    float cap=(1.-smoothstep(.058,.118,edge))*resolved;
+    float pit=exp(-2300.*(edge-.128)*(edge-.128))*resolved;
+    rgb*=1.-.29*pit;
+    rgb+=vec3(.38,.22,.061)*cap*(.48+clamp(dot(head,vec2(3.,6.)),-.48,.84));
+    rgb+=fresh*vec3(.56,.20,.024)*cap;
+  `)}
   rgb += apron * (vec3(4.5,.68,.032)*exp(-max(0.,age)*19.) + vec3(8.,5.,2.2)*fresh);
   rgb += fresh*(vec3(1.5,.42,.07)*(.25+.75*hash(floor(onBar.xy*vec2(700.,3.))))+vec3(.30,.085,.012));
   color = vec4(packed(rgb),max(covers,alone)*smoothstep(-.012,-.006,age));`);
@@ -95,12 +109,40 @@ const mirrorSurface = text => must(afterHead(text, 'flat in float drawn;'),
     float t = seconds*2.1+mine.x*40.;
     n = normalize(n+slack*(along*cos(on.x*9.+on.y*4.+t)+cross(normal,along)*(sin(on.y*13.-on.x*5.-1.3*t)+.5*sin(on.x*21.+t))));
   }
+  ${engrave(`
+    // The taut sail bows between its bonded strips, especially at the
+    // corners. Fade these small changes in slope before a strip is subpixel.
+    vec3 strip=bary*31.415926;
+    vec3 ripple=sin(strip)*(1.-smoothstep(vec3(.36),vec3(2.8),fwidth(strip)));
+    n=normalize(n+.00083*((ripple.y-ripple.z)*along+ripple.x*cross(normal,along)));
+  `)}
   vec3 g = normalize(`);
 
 const lampCorners = text => must(afterHead(text, reached),
   'gl_Position = dot(cutAway', 'gl_Position = since(own.xyz,.11) < .0 || dot(cutAway');
 
-function growing(gl, source, vertices) {
+// The disc and its image in the turning mirrors share one advecting
+// granulation pattern. The geometry, dimming cues and luminosity stay put.
+function stellarSurface(source) {
+  if (!film.ultra || !source.includes('vec3 fireOf(')) return source;
+  return must(source, 'heat += fine_;', `
+    heat+=fine_;
+    float arc=exp2(lod)/heatFine;
+    float resolved=1.-smoothstep(.0012,.0043,arc);
+    if(resolved>0.){
+      // Hot upwelling centres bordered by cooler intergranular lanes.
+      vec3 bend=vec3(n3(34.*m),n3(34.*m+11.),n3(34.*m+21.));
+      vec3 p=early*157.+1.37*bend, q=late*157.+1.37*bend;
+      float lane=mix(abs(n3(p)-.5),abs(n3(q)-.5),share);
+      float streamers=mix(n3(p.zxy*2.2),n3(q.zxy*2.2),share);
+      float fibre=(streamers-.5)*(1.-smoothstep(.00063,.0022,arc));
+      heat+=resolved*(.042*(smoothstep(.009,.07,lane)-.70)+.085*fibre);
+    }
+  `);
+}
+
+function growing(gl, fragment, vertices) {
+  const source = stellarSurface(fragment);
   if (vertices?.includes('uniform vec3 grows;')) {
     const surface = source.includes('void clad(');
     return compile(gl, surface ? boneSurface(source) : source, surface ? boneCorners(vertices) : vertices);
@@ -162,21 +204,30 @@ export async function risingShell({ renderer }) {
     if (!sheet.visible) return;
     renderer.getDrawingBufferSize(size);
     // The painter is dear whatever it paints. Smaller computers let it work on a smaller picture, and thirty times in a second.
-    const smaller = Math.min(1, [960, 1280, Infinity][film.fineness]/size.x);
+    const smaller = film.ultra ? 1 : Math.min(1, [960, 1280, Infinity][film.fineness]/size.x);
     size.multiplyScalar(smaller).round();
-    const key = once ? [once, size.x, size.y].join() : film.fineness < 2 && [Math.floor(seconds*30), size.x, size.y].join();
+    const key = film.ultra ? null : once ? [once, size.x, size.y].join() : film.fineness < 2 && [Math.floor(seconds*30), size.x, size.y].join();
     if (key && key === painted) return;
     painted = key;
     if (picture.width !== size.x || picture.height !== size.y) picture.setSize(size.x, size.y);
     const whole = { bridge:[-1,-1], built:[0,0,0,0], later:[0,0], fill:[0,0,0,0], filled:[-1,0], ...state };
+    if (film.ultra) {
+      whole.detail = Math.max(1.9, whole.detail ?? 1);
+      whole.vague = false;
+    }
     if (bright > 0) whole.guest = { at:[0,0,0], reach:2, draw:view => sparks.draw(seconds, view, whole, bright, size) };
-    onBareCard(renderer, () => {
+    // This pass owns its camera. Match the shift applied to Three's
+    // projection in the shell's own coordinates, 1600 units across.
+    const middle = whole.middle ?? [0,0];
+    const project = (x,y) => onBareCard(renderer, () => {
+      if (film.ultra) whole.middle = [middle[0]+1600*x/size.x,middle[1]+1600*y/size.x];
       renderer.setRenderTarget(picture);
       // It asks the card how large the screen is. For this moment the picture is the screen.
       const card = renderer.getContext(), asIf = value => ({ value, configurable:true });
       Object.defineProperties(card, { drawingBufferWidth:asIf(size.x), drawingBufferHeight:asIf(size.y) });
       try { shell.draw(seconds, {}, whole); } finally { delete card.drawingBufferWidth; delete card.drawingBufferHeight; }
     });
+    if (!formatOf(renderer).capture?.beforeSample?.(project)) project(0,0);
   }
   return { paint, sheet, picture:picture.texture, dispose() { leavePainter(renderer); picture.dispose(); } };
 }

@@ -1,5 +1,7 @@
 // What lies and grows on the sand: worn stones, a few shells, tufts of grass that bend with the water. Every one of them has dug its own small hollow.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { film, opticsSize } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 import { model } from './assets.mjs';
 import { nacre, sand } from './materials.mjs';
 import { patched } from './reef-surface.mjs';
@@ -36,32 +38,37 @@ function lay(scene, shapes) {
 
 function grass(scene, seconds) {
   const random = sequence(909), points = [], own = [], index = [];
+  const edges = film.ultra ? [-1,-.14,0,.14,1] : [-1,1], step = edges.length;
   // At the far bank the tufts are narrow enough for fewer blades.
   for (const [x, z, tall] of growing) {
-    const far = Math.hypot(x,z) > 6, blades = far ? 28 : 46, rows = far ? 6 : 9;
+    const far = Math.hypot(x,z) > 6, blades = far ? 28 : 46, rows = opticsSize(far ? 6 : 9, far ? 18 : 32);
     for (let b = 0; b < blades; b++) {
-      const a = random()*2*Math.PI, r = tall*.17*Math.sqrt(random()), high = tall*(.45 + .55*random()), wide = .0030 + .0030*random(), turn = a + random() - .5, out = .1 + .5*random(), lot = random(), first = points.length/3;
-      for (let i = 0; i <= rows; i++) for (const side of [-1, 1]) {
+      const a = random()*2*Math.PI, r = tall*.17*Math.sqrt(random()), high = tall*(.45 + .55*random()), wide = .0030 + .0030*random(), turn = a + random() - .5, out = .1 + .5*random(), lot = random();
+      for (let i = 0; i <= rows; i++) for (const side of edges) {
         const t = i/rows, w = side*wide*(1 - t**3)*(.6 + .4*Math.min(1, t*5)), away = r + out*high*t*t*.8;
-        points.push(x + Math.cos(a)*away - Math.sin(turn)*w, swellsAt(x, z) - .02 + high*(t - .22*out*t*t), z + Math.sin(a)*away + Math.cos(turn)*w);
-        own.push(t, lot, high);
-        if (i) { const k = first + 2*i; if (side < 0) index.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+        // A folded cross section and the darker rib that holds it open.
+        const rib=wide*(1-t*t)*(.12*(1-side*side)+(side===0 ? .12 : 0));
+        const k=points.length/3;
+        points.push(x + Math.cos(a)*(away+rib) - Math.sin(turn)*w, swellsAt(x, z) - .02 + high*(t - .22*out*t*t), z + Math.sin(a)*(away+rib) + Math.cos(turn)*w);
+        own.push(t, lot, high, side);
+        if (i && side<1) index.push(k-step,k-step+1,k,k-step+1,k+1,k);
       }
     }
   }
   const shape = new T.BufferGeometry();
   shape.setAttribute('position', new T.Float32BufferAttribute(points, 3));
-  shape.setAttribute('blade', new T.Float32BufferAttribute(own, 3));
+  shape.setAttribute('blade', new T.Float32BufferAttribute(own, 4));
   shape.setIndex(index);
   shape.computeVertexNormals();
-  const uniforms = { swing:seconds }, declared = 'attribute vec3 blade; uniform float swing;\n';
+  const uniforms = { swing:seconds }, declared = 'attribute vec4 blade; uniform float swing;\n';
   // The foot follows the water at once, the tip later.
   const bends = `{ float late=blade.x*1.1+.35*blade.y; vec2 push=vec2(sin(1.30900*swing-late),.25*sin(.8*swing+blade.y*6.)); float h=blade.x*blade.x*blade.z;
     transformed.xz+=push*h*.55; transformed.y-=dot(push,push)*h*.16; }`;
   const material = patched(new T.MeshStandardMaterial({ roughness:.6, side:T.DoubleSide }), 'tide grass', {
-    uniforms, declare:'varying vec3 leaf;\n', vertexDeclare:declared, vertex:{ begin_vertex:bends + 'leaf=blade;' },
+    uniforms, declare:'varying vec4 leaf;\n', vertexDeclare:declared, vertex:{ begin_vertex:bends + 'leaf=blade;' },
     fragment:{
-      color_fragment:'diffuseColor.rgb=mix(vec3(.012,.050,.026),mix(vec3(.058,.18,.087),vec3(.33,.21,.045),leaf.y),leaf.x)*(.7+.6*fract(leaf.y*17.));',
+      color_fragment:'diffuseColor.rgb=mix(vec3(.012,.050,.026),mix(vec3(.058,.18,.087),vec3(.33,.21,.045),leaf.y),leaf.x)*(.7+.6*fract(leaf.y*17.));'
+        + engrave('diffuseColor.rgb*=1.-.28*(1.-smoothstep(.02,.18+fwidth(leaf.w),abs(leaf.w)));'),
       lights_fragment_begin:`
         #if NUM_DIR_LIGHTS > 0
           reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.2,1.05,.4)*(.12+.5*pow(max(dot(-geometryViewDir,directLight.direction),0.),2.));

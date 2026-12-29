@@ -3,6 +3,7 @@
 // tools/models/ship_squeeze.py writes them.
 import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { masterModel, sculptFor } from './assets.mjs';
 
 const breath = () => new Promise(resolve => setTimeout(resolve));
 
@@ -37,6 +38,9 @@ function reader(data) {
 
 /** { about, parts }: what the maker of NAME has written down, and for each of about.meshes its geometry. MARKS names what else each corner knows. */
 export async function squeezedModel(name, marks = []) {
+  const master = await masterModel(name);
+  if (master) return { about:master.about, parts:master.about.meshes.map((_,i) => master[i]) };
+  const sculpt = sculptFor(name);
   const get = async file => { const answer = await fetch((fileRoot + 'models/')+file); if (!answer.ok) throw Error(file+' answered '+answer.status); return answer; };
   const [about, file] = await Promise.all([get(name+'.json').then(r => r.json()),get(name+'.bin')]);
   const read = reader(new Uint8Array(await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())), parts = [];
@@ -51,5 +55,5 @@ export async function squeezedModel(name, marks = []) {
     parts.push(part);
     await breath();
   }
-  return { about, parts };
+  return { about, parts:await sculpt(parts) };
 }

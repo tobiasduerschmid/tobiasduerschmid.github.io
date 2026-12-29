@@ -15,9 +15,10 @@ import { kinds, numbersOfAVertex, suitedFigure } from './library/glass-suit-shap
 import { limbLength } from './library/glass-suit-surface.mjs';
 import { limbOf, onSleeve, sleeveFrame, sleeveRadius } from './library/glass-suit-sleeves.mjs';
 import { filmCurve } from './light-curve.mjs';
-import { film } from './light-fineness.mjs';
+import { film, opticsSize } from './light-fineness.mjs';
 import { nextPicture as breath, rests } from './light-prepare.mjs';
-import { ownStar } from './building-light.mjs';
+import { broadSun, ownStar } from './building-light.mjs';
+import { masterTexture } from './assets.mjs';
 
 const size = .97, broad = .95, degrees = Math.PI/180;
 /** Her portrait shows .425 m from side to side. It was painted from 27 degrees beside the way she looks, and the middle of the head stands at this place of it. */
@@ -88,7 +89,7 @@ async function geometryOf(stands) {
 
 /** Cloth and paint need a little unevenness: r and a are clouds, g and b how steep they are. */
 async function clouds(rest) {
-  const n = 256, high = new Float32Array(n*n), data = new Uint8Array(4*n*n), chance = (x, y) => { const v = Math.sin(x*127.1 + y*311.7)*43758.5453; return v - Math.floor(v); };
+  const n = opticsSize(256,1024), high = new Float32Array(n*n), data = new Uint8Array(4*n*n), chance = (x, y) => { const v = Math.sin(x*127.1 + y*311.7)*43758.5453; return v - Math.floor(v); };
   const soft = t => t*t*(3 - 2*t);
   for (const [cells, much] of [[8,.45], [19,.28], [47,.17], [128,.10]]) for (let y = 0; y < n; y++) { if (y % 32 === 0) await rest(); for (let x = 0; x < n; x++) {
     const u = x/n*cells, v = y/n*cells, i = Math.floor(u), j = Math.floor(v), a = soft(u - i), b = soft(v - j), at = (p, q) => chance((i + p) % cells + cells, (j + q) % cells);
@@ -96,7 +97,8 @@ async function clouds(rest) {
   } }
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const h = high[y*n + x], dx = high[y*n + (x + 1) % n] - h, dy = high[(y + 1) % n*n + x] - h;
-    data.set([255*h, 127.5 + 1400*dx, 127.5 + 1400*dy, 255*h].map(v => Math.min(255, Math.max(0, v))), 4*(y*n + x));
+    const gain = 1400*n/256;
+    data.set([255*h, 127.5 + gain*dx, 127.5 + gain*dy, 255*h].map(v => Math.min(255, Math.max(0, v))), 4*(y*n + x));
   }
   const map = new T.DataTexture(data, n, n);
   map.wrapS = map.wrapT = T.RepeatWrapping;
@@ -128,37 +130,55 @@ vec3 throughVisor(vec3 place, vec3 way, vec3 normal_, float edge) {
   float hairs = 0.;
   for (int i = 0; i < 6; i++) {
     float k = float(i), run = clamp((uv.y - .60)/.30, 0., 1.), lean = (k < 3. ? -1. : 1.), x = .545 + lean*(.215 + .020*mod(k, 3.)) + lean*run*(.05 + .022*k*.4)*sin(run*3. + k*1.7 + .55*clock) + .012*sin(run*9. + k + .8*clock);
-    hairs += smoothstep(.0042, .0010, abs(uv.x - x))*smoothstep(0., .08, uv.y - .60 - .02*k)*smoothstep(.93 - .025*k, .84 - .025*k, uv.y)*.55;
+    float h = uv.x - x, span = max(.0016, .55*fwidth(h));
+    float hair = smoothstep(-.0026-span, -.0026+span, h) - smoothstep(.0026-span, .0026+span, h);
+    hairs += hair*smoothstep(0., .08, uv.y - .60 - .02*k)*(1.-smoothstep(.84 - .025*k, .93 - .025*k, uv.y))*.55;
   }
   light = mix(light, starLight*lit*vec3(.10,.050,.022) + vec3(.004), min(hairs, .8));
   // The drop: a little ball of water that pulls itself round. It trembles, and shows the star upside down.
   vec3 middle = faceMiddle + faceFrame[0]*(.110 + .007*sin(.7*clock)) + faceFrame[1]*(-.040 + .010*sin(.52*clock + 1.)) + to*.055;
   vec3 from = middle - place; float near_ = dot(from, way); vec3 off = from - way*near_; float radius = .010*(1. + .05*sin(clock*3.1 + atan(off.y, off.x)*2.)), r = length(off)/radius;
-  if (r < 1.) {
-    vec3 n = normalize(-off/radius - way*sqrt(1. - r*r)), flip = -off; vec4 through = portraitAt(uv + flip.xy*9.);
-    float star = pow(max(0., dot(n, normalize(starWay*vec3(1.,1.,.2) + vec3(0.,.25,.8)))), 160.), pool = pow(max(0., dot(-n, normalize(starWay + vec3(0.,0.,-.6)))*.5 + .5), 5.);
-    light = mix(through.rgb*through.a, vec3(.010,.016,.024), .45*r*r) + starLight*lit*(vec3(1.,.72,.38)*pool*(.10 + .30*r*r) + 1.6*star) + vec3(.05,.07,.10)*pow(r, 6.);
+  float width = max(.001, .6*fwidth(r)), drop = 1.-smoothstep(1.-width, 1.+width, r);
+  if (drop > 0.) {
+    r = min(1., r);
+    vec3 n = normalize(-off/radius - way*sqrt(max(0., 1. - r*r))), flip = -off; vec4 through = portraitAt(uv + flip.xy*9.);
+    float sharp = 160./(1. + 36.*width*width);
+    float star = sharp/160.*pow(max(0., dot(n, normalize(starWay*vec3(1.,1.,.2) + vec3(0.,.25,.8)))), sharp), pool = pow(max(0., dot(-n, normalize(starWay + vec3(0.,0.,-.6)))*.5 + .5), 5.);
+    vec3 wet = mix(through.rgb*through.a, vec3(.010,.016,.024), .45*r*r) + starLight*lit*(vec3(1.,.72,.38)*pool*(.10 + .30*r*r) + 1.6*star) + vec3(.05,.07,.10)*pow(r, 6.);
+    light = mix(light, wet, drop);
   }
   // Her breath on the glass.
   vec2 mouth = at - vec2(.034, -.074); float cloud = exp(-dot(mouth, mouth)/(.0006 + .0011*fogged)), uneven = texture2D(clouds_, at*5.).r*.6 + texture2D(clouds_, at*13.).r*.4;
   float fog = fogged*cloud*smoothstep(.20, .62, uneven + .35*cloud);
   light = mix(light, starLight*lit*vec3(.085,.062,.042) + vec3(.030,.036,.046), .30*fog);
   // The glass itself: what it mirrors, fine scratches, a coat of gold as thin as breath.
-  vec3 back = reflect(way, normal_); float flat_ = pow(1. - max(0., dot(-way, normal_)), 4.), off_ = acos(clamp(dot(back, starWay), -1., 1.));
+  vec3 back = reflect(way, normal_); float flat_ = pow(1. - clamp(dot(-way, normal_), 0., 1.), 4.), off_ = acos(clamp(dot(back, starWay), -1., 1.));
   light = light*(1. - .8*flat_) + starLight*lit*(.9*flat_*(1. - smoothstep(.15, .55, off_)) + .012*flat_) + starLight*lit*vec3(1.,.6,.25)*.05*smoothstep(.80, 1., edge)*smoothstep(-.05, .13, at.x);
   // Blue grazing reflection of the sky around her and the thin inner edge of the solar coating.
   float rim = smoothstep(.59, 1., edge);
   float sky = smoothstep(-.18, .72, back.y) * (1. - .72*smoothstep(-.56, .35, back.x));
   light += vec3(.043, .131, .246)*sky*(.07 + rim);
-  light += vec3(.54, .72, .91)*sky*exp(-pow(abs(edge - .93)/.014, 2.))*.41;
+  float band = length(vec2(.014, .45*fwidth(edge)));
+  light += vec3(.54, .72, .91)*sky*exp(-pow(abs(edge - .93)/band, 2.))*(.014/band)*.41;
   return light;
 }`;
 
-export async function createHuman({ star, faces = 145*degrees, hand = [.66, 1.30, 0] }) {
-  const stands = pose(faces, hand), shapes = await geometryOf(stands), engine = createFaces({ small:film.fineness === 0 }), take = takeOf('Sophia reads the door');
+// The glove meets the rail as her whole body floats. Its position is measured before the scene scales her.
+const touch = 1.44, humanScale = 1.08;
+export const rail = { touch, humanScale, hand:[.70, (touch - .10)/humanScale, 0] };
+
+/** Bake the rigid suit at every detail level before preparing the animated portrait inside the visor. */
+export async function bakeHuman({ faces = 145*degrees, hand = [.66, 1.30, 0] }) {
+  const stands = pose(faces, hand);
+  return { stands, shapes:await geometryOf(stands) };
+}
+
+export async function createHuman({ star, ...reach }) {
+  const { stands, shapes } = await bakeHuman(reach);
+  const engine = createFaces({ small:film.fineness === 0 }), take = takeOf('Sophia reads the door');
   const rest = rests();
   await engine.prepare(['hana'], rest);
-  const sky = await clouds(rest);
+  const [sky,twill] = await Promise.all([clouds(rest),masterTexture('woven-suit')]);
   const map = new T.CanvasTexture(document.createElement('canvas'));
   map.colorSpace = T.SRGBColorSpace;
   const { frame:[right, up, ahead], origin } = stands.head, flip = ([x, y, z]) => new T.Vector3(x, y, -z), [c, s] = [Math.cos(portrait.aside), Math.sin(portrait.aside)];
@@ -172,6 +192,11 @@ export async function createHuman({ star, faces = 145*degrees, hand = [.66, 1.30
   };
   // Counted among what is transparent, though it hides everything: then Three.js leaves it out of the picture that the suits of water look up.
   const material = new T.MeshStandardMaterial({ roughness:.9, metalness:0, envMapIntensity:.6, transparent:true });
+  if (film.ultra) material.defines.WOVEN = 1;
+  if (twill) {
+    material.defines.TWILL=1;
+    uniforms.twill={ value:twill };
+  }
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     const across = 'vec3 vFacing, vAlong, vLocal, vOwn; varying vec4 vSurface; varying vec3 vWorld;';
@@ -181,6 +206,9 @@ export async function createHuman({ star, faces = 145*degrees, hand = [.66, 1.30
       .replace('#include <common>', `#include <common>
         varying ${across}
         uniform sampler2D clouds_, portrait; uniform vec3 owner, starWay, starLight, faceMiddle; uniform mat3 faceFrame; uniform float clock, fogged, lit;
+        #ifdef TWILL
+          uniform sampler2D twill;
+        #endif
         const float ${numbers};
         vec4 kind; vec3 local; const vec3 place = vec3(0.,9.,0.); float onGlass = 0., visorEdge = 9.;
         ${materials}
@@ -197,8 +225,32 @@ export async function createHuman({ star, faces = 145*degrees, hand = [.66, 1.30
         Material m = materialOf(cloth_, grime, rock);
         bool woven = kind.x == isCloth || kind.x == isGlove || kind.x == isBoot || kind.x == isStrap;
         vec2 bumps = m.slope + (folds.gb - .5)*(woven ? .55 : .06);
+        #ifdef WOVEN
+          // The cross thread dips under alternate warp strands. The glove
+          // is ribbed more finely than the pressure suit.
+          vec2 warp = cloth_*(kind.x==isGlove ? 2670. : 1740.) + folds.rr*2.3;
+          float strand = 1.-smoothstep(.68,2.05,max(fwidth(warp.x),fwidth(warp.y)));
+          float over = .5+.5*cos(.5*warp.x)*cos(.5*warp.y);
+          #ifdef TWILL
+            // An integer repeat around each sleeve avoids a seam under
+            // the elbow. Gloves use a tighter weave for flexibility.
+            float repeats=kind.x==isGlove ? 8. : 5.;
+            vec2 seam=sleeve ? vec2(skin_.x*(kind.y>=firstLeg ? 3. : 2.),cloth_.y*repeats) : cloth_*repeats;
+            vec4 yarn=texture2D(twill,seam+vec2(kind.y*.09));
+          #endif
+          if (woven) {
+            bumps += .088*strand*vec2(over,1.-over)*sin(warp);
+            m.colour *= 1.+.074*strand*mix(cos(warp.y),cos(warp.x),over);
+            #ifdef TWILL
+              bumps+=.53*(yarn.rg-.5);
+              m.colour*=1.+.18*(yarn.b-.57);
+              m.gloss=clamp(m.gloss+.092*(yarn.a-.57),0.,1.);
+            #endif
+          }
+        #endif
         normal = normalize(smooth_ - round_*bumps.x - up_*bumps.y);
         diffuseColor.rgb = m.colour*1.55; roughnessFactor = mix(.96, .24, clamp(m.gloss*1.5, 0., 1.));
+        if (kind.x == isMetal) { metalnessFactor = .42; roughnessFactor = .43; }
         if (kind.x == isHelmet) { visorEdge = onHelmet().x; float fine_ = max(.006, fwidth(visorEdge)); onGlass = smoothstep(1. + fine_, 1. - fine_, visorEdge); diffuseColor.rgb *= mix(1., .22, smoothstep(1.12 + fine_, 1.12 - fine_, visorEdge)); }`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= kind.w; reflectedLight.indirectSpecular *= kind.w;')
       .replace('#include <opaque_fragment>', `
@@ -210,7 +262,7 @@ export async function createHuman({ star, faces = 145*degrees, hand = [.66, 1.30
         if (onGlass > 0.) outgoingLight = mix(outgoingLight, throughVisor(vWorld, -toward, outside, visorEdge), onGlass);
         #include <opaque_fragment>`);
   };
-  ownStar(material, { value:0 });
+  ownStar(broadSun(material), { value:0 });
   const mesh = new T.Mesh(shapes[2], material), root = new T.Group();
   mesh.castShadow = mesh.receiveShadow = true;
   root.name = 'human';
@@ -223,10 +275,10 @@ export async function createHuman({ star, faces = 145*degrees, hand = [.66, 1.30
   function live(seconds, lit = 1, fineness = 2) {
     mesh.geometry = shapes[fineness];
     const at = take.ends - 5.15 + .35*seconds, side = .25 + .75*lit;
-    const face = [fineness, Math.floor(seconds*[8, 15, 24][fineness]), Math.round(lit*20)].join();
+    const face = [fineness, opticsSize(Math.floor(seconds*[8, 15, 24][fineness]), seconds), Math.round(lit*20)].join();
     if (face !== shown) {
       shown = face;
-      map.image = engine.draw('hana', { ...take.pose(at), hairLag:take.hairLag(at), clock:at }, portrait.pixels[fineness], {
+      map.image = engine.draw('hana', { ...take.pose(at), hairLag:take.hairLag(at), clock:at }, opticsSize(portrait.pixels[fineness],1152), {
         direction:[.80, -.08], key:[5.2, 3.5, 1.9].map(v => v*side), fill:[.27, .41, .65], rim:[1.6, .85, .32].map(v => v*side), modelled:1,
         mirrors:{ at:[.34, -.05, .16, .16], look:[.6, .1, -.2, .1], colour:[1.6, 1.0, .5].map(v => v*side), world:[0, 0, 0, .15] },
       }, 1);

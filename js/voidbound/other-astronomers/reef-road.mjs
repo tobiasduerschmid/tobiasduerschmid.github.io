@@ -4,6 +4,8 @@ import { crowd } from './city.mjs';
 import { shapes } from './reef-store.mjs';
 import { sequence } from './sea.mjs';
 import { createSwimmer } from './swimmer.mjs';
+import { film, opticsSize } from './light-fineness.mjs';
+import { engrave } from './surface-detail.mjs';
 
 export const builders = 48;
 const speed = 4.6, groups = 4, up = new T.Vector3(0,1,0);
@@ -44,7 +46,7 @@ function stream({ line, length }) {
 
 /** Three cords that run from hoop to hoop along the whole road. */
 function cords(scene, material, way, radius) {
-  const sides = 5, many = way.length, points = new Float32Array(3*many*sides*3), normals = new Float32Array(points.length), index = [], ahead = new T.Vector3(), side = new T.Vector3(), over = new T.Vector3(), out = new T.Vector3(), middle = new T.Vector3();
+  const sides = opticsSize(5,24), many = way.length, points = new Float32Array(3*many*sides*3), normals = new Float32Array(points.length), index = [], ahead = new T.Vector3(), side = new T.Vector3(), over = new T.Vector3(), out = new T.Vector3(), middle = new T.Vector3();
   for (let c = 0; c < 3; c++) for (let i = 0; i < many-1; i++) for (let k = 0; k < sides; k++) {
     const row = (c*many+i)*sides, a = row+k, b = row+(k+1)%sides;
     index.push(a, a+sides, b, b, a+sides, b+sides);
@@ -66,8 +68,12 @@ function cords(scene, material, way, radius) {
       middle.copy(way[i]).addScaledVector(side, Math.cos(angle)*(radius+.06)).addScaledVector(over, Math.sin(angle)*(radius+.06));
       for (let k = 0; k < sides; k++) {
         const a = k/sides*Math.PI*2, place = ((c*many+i)*sides+k)*3;
-        out.set(0,0,0).addScaledVector(side, Math.cos(a)).addScaledVector(over, Math.sin(a)).toArray(normals, place);
-        out.multiplyScalar(.03).add(middle).toArray(points, place);
+        // Three strands lie under a continuous skin. Their grooves turn
+        // with the guide, independent of how the whole road bends.
+        const phase=3*a-i*.52, turn=film.ultra ? .23*Math.sin(phase) : 0;
+        out.set(0,0,0).addScaledVector(side, Math.cos(a+turn)).addScaledVector(over, Math.sin(a+turn)).toArray(normals, place);
+        if (film.ultra) out.set(0,0,0).addScaledVector(side,Math.cos(a)).addScaledVector(over,Math.sin(a));
+        out.multiplyScalar(film.ultra ? .03+.0023*Math.cos(phase) : .03).add(middle).toArray(points, place);
       }
     }
     shape.attributes.position.needsUpdate = shape.attributes.normal.needsUpdate = true;
@@ -76,7 +82,7 @@ function cords(scene, material, way, radius) {
 
 /** Fine dust that the stream carries along. One sees by it how fast and how evenly the water moves. */
 function dust(scene, { length, radius }, way, seconds) {
-  const random = sequence(88), many = 2600, size = way.length, places = new Float32Array(size*4), track = new T.DataTexture(places, size, 1, T.RGBAFormat, T.FloatType);
+  const random = sequence(88), many = opticsSize(2600,6500), size = way.length, places = new Float32Array(size*4), track = new T.DataTexture(places, size, 1, T.RGBAFormat, T.FloatType);
   const seeds = [], ends = [];
   for (let i = 0; i < many; i++) {
     const one = [random(), random()*Math.PI*2, Math.sqrt(random())*(radius-.5)];
@@ -97,6 +103,7 @@ function dust(scene, { length, radius }, way, seconds) {
         vec3 p=a+(side*cos(position.y)+cross(side,ahead)*sin(position.y))*position.z;
         vec4 v=viewMatrix*vec4(p,1.); float far=length(v.xyz);
         gleam=here.w*(1.-end)*.34*exp(-far*.055)*smoothstep(1.,4.,far);
+        ${engrave('gleam*=.26+.28*fract(18.*position.y);')}
         gl_Position=projectionMatrix*v;
       }`,
     fragmentShader:'varying float gleam; uniform float day; void main(){gl_FragColor=vec4(vec3(.55,1.,.85)*day,gleam);}',

@@ -5,6 +5,7 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import {answer} from './assets.mjs';
 import {marineSnow} from './sea.mjs';
 import {optics, water} from './water-optics.mjs';
+import {film} from './light-fineness.mjs';
 
 export {optics, water};
 
@@ -59,8 +60,18 @@ const golden=.6180339887, waves=Array.from({length:28},(_,i)=>{
 }).sort((a,b)=>b.steep-a.steep);
 const number=x=>x.toFixed(5);
 
+// A second wind train, with dispersion from surface tension below a
+// palm's width. Let wave() move unresolved slopes into the reflection lobe.
+function capillaryWaves() {
+  return Array.from({length:18},(_,i)=>{
+    const k=2*Math.PI/(.07*9**(i/17)), angle=.69+2.25*Math.sin(2.4*i);
+    const pace=.5*Math.sqrt(9.81*k+.000073*k*k*k);
+    return `wave(vec2(${number(k*Math.cos(angle))},${number(k*Math.sin(angle))}),${number(pace)},${number(i*2.46)},${number(.007+i*.0006)},p,foot);`;
+  }).join('\n');
+}
+
 // The surface from below: a window to the sky straight above, a mirror of the dark water beside it, and a sun that breaks up in the waves.
-const surface=`
+const surface=()=>`
   ${optics}
   uniform vec3 sunlight,sky; uniform float lowSun;
   varying vec3 ray;
@@ -77,11 +88,12 @@ const surface=`
   }
   void main(){
     vec3 v=normalize(ray); float depth=water.surface-cameraPosition.y;
+    ${film.ultra ? 'vec2 footprint=fwidth(v.xz/max(v.y,.012))*depth;' : ''}
     vec3 light;
     if (v.y<.012||depth<=0.) light=between(depth,v,400.);
     else {
       float s=min(depth/v.y,900.); vec2 p=cameraPosition.xz+v.xz*s;
-      float foot=s*.0011/max(v.y,.05);
+      float foot=${film.ultra ? '.45*length(footprint)' : 's*.0011/max(v.y,.05)'};
       slope=vec2(0.); lost=0.;
 // A long swell bends the lines of the short waves.
       vec2 from=p; p+=vec2(1.9*sin(p.y*.137+water.clock*.21)+.8*sin(p.y*.331-p.x*.083+1.3),1.7*sin(p.x*.119-water.clock*.17+2.1)+.7*sin(p.x*.293+p.y*.071));
@@ -89,6 +101,7 @@ const surface=`
       if (water.fine>.5) {
         ${waves.slice(14).map(w=>`wave(vec2(${number(w.kx)},${number(w.ky)}),${number(w.pace)},${number(w.phase)},${number(w.steep)},p,foot);`).join('\n        ')}
       }
+      ${film.ultra ? capillaryWaves() : ''}
       p=from;
       // Gusts: calm and rough patches many metres wide.
       slope*=.72+.48*sin(p.x*.071+1.3*sin(p.y*.053))*sin(p.y*.089+1.1*sin(p.x*.043));
@@ -156,7 +169,7 @@ export function underWater(scene,{density=.05,surface:height=38,light='day',snow
   const own={here:1,clock:0,surface:height,sees:height,brightness:1,painted:1,lagoon:0,toSun:new T.Vector3(),veil:new T.Color(),halo:new T.Color(),clear:new T.Vector3(),down:new T.Vector3(.060,.050,.026),sunDown:new T.Vector3(.040,.018,.025)};
   const uniforms={water:{value:water},sunlight:{value:new T.Color()},sky:{value:new T.Color()},lowSun:{value:0}};
   const material=new T.ShaderMaterial({
-    uniforms,side:T.BackSide,depthWrite:false,fragmentShader:surface,
+    uniforms,side:T.BackSide,depthWrite:false,fragmentShader:surface(),
     // At the very end of the depth range, so that the card draws it only where nothing stands before it.
     vertexShader:'varying vec3 ray; void main(){ray=position;gl_Position=(projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.)).xyww;}',
   });
@@ -169,6 +182,7 @@ export function underWater(scene,{density=.05,surface:height=38,light='day',snow
   scene.userData.sun=key;
   const from=new T.Vector3(),to=new T.Vector3(),marked=new WeakSet();
   function apply(){
+    water.master=film.ultra ? 1 : 0;
     for(const [name,value] of Object.entries(own)) if(name!=='painted') value.isVector3||value.isColor?water[name].copy(value):water[name]=value;
     water.brightness=own.brightness/own.painted;
   }

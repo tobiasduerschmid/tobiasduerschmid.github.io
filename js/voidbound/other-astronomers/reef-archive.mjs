@@ -230,37 +230,20 @@ function etchedGlass(tint) {
       float vein=abs(slate.x);
       float fringe=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
       float groove=1.-smoothstep(.002,.012+fwidth(vein),vein);
-      float script=pow(.5+.5*sin(98.*q-71.*vein),5.)*(1.-smoothstep(.015,.05,fwidth(q)));
+      float script=pow(clamp(.5+.5*sin(98.*q-71.*vein),0.,1.),5.)*(1.-smoothstep(.015,.05,fwidth(q)));
       float grain=.5+.5*cos(280.*q+6.*sin(47.*slate.x+9.*q));
-      float fine=pow(grain,3.)*(1.-smoothstep(.004,.019,fwidth(q)));
+      float fine=pow(clamp(grain,0.,1.),3.)*(1.-smoothstep(.004,.019,fwidth(q)));
       diffuseColor.rgb*=(.37+.52*face)*(.79+.21*fine);
       totalEmissiveRadiance+=vec3(.018,.34,.32)*(.34*fringe+face*(.32*script+.51*groove+.15*fine));
       totalEmissiveRadiance+=vec3(.36,.16,.022)*(1.-smoothstep(.0,.031,abs(q-.791)));`},
   });
 }
 
-// The smaller bays stay on the back wall throughout both visits. Give
-// them fewer segments at construction time so detail never switches in shot.
+// The smaller bays keep the same design, even at a distance.
 function wallSettings(trays) {
-  const shared = new Map();
-  function smaller(g) {
-    const p = g.parameters;
-    switch (g.type) {
-      case 'SphereGeometry': return g===opalShape ? new T.SphereGeometry(1,24,14) : new T.SphereGeometry(1,10,6);
-      case 'LatheGeometry': return new T.LatheGeometry(p.points,48).rotateX(Math.PI/2);
-      case 'TorusGeometry': return new T.TorusGeometry(p.radius,p.tube,6,Math.min(48,p.tubularSegments));
-      case 'TubeGeometry': return new T.TubeGeometry(p.path,Math.ceil(p.tubularSegments/2),p.radius,5);
-      default: return g;
-    }
-  }
   return trays.map(tray => {
     const copy = tray.clone();
-    copy.traverse(part => {
-      if (!part.isMesh) return;
-      const g = part.geometry;
-      if (!shared.has(g)) shared.set(g,smaller(g));
-      part.geometry = shared.get(g);
-    });
+    copy.traverse(part => { if (part.isMesh) part.userData.recessed = true; });
     return copy;
   });
 }
@@ -290,7 +273,7 @@ export function archives(shelf, kit) {
       float ring = length(p.xy+vec2(.12,-.07));
       float whorl = sin(31.*ring+3.1*sin(5.*p.x+2.5*p.z)+p.y*7.);
       float shell = .5+.5*sin(172.*ring+4.*whorl+2.7*sin(28.*p.y));
-      float blue = pow(.5+.5*whorl,4.)+.18*shell*(1.-smoothstep(.01,.04,fwidth(ring)));
+      float blue = pow(clamp(.5+.5*whorl,0.,1.),4.)+.18*shell*(1.-smoothstep(.01,.04,fwidth(ring)));
       float core = exp(-ring*ring*21.);
       float lip = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
       totalEmissiveRadiance+=vec3(.006,.39,.53)*(.066+.56*blue+.72*lip)+vec3(3.2,1.75,.46)*core;`},

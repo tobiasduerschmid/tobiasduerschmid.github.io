@@ -1,6 +1,24 @@
 // The light of the bare star on what is near the camera: one hard warm light, its face in the bronze, and next to nothing from the other side.
 // It also keeps the picture of the shell and the things before it together: both are seen by the same camera.
+import { opticsSize } from './light-fineness.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+
+/** The star has a visible disc. Integrate its specular highlight over
+ * the change of surface direction in one pixel of a curved fitting. */
+export function broadSun(material) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `
+      vec3 turnX = dFdx(nonPerturbedNormal), turnY = dFdy(nonPerturbedNormal);
+      float variance = min(.22, dot(turnX, turnX) + dot(turnY, turnY));
+      float alpha = roughnessFactor*roughnessFactor;
+      roughnessFactor = sqrt(sqrt(alpha*alpha + .009 + .15*variance));
+      #include <lights_physical_fragment>`);
+  };
+  material.customProgramCacheKey = () => key + ' under a broad sun';
+  return material;
+}
 
 /** Lets only one of the two suns of a scene shine on MATERIAL: WHICH.value is 0 or 1, and -1 for both. Two who stand on both sides of a star each have it on their inner side. */
 export function ownStar(material, which) {
@@ -39,7 +57,7 @@ export function starScene(scene, renderer, { strong = 9 } = {}) {
   around.background = new T.Color(.009,.022,.059);
   around.add(face);
   const painter = new T.PMREMGenerator(renderer);
-  scene.environment = painter.fromScene(around, .02).texture;
+  scene.environment = painter.fromScene(around, .02, .1, 100, { size:opticsSize(256,512) }).texture;
   painter.dispose();
 
   const away = new T.Vector3(), right = new T.Vector3(), up = new T.Vector3(), turn = new T.Matrix4(), back = new T.Quaternion();
@@ -70,8 +88,8 @@ export function starScene(scene, renderer, { strong = 9 } = {}) {
   /** How much this computer can draw, as in frame.fineness: only a strong one gets the shadows of both suns, and a small one coarser ones. */
   function draw(level, seconds) {
     second.castShadow = level > 1;
-    // Everybody hangs nearly still. Shadows that are a few pictures old are the same to the eye.
-    const now = Math.floor(seconds*8);
+    // Keep each exposure in sync with the moving arms and their harnesses.
+    const now = opticsSize(Math.floor(seconds*[8, 15, 24][level]), seconds);
     for (const { shadow } of [sun, second]) {
       shadow.autoUpdate = false;
       shadow.needsUpdate ||= now !== cast;

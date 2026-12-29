@@ -18,7 +18,8 @@ export async function createGlassLantern(options) {
   world.background = new T.Color(.0006, .0016, .0018);
   const lens = macroLens({ world, panes, sparks, camera, before:renderer => ahead.forEach(work => work(renderer)) });
   // Only the images made in the lantern room can catch the swimmer taking the film.
-  const operator = await recordingMirror(renderer);
+  const operator = await recordingMirror(renderer, { close:true });
+  lens.medium = 1.333;
   lens.operator = { inGlass, uniforms:operator.uniforms };
   const [room, grown, glass, touched, marks] = await Promise.all([rotunda(world, { renderer, rest }), model('glass-grown'), model('glass-plate'), picture('glass-touched'), picture('glass-metal')]);
   room.illuminate(new T.Color(1, .53, .17).multiplyScalar(.94), new T.Color(.004, .009, .010), new T.Color(.007, .102, .258));
@@ -35,9 +36,9 @@ export async function createGlassLantern(options) {
   room.shafts(0, 0);
   world.background = backdrop.texture;
   room.root.visible = false;
-  const swimmer = createSwimmer({ marked:false, seed:5 }), astronomer = createSwimmer({ marked:true, seed:0 });
-  world.add(swimmer.root, astronomer.root);
-  const kit = { renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze:worn(marks, { envMapIntensity:1 }), swimmer, astronomer, ahead };
+  const swimmer = createSwimmer({ seed:5 }), researcher = createSwimmer({ seed:5, braced:true }), astronomer = createSwimmer({ marked:true, seed:0, braced:true });
+  world.add(swimmer.root, researcher.root, astronomer.root);
+  const kit = { renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze:worn(marks, { rails:true }), swimmer, researcher, astronomer, ahead };
   const shots = {};
   for (const [name, make] of Object.entries({ question, record, check })) { await rest(); shots[name] = await make(kit); }
   lens.scene.userData.look = { shade:0, haze:0, lampHaze:0, exposure:1.24, clarity:.94, bloom:1.18 };
@@ -47,14 +48,14 @@ export async function createGlassLantern(options) {
     const { fineness = 2 } = frame;
     lens.fineness(fineness);
     for (const light of throwing) light.castShadow = fineness > 0;
-    swimmer.root.visible = astronomer.root.visible = false;
+    swimmer.root.visible = researcher.root.visible = astronomer.root.visible = false;
     for (const [name, shot] of Object.entries(shots)) shot.show(name === frame.name);
-    world.backgroundIntensity = shots[frame.name].update(frame) ?? 1;
-    // All three camera tracks focus on the plates. As we enter the empty field
-    // the room goes dark and the reflection slips beyond the depth of field.
+    const shot = shots[frame.name];
+    world.backgroundIntensity = shot.update(frame) ?? 1;
     const distance = camera.userData.focus;
-    const visible = frame.name === 'question' ? .52*T.MathUtils.smoothstep(distance, .95, 1.42) : 1;
-    operator.update(camera, frame.time, visible, distance);
+    const { strength, span } = shot.reflection?.() ?? {};
+    const visible = strength ?? world.backgroundIntensity*T.MathUtils.smoothstep(distance, .12, .74);
+    operator.update(camera, frame.time, visible, distance, { span });
   }
   function dispose() { operator.dispose(); lens.dispose(); room.dispose(); backdrop.dispose(); for (const shot of Object.values(shots)) shot.dispose(); }
   const set = { scene:lens.scene, inner:lens.inner, camera, update, dispose };

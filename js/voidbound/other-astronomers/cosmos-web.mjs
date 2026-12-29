@@ -2,13 +2,14 @@
 // first how much matter lies behind each point of the picture and how hot it is, and only then a colour for that.
 import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { film } from './light-fineness.mjs';
+import { fetchAsset } from './model-stream.mjs';
+import { film, opticsSize } from './light-fineness.mjs';
 
 const loading = new Map();
 async function particles() {
   const [about, bytes] = await Promise.all([
     fetch((fileRoot + 'models/cosmos-web.json')).then(answer => answer.json()),
-    fetch((fileRoot + 'models/cosmos-web.bin')).then(answer => answer.arrayBuffer()),
+    fetchAsset((fileRoot + 'models/cosmos-web.bin')).then(answer => answer.arrayBuffer()),
   ]);
   // A small computer takes every second particle, and each of them stands for twice as much matter.
   const every = film.fineness ? 1 : 2, count = Math.floor(about.count/every), thinned = whole => every === 1 ? whole : Uint32Array.from({ length:count }, (_, i) => whole[i*every]);
@@ -27,7 +28,21 @@ async function particles() {
     it.instanceCount = copies;
     return it;
   };
-  return { ...about, count, far:about.far*Math.cbrt(every), shape };
+  // Sample a stored epoch directly. Keep the same even particle IDs when
+  // playback changes quality, including the location of each dense knot.
+  function parcels(epoch, transform, limit) {
+    const data = places[epoch].array, point = new T.Vector3(), seeds = [];
+    for (let i=0; i<count && seeds.length<3*limit; i+=2/every) {
+      if (dense.getW(i)<80) continue;
+      const bits = data[i];
+      point.set(bits&1023, (bits>>>10)&1023, (bits>>>20)&1023)
+        .multiplyScalar(1/511.5).subScalar(1).multiplyScalar(about.reach).applyMatrix4(transform);
+      const distance = point.length();
+      if (distance>.35 && distance<2.4) seeds.push(point.x,point.y,point.z);
+    }
+    return { growth:about.keys[epoch], seeds:new Float32Array(seeds) };
+  }
+  return { ...about, count, far:about.far*Math.cbrt(every), shape, parcels };
 }
 const once = () => loading.get('web') ?? loading.set('web', particles()).get('web');
 
@@ -57,6 +72,10 @@ const gather = (moments, reach) => `
     if(gl_InstanceID>0) q+=(chance-.5)*wideMist*1.15*exp2(-thick/3.);
     vec4 eye=modelViewMatrix*vec4(q,1.);
     float z=-eye.z;
+    gl_Position=vec4(2.,2.,2.,1.);
+    gl_PointSize=1.;
+    matter=vec4(0.);
+    if(z<=0.) return;
     // A particle stands for all the matter around it, so it is as wide as the room that belongs to it.
     float scale=length(modelMatrix[0].xyz), own=wideMist*scale*exp2(-thick/3.)*pixels/z;
     // Mist that has not gathered yet is drawn with wide soft strokes, or one would see its grains.
@@ -67,22 +86,32 @@ const gather = (moments, reach) => `
     // What lies far before or behind the slice that we look at is dimmer, or the net would hide itself.
     float off=(z-slice.x)/slice.y;
     kept*=.10+.90*exp(-off*off);
-    float wide=clamp(own,1.7,46.);
-    bool here=coarse>.5?own>9.:own<=9.;
-    gl_PointSize=(coarse>.5?wide*.25:wide)+1.;
-    gl_Position=here&&kept>0.?projectionMatrix*eye:vec4(2.,2.,2.,1.);
-    // The first stars: in the densest knots a few particles burn as single points.
-    float lot=fract(float(gl_VertexID*4+gl_InstanceID)*.61803);
-    if(ignite>0.&&coarse<.5&&thick>4.6&&lot<.30){
+    if(kept<=0.) return;
+    // Stars have their own exposure. A star forming must not replace its
+    // parent parcel with a point or pop in as it crosses a density threshold.
+    if(coarse<0.){
+      float lot=fract(float(gl_VertexID*4+gl_InstanceID)*.61803);
+      float flux=ignite*smoothstep(4.2,5.,thick);
+      if(lot>=.30||flux<=0.) return;
       // They stand a little apart from each other, as the stars of a young cluster do.
       vec3 apart=chance-.5;
-      eye.xyz+=apart*scale*.020;
+      eye.xyz+=mat3(modelViewMatrix)*apart*.020;
       gl_PointSize=2.6;
       gl_Position=projectionMatrix*eye;
-      matter=vec4(0.,0.,0.,kept*ignite*(.05+1.3*pow(lot/.30,7.)));
+      matter.a=kept*flux*(.05+1.3*pow(lot/.30,7.));
       return;
     }
-    float much=kept*min(own*own,wide*wide)/(own*own)/(wide*wide)*pow(scale*pixels/z,2.)*share*amount;
+    // Crossfade between resolutions in projected pixels. The one-texel
+    // border covers a different area in each pass, so compensate its flux.
+    float low=smoothstep(6.,13.,own);
+    kept*=coarse>.5?low:1.-low;
+    if(kept<=0.) return;
+    float wide=clamp(own,1.7,${opticsSize(46,92)}.);
+    float pitch=coarse>.5?${opticsSize(4,2)}.:1.;
+    gl_PointSize=wide/pitch+1.;
+    gl_Position=projectionMatrix*eye;
+    float footprint=max(own,wide)*(wide+pitch)/(wide+1.);
+    float much=kept*pow(scale*pixels/z/footprint,2.)*share*amount;
     float heat=smoothstep(2.5,9.5,thick);
     matter=vec4(much,much*heat,much*exp2(min(thick,9.)*.46),0.);
   }`;
@@ -125,7 +154,7 @@ const webLight = `
  * places in the world, and `uniforms` their settings: growth 0 to 1, slice [distance, half depth] of what is seen best, amount, ignite and hollow.
  */
 export async function createWeb({ most = [3], width = .021 } = {}) {
-  const { shape, keys, reach, far, count:many } = await once();
+  const { shape, keys, reach, far, count:many, parcels } = await once();
   const alone = new T.Scene(), clouds = most.map(copies => {
     const cloud = new T.Points(shape(copies), new T.ShaderMaterial({
       glslVersion:T.GLSL3, vertexShader:gather(keys, reach), fragmentShader:spread,
@@ -154,13 +183,14 @@ export async function createWeb({ most = [3], width = .021 } = {}) {
   }
   setFineness(2);
   return {
-    setFineness, clouds, uniforms, fine:fine.texture, wide:wide.texture,
-    /** Gathers the matter as CAMERA sees it. The large soft particles go to a sheet of a quarter of the size. */
+    setFineness, clouds, uniforms, fine:fine.texture, wide:wide.texture, parcels,
+    /** The coarser sheet uses the same scale as the wide particle footprints. */
     gather(renderer, camera) {
       const target = renderer.getRenderTarget(), before = renderer.getClearAlpha(), colour = renderer.getClearColor(new T.Color());
       target ? size.set(target.width, target.height) : renderer.getDrawingBufferSize(size);
       const w = Math.round(size.x*finer), h = Math.round(size.y*finer);
-      if (fine.width !== w || fine.height !== h) { fine.setSize(w, h); wide.setSize(Math.ceil(w/4), Math.ceil(h/4)); }
+      const scale = opticsSize(4,2);
+      if (fine.width !== w || fine.height !== h) { fine.setSize(w, h); wide.setSize(Math.ceil(w/scale), Math.ceil(h/scale)); }
       const pixels = h*camera.projectionMatrix.elements[5];
       renderer.setClearColor(black, 0);
       for (const [onto, coarse] of [[fine, 0], [wide, 1]]) {
@@ -168,6 +198,13 @@ export async function createWeb({ most = [3], width = .021 } = {}) {
         renderer.setRenderTarget(onto);
         renderer.clear();
         renderer.render(alone, camera);
+        if (!coarse && uniforms.some(each => each.ignite.value>0)) {
+          const clear = renderer.autoClear;
+          renderer.autoClear = false;
+          for (const each of uniforms) each.coarse.value = -1;
+          try { renderer.render(alone, camera); }
+          finally { renderer.autoClear = clear; }
+        }
       }
       renderer.setClearColor(colour, before);
       renderer.setRenderTarget(target);

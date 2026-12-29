@@ -1,6 +1,8 @@
 // Reads what tools/models/reef_store.py has written: small files that become ordinary shapes here.
 import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { fetchAsset } from './model-stream.mjs';
+import { masterModel, sculptFor } from './assets.mjs';
 
 const kinds = { uint8:Uint8Array, int8:Int8Array, uint16:Uint16Array, int16:Int16Array, uint32:Uint32Array };
 const opened = new Map();
@@ -8,7 +10,7 @@ const opened = new Map();
 /** The named rows of numbers in a file, and "about", whatever else its maker has written down. REST lets the film draw a picture between two rows. */
 export function unpacked(name, rest = async () => {}) {
   if (!opened.has(name)) opened.set(name, (async () => {
-    const answer = await fetch((fileRoot + 'models/') + name + '.bin');
+    const answer = await fetchAsset((fileRoot + 'models/') + name + '.bin');
     if (!answer.ok) throw Error(name + ' answered ' + answer.status);
     const data = new Uint8Array(await new Response(answer.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), long = new DataView(data.buffer).getUint32(0, true);
     const { about, parts } = JSON.parse(new TextDecoder().decode(data.subarray(4, 4+long))), rows = {};
@@ -29,6 +31,9 @@ export function unpacked(name, rest = async () => {}) {
 
 /** All shapes of a file by their names. REST lets the film draw a picture between two of them. */
 export async function shapes(name, rest = async () => {}) {
+  const master = masterModel(name);
+  if (master) return master;
+  const sculpt = sculptFor(name);
   const { about, rows } = await unpacked(name, rest), made = { about };
   for (const { name:title, low, size } of about.meshes) {
     const place = rows[title+' position'], fold = rows[title+' normal'], many = place.length/3, points = new Float32Array(many*3), normals = new Int8Array(many*4);
@@ -53,5 +58,5 @@ export async function shapes(name, rest = async () => {}) {
     made[title] = shape;
     await rest();
   }
-  return made;
+  return sculpt(made,rest);
 }

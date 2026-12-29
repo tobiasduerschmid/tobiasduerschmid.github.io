@@ -8,6 +8,7 @@ import { bronze } from './materials.mjs';
 import { copies, inGroup, vector, view } from './set.mjs';
 import { createWeavers, rail, weaverScale as size } from './weaver.mjs';
 import { ease } from './sea.mjs';
+import { film, opticsSize } from './light-fineness.mjs';
 
 const pitch = .95, half = 6*pitch, spacing = Math.sqrt(3)*half;
 const nozzle = 1.88;
@@ -35,7 +36,7 @@ function drawnMetal(front, cooling) {
 
 function spools(root, hubs) {
   const brass = bronze({ color:0xd77c49, emissive:0x1e0701, silt:0, scale:.3, wear:.7 });
-  const ring = (r,t,z,paint) => copies(root,new T.TorusGeometry(r,t,8,48),paint,hubs.length,(p,i) => {
+  const ring = (r,t,z,paint) => copies(root,new T.TorusGeometry(r,t,opticsSize(8,16),opticsSize(48,120)),paint,hubs.length,(p,i) => {
     p.position.copy(hubs[i]).z+=z;
   });
   ring(.84,.062,.40,brass);
@@ -48,7 +49,7 @@ function spools(root, hubs) {
   ring(.84,.062,-.19,brass);
   ring(.84,.014,-.28,brass);
   const core = new T.MeshStandardMaterial({ color:0x512216,metalness:.76,roughness:.31 });
-  copies(root,new T.CylinderGeometry(.86,.86,.56,64,1,true),core,hubs.length,(p,i)=>{
+  copies(root,new T.CylinderGeometry(.86,.86,.56,opticsSize(64,160),1,true),core,hubs.length,(p,i)=>{
     p.rotation.x=Math.PI/2;
     p.position.copy(hubs[i]).z+=.10;
   });
@@ -59,32 +60,48 @@ function spools(root, hubs) {
   ring(.90,.014,.42,brass);
   ring(.19,.018,.62,new T.MeshBasicMaterial({color:new T.Color(1.56,.61,.14)}));
   ring(.22,.027,.55,brass);
+  if (film.ultra) {
+    // One continuous winding passes beneath the three guide rings of the
+    // drum. Two rows of ferrules hold the ends of the twelve paired forks.
+    const path = Array.from({length:361}, (_,i) => {
+      const theta=i*Math.PI/12;
+      return vector(.872*Math.cos(theta),.872*Math.sin(theta),-.155+.52*i/360);
+    });
+    const coil = new T.TubeGeometry(new T.CatmullRomCurve3(path),960,.010,10);
+    copies(root, coil, brass, hubs.length, (p,i) => p.position.copy(hubs[i]));
+    const ferrule = new T.CylinderGeometry(.023,.033,.059,16);
+    copies(root, ferrule, core, hubs.length*24, (p,i) => {
+      const angle=(i+.5)*Math.PI/12;
+      p.rotation.x=Math.PI/2;
+      p.position.copy(hubs[Math.floor(i/24)]).add(vector(.773*Math.cos(angle),.773*Math.sin(angle),.512));
+    });
+  }
   // Paired, pointed ribs repeat the twelve forks of the rose window.
   for(const sign of [-1,1]) {
     const curve = new T.CatmullRomCurve3(Array.from({length:7},(_,n) => {
       const r=.40+.41*n/6, theta=sign*Math.PI/12*Math.sin(n*Math.PI/12)**1.5;
       return vector(r*Math.cos(theta),r*Math.sin(theta),.47);
     }));
-    copies(root,new T.TubeGeometry(curve,9,.018,5),brass,12*hubs.length,(p,i)=>{
+    copies(root,new T.TubeGeometry(curve,opticsSize(9,24),.018,opticsSize(5,14)),brass,12*hubs.length,(p,i)=>{
       p.rotation.z = i*Math.PI/6;
       p.position.copy(hubs[Math.floor(i/12)]);
     });
   }
-  copies(root,new T.CylinderGeometry(.007,.12,.4,16),brass,hubs.length,(p,i)=>{
+  copies(root,new T.CylinderGeometry(.007,.12,.4,opticsSize(16,48)),brass,hubs.length,(p,i)=>{
     p.rotation.x=Math.PI/2;
     p.position.copy(hubs[i]).z+=.80;
   });
   // Standoff pins and the two independent layers of the winding drum.
-  copies(root,new T.CylinderGeometry(.029,.039,.83,8),brass,hubs.length*12,(p,i)=>{
+  copies(root,new T.CylinderGeometry(.029,.039,.83,opticsSize(8,24)),brass,hubs.length*12,(p,i)=>{
     const a = i*Math.PI/6;
     p.rotation.x=Math.PI/2;
     p.position.copy(hubs[Math.floor(i/12)]).add(vector(.81*Math.cos(a),.81*Math.sin(a),0));
   });
-  copies(root,new T.CylinderGeometry(.20,.37,1.22,24),brass,hubs.length,(p,i)=>{
+  copies(root,new T.CylinderGeometry(.20,.37,1.22,opticsSize(24,84)),brass,hubs.length,(p,i)=>{
     p.rotation.x=Math.PI/2;
     p.position.copy(hubs[i]);
   });
-  copies(root,new T.CylinderGeometry(.027,.047,.69,8),brass,12*hubs.length,(p,i)=>{
+  copies(root,new T.CylinderGeometry(.027,.047,.69,opticsSize(8,24)),brass,12*hubs.length,(p,i)=>{
     const angle = i*Math.PI/6;
     p.rotation.z = angle;
     p.position.copy(hubs[Math.floor(i/12)]).add(vector(-.51*Math.sin(angle),.51*Math.cos(angle),.42));
@@ -158,14 +175,14 @@ export async function createSpan({ scene, light, shell }) {
   const heads = [-1,1].map(() => {
     const head = inGroup(root);
     head.scale.setScalar(rail.section);
-    copies(head,new T.CylinderGeometry(.067,.067,.96,16),frame,4,(p,i) => {
+    copies(head,new T.CylinderGeometry(.067,.067,.96,opticsSize(16,48)),frame,4,(p,i) => {
       p.position.set(0,0,(i%2-.5)*.84);
       if(i>1) {
         p.position.set(0,(i%2-.5)*.84,0);
         p.rotation.x=Math.PI/2;
       }
     });
-    copies(head,new T.CylinderGeometry(.08,.08,.04,20),indicators,8,(p,i) => {
+    copies(head,new T.CylinderGeometry(.08,.08,.04,opticsSize(20,64)),indicators,8,(p,i) => {
       p.position.set(0,(Math.floor(i/2)%2-.5)*(i<4?.56:.75),(i%2-.5)*.84);
     });
     return head;

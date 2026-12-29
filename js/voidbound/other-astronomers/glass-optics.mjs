@@ -24,3 +24,12 @@ float confusion(float far) { return .5*opening*pixels*(far-focus)/(max(far,1e-4)
 /** The part of light that glass throws back, for a ray that comes from outside with the cosine C. */
 export const fresnel = `
 float mirrored(float c,float n) { float g=sqrt(max(0.,n*n-1.+c*c)), a=(g-c)/(g+c), b=(c*(g+c)-1.)/(c*(g-c)+1.); return .5*a*a*(1.+b*b); }`;
+
+/** Reflection at the water boundary, then the sum of the successive returns
+ *  from a partially reflective backing. A clear window has no backing. */
+export const wetGlass = `
+${fresnel}
+float wetReflection(float cosine, float index, float backing) {
+  float f=mirrored(clamp(abs(cosine),0.,1.),index/1.333);
+  return f+backing*(1.-f)*(1.-f)/(1.-backing*f);
+}`;

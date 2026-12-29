@@ -1,7 +1,9 @@
 // The clear hull of the vessel and the water in it. In the sea it is hardly there: water stands inside and outside. In air and in space the full
 // vessel is a lens: what stands behind it is seen through it turned round and drawn together, and the sun gathers to a bright line on the far side.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { picture } from './assets.mjs';
+import { masterTexture, picture } from './assets.mjs';
+import { engrave } from './surface-detail.mjs';
+import { wetGlass } from './glass-optics.mjs';
 import { inGlass } from './recording-mirror.mjs';
 
 const shared = /* glsl */`
@@ -41,6 +43,17 @@ const far = uniforms => wall(uniforms, { name:'far', side:T.BackSide, transparen
       vec3 behind=vec3(0.);
       #ifdef USE_ENVMAP
         behind=textureCubeUV(envMap,envMapRotation*(transpose(toAxis)*out_),.02).rgb*envMapIntensity;
+        ${engrave(`
+          // Dispersion across a long path in liquid water. The green sample
+          // already taken is the centre ray. Refract red and blue separately.
+          vec2 angles=2.*(asin(side)-asin(side/vec2(1.331,1.339)));
+          vec2 x=way.x*cos(angles)-way.z*sin(angles);
+          vec2 z=way.x*sin(angles)+way.z*cos(angles);
+          vec3 red=transpose(toAxis)*vec3(x.x,way.y,z.x);
+          vec3 blue=transpose(toAxis)*vec3(x.y,way.y,z.y);
+          behind.r=textureCubeUV(envMap,envMapRotation*red,.02).r*envMapIntensity;
+          behind.b=textureCubeUV(envMap,envMapRotation*blue,.02).b*envMapIntensity;
+        `)}
       #endif
       vec3 keep=exp(-vec3(.150,.066,.046)*inside*clearness), sunIn=normalize(toAxis*toSun);
       // Sunlight that the round wall gathers on the side away from the sun.
@@ -58,10 +71,8 @@ const far = uniforms => wall(uniforms, { name:'far', side:T.BackSide, transparen
 
 /** The near wall: what it mirrors, its green edge, fine lines of growth, and the water that runs down it after it has left the sea. */
 const near = (uniforms, operator) => wall(uniforms, { name:operator ? 'near submerged' : 'near', side:T.FrontSide, transparent:true }, shader => {
-  if (operator) {
-    Object.assign(shader.uniforms, operator.uniforms);
-    shader.fragmentShader = inGlass + shader.fragmentShader;
-  }
+  if (operator) Object.assign(shader.uniforms, operator.uniforms);
+  shader.fragmentShader = (operator ? inGlass : wetGlass) + '\n' + shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       float film=0.;
       { float round_=atan(vAt.z,vAt.x)/6.2831853, tall=vAt.y;
@@ -70,28 +81,54 @@ const near = (uniforms, operator) => wall(uniforms, { name:operator ? 'near subm
         float wet=running*dry(); film=wet*smoothstep(.40,.72,r.z*.6+r2.z*.4);
         vec3 up=normalize(mat3(viewMatrix)*(transpose(mat3(axis))*vec3(0.,1.,0.))), across_=normalize(cross(up,normal));
         vec2 slope=(still_.xy-.5)*.030*(1.-smoothstep(.0,.06,fwidth(round_*31.)))+wet*((r.xy-.5)*.55+(r2.xy-.5)*.35);
+        ${engrave(`
+          vec2 track=vec2(round_*44.,tall);
+          float phase=track.x*18.+track.y*.6+5.*still_.y;
+          float roll=cos(phase)*(1.-smoothstep(.85,2.94,fwidth(phase)));
+          slope+=vec2(.0017,-.00038)*roll;
+          vec3 drops=texture2D(rills,track*vec2(1.,.30)+vec2(.3,seconds*.94)).xyz;
+          slope+=wet*(drops.xy-.5)*.083*smoothstep(.38,.75,drops.z);
+          ${uniforms.polish.value ? `
+            vec4 finish=texture2D(polish,track*.25);
+            slope+=(finish.rg-vec2(128./255.))*.006;
+            roughnessFactor=clamp(roughnessFactor+.075*finish.b-.011*roll,.03,.17);
+          ` : ''}
+        `)}
         normal=normalize(normal+across_*slope.x+up*slope.y*.5); }`)
+    .replace('#include <common>', '#include <common>\n' + engrave('uniform sampler2D polish;'))
     .replace('#include <opaque_fragment>', `
       { float facing=min(abs(dot(normal,normalize(vViewPosition))),1.), across=1.-facing, a=dry();
-        float mirrors_=mix(.006,.03,a)+mix(.50,.95,a)*pow(across,5.);
+        float mirrors_=mix(wetReflection(facing,1.50,0.),mirrored(facing,1.50),a);
         float hides=mix(.012+.10*across*across*across,.02+.20*across*across*across,a)+film*.10;
         vec3 edge=vec3(.10,.30,.23)*totalDiffuse*hides*2.5;
         outgoingLight=totalSpecular*mix(.35,1.,a)*(1.+film)+edge+film*totalDiffuse*.16;
-        ${operator ? `if (silver>0. && a<1.) {
-          // Replace the water in the reflected ray only. The water-filled
-          // hull transmits the same amount of light from the crew behind it.
-          vec3 outward=transpose(mat3(viewMatrix))*normal;
-          vec4 image=reflectionOfOperator(vWorld,outward);
-          float reflection=(1.-a)*mirrors_;
-          outgoingLight+=reflection*image.rgb*vec3(.56,.84,1.)-.35*(1.-a)*image.a*totalSpecular;
+        ${operator ? `if (a<1.) {
+          // The lining wraps the observation deck in twelve broad flutes.
+          // Each is almost flat by its rib and curves away between ribs.
+          float lining=smoothstep(1.,7.,vAt.y)*(1.-smoothstep(21.,28.,vAt.y));
+          float phase=12.*atan(vAt.x,vAt.z);
+          float turn=lining*atan(.93*sin(phase),1.+.93*cos(phase))/6.;
+          vec3 m=normalize(vAxisN);
+          m.xz=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*m.xz;
+          vec3 outward=normalize(transpose(mat3(axis))*m);
+          vec4 image=reflectionOfOperator(vWorld,outward,.00075);
+          float extra=(1.-a)*(wetReflection(facing,1.50,.22*lining)-wetReflection(facing,1.50,0.));
+          vec3 sea=vec3(0.);
+          #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+            sea=getIBLRadiance(normalize(vViewPosition),mat3(viewMatrix)*outward,.10);
+          #endif
+          outgoingLight+=extra*sea*(1.-image.a)-.35*(1.-a)*image.a*totalSpecular;
+          outgoingLight+=(extra+(1.-a)*mirrors_)*image.rgb*vec3(1.13,1.36,1.48);
+          mirrors_+=extra;
         }` : ''}
         gl_FragColor=vec4(outgoingLight,1.-(1.-hides)*(1.-mirrors_))*shine; }`);
 });
 
 export async function createHull(shape, lamp, operator) {
+  const [ripples, polish] = await Promise.all([picture('listeners-ripples'), masterTexture('optical-polish')]);
   const uniforms = {
     ...lamp, toSun:{ value:new T.Vector3(0, 1, 0) }, sunLight:{ value:new T.Color(0) }, waterTint:{ value:new T.Color(.07, .36, .44) },
-    sea:{ value:-1e9 }, seconds:{ value:0 }, running:{ value:0 }, clearness:{ value:1 }, through:{ value:0 }, shine:{ value:1 }, rills:{ value:await picture('listeners-ripples') },
+    sea:{ value:-1e9 }, seconds:{ value:0 }, running:{ value:0 }, clearness:{ value:1 }, through:{ value:0 }, shine:{ value:1 }, rills:{ value:ripples }, polish:{ value:polish },
   };
   const back = new T.Mesh(shape, far(uniforms)), front = new T.Mesh(shape, near(uniforms, operator));
   back.renderOrder = -1;

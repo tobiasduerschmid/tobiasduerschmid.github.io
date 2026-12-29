@@ -2,12 +2,16 @@
 // here every place gets its copy. The triangles lie in three grades one after the other, so that a slower computer can stop earlier.
 import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { masterModel, sculptFor } from './assets.mjs';
 
 let loaded;
 /** { outside, inside }: the meshes of both by their names, and as "about" what their makers wrote down. REST lets the film go on between two steps. */
 export const lanternShapes = rest => loaded ??= load(rest).catch(error => { loaded = undefined; throw error; });
 
 async function load(rest = async () => {}) {
+  const outside = masterModel('lantern-outside');
+  if (outside) return { outside:await outside, inside:await masterModel('lantern-inside') };
+  const sculpt = { outside:sculptFor('lantern-outside'), inside:sculptFor('lantern-inside') };
   const answer = await fetch((fileRoot + 'models/lantern-house.bin'));
   if (!answer.ok) throw Error('The lantern answered ' + answer.status);
   const bytes = await new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -18,6 +22,7 @@ async function load(rest = async () => {}) {
   for (const [set, meshes] of Object.entries(file.sets)) {
     all[set] = { about:file.about[set] };
     for (const [name, copies] of Object.entries(meshes)) all[set][name] = await assembled(copies.map(([group, place, light]) => ({ group:groups[group], place, light })), file.light, rest);
+    await sculpt[set](all[set],rest);
   }
   return all;
 }
@@ -80,20 +85,42 @@ async function assembled(copies, size, rest) {
 }
 
 /** The same shape cut like a cake into MANY pieces round the axis of the room, so that the card need not look at what lies behind the camera. The pieces share their corners. */
-export function pieces(shape, many) {
-  const { array } = shape.index, { grades } = shape.userData, at = shape.attributes.position.array, slices = Array.from({ length:many }, () => [[], [], []]);
+export function pieces(shape, many, splitHeight = false) {
+  const { array } = shape.index, { grades } = shape.userData, at = shape.attributes.position.array;
+  // Keep the upper and lower caps in separate bounds. A camera looking down
+  // past the lip need never submit the whole roof. Count before allocating so
+  // that no per-triangle arrays or copies of the vertex buffers are needed.
+  const slices = Array.from({ length:many*(splitHeight ? 2 : 1) }, () =>
+    ({ grades:[0,0,0], box:new T.Box3(), end:0 }));
+  const where = new Uint16Array(array.length/3);
   for (let k = 0, grade = 0; k < array.length; k += 3) {
     while (k >= grades[grade]) grade++;
     const a = 3*array[k], angle = Math.atan2(at[a], at[a + 2])/(2*Math.PI) + .5;
-    slices[Math.min(many - 1, Math.floor(angle*many))][grade].push(array[k], array[k + 1], array[k + 2]);
+    const sector = Math.min(many - 1, Math.floor(angle*many));
+    const piece = splitHeight && at[a+1] < 0 ? sector+many : sector;
+    where[k/3] = piece;
+    slices[piece].grades[grade] += 3;
   }
-  return slices.map(slice => {
-    const piece = new T.BufferGeometry(), index = slice.flat(), box = new T.Box3(), p = new T.Vector3();
+  for (const slice of slices) {
+    slice.grades[1] += slice.grades[0];
+    slice.grades[2] += slice.grades[1];
+    slice.index = new array.constructor(slice.grades[2]);
+  }
+  const p = new T.Vector3();
+  for (let k = 0; k < array.length; k += 3) {
+    const slice = slices[where[k/3]];
+    for (let i = k; i < k+3; i++) {
+      slice.index[slice.end++] = array[i];
+      slice.box.expandByPoint(p.fromArray(at, 3*array[i]));
+    }
+  }
+  return slices.map(({ box, index, grades }) => {
+    const piece = new T.BufferGeometry();
     for (const [name, attribute] of Object.entries(shape.attributes)) piece.setAttribute(name, attribute);
-    piece.setIndex(new T.BufferAttribute(new array.constructor(index), 1));
-    for (const i of index) box.expandByPoint(p.set(at[3*i], at[3*i + 1], at[3*i + 2]));
-    piece.boundingBox = box; piece.boundingSphere = box.getBoundingSphere(new T.Sphere());
-    piece.userData.grades = [slice[0].length, slice[0].length + slice[1].length, index.length];
+    piece.setIndex(new T.BufferAttribute(index, 1));
+    piece.boundingBox = box;
+    piece.boundingSphere = box.getBoundingSphere(new T.Sphere());
+    piece.userData.grades = grades;
     return piece;
   });
 }

@@ -1,6 +1,8 @@
 // The sand that one sees: the bed of js/tide-bed.mjs as a surface of single grains. Coarse dark grains and bits of shell gather in the troughs,
 // the finest and palest sand lies on the crests, and the topmost layer slides to and fro with the water.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { film } from './light-fineness.mjs';
+import { engrave, finishFor } from './surface-detail.mjs';
 import { picture } from './assets.mjs';
 import { patched } from './reef-surface.mjs';
 import { land } from './tide-bed.mjs';
@@ -45,7 +47,7 @@ const look = `
   vec3 slopeOfSand; vec4 here; float shine,gleam;
   vec3 sandHere() {
     vec2 p=lies.xz, q=bedPlace(p); here=texture2D(bed,q);
-    float around=textureLod(bed,q,5.5).r, high=clamp((here.r-around)/.014,-1.,1.), low=max(-high,0.);
+    float around=textureLod(bed,q,bedLod(5.5)).r, high=clamp((here.r-around)/.014,-1.,1.), low=max(-high,0.);
     float metres=distance(lies,cameraPosition), near=smoothstep(5.,.6,metres);
     // The topmost grains go with the water, most of all on the crests.
     vec2 slid=p-vec2(swing*(.004+.009*max(high,0.)),0.);
@@ -65,6 +67,18 @@ const look = `
     vec2 c=p/${COARSE}; vec4 piece=texture2D(coarseForm,c); float many=.10+.62*smoothstep(.15,.9,low)+.22*(middle-.5);
     float lie=smoothstep(1.-many,1.06-many,piece.b)*step(.06,piece.b);
     tone=mix(tone,texture2D(coarseTone,c).rgb,lie); slope=mix(slope,(piece.xy-.5)*1.7,lie); shine=mix(shine,.35,lie);
+    ${engrave(`
+    // Quartz inclusions slip with the finest grains. Wet glints break
+    // along their facets, shell fragments in the lee hold a cooler rim.
+    vec3 place=vec3(slid*1580.,.78);
+    float facet=mineral(place), cut=seenAt(place)*(1.-lie);
+    float quartz=smoothstep(.65,.85,facet)*cut;
+    float lip=lie*lineAt(piece.b*153.+dot(p,vec2(680.,1214.)));
+    slope+=vec2(facet-.5,mineral(place.yzx)-.5)*.56*cut;
+    shine=max(shine,quartz);
+    tone*=1.+cut*.43*(facet-.49)+.135*lip;
+    tone+=vec3(.058,.077,.092)*quartz;
+    `)}
     // The sand just below a crest sees blue skylight but no direct sun.
     tone*=mix(vec3(.57,.82,1.17),vec3(1.),smoothstep(.06,.91,here.a));
     // Where the water has just swept a crest bare, the grains lie close and wet, and mirror the low sun for a moment.
@@ -83,7 +97,7 @@ function surface(uniforms, plain) {
     declare:'varying vec3 lies;\n', vertexDeclare:`attribute float wide;${land}\n`,
     vertex:{ begin_vertex:`
       transformed.y+=textureLod(bed,bedPlace(position.xz),max(log2(wide/.0039),0.)).r+swells(position.xz); lies=transformed;` },
-    fragmentDeclare:land + look + '\n',
+    fragmentDeclare:land + finishFor() + look + '\n',
     fragment:{
       color_fragment:`diffuseColor.rgb=sandHere();
         // Far away the bank dissolves in the water, so that no line shows where the ground ends.
@@ -108,7 +122,7 @@ export async function createSand(scene, bed, { middle, rest }) {
   const uniforms = { ...bed.uniforms, swing, sweeps, ...Object.fromEntries(Object.entries({ grainsForm, grainsTone, coarseForm, coarseTone, kindMap }).map(([name, value]) => [name, { value }])) };
   const plain = surface(uniforms, true), full = surface(uniforms, false);
   const nets = [];
-  for (const size of NETS) {
+  for (const size of film.ultra ? [[1152,.00195]] : NETS) {
     const sand = new T.Mesh(await net(middle, size, rest), size === NETS[0] ? plain : full);
     sand.frustumCulled = false;
     sand.receiveShadow = true;
@@ -118,6 +132,6 @@ export async function createSand(scene, bed, { middle, rest }) {
   return ({ goes, phase }, fineness) => {
     swing.value = goes;
     sweeps.value = phase;
-    nets.forEach((sand, i) => { sand.visible = i === fineness; });
+    nets.forEach((sand, i) => { sand.visible = film.ultra || i === fineness; });
   };
 }

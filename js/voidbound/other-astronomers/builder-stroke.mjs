@@ -135,7 +135,10 @@ vec3 wings(vec3 p) {
   vec2 way = over*vec2(dot(share, cos(a)), dot(share, sin(a))) + (p.y + ripple)*vec2(-sin(end), cos(end));
   float z = p.z + .06*s*s*end;
   if (swim.w > 0.) turnForward(way, z, s);
-  return vec3(side*(hinge + way.x), way.y, z);
+  // Ease the full bend in at the shoulder. The snout moves with the
+  // crown, even where a wider head extends past the wing hinge.
+  float shoulder = smoothstep(0., .06, over)*smoothstep(-.69, -.53, p.z);
+  return mix(p, vec3(side*(hinge + way.x), way.y, z), shoulder);
 }
 
 vec3 flex(vec3 p) {
@@ -212,7 +215,11 @@ void pose(vec3 rest, vec3 straight, out vec3 place, out vec3 facing) {
     ivec4 b = ivec4(bones*255. + .5);
     mat4 m = bonesOf[b.x]*held.x + bonesOf[b.y]*held.y + bonesOf[b.z]*held.z + bonesOf[b.w]*held.w;
     p = (m*vec4(p, 1.)).xyz;
-    n = normalize(mat3(m)*n);
+    // Adjacent bones can rotate about different axes and the two
+    // thumbs are shorter and broader. Transform the normal by the
+    // cofactor of the blended matrix, even over the soft thumb web.
+    vec3 i=m[0].xyz, j=m[1].xyz, k=m[2].xyz;
+    n = normalize(cross(j,k)*n.x+cross(k,i)*n.y+cross(i,j)*n.z);
   }
   if (arm < .999) {
     vec3 u = abs(n.y) < .8 ? normalize(cross(n, vec3(0,1,0))) : normalize(cross(n, vec3(1,0,0))), v = cross(n, u);
@@ -226,9 +233,9 @@ void pose(vec3 rest, vec3 straight, out vec3 place, out vec3 facing) {
     vec3 y = normalize(cross(z, x));
     mat3 stiff = mat3(cross(y, z), y, z);
     vec3 hung = base + stiff*(p - o);
-    #ifdef HOLD_CAMERA
-      // The operator braces both wrists. Let the stroke move the shoulder,
-      // tapering its influence to zero before it can pry the fingers loose.
+    #ifdef BRACED_WRISTS
+      // When holding the camera or operating the glass, let the stroke
+      // move the shoulder without prying the fingertips off the surface.
       float brace = smoothstep(.14, .59, length(p-o));
       hung = mix(hung, p, brace);
       stiff = stiff*(1.-brace) + mat3(brace);

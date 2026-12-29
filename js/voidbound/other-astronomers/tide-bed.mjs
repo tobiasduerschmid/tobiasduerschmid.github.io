@@ -4,6 +4,8 @@
 // how much of the low sun reaches each place past the crests. The square is 8 m wide and repeats.
 import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { opticsSize } from './light-fineness.mjs';
+import { fetchAsset } from './model-stream.mjs';
 import { canvas, pass } from './light-pass.mjs';
 
 const FOLDER = (fileRoot + 'models/tide-ripples');
@@ -11,6 +13,8 @@ const FOLDER = (fileRoot + 'models/tide-ripples');
 /** The land under the ripples, which rises to a bank far away, and where in the square a place of the world lies. Far off the squares are bent, so that nobody sees them repeat. */
 export const land = `
   uniform sampler2D bed; uniform float bedMetres;
+  // The lee of a crest is measured at a fixed physical scale in both renders.
+  float bedLod(float level) { return level+max(0.,log2(float(textureSize(bed,0).x)/1536.)); }
   vec2 bedPlace(vec2 p) {
     float far=smoothstep(5.,16.,length(p));
     return (p+far*vec2(.62*sin(.171*p.y+.6)+.40*sin(.293*p.y+.05*p.x),.9*sin(.137*p.x+1.)))/bedMetres;
@@ -125,7 +129,7 @@ async function unpacked(bytes, { cells, fine }, leave, rest) {
 }
 
 async function moments(renderer, leave, rest) {
-  const [about, bytes] = await Promise.all([fetch(FOLDER + '.json').then(r => r.json()), fetch(FOLDER + '.bin').then(r => r.arrayBuffer())]);
+  const [about, bytes] = await Promise.all([fetch(FOLDER + '.json').then(r => r.json()), fetchAsset(FOLDER + '.bin').then(r => r.arrayBuffer())]);
   const textures = []; let from = 0;
   for (const size of about.sizes) {
     const texture = new T.DataTexture(await unpacked(bytes.slice(from, from += size), about, leave, rest), about.cells >> leave, about.cells >> leave, T.RedFormat, T.HalfFloatType);
@@ -146,11 +150,11 @@ export async function createBed(renderer, { stones, leave = 0, rest }) {
   now.setSize(textures[0].image.width, textures[0].image.width);
   const join = pass(joined, { a:null, b:null, c:null, d:null, share:new T.Vector4() });
   const digs = canvas({ format:T.RedFormat, ...repeats }), dig = pass(scoured(marks.length), { metres, stones:marks });
-  digs.setSize(1024, 1024);
+  digs.setSize(opticsSize(1024,2048), opticsSize(1024,2048));
   dig.draw(renderer, digs);
   renderer.setRenderTarget(null);
   const smooth = pass(smoothed, { rough:now.texture, marks:digs.texture, metres, fingers:new T.Vector3(), hand:0 });
-  const [quick, careful] = [8, 16].map(STEPS => pass(lit, { height:height.texture, toSun:new T.Vector3(0, 1, 0), metres }, { STEPS }));
+  const [quick, careful] = [8, opticsSize(16,36)].map(STEPS => pass(lit, { height:height.texture, toSun:new T.Vector3(0, 1, 0), metres }, { STEPS }));
   const share = new T.Vector4(), fingers = new T.Vector3();
   return {
     uniforms:{ bed:{ value:bed.texture }, bedMetres:{ value:metres } }, last:textures.length - 1,
@@ -158,7 +162,7 @@ export async function createBed(renderer, { stones, leave = 0, rest }) {
     show(moment, toSun, fineness, { x = 0, z = 0, hand = 0 } = {}) {
       const at = T.MathUtils.clamp(moment, 0, textures.length - 1.001), i = Math.floor(at), t = at - i, of = k => textures[T.MathUtils.clamp(k, 0, textures.length - 1)];
       share.set(-t + 2*t*t - t*t*t, 2 - 5*t*t + 3*t*t*t, t + 4*t*t - 3*t*t*t, -t*t + t*t*t).multiplyScalar(.5);
-      const before = renderer.getRenderTarget(), wide = [768, 1024, 1536][fineness];
+      const before = renderer.getRenderTarget(), wide = opticsSize([768, 1024, 1536][fineness],3072);
       for (const target of [height, bed]) if (target.width !== wide) target.setSize(wide, wide);
       join.draw(renderer, now, { a:of(i - 1), b:of(i), c:of(i + 1), d:of(i + 2), share });
       smooth.draw(renderer, height, { fingers:fingers.set(x, z, 0), hand });

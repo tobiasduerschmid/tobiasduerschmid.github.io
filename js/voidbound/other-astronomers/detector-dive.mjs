@@ -1,7 +1,9 @@
 // The way down: twelve cables with their wheels and lamps, and the wall of the trench with what lives on it.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { finish, finishFor } from './surface-detail.mjs';
 import { model, picture } from './assets.mjs';
 import { ground } from './detector-ground.mjs';
+import { fixedInstances } from './field-of-view.mjs';
 import { CHAIN, NET, chainAngle, chainLamp, deepen, metalwork, carved } from './detector-light.mjs';
 import { ropes } from './detector-rope.mjs';
 import { halos, shafts, snowfall } from './detector-water.mjs';
@@ -31,7 +33,7 @@ async function stone() {
   const map = await picture('deep-rock');
   return deepen(new T.MeshStandardMaterial({ roughness:.9, metalness:0 }), {
     uniforms:{ deepRock:{ value:map } }, declareVertex:'attribute vec4 surface; varying vec4 deepSurface; varying vec3 deepUp;\n', vertex:'deepSurface = surface; deepUp = objectNormal;',
-    declare:'uniform sampler2D deepRock; varying vec4 deepSurface; varying vec3 deepUp;\n' + carved,
+    declare:'uniform sampler2D deepRock; varying vec4 deepSurface; varying vec3 deepUp;\n' + carved + finishFor('rock'),
     surface:`
       { vec3 up = normalize(deepUp); float top = smoothstep(.45,.8,abs(up.y));
         vec2 front = deepAt.zy*.25, flat_ = deepAt.zx*.25;
@@ -48,8 +50,22 @@ async function stone() {
         // Broad ledges face the open sea, recesses stay black.
         totalEmissiveRadiance += vec3(.001,.013,.072)*deepSurface.x*max(0.,up.x)*(.42+.58*hollow);
         deepSeen = deepSurface.zw; roughnessFactor = .62+.3*mud+.2*f.b; deepOpen = mix(1.,deepSurface.x,.95)*(1.-.45*hollow);
-        normal = mix(normal,deepCarve(normal,-vViewPosition,mix(front,flat_,step(.5,top)),(c.rg*2.-1.)*1.5+(f.rg*2.-1.)*.7),1.-.5*mud); normal = normalize(normal); }`,
+        normal = mix(normal,deepCarve(normal,-vViewPosition,mix(front,flat_,step(.5,top)),(c.rg*2.-1.)*1.5+(f.rg*2.-1.)*.7),1.-.5*mud); normal = normalize(normal);
+        ${finish('rock','deepAt')} }`,
   });
+}
+
+// The descent from orbit revisits these same fittings on the way to the net.
+export function shaftWheels(works, metal, wheels, lit = wheels) {
+  const number = y => Math.round((CHAIN.first - y)/CHAIN.apart);
+  const rose = plainly(standing(works.wheel, metal, wheels.flatMap(y => Array.from({ length:12 }, (_, i) => pose => { pose.position.y = y; pose.rotation.y = i*Math.PI/6; }))), works.wheel0);
+  const lamps = plainly(standing(works.lamp, metal, lit.map(y => pose => { pose.position.copy(chainLamp(number(y))); pose.rotation.y = -chainAngle(number(y)); pose.scale.setScalar(1.25); })), works.lamp0);
+  return { rose, lamps };
+}
+
+export function shaftCables(bottom = NET.height + 2) {
+  const cables = Array.from({ length:12 }, (_, k) => [2.2*Math.cos(k*Math.PI/6), 2.2*Math.sin(k*Math.PI/6)]);
+  return cables.flatMap(([x, z]) => Array.from({ length:CHAIN.many + 2 }, (_, i) => ({ from:[x, i === 0 ? -7.6 : -4 - 20*i, z], to:[x, Math.max(bottom, -4 - 20*(i + 1)), z], radius:.055 })).filter(({ from, to }) => from[1] > to[1]));
 }
 
 export async function createShaft(rest) {
@@ -58,17 +74,18 @@ export async function createShaft(rest) {
   // The deepest come first, so that those which the camera has passed can be left out at the end.
   const number = y => Math.round((CHAIN.first - y)/CHAIN.apart);
   root.add(new T.Mesh(wall.shape, rock));
-  const rose = plainly(standing(works.wheel, metal, wheels.flatMap(y => Array.from({ length:12 }, (_, i) => pose => { pose.position.y = y; pose.rotation.y = i*Math.PI/6; }))), works.wheel0);
-  root.add(rose.mesh);
-  const lamps = plainly(standing(works.lamp, metal, wheels.map(y => pose => { pose.position.copy(chainLamp(number(y))); pose.rotation.y = -chainAngle(number(y)); pose.scale.setScalar(1.25); })), works.lamp0);
-  root.add(lamps.mesh);
+  const { rose, lamps } = shaftWheels(works, metal, wheels);
+  root.add(rose.mesh, lamps.mesh);
   const braces = standing(works.brace, metal, wheels.filter(y => number(y) % 2 === 0 && number(y) < 11).map(y => pose => { pose.position.set(-2.38, y, 0); }));
   root.add(braces);
-  root.add(standing(works.rung, metal, wall.about.rungs.map(([x, y, z]) => pose => { pose.position.set(x + .02, y, z); })));
+  const rungs = standing(works.rung, metal, wall.about.rungs.map(([x, y, z]) => pose => { pose.position.set(x + .02, y, z); }));
+  root.add(rungs);
+  const view = new T.Frustum(), sight = new T.Matrix4();
+  const [wheelsInView,lampsInView,bracesInView,rungsInView] =
+    [rose.mesh,lamps.mesh,braces,rungs].map(fixedInstances);
   // The lines begin inside the collar under the floor. Extending them to -4
   // put their bright ends in the room as the shaft came into view.
-  const cables = Array.from({ length:12 }, (_, k) => [2.2*Math.cos(k*Math.PI/6), 2.2*Math.sin(k*Math.PI/6)]);
-  root.add(ropes(cables.flatMap(([x, z]) => Array.from({ length:17 }, (_, i) => ({ from:[x, i === 0 ? -7.6 : -4 - 20*i, z], to:[x, Math.max(NET.height + 2, -4 - 20*(i + 1)), z], radius:.055 })).filter(({ from, to }) => from[1] > to[1])), { cuts:6 }));
+  root.add(ropes(shaftCables(), { cuts:6 }));
   root.add(halos(wheels.map(y => ({ at:chainLamp(number(y)), size:7, strength:1 }))));
   // The last light of the evening comes down through the trench in long red shafts and is lost after some fifty metres.
   const evening = shafts([[8, -9, 4, 1], [13, -3, 6, .8], [18, -12, 5, .9], [6, -18, 5, .7], [-6, -14, 5, .6]].map(([x, z, wide, strength]) => ({ at:[x - 6, 8, z + 4], to:[x + 9, -118, z - 6], wide, strength:.36*strength, colour:[1, .45, .17] })));
@@ -81,12 +98,15 @@ export async function createShaft(rest) {
     life.share([.2, .5, 1][fineness]);
   }
   /** SECONDS of the dive. Before it begins, the shot of the city shows the same shaft, with seconds below zero. */
-  function work(seconds) {
+  function work(seconds,camera) {
+    camera.updateMatrixWorld();
+    view.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const below = wheels.filter(y => y < 5 - diveDepth(seconds)).length;
-    rose.mesh.count = 12*below;
-    lamps.mesh.count = below;
+    wheelsInView(view,12*below);
+    lampsInView(view,below);
+    rungsInView(view);
     // Only every second wheel has a brace, and the lowest four have none.
-    braces.count = Math.max(0, Math.ceil((below - 4)/2));
+    bracesInView(view,Math.max(0, Math.ceil((below - 4)/2)));
     life.live(seconds);
     crew.work(seconds);
     // The red shafts reach the window before the camera leaves it.

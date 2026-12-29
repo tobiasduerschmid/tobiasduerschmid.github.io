@@ -10,6 +10,7 @@
 //   bloom     1    light that very bright things (more than 1 after exposure) spread inside the lens. 0: none
 //   vignette  1    darker corners of the picture
 //   clarity   0    recover colour in veiled midtones, keeping black and bright light anchored
+//   vibrance  0    bring coloured midtones forward without clipping highlights
 //   warmth    1    cool shade, warm light. 0: colours exactly as they are
 //   grain     1    fine grain of the film in the middle tones
 // Every frame says in frame.fineness how much this computer can do: 2, 1 or 0. At 0 the lens leaves out the darkness in corners and paints beams
@@ -20,7 +21,7 @@
 // and the aperture goes back to 0 before each update.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { gentle } from '../gentle-light.mjs';
-import { air, mostLamps } from './light-air.mjs';
+import { air, lampLimit } from './light-air.mjs';
 import { bloom } from './light-bloom.mjs';
 import { blur, disc } from './light-blur.mjs';
 import { corners, darkened } from './light-corners.mjs';
@@ -28,13 +29,13 @@ import { filmCurve } from './light-curve.mjs';
 import { gentleLight } from './light-gentle.mjs';
 import { mirrors } from './light-mirrors.mjs';
 import { film as whole, fineness } from './light-fineness.mjs';
-import { canvas, pass, still } from './light-pass.mjs';
+import { canvas, pass, recoverLight, still } from './light-pass.mjs';
 import { rests, warm } from './light-prepare.mjs';
 import { water } from './water-optics.mjs';
 
 export { filmCurve };
 
-const usual = { exposure:1, shade:1, reach:.8, haze:0, density:.05, lampHaze:1, bloom:1, vignette:1, warmth:1, clarity:0, grain:1 };
+const usual = { exposure:1, shade:1, reach:.8, haze:0, density:.05, lampHaze:1, bloom:1, vignette:1, warmth:1, clarity:0, vibrance:0, grain:1 };
 
 // Light of the screen to its numbers, with the grain of the film and without steps in the dark.
 const numbers = `
@@ -50,14 +51,15 @@ const numbers = `
 const develop = `
   in vec2 at; out vec4 screen;
   uniform sampler2D picture,distances,corners_,air_,far,near,bloom_; uniform highp sampler2D depth;
-  uniform vec2 range,size; uniform vec3 lens; uniform float flat_,exposure,shade,watery,haze,blurred,flare,vignette,warmth,clarity,gain,grain,moment;
+  uniform vec2 range,size; uniform vec3 lens; uniform float flat_,exposure,shade,watery,haze,blurred,flare,vignette,warmth,clarity,vibrance,gain,grain,moment;
   ${numbers}
   ${disc}
   ${darkened}
   ${filmCurve}
+  ${recoverLight}
   void main(){
     float d=texture(depth,at).r, z=flat_>.5?mix(range.x,range.y,d):range.x*range.y/(range.y-d*(range.y-range.x));
-    vec3 c=texture(picture,at).rgb;
+    vec3 c=recoverLight(picture,ivec2(at*size),texture(picture,at).rgb);
     // The smaller pictures are read where they belong to the same thing, so that nothing glows or darkens past an edge.
     vec2 cell=at*size*.5-.5, base=floor(cell), f=cell-base; float open=0., all=1e-5;
     if (shade>0.) {
@@ -93,6 +95,18 @@ const develop = `
       c*=1.+clarity*.24*body;
     }
     c=developed(c);
+    if(vibrance>0.){
+      // Work in perceptual values after the shoulder. Each channel rolls
+      // towards its own gamut boundary. Neutral stars and deep blacks stay put.
+      vec3 v=sqrt(c);
+      float y=dot(v,vec3(.235,.672,.093));
+      float chroma=max(v.r,max(v.g,v.b))-min(v.r,min(v.g,v.b));
+      float amount=vibrance*smoothstep(.018,.15,y)*(1.-smoothstep(.72,1.,y));
+      vec3 push=(v-y)*(.39-.27*smoothstep(.18,.65,chroma))+.046*chroma;
+      vec3 room=mix(v,1.-v,step(vec3(0.),push));
+      v+=amount*push*room/(room+abs(push)+.022);
+      c=v*v;
+    }
     #ifdef DIRECT
       screen=numbers(c,gain,grain,moment);
     #else
@@ -105,31 +119,38 @@ const develop = `
 const print = `
   in vec2 at; out vec4 screen; uniform sampler2D now,before,calmer; uniform float incoming,gain,grain,moment,calm;
   ${numbers}
-  float tone(sampler2D from,vec2 p) { return textureLod(from,p,0.).a; }
   vec3 even(sampler2D from) {
-    vec2 dot_=1./vec2(textureSize(from,0));
     vec4 c=textureLod(from,at,0.);
-    float n=textureOffset(from,at,ivec2(0,1)).a, s=textureOffset(from,at,ivec2(0,-1)).a, e=textureOffset(from,at,ivec2(1,0)).a, w=textureOffset(from,at,ivec2(-1,0)).a;
-    float most=max(c.a,max(max(n,s),max(e,w))), least=min(c.a,min(min(n,s),min(e,w))), range=most-least;
-    if (range<max(.022,most*.09)) return c.rgb;
-    float ne=textureOffset(from,at,ivec2(1,1)).a, nw=textureOffset(from,at,ivec2(-1,1)).a, se=textureOffset(from,at,ivec2(1,-1)).a, sw=textureOffset(from,at,ivec2(-1,-1)).a;
-    bool lying=abs(nw+sw-2.*w)+2.*abs(n+s-2.*c.a)+abs(ne+se-2.*e)>=abs(nw+ne-2.*n)+2.*abs(w+e-2.*c.a)+abs(sw+se-2.*s);
-    float one=lying?s:w, two=lying?n:e, g1=one-c.a, g2=two-c.a; bool first=abs(g1)>=abs(g2);
-    vec2 over=(lying?vec2(0.,dot_.y):vec2(dot_.x,0.))*(first?-1.:1.), along=lying?vec2(dot_.x,0.):vec2(0.,dot_.y);
-    float middle=.5*((first?one:two)+c.a), steep=.25*max(abs(g1),abs(g2));
-    vec2 q=at+over*.5, a=q-along, b=q+along; float da=tone(from,a)-middle, db=tone(from,b)-middle; bool enda=abs(da)>=steep, endb=abs(db)>=steep;
-    for (int i=0;i<8&&!(enda&&endb);i++) {
-      float far=i<3?1.5:3.;
-      if (!enda) { a-=along*far; da=tone(from,a)-middle; enda=abs(da)>=steep; }
-      if (!endb) { b+=along*far; db=tone(from,b)-middle; endb=abs(db)>=steep; }
-    }
-    float la=lying?at.x-a.x:at.y-a.y, lb=lying?b.x-at.x:b.y-at.y, shift=.5-min(la,lb)/(la+lb);
-    if ((c.a-middle<0.)==((la<lb?da:db)<0.)) shift=0.;
-    float round_=clamp(abs((2.*(n+s+e+w)+ne+nw+se+sw)/12.-c.a)/range,0.,1.); round_=round_*round_*(3.-2.*round_);
-    return textureLod(from,at+over*max(shift,round_*round_*.6),0.).rgb;
+    vec4 n=textureOffset(from,at,ivec2(0,1)), s=textureOffset(from,at,ivec2(0,-1));
+    vec4 e=textureOffset(from,at,ivec2(1,0)), w=textureOffset(from,at,ivec2(-1,0));
+    float high=max(c.a,max(max(n.a,s.a),max(e.a,w.a)));
+    float low=min(c.a,min(min(n.a,s.a),min(e.a,w.a)));
+    float range=high-low, quiet=max(.012,.043*high);
+    if (range<=quiet) return c.rgb;
+    // Follow the local edge, with continuous weights as it tilts or moves
+    // by a fraction of a pixel. The symmetric pair is invariant to reversal.
+    float ne=textureOffset(from,at,ivec2(1,1)).a, nw=textureOffset(from,at,ivec2(-1,1)).a;
+    float se=textureOffset(from,at,ivec2(1,-1)).a, sw=textureOffset(from,at,ivec2(-1,-1)).a;
+    vec2 slope=vec2(2.*(e.a-w.a)+ne+se-nw-sw,2.*(n.a-s.a)+ne+nw-se-sw);
+    float power=dot(slope,slope);
+    vec2 path=vec2(-slope.y,slope.x)*inversesqrt(power+.08*range*range)/vec2(textureSize(from,0));
+    vec3 along=.5*(textureLod(from,at-.92*path,0.).rgb+textureLod(from,at+.92*path,0.).rgb);
+    vec4 around=.25*(n+s+e+w);
+    float crest=abs(c.a-around.a)/range;
+    float detail=smoothstep(.22,.84,crest);
+    vec3 edge=mix(c.rgb,along,.62*power/(power+range*range));
+    vec3 stable=mix(edge,around.rgb,.094+.26*detail);
+    return mix(c.rgb,stable,smoothstep(quiet,3.1*quiet,range));
   }
   void main(){
-    vec3 c=even(now); c*=c;
+    // Running an edge search on an already reconstructed sample grid lets
+    // a subpixel change switch the chosen direction from frame to frame.
+    #ifdef RECONSTRUCTED
+      vec3 c=texture(now,at).rgb;
+    #else
+      vec3 c=even(now);
+    #endif
+    c*=c;
     if (incoming<1.) { vec3 b=texture(before,at).rgb; c=mix(b*b,c,incoming); }
     if (calm>.5) {
       // Between the fields softly, without the corners that a straight way from one to the next would have.
@@ -139,7 +160,7 @@ const print = `
     screen=numbers(c,gain,grain,moment);
   }`;
 
-export function lens(host){
+export function lens(host, capture, shots){
   const renderer = new T.WebGLRenderer({ powerPreference:'high-performance', preserveDrawingBuffer:true, antialias:false, depth:false, stencil:false });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
@@ -152,13 +173,16 @@ export function lens(host){
   const trial = canvas({ depthBuffer:true, samples:4 });
   trial.depthTexture = new T.DepthTexture(64, 36, T.FloatType);
   trial.setSize(64, 36);
-  const now = canvas(), before = canvas(), dark = corners(), hanging = air(), soft = blur(), glow = bloom(), mirror = mirrors(renderer), fine = fineness(renderer);
+  const master = !!capture?.ultra;
+  const mostLamps = lampLimit(master);
+  const now = canvas(), before = canvas(), dark = corners(master), hanging = air(master), soft = blur(master), glow = bloom(), mirror = mirrors(renderer), fine = fineness(renderer, capture, shots);
   const seen = () => ({ picture:negative.texture, depth:negative.depthTexture, distances:dark.distances, corners_:dark.texture, air_:hanging.texture,
     far:soft.far, near:soft.near, bloom_:glow.texture, range:new T.Vector2(), size:new T.Vector2(), lens:new T.Vector3(),
-    flat_:0, exposure:1, shade:0, watery:0, haze:0, blurred:0, flare:0, vignette:1, warmth:1, clarity:0, gain:1, grain:1, moment:0 });
+    flat_:0, exposure:1, shade:0, watery:0, haze:0, blurred:0, flare:0, vignette:1, warmth:1, clarity:0, vibrance:0, gain:1, grain:1, moment:0 });
   // The second one goes straight to the screen, in one step: for small computers, whenever nothing dissolves.
   const film = pass(develop, seen()), direct = pass(develop, seen(), { DIRECT:1 });
-  const printer = pass(print, { now:now.texture, before:before.texture, calmer:null, calm:0, incoming:1, gain:1, grain:1, moment:0 });
+  const printer = pass(print, { now:now.texture, before:before.texture, calmer:null, calm:0, incoming:1, gain:1, grain:1, moment:0 },
+    capture?.reconstructed ? { RECONSTRUCTED:1 } : {});
   let limiter;
 
   whole.fineness = fine.level;
@@ -169,9 +193,9 @@ export function lens(host){
       drawnAt = whole.fineness = fine.level;
       for (const target of [negative, trial]) { target.dispose(); target.samples = fine.samples; }
     }
-    const width = 16*Math.max(20, Math.round(fine.width(host.clientWidth*devicePixelRatio)/16)), height = width*9/16;
+    const width = capture?.width ?? 16*Math.max(20, Math.round(fine.width(host.clientWidth*devicePixelRatio)/16)), height = width*9/16;
     if (renderer.domElement.width !== width) renderer.setSize(width, height, false);
-    const wide = 16*Math.round(width*(fine.level === 2 ? share*fine.ease : 1)/16), high = wide*9/16;
+    const wide = 16*Math.round(width*(fine.level === 2 && !capture ? share : 1)/16), high = wide*9/16;
     if (negative.width === wide) return;
     for (const target of [negative, now, before]) target.setSize(wide, high);
     for (const part of [dark, hanging, soft, glow]) part.resize(wide, high);
@@ -209,6 +233,7 @@ export function lens(host){
   /** Small computers get a smaller map of shadows. Its first size is kept, because the maker of the scene chose it. */
   function fitShadow(sun) {
     if (!sun?.castShadow) return;
+    if (master) return capture.shadow(sun,renderer.capabilities.maxTextureSize);
     const { shadow } = sun, full = sun.userData.shadowSize ??= shadow.mapSize.x, size = Math.min(full, [1024, 1536, 8192][fine.level]);
     if (shadow.mapSize.x === size) return;
     shadow.mapSize.set(size, size);
@@ -223,14 +248,22 @@ export function lens(host){
     mirror.prepare(set, frame);
     // Everything is sharp unless the scene says otherwise in this very picture: nothing may be left over from the shot before.
     set.camera.userData.aperture = 0;
+    if (master) capture.begin();
     set.update(frame);
     const { scene, camera } = set, own = scene.userData.look ?? {}, watery = scene.userData.water;
     const look = { ...usual, ...!scene.userData.sun && !own.shade && { shade:0 }, ...watery && { haze:1, density:watery.density }, ...own };
     if (fine.level === 0) look.shade = 0;
     fitShadow(scene.userData.sun);
-    renderer.setRenderTarget(negative);
-    renderer.clear();
-    renderer.render(scene, camera);
+    // The recorder can integrate several real poses within a short shutter.
+    // Only the recording process imports the sampling and ray-tracing programs.
+    let picture = negative.texture;
+    if (master) {
+      picture = capture.expose(renderer,negative,set,frame);
+    } else {
+      renderer.setRenderTarget(negative);
+      renderer.clear();
+      renderer.render(scene, camera);
+    }
     watery?.apply();
     const lensOfCamera = camera.projectionMatrix.elements, opening = new T.Vector2(1/lensOfCamera[0], 1/lensOfCamera[5]);
     const focus = Math.max(camera.userData.focus ?? 1, .02), strength = camera.userData.aperture*.0375/focus**.75;
@@ -241,25 +274,29 @@ export function lens(host){
     water.here = 0;
     const inCorners = { shade:look.shade, watery:watery ? .05 : 0, haze:+!!hangs, exposure:look.exposure };
     if (blurred) {
-      soft.halve(renderer, { picture:negative.texture, distances:dark.distances, corners_:dark.texture, air_:hanging.texture, lens:disc_, ...inCorners });
+      soft.halve(renderer, { picture, distances:dark.distances, corners_:dark.texture, air_:hanging.texture, lens:disc_, ...inCorners });
       soft.draw(renderer, fine.level);
     }
-    if (look.bloom > 0) glow.draw(renderer, fine.level ? 6 : 4, { picture:blurred ? soft.halved : negative.texture, near_by:blurred ? 1 : .5, far:soft.far, near:soft.near, blurred:+blurred, exposure:look.exposure });
+    if (look.bloom > 0) glow.draw(renderer, fine.level ? 6 : 4, { picture:blurred ? soft.halved : picture, near_by:blurred ? 1 : .5, far:soft.far, near:soft.near, blurred:+blurred, exposure:look.exposure });
     (end ? direct : film).draw(renderer, target, {
-      range:new T.Vector2(camera.near, camera.far), size:new T.Vector2(negative.width, negative.height), lens:disc_, blurred:+blurred, flat_:+!!camera.isOrthographicCamera,
-      ...inCorners, flare:look.bloom*.14, vignette:look.vignette, warmth:look.warmth, clarity:look.clarity, ...end && { ...end, grain:look.grain } });
+      picture, range:new T.Vector2(camera.near, camera.far), size:new T.Vector2(negative.width, negative.height), lens:disc_, blurred:+blurred, flat_:+!!camera.isOrthographicCamera,
+      ...inCorners, flare:look.bloom*.14, vignette:look.vignette, warmth:look.warmth, clarity:look.clarity, vibrance:look.vibrance, ...end && { ...end, grain:look.grain } });
     return look;
   }
 
   /** TIME is that of the film. The clock of a set, frame.time, may differ from it. */
   function project(set, frame, gain, outgoing, time = frame.time) {
-    fine.note(frame.name, time);
+    fine.note(frame.name, time, host.clientWidth*devicePixelRatio);
+    try { return draw(set, frame, gain, outgoing, time); }
+    finally { fine.finish(time); }
+  }
+  function draw(set, frame, gain, outgoing, time) {
     resize(typeof set.share === 'function' ? set.share(frame) : set.share);
     water.fine = frame.fineness = fine.level;
     if (outgoing) outgoing.frame.fineness = fine.level;
     renderer.info.reset();
     if (outgoing) expose(outgoing.set, outgoing.frame, before);
-    const end = { gain, moment:Math.floor(time*24)%47 };
+    const end = { gain, moment:Math.floor(time*(capture?.fps ?? 24)+1e-7)%47 };
     const calm = gentle();
     if (fine.level === 0 && !outgoing && !calm) return void expose(set, frame, null, end);
     const { grain } = expose(set, frame, now);
@@ -270,21 +307,30 @@ export function lens(host){
   }
 
   /** Prepares SET for the moments in FRAMES without holding up the film. */
-  async function ready(set, frames, rest = rests()) {
+  async function ready(set, frames, rest = rests(), stop = () => false) {
     if (!frames.length) return;
     if (drawnAt !== fine.level) resize();
     for (const frame of frames) frame.fineness = fine.level;
-    for (const frame of frames) { mirror.paint(set, frame); await rest(); }
+    for (const frame of frames) {
+      if (stop()) return;
+      mirror.paint(set, frame);
+      await rest();
+    }
+    if (stop()) return;
     mirror.prepare(set, frames[0]);
     set.scene.userData.water?.settle();
     fitShadow(set.scene.userData.sun);
-    await warm(renderer, set, frames, trial, rest);
+    await warm(renderer, set, frames, trial, rest, stop);
   }
 
   function dispose(){
+    if (master) capture.dispose();
+    fine.dispose();
     for (const thing of [negative, trial, now, before, dark, hanging, soft, glow, mirror, film, direct, printer, limiter, renderer]) thing?.dispose();
     renderer.forceContextLoss();
     renderer.domElement.remove();
   }
-  return { project, warm:ready, forget:mirror.forget, dispose, renderer, get ease(){ return fine.ease; }, get fineness() { return fine.level; }, took:fine.took };
+  return { project, warm:ready, forget:mirror.forget, dispose, renderer,
+    get lightHistory() { return limiter?.history; },
+    get ease(){ return fine.ease; }, get fineness() { return fine.level; }, best:fine.best, took:fine.took };
 }

@@ -6,6 +6,7 @@ import { timeline } from './times.mjs';
 //   swell         the carriages pass mid-span, then the mirrors turn into the light
 // The star and the shell are those of star.mjs, half built, seen from three places.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { opticsSize } from './light-fineness.mjs';
 import { starScene } from './building-light.mjs';
 import { risingShell } from './building-shell.mjs';
 import { createSpan } from './building-span.mjs';
@@ -27,9 +28,16 @@ export async function createBuilding({ renderer }) {
   scene.add(shell.sheet);
   const together = await createTogether(own), work = await createWork(own), span = await createSpan(own);
 
+  // Scope the water pass to this scene. The same renderer draws the adjoining shots.
+  let scale = 1, previous;
+  scene.onBeforeRender = card => {
+    previous = card.transmissionResolutionScale;
+    card.transmissionResolutionScale = scale;
+  };
+  scene.onAfterRender = card => { card.transmissionResolutionScale = previous; };
+
   function update({ seconds, duration, from = 0, cues, fineness = 2 }) {
-    // What one sees through the water of a suit is drawn beforehand. A small computer does that coarsely.
-    renderer.transmissionResolutionScale = [.5, .5, .75][fineness];
+    scale = opticsSize([.5, .5, .75][fineness], 1);
     light.draw(fineness, seconds);
     const at = Object.fromEntries(Object.entries(usual).map(([name, moment]) => [name, cues?.[name] === undefined ? moment : cues[name] - from]));
     const now = seconds < at.beat2 ? together : seconds < at.beat3 ? work : span;

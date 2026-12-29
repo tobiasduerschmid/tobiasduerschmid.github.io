@@ -3,6 +3,8 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { mirrors, parts, rows } from '../cathedral-shape.mjs';
 import { copies, vector } from './set.mjs';
+import { film, opticsSize } from './light-fineness.mjs';
+import { engrave, finishFor } from './surface-detail.mjs';
 
 function pattern(edge, high) {
   const [x,y,z, ...axes] = parts.rail[0].place;
@@ -58,8 +60,17 @@ function coating(travel, sun) {
       uniform vec3 sun;
       varying vec3 ray, side, weight;
       varying float lot;
+      ${finishFor()}
       void main() {
         vec3 v = normalize(ray), n = normalize(side);
+        ${engrave(`
+          // Each stretched foil dips between its three pivots. A row of
+          // bonded strips tugs the reflected sun very slightly out of round.
+          vec3 strips=weight*31.415926;
+          vec3 ripple=sin(strips)*(1.-smoothstep(vec3(.36),vec3(2.8),fwidth(strips)));
+          vec3 tangent=normalize(cross(n,abs(n.x)<.95?vec3(1.,0.,0.):vec3(0.,1.,0.)));
+          n=normalize(n+.0025*(tangent*(ripple.y-ripple.z)+cross(n,tangent)*ripple.x));
+        `)}
         vec3 r = reflect(v,n);
         float slope = abs(dot(n,v));
         float film = 2.4*slope+.35*lot+dot(r,vec3(.3,.52,.17));
@@ -85,6 +96,13 @@ function coating(travel, sun) {
         float knot = (1.-max(weight.x,max(weight.y,weight.z)))/foot;
         float glint = .26+.74*max(0.,dot(r,-normalize(sun+vec3(.65,0.,0.))));
         metal += gold*(hem*(.052+.31*glint)+.84*exp(-knot*knot*.45));
+        ${engrave(`
+          float cladding=1.-smoothstep(.011,.042,foot);
+          float foil=lineAt(dot(weight,vec3(41.,136.,-23.))+lot);
+          float patina=mineral(weight*12.+lot*31.);
+          metal*=1.+cladding*(.024*foil+.078*(patina-.5));
+          metal+=cladding*.008*tint*(1.-disc);
+        `)}
         gl_FragColor = vec4(metal,1.);
       }`
   });
@@ -108,11 +126,19 @@ export function shutters(root, fields, edge, sun, shaftDepth) {
     }
   }
   const rail = new T.MeshStandardMaterial({color:0x9a6031,metalness:.72,roughness:.27});
-  copies(root,new T.CylinderGeometry(.009,.009,1,5),rail,shafts.length,(p,i) => {
+  copies(root,new T.CylinderGeometry(.009,.009,1,opticsSize(5,18)),rail,shafts.length,(p,i) => {
     const [x,y,width] = shafts[i];
     p.rotation.z = Math.PI/2;
     p.scale.y = width;
     p.position.set(x,y,shaftDepth);
   });
+  if (film.ultra) {
+    // Each axle slides into a tapered bearing at either end of its rail.
+    copies(root,new T.CylinderGeometry(.012,.026,.056,16),rail,2*shafts.length,(p,i) => {
+      const [x,y,width] = shafts[Math.floor(i/2)], side=i%2 ? 1 : -1;
+      p.rotation.z=side*Math.PI/2;
+      p.position.set(x+side*(width*.5-.028),y,shaftDepth);
+    });
+  }
   return progress => { travel.value=progress; };
 }

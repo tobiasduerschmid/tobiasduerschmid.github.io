@@ -10,6 +10,7 @@ export async function createGlassRoom(options) {
   let now = portrait;
   return {
     get scene() { return now.scene; },
+    inner:[portrait.scene,...portrait.inner,bench.scene,...bench.inner],
     get camera() { return now.camera; },
     update(frame) {
       now = frame.name === 'sophia' ? portrait : bench;

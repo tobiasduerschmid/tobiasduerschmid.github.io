@@ -2,6 +2,9 @@
 import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { rests } from './light-prepare.mjs';
+import { fetchAsset } from './model-stream.mjs';
+import { film } from './light-fineness.mjs';
+import { applySculpt } from './surface-layer.mjs';
 
 const arrays = { float32:Float32Array, int16:Int16Array, uint16:Uint16Array, uint32:Uint32Array, int8:Int8Array, uint8:Uint8Array };
 const loaded = new Map();
@@ -11,19 +14,22 @@ const once = (key, load) => {
 };
 const later = seconds => new Promise(done => setTimeout(done, seconds*1000));
 /** Asks again when a connection breaks off, as it does on trains and in full lecture halls. */
-const asked = (url, more = 3) => fetch(url).catch(error => { if (!more) throw error; return later(.4*(4 - more)).then(() => asked(url, more - 1)); });
+const asked = (url, more = 3) => fetchAsset(url).catch(error => { if (!more) throw error; return later(.4*(4 - more)).then(() => asked(url, more - 1)); });
 export const answer = async url => {
   const response = await asked(url);
   if (!response.ok) throw Error(url + ' answered ' + response.status);
   return response;
 };
 
-function geometry({ attributes, index }, bytes) {
+function geometry({ name, attributes, index, grades }, bytes) {
   const shape = new T.BufferGeometry();
+  shape.name = name;
+  if (archive) shape.userData.master = true;
+  if (grades) shape.userData.grades = grades;
   const read = ({ type, offset, count, size = 1 }) => new arrays[type](bytes, offset, count*size);
   for (const [name, part] of Object.entries(attributes)) {
     // Four bytes to a corner keep the card fast. Only the first three of a normal count.
-    const values = read(part), whole = part.type !== 'float32', size = name === 'normal' ? 3 : part.size;
+    const values = read(part), whole = part.normalized ?? part.type !== 'float32', size = name === 'normal' ? 3 : part.size;
     shape.setAttribute(name, size === part.size
       ? new T.BufferAttribute(values, size, whole)
       : new T.InterleavedBufferAttribute(new T.InterleavedBuffer(values, part.size), size, 0, whole));
@@ -34,17 +40,74 @@ function geometry({ attributes, index }, bytes) {
   return shape;
 }
 
-/** All meshes of assets/models/NAME by their names, and as "about" whatever else its maker has written down. In metres, y up. */
-export function model(name) {
-  return once('model ' + name, async () => {
+// Only the isolated recorder supplies an archive, before any set is built.
+// The game loads compact control meshes and never requests the recording files.
+let archive;
+export function mountModels(folder) { archive = folder; }
+export const masterPicture = name => archive && archive+'photos/'+name+'.jpg';
+/** Normal, roughness and wear channels are measurements. Read them without
+ * an image decoder multiplying the first three channels by the fourth. */
+export async function masterTexture(name) {
+  if (!archive) return null;
+  return once(archive+'texture '+name,async () => {
+    const bytes = await (await answer(archive+'textures/'+name+'.rgba')).arrayBuffer();
+    const side = Math.sqrt(bytes.byteLength/4);
+    if (!Number.isInteger(side) || side < 1 || (side & (side-1))) throw Error('Invalid texture size for '+name);
+    const map = new T.DataTexture(new Uint8Array(bytes),side,side);
+    map.name = name;
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.magFilter = T.LinearFilter;
+    map.minFilter = T.LinearMipmapLinearFilter;
+    map.generateMipmaps = true;
+    map.anisotropy = 16;
+    map.needsUpdate = true;
+    return map;
+  });
+}
+export const masterModel = name => archive && readModel(archive+name);
+export const model = name => masterModel(name) ?? readModel((fileRoot + 'models/') + name,name);
+
+/** Request only the compact sculpt for a player able to use it. Decompression
+ * overlaps the control mesh fetch. The mesh remains playable on its own if
+ * the optional detail file is missing, stale or too slow to arrive. */
+export function sculptFor(name) {
+  if (!film.sculpt || archive || !name || name==='glass-world' || !globalThis.DecompressionStream)
+    return shapes => shapes;
+  const url = (fileRoot + 'models/surface/') + name + '.bin';
+  const wait = film.sculptWait;
+  const request = new AbortController(), cancel = () => request.abort();
+  // Also bound an orphaned transfer if the control mesh itself fails.
+  const expiry = setTimeout(cancel,Math.max(5000,wait));
+  const loaded = fetch(url,{ priority:'low', signal:request.signal })
+    .then(response => response.ok && new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+    .catch(() => null)
+    .finally(() => clearTimeout(expiry));
+  return async (shapes,rest=rests()) => {
+    const deadline = setTimeout(cancel,wait);
+    const layer = await loaded;
+    clearTimeout(deadline);
+    if (!layer) return shapes;
+    try {
+      return await applySculpt(shapes,layer,rest);
+    } catch (error) {
+      console.warn('Skipping sculpt on '+name,error);
+      return shapes;
+    }
+  };
+}
+
+/** Named meshes and their original rig, placements and material data. */
+function readModel(path,name) {
+  return once('model ' + path, async () => {
+    const sculpt = sculptFor(name);
     const [about, bytes] = await Promise.all([
-      answer((fileRoot + 'models/') + name + '.json').then(r => r.json()),
-      answer((fileRoot + 'models/') + name + '.bin').then(r => r.arrayBuffer()),
+      answer(path + '.json').then(r => r.json()),
+      answer(path + '.bin').then(r => r.arrayBuffer()),
     ]);
     // One shape after the other, with room for a picture of the film between them.
-    const shapes = { about }, rest = rests();
+    const shapes = { about:archive ? about.source : about }, rest = rests();
     for (const mesh of about.meshes) { shapes[mesh.name] = geometry(mesh, bytes); await rest(); }
-    return shapes;
+    return sculpt(shapes,rest);
   });
 }
 

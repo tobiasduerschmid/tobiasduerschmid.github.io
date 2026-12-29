@@ -1,12 +1,15 @@
 // The skin of a builder: pigment in several depths, light that comes through the wings, pits that see, and speech.
 // tools/models/builder_skin.py paints the pictures and says what their colours mean.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { picture } from './assets.mjs';
+import { picture, masterTexture } from './assets.mjs';
 import { bronze } from './materials.mjs';
+import { film } from './light-fineness.mjs';
 import { swimming, strokeTable } from './builder-stroke.mjs';
 
 const [relief, flesh, pigment, fine] = await Promise.all(['relief', 'flesh', 'pigment', 'fine'].map(name => picture('builder-' + name)));
 const pictures = { relief:{ value:relief }, flesh:{ value:flesh }, pigment:{ value:pigment }, fine:{ value:fine } };
+const plates = await masterTexture('swimmer-scales');
+if (plates) pictures.overlapMap = { value:plates };
 
 const places = /* glsl */`
 varying vec3 vRest;       // where a point lies on the resting animal
@@ -34,6 +37,9 @@ float speaking(float u, float ray) {
 
 const surface = /* glsl */`
 uniform sampler2D relief, flesh, pigment, fine;
+#ifdef PLATELETS
+  uniform sampler2D overlapMap;
+#endif
 uniform vec4 own;        // share of marbling, share of the net, darkness, warmth
 uniform vec4 scar;       // where an old scar lies on a wing, and its direction
 uniform vec3 individual; // three spots or not, own number, young
@@ -144,6 +150,41 @@ vec3 readSkin(vec3 eye, vec3 n) {
   skin.colour += mix(vec3(.033,.14,.18),vec3(.16,.13,.26),pearl)*lens;
   skin.rough -= .17*lens;
   skin.glow = vec3(.005,.017,.021)*lens;
+  #ifdef MICROSCOPIC
+    // Short overlapping plates lie along the tendons. The cups and
+    // unpigmented markings interrupt the reflective rows.
+    float axis = 10.*chord-.55*sin(3.14159*u);
+    float rib = axis*39.27+1.7*sin(43.*u)+2.3*layers.g;
+    float thread = 781.*u+1.31*sin(rib*.51)+1.63*wide.g;
+    float seen = 1.-smoothstep(.89,2.97,max(fwidth(rib),fwidth(thread)));
+    float row = cos(rib), overlap = sin(thread), tile = smoothstep(.49,.98,.52*row+.48*overlap);
+    float wingCells = seen*scales*(1.-cup)*(1.-.76*vessels);
+    skin.reflection += wingCells*(.009+.046*tile)*mix(vec3(.28,.88,1.),vec3(1.,.51,.28),pearl);
+    skin.rough -= wingCells*(.038*row+.074*tile);
+    skin.through *= 1.-wingCells*.14*tile;
+    slope += wingCells*vec2(.071*cos(thread),.046*sin(rib));
+    #ifdef PLATELETS
+      // The scale bed follows the chord in the relaxed wing, independent
+      // of the current bend or the path of the swimming animal.
+      vec2 folio=vec2(u*4.3,axis*.28)+individual.y*.713;
+      vec4 cover=texture2D(overlapMap,folio);
+      float exposed=scales*(1.-cup)*(1.-lens)*(1.-.55*vessels);
+      float margin=exposed*(cover.b-.31);
+      skin.colour*=1.+margin*vec3(.10,.22,.19);
+      skin.reflection+=max(margin,0.)*mix(vec3(.024,.063,.075),vec3(.069,.044,.015),pearl);
+      skin.rough-=margin*.13;
+      slope+=exposed*(cover.rg-.5)*.33;
+      skin.through*=1.-exposed*(cover.a-.43)*.18;
+    #endif
+
+    // Ridges wrap across a fingertip farther apart than on the soft pads.
+    vec3 hand = vec3(u,vRest.yz)-palmAt;
+    float arc = length(hand)*2580.+1.74*sin(297.*hand.x+119.*hand.z)+.85*wide.r;
+    float pads = limb*(.28+.72*tip)*(1.-smoothstep(.8,2.98,fwidth(arc)));
+    slope += vec2(.035,-.052)*sin(arc)*pads;
+    skin.rough += .061*cos(arc)*pads;
+    skin.colour *= 1.+.052*cos(arc)*pads;
+  #endif
   if (vVoice.x > .001) {
     float ray = chord*10. - .55*sin(3.14159*u) + .42*(layers.g-.5) + .19*drift;
     float along = mix(vRest.z*.5+.5,u,wing) + .12*(deep.b-.5);
@@ -173,6 +214,12 @@ vec3 readSkin(vec3 eye, vec3 n) {
     // crest, while the surrounding cells carry the broader, slower colour.
     skin.glow += hue*voice*(.032+tissue) + glint*voice*(wing*(.89*organs+.10*trace*trace)
       + lens*(.88+.34*wing+.67*trace));
+    #ifdef COUNCIL
+      // Even between phrases the rows of light on a wing remain visible
+      // across the square. The narrow white centres mark a spoken word.
+      skin.glow += hue*signal*(.31*vVoice.x+.87*crest)*(.015+1.55*tissue)
+        + glint*(.13*vVoice.x+.64*voice)*(organs*wing+.44*lens);
+    #endif
   }
   return normalize(n + across*slope.x + up*slope.y);
 }
@@ -199,6 +246,8 @@ const shadowSizes = `
 
 export function livingSkin(matrices, { build, nicks, own, scar, individual }, palm) {
   const material = new T.MeshStandardMaterial({ metalness:0 });
+  if (film.ultra) material.defines.MICROSCOPIC = 1;
+  if (plates) material.defines.PLATELETS = 1;
   const moving = {
     strokes:{ value:strokeTable() }, bonesOf:{ value:matrices }, swim:{ value:new T.Vector4(0,1,0,0) }, laid:{ value:new T.Vector2() },
     build:{ value:build }, nicks:{ value:nicks },

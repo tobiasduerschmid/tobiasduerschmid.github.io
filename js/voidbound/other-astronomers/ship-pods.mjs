@@ -3,34 +3,40 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
 import { squeezedModel } from './ship-file.mjs';
-import { shipLight } from './ship.mjs';
+import { shipLight, painted, skylight, bakeSky } from './ship.mjs';
+import { lighterForms } from './model-detail.mjs';
+import { formatOf } from './light-fineness.mjs';
+import { surfaceGradient } from './surface-gradient.mjs';
 
 const vertexShader = /* glsl */`
+  ${skylight}
   varying vec3 place, side, own, ownSide;
   varying vec2 flatPlace;
   void main(){
     vec4 at=modelMatrix*vec4(position,1.);
     place=at.xyz; side=normalize(mat3(modelMatrix)*normal); own=position; ownSide=normal; flatPlace=uv;
+    ${bakeSky}
     gl_Position=projectionMatrix*viewMatrix*at;
   }`;
 const fragmentShader = /* glsl */`
   varying vec3 place, side, own, ownSide;
   varying vec2 flatPlace;
   ${shipLight}
+  ${surfaceGradient}
   uniform sampler2D colour, finish, shine;
   uniform vec4 mouth;       // the middle of the hangar's mouth, and its area
   uniform float power, lampGlow, number;
   uniform highp sampler2DShadow ownShadow;
   uniform mat4 ownFromLight;
   float selfShade(vec3 n){
-    if(FINE < 1) return 1.;
-    vec3 p=(ownFromLight*vec4(place+n*.02,1.)).xyz; float t=.8/1024.;
+    if(detail < 1) return 1.;
+    vec3 p=(ownFromLight*vec4(place+n*.02,1.)).xyz; float t=.8/float(textureSize(ownShadow,0).x);
     return .25*(texture(ownShadow,p+vec3(-t,-t*.4,0.))+texture(ownShadow,p+vec3(t*.4,-t,0.))+texture(ownShadow,p+vec3(t,t*.4,0.))+texture(ownShadow,p+vec3(-t*.4,t,0.)));
   }
   vec3 relief(vec3 n){
     vec3 px=dFdx(place), py=dFdy(place); float h=texture2D(finish,flatPlace).b; vec2 d=clamp(vec2(dFdx(h),dFdy(h)),-.12,.12)*.032;
     vec3 a=cross(py,n), b=cross(n,px); float det=dot(px,a);
-    return normalize(abs(det)*n-sign(det)*(d.x*a+d.y*b));
+    return fromGradient(n,det,d.x*a+d.y*b);
   }
   float bar(vec2 p, vec2 a, vec2 b){ vec2 d=b-a, q=p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.); return length(q); }
   /** Pod 1 has its number in its paint. On the second pod a new number stands on a fresh patch. */
@@ -92,6 +98,7 @@ const fragmentShader = /* glsl */`
     s.rough=clamp(kind.r,.14,1.); s.metal=kind.g;
     s.colour=mix(s.colour,vec3(.006,.008,.012),glass); s.rough=mix(s.rough,.07,glass); s.metal*=1.-glass;
     s.normal=n; s.above=up; s.below=1.-up; s.lamps=hall+fire; s.open=mix(.55,1.,smoothstep(.25,.62,kind.b));
+    ${painted('coat(s,flatPlace*7.22,place,1.-.95*glass); n=s.normal;')}
     float sun=dot(n,sunWay) > 0. ? shipShade(place,n)*selfShade(n) : 0.;
     vec3 c=lit(s,place,toEye,sun);
     // The bright hall lies mirrored in paint and metal: its opening, and in it the rows of lamps.
@@ -103,21 +110,31 @@ const fragmentShader = /* glsl */`
       c+=vec3(1.,.55,.20)*open*rows*1.15*mix(mix(vec3(.05),vec3(1.),m2*m2*miss),s.colour,s.metal)*(1.-.6*s.rough);
     }
     vec3 eye=normalize((vec4(place-cameraPosition,0.)*modelTurn).xyz);
-    if(glass > .01) c+=glass*cabin(eye);
+    if(glass > .01) c+=glass*cabin(eye)*(1.-mirrored(abs(dot(n,toEye)),1.50));
     c+=burner*smoothstep(0.,.25,eye.y)*mix(vec3(.10,.45,1.),vec3(.75,.93,1.),smoothstep(.3,.05,r))*(.4+7.*power)*(.35+1.6*texture2D(colour,flatPlace).g);
     c+=lamps.g*vec3(1.,.46,.09)*lampGlow*3.2+lamps.b*vec3(.85,.93,1.)*lampGlow*5.;
     gl_FragColor=vec4(c,1.);
   }`;
 
+// A plume can be narrower than one pixel. With multisampling the pixel
+// centre can lie outside a covered triangle, well beyond the nozzle.
+// Use a covered sample for interpolation and bound the physical cone.
+const fireInputs = /* glsl */`
+  centroid varying vec3 own, side, toEye;
+  uniform float power;
+  float thickness() {
+    return clamp(abs(dot(normalize(side),toEye)),0.,1.);
+  }
+`;
 const fireVertex = /* glsl */`
-  varying vec3 own, side, toEye;
+  centroid varying vec3 own, side, toEye;
   void main(){ own=position; vec4 at=modelViewMatrix*vec4(position,1.); side=normalize(normalMatrix*normal); toEye=normalize(-at.xyz); gl_Position=projectionMatrix*at; }`;
 /** The plume: thin gas in a vacuum, seen only where one looks through much of it, and gone after a few metres. */
 const plumeFragment = /* glsl */`
-  varying vec3 own, side, toEye; uniform float power;
+  ${fireInputs}
   void main(){
-    float along=-own.y, through=abs(dot(normalize(side),toEye));
-    float fade=pow(1.-clamp(along,0.,1.),2.6), body=through*through*(.35+.65*through);
+    float along=clamp(-own.y,0.,1.), through=thickness();
+    float fade=pow(1.-along,2.6), body=through*through*(.35+.65*through);
     float knots=1.+.35*cos(along*22.)*exp(-3.*along);
     gl_FragColor=vec4(mix(vec3(.55,.82,1.),vec3(.10,.38,1.),smoothstep(0.,.35,along))*body*fade*knots*power*.85,1.);
   }`;
@@ -135,8 +152,8 @@ function jets() {
   const strength = [0,1,2,3].map(() => ({ value:0 })), group = new T.Group(), cone = new T.CylinderGeometry(.045,.30,1,20,8,true).translate(0,-.5,0);
   [[-1.70,1.34,2.34],[1.70,1.34,2.34],[-1.70,-1.84,2.34],[1.70,-1.84,2.34]].forEach(([x,y,z],i) => {
     const puff = new T.Mesh(cone,new T.ShaderMaterial({ vertexShader:fireVertex, transparent:true, depthWrite:false, blending:T.AdditiveBlending, uniforms:{ power:strength[i] }, fragmentShader:`
-      varying vec3 own, side, toEye; uniform float power;
-      void main(){ float t=abs(dot(normalize(side),toEye)), a=-own.y; gl_FragColor=vec4(vec3(.62,.80,1.)*power*t*t*exp(-3.2*a)*(1.-a)*1.3,1.); }` }));
+      ${fireInputs}
+      void main(){ float t=thickness(), a=clamp(-own.y,0.,1.); gl_FragColor=vec4(vec3(.62,.80,1.)*power*t*t*exp(-3.2*a)*(1.-a)*1.3,1.); }` }));
     puff.position.set(x,y,z); puff.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),new T.Vector3(x*.6,1,.85).normalize()); puff.scale.set(1,2.4,1); puff.renderOrder = 20; group.add(puff);
   });
   return { group, set(values) { values.forEach((v,i) => { strength[i].value = v; group.children[i].visible = v > .002; }); } };
@@ -144,35 +161,48 @@ function jets() {
 
 /** Makes the pods for a scene that is lit by a SHIP, see stargazer(). */
 export async function surveyPods(ship, count = 2) {
-  const [{ about:{ places, meshes:[size] }, parts:[pod] }, colour, finish, shine] = await Promise.all([squeezedModel('ship-pod'),picture('ship-pod-colour',{ color:true }),picture('ship-pod-finish'),picture('ship-pod-shine')]);
+  const [{ about:{ places, meshes:[size] }, parts:[source] }, colour, finish, shine] = await Promise.all([squeezedModel('ship-pod'),picture('ship-pod-colour',{ color:true }),picture('ship-pod-finish'),picture('ship-pod-shine')]);
+  // A second take can reopen the same cached master. Keep its units intact.
+  const pod = source.userData.master ? source.clone() : source;
   // The file counts from the middle of the pod in halves of its length. Its shaders want metres.
   const small = pod.getAttribute('position'), metres = new Float32Array(small.count*3);
-  for (let i = 0; i < metres.length; i++) metres[i] = small.array[Math.floor(i/3)*4+i%3]/32767*size.half+size.middle[i%3];
+  for (let i = 0; i < metres.length; i++) metres[i] = small.getComponent(Math.floor(i/3),i%3)*size.half+size.middle[i%3];
   pod.setAttribute('position',new T.BufferAttribute(metres,3)).computeBoundingSphere();
   const { mouth } = ship.about, middle = new T.Vector4(.5*(mouth.along[0]+mouth.along[1]),.5*(mouth.high[0]+mouth.high[1]),mouth.face-6,(mouth.along[1]-mouth.along[0])*(mouth.high[1]-mouth.high[0]));
   const plain = new T.MeshBasicMaterial({ colorWrite:false, side:T.DoubleSide }), stage = new T.Scene(), copy = new T.Mesh(pod,plain), light = new T.OrthographicCamera(-4.6,4.6,4.6,-4.6,1,21), half = new T.Matrix4().makeTranslation(.5,.5,.5).scale(new T.Vector3(.5,.5,.5));
   copy.matrixAutoUpdate = false; stage.add(copy);
-  return Array.from({ length:count },(_, number) => {
-    const target = new T.WebGLRenderTarget(1024,1024), depth = target.depthTexture = new T.DepthTexture(1024,1024,T.FloatType);
+  const hulls = [];
+  const pods = Array.from({ length:count },(_, number) => {
+    const target = new T.WebGLRenderTarget(1,1,{ format:T.RedFormat });
+    const depth = target.depthTexture = new T.DepthTexture(1,1,T.FloatType);
     depth.compareFunction = T.LessEqualCompare; depth.minFilter = depth.magFilter = T.LinearFilter;
     const uniforms = { ...ship.light, colour:{ value:colour }, finish:{ value:finish }, shine:{ value:shine }, mouth:{ value:middle }, power:{ value:1 }, lampGlow:{ value:1.6 }, number:{ value:number },
-      ownShadow:{ value:depth }, ownFromLight:{ value:new T.Matrix4() }, modelTurn:{ value:new T.Matrix4() } };
-    const hull = new T.Mesh(pod,new T.ShaderMaterial({ defines:{ FINE:2 }, vertexShader, fragmentShader:'uniform mat4 modelTurn;\n'+fragmentShader, uniforms, side:T.DoubleSide })), fire = fires(places), jet = jets(), root = new T.Group(), frame = new T.Group();
+      // A shadow sampler must have a complete depth attachment even on a
+      // frame where the branch that reads it is skipped.
+      ownShadow:{ value:ship.light.shipShadow.value }, ownFromLight:{ value:new T.Matrix4() }, modelTurn:{ value:new T.Matrix4() } };
+    const hull = new T.Mesh(pod,new T.ShaderMaterial({ vertexShader, fragmentShader:'uniform mat4 modelTurn;\n'+fragmentShader, uniforms, side:T.DoubleSide })), fire = fires(places), jet = jets(), root = new T.Group(), frame = new T.Group();
+    hulls.push(hull);
     frame.rotation.x = -Math.PI/2; frame.position.y = -1.6; frame.add(hull,fire.group,jet.group); root.add(frame);
     return {
       root,
       /** POWER of the main engines and PUFFS of the four thrusters, from 0 to 1. */
       burn(power, puffs) { uniforms.power.value = power; fire.set(power); jet.set(puffs); },
       /** Looks at the pod as the star does. To be called when it stands where it will be drawn. */
-      shadow(renderer) {
+      shadow(renderer, view) {
+        choose(ship.light.detail.value);
         root.updateMatrixWorld(true); uniforms.modelTurn.value.copy(hull.matrixWorld).setPosition(0,0,0);
-        if (hull.material.defines.FINE < 1) return; copy.matrix.copy(hull.matrixWorld); copy.matrixWorldNeedsUpdate = true;
+        if (!ship.light.detail.value || !view.intersectsObject(hull)) return;
+        const width = formatOf(renderer).capture ? 2048 : ship.light.detail.value === 2 ? 1024 : 512;
+        target.setSize(width,width);
+        copy.matrix.copy(hull.matrixWorld); copy.matrixWorldNeedsUpdate = true;
         light.position.copy(root.position).addScaledVector(ship.light.sunWay.value,11); light.lookAt(root.position); light.updateMatrixWorld();
         const before = renderer.getRenderTarget(); renderer.setRenderTarget(target); renderer.clear(); renderer.render(stage,light); renderer.setRenderTarget(before);
+        uniforms.ownShadow.value = depth;
         uniforms.ownFromLight.value.copy(half).multiply(light.projectionMatrix).multiply(light.matrixWorldInverse);
       },
-      fine(level) { if (hull.material.defines.FINE === level) return; hull.material.defines.FINE = level; hull.material.needsUpdate = true; },
-      dispose() { target.dispose(); hull.material.dispose(); },
+      dispose() { target.dispose(); hull.material.dispose(); plain.dispose(); },
     };
   });
+  const choose = await lighterForms(hulls,ship.format,.50,.0019);
+  return pods;
 }

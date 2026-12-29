@@ -6,6 +6,7 @@ import { crew } from './cold-plates-people.mjs';
 import { drawCorners, painters, shots } from './cold-plates-shots.mjs';
 import { createFaces } from './film-faces.mjs';
 import { createFilmStage } from './film-stage.mjs';
+import { coldPlatesWork, stageWork } from './film-work.mjs';
 
 export { length };
 const placeOf = time => Math.max(0, shots.findLastIndex(({ from }) => time >= from));
@@ -17,9 +18,10 @@ const ahead = 2;
 // beginning the graphics card has room for it, and in the quiet scenes after that one would see the film falter.
 const foresight = 36;
 
-export function createColdPlates(host, { view, small = false, adapts = true }) {
+export function createColdPlates(host, { view, recordWidth = view?.recordWidth, small = false, adapts = true }) {
   if (!view) throw new Error('This computer has no camera for the film');
-  const faces = createFaces({ small }), stage = createFilmStage(host, painters, { view, faces, small, adapts });
+  const profile = {...stageWork(shots,length,coldPlatesWork),detail:{cathedral:[.44,.72,1]}};
+  const faces = createFaces({ small }), stage = createFilmStage(host, painters, { view, faces, small, adapts, recordWidth, profile });
   // Shots whose programs the card has translated.
   const translated = new Set();
   // Those whose programs it has met behind the cover. The painters are made anew for the film, but then that takes only a moment.
@@ -33,7 +35,7 @@ export function createColdPlates(host, { view, small = false, adapts = true }) {
     endSettling();
     // The system takes a graphics card back, for instance after sleep. New contexts can have it again.
     if (stage.lost || faces.lost) throw Object.assign(new Error('The graphics card was taken away'), { again:true });
-    const there = isThere(time), complete = there && paintAt(time);
+    const there = isThere(time), complete = there && stage.present(shotAt(time),time,paintAt);
     if (complete) holding = false;
     else if (!there && !holding) rest();
     return complete;
@@ -76,7 +78,7 @@ export function createColdPlates(host, { view, small = false, adapts = true }) {
         stage.rehearse(() => paintAt(time));
         rehearsing = false;
       }
-      prepareAhead(at);
+      if (!recordWidth) prepareAhead(at);
     }
     return complete;
   }
@@ -89,8 +91,14 @@ export function createColdPlates(host, { view, small = false, adapts = true }) {
     const { signal } = job = new AbortController(), soon = small ? 0 : shots.filter(({ from }, i) => i > at && from < shots[at].from+foresight).length, next = shots.slice(Math.max(0, at-1), at+1+Math.max(ahead, soon));
     stage.keepOnly(next.map(({ needs }) => needs));
     (async () => {
-      for (const shot of next) await stage.prepare(shot.needs, { signal, engine:shot === shots[at+1] });
-      for (const shot of next.slice(1)) await translate(shot, signal);
+      // Keep the outgoing exposure while it melts away, but after a seek do
+      // not build the whole set of an unseen, already finished shot.
+      const upcoming = next.filter(shot => shot.from > shots[at].from);
+      for (const shot of upcoming) {
+        if (signal.aborted) return;
+        await stage.prepare(shot.needs, { signal, engine:shot === shots[at+1] });
+      }
+      for (const shot of upcoming) await translate(shot, signal);
     })().catch(error => console.warn('A shot of the clip is not ready ahead of time:', error));
   }
 
@@ -107,6 +115,8 @@ export function createColdPlates(host, { view, small = false, adapts = true }) {
 
   /** Gets a moment ready at once, for the beginning and for somebody who jumps. */
   async function open(time, signal) {
+    job?.abort();
+    preparing = undefined;
     const at = placeOf(time), shot = shots[at];
     await Promise.all([faces.prepare(crew, betweenFrames), stage.prepare(shot.needs, { signal, patient:false }), melts(shot, time) && stage.prepare(shots[at-1].needs, { signal, patient:false, engine:false })]);
   }

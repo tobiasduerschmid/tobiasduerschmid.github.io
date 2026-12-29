@@ -2,10 +2,13 @@
 // so the lantern of the city, whose glass looks at the city on +z, is turned by half a circle.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
+import { wetGlass } from './glass-optics.mjs';
 import { inRoom, roomLight } from './lantern-light.mjs';
 import { lanternShapes, pieces } from './lantern-model.mjs';
+import { orrery, graduations } from './orrery.mjs';
 import { barred, shafts } from './lantern-shafts.mjs';
-import { bronze, nacre } from './materials.mjs';
+import { bronze, nacre, rock } from './materials.mjs';
+import { engrave, finishFor } from './surface-detail.mjs';
 
 export const glassAt = -3.4, glassRadius = 4.5, bowl = .30, thick = .12;
 /** Front of the great glass at a distance R from its middle. */
@@ -56,18 +59,27 @@ const night = `diffuseColor.rgb=vec3(.002,.005,.012); roughnessFactor=.34; metal
 /** Clear panes: nothing but what they mirror. */
 function clear(light) {
   return new T.ShaderMaterial({
-    uniforms:{ ...light.uniforms, envMap:{ value:light.mirror } }, transparent:true, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending,
+    uniforms:{ ...light.uniforms, envMap:{ value:light.mirror } }, transparent:true, depthWrite:false, side:T.DoubleSide,
+    premultipliedAlpha:true,
     defines:{ CUBEUV_TEXEL_WIDTH:1/light.mirror.image.width, CUBEUV_TEXEL_HEIGHT:1/light.mirror.image.height, CUBEUV_MAX_MIP:(Math.log2(light.mirror.image.height) - 2).toFixed(1), ENVMAP_TYPE_CUBE_UV:1 },
     vertexShader:`varying vec3 at,n; varying vec2 v; void main(){vec4 p=modelMatrix*vec4(position,1.);at=p.xyz;n=mat3(modelMatrix)*normal;v=uv;gl_Position=projectionMatrix*viewMatrix*p;}`,
     fragmentShader:`uniform sampler2D envMap; uniform mat3 sources; varying vec3 at,n; varying vec2 v;
       #include <common>
       #include <cube_uv_reflection_fragment>
+      ${wetGlass}
+      ${finishFor()}
       void main(){
         vec3 d=normalize(at-cameraPosition), m=normalize(n); m=dot(m,d)>0.?-m:m;
-        float f=.02+.98*pow(1.-max(dot(-d,m),0.),5.);
+        ${engrave(`
+          float cut=lineAt(at.y*815.+sin(36.*at.x));
+          float striae=lineAt(203.*at.y+cos(11.*at.x)+sin(14.*at.z));
+          m=normalize(m+vec3(.0007*cut,.0013*striae,.00021*cut));`)}
+        float f=wetReflection(dot(-d,m),1.50,0.);
         vec3 r=reflect(d,m); float b=dot(at,r), c=dot(at,at)-56.; r=at+r*(-b+sqrt(max(b*b-c,.01)));
-        vec3 l=sources*textureCubeUV(envMap,r,.12).rgb*min(f*1.6,.6); float g=dot(l,vec3(.3,.6,.1));
-        gl_FragColor=vec4(mix(g*vec3(.30,.85,2.),l,smoothstep(.05,.5,g)),1.);
+        vec3 l=sources*textureCubeUV(envMap,r,.12).rgb;
+        float g=dot(l,vec3(.3,.6,.1));
+        l=mix(g*vec3(.30,.85,2.),l,smoothstep(.05,.5,g));
+        gl_FragColor=vec4(l*f,f);
       }`,
   });
 }
@@ -118,12 +130,16 @@ export async function rotunda(scene, { renderer, rest = async () => {} } = {}) {
   const kinds = {
     'panes-nacre':() => inRoom(nacre({ normalMap:shellRelief, side:T.DoubleSide, emissive:0 }), light, { skin:shell, uniforms:{ tone:{ value:shellTone } } }),
     'panes-clear':() => clear(light), plates:() => inRoom(new T.MeshStandardMaterial({ side:T.DoubleSide }), light, { skin:plate }),
-    stone:() => inRoom(new T.MeshStandardMaterial({ normalMap:relief, normalScale:new T.Vector2(1.2, 1.2) }), light, { skin:stone, uniforms:{ tone:{ value:tone } } }),
+    stone:() => inRoom(rock({ normalMap:relief, normalScale:new T.Vector2(1.2, 1.2) }), light, { skin:stone, uniforms:{ tone:{ value:tone } } }),
     'server-plate':() => inRoom(new T.MeshStandardMaterial({ side:T.DoubleSide }), light, { baked:false, skin:plate }), server:() => moving,
     sky:() => inRoom(new T.MeshStandardMaterial({ side:T.DoubleSide }), light, { baked:false, takes:.16, skin:night }), globes:() => shining(light, 0, 9), slits:() => shining(light, 1, 6),
   };
   const still = metal(); moving = inRoom(bronze({ normalMap:relief, normalScale:new T.Vector2(.6, .6) }), light, { baked:false, skin:old, uniforms:{ tone:{ value:tone } } });
-  for (const mesh of Object.values(meshes)) mesh.material = kinds[mesh.name]?.() ?? (/^rings-\d/.test(mesh.name) ? moving : still);
+  const scale = engrave(graduations);
+  const dial = scale ? inRoom(bronze({ normalMap:relief, normalScale:new T.Vector2(.6, .6) }), light,
+    { baked:false, skin:old+scale, uniforms:{ tone:{ value:tone } } }) : moving;
+  for (const mesh of Object.values(meshes)) mesh.material = kinds[mesh.name]?.() ?? (/^rings-\d/.test(mesh.name) ? dial : still);
+  const turn = orrery(instrument, hoops, rings.turnOn);
 
   // The same lamps for whatever moves in the room, and for the water round them.
   const lamps = inside.about.lamps.map(({ at, radius }) => {
@@ -150,14 +166,13 @@ export async function rotunda(scene, { renderer, rest = async () => {} } = {}) {
       for (const lamp of lamps) { lamp.color.copy(lampColour); lamp.intensity = lamp.userData.strength*(lamp.position.x > 1 ? .4 : 1); }
       shine.color.copy(glass); shine.intensity = 9*near; shine.position.x = -aside;
     },
-    /** The two rings of the sky creep, the planets run round their star, the inner ones faster, as they do. */
     /** 2 draws everything, 1 leaves out the smallest things, 0 the thin struts, too. Only swimmers' own light with shadows is computed, and not at 0. */
     fineness(level) {
       light.uniforms.fine.value = level > 1 ? 1 : 0; beam.castShadow = level > 0; hanging.fineness(level);
       for (const name of ['lines', 'rails']) meshes[name].visible = level > 0;
       for (const { geometry } of Object.values(meshes)) if (geometry.userData.grades) geometry.setDrawRange(0, geometry.userData.grades[level]);
     },
-    turn(time) { for (const [i, hoop] of hoops.entries()) hoop.rotation[rings.turnOn[i]] = [.35, 1.75, 2.1, 4.0, .6][i] + time*[.006, -.004, .020, .034, .066][i]; },
+    turn,
     dispose() { light.dispose(); },
   };
 }
