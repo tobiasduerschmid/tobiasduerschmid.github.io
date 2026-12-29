@@ -110,3 +110,56 @@ test('a blurred lamp crossing the frame edge fades without a flash', async ({ pa
     expect(exit[i].high-exit[i-1].high,'brightness jump at '+(7-i)+'px').toBeLessThan(contrast/2);
   }
 });
+
+test('a partly submerged lens keeps the reflection below its waterline', async ({ page }) => {
+  await page.goto('/games/stargazer/');
+  const samples = await page.evaluate(async () => {
+    const T = await import('/js/vendor/three/0.185.1/three.module.min.js');
+    const { conditions, openSea, waterlineAt } = await import('/js/voidbound/other-astronomers/listeners-sea.mjs');
+    const renderer = new T.WebGLRenderer();
+    const scene = new T.Scene(), state = conditions();
+    const camera = new T.PerspectiveCamera(32, 16/9, .08, 3200);
+    const sea = await openSea(scene, {
+      state, cast: new T.Scene(), renderer, sunWay: new T.Vector3(-.4, .745, -.53),
+    });
+    await sea.ready;
+    // A magenta card in the air. At this grazing angle the wet part of the
+    // lens sees total internal reflection, even as its centre leaves the sea.
+    const card = new T.Mesh(new T.PlaneGeometry(16, 12),
+      new T.MeshBasicMaterial({ color: 0xff00ff, fog: false }));
+    card.position.set(0, 3, 17);
+    scene.add(card);
+    const width = 256, height = 144;
+    const target = new T.WebGLRenderTarget(width, height);
+    const rgba = new Uint8Array(width*height*4);
+    function exposure(y) {
+      camera.position.set(0, y, 22);
+      camera.lookAt(0, y+2, 17);
+      camera.updateMatrixWorld();
+      waterlineAt(y, 0, state.waterline.value);
+      sea.update({ time: 0, camera, sun: .03, gold: .8, swell: 0, fine: 0, glow: 0,
+        turn: new T.Quaternion(), starlight: 1, broken: [0, 0, -1], fineness: 0 });
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, rgba);
+      function cardCoverage(row) {
+        let seen = 0;
+        for (let x=0; x<width; x++) {
+          const i = 4*(x + row*width);
+          if (rgba[i] > 240 && rgba[i+1] < 16 && rgba[i+2] > 240) seen++;
+        }
+        return seen / width;
+      }
+      return { y, wet: cardCoverage(height/4), dry: cardCoverage(3*height/4) };
+    }
+    try {
+      return [-.025, 0, .025].map(exposure);
+    } finally {
+      for (const item of [card.geometry, card.material, sea, target, renderer]) item.dispose();
+    }
+  });
+  for (const { y, wet, dry } of samples) {
+    expect(dry, 'card visible above water at ' + y).toBeGreaterThan(.95);
+    expect(wet, 'card hidden by the reflection at ' + y).toBeLessThan(.01);
+  }
+});
