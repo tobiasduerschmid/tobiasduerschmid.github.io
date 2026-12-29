@@ -24,7 +24,7 @@ const cuts = [
   ['crowd',31,-.54,'The gathering','Swimmers gather at the observatory and turn away in different directions.'],
   ['listen',32,-1.18,'The Listeners','A receiver unfolds under the surface.'],
   ['everywhere',33,-.44,'A greeting','Tiny lights come on in every direction across the reef.'],
-  ['silent',35,-.56,'Did it reach anyone?','A tall blue tower stands to the left of the receivers, its gold rings reflected in the sea. The fans fold shut and the lights go out.'],
+  ['silent',35,-.56,'Did it reach anyone?','A violet swimmer reaches toward a receiver. From the waterline, we see a tall blue tower on the left and a bright band of stars on the right. The fans fold shut and their reflections go dark.'],
   ['check',36,-.6,'The Architects','A researcher feeds a known pattern into a calculating instrument. A second set of marks appears.'],
   ['simulation',38,-.76,'Inside the calculation','The camera pulls back through glass. Copies of the astronomer float in a vast spiral of tiny blue worlds.'],
   ['tide',40,-.65,'The Skeptics','The tide sweeps sand into evenly spaced ridges across the sea floor.'],
@@ -45,7 +45,7 @@ const cuts = [
 ];
 // How far into a shot its best picture lies, for those who see one held picture of each. Without a number it is a little after the middle.
 // Hold the second pinch while the other thumb is still planted on the rail.
-const bestMoment = { glass:.86, library:.82, reef:.28, window:.64, detector:.98, watch:.34, count:.974, other:.83, silent:.23, check:.395, gravity:.36, record:.83, launch:.225, building:.014, star:.17 };
+const bestMoment = { glass:.86, library:.82, reef:.28, window:.64, detector:.98, watch:.34, count:.974, other:.83, silent:.50, check:.395, gravity:.36, record:.83, launch:.225, building:.014, star:.17 };
 // The transcript and the camera still refer to whole recording takes.
 // On longer takes with measured pauses, reveal one clause at a time.
 // Offsets are local to the recording so recutting earlier scenes is safe.
@@ -85,9 +85,11 @@ export function plan({length,lines,cues}) {
   detector.approach = detector.from-descent.from;
   return shots.map((shot,i)=>{
     const duration=(shots[i+1]?.from??length)-shot.from;
-    // Three camera positions share one set and one narration entry.
-    // Only these two cues change cameras in the middle of the shot.
-    const innerCuts = shot.name==='building' ? [cues?.beat2,cues?.beat3].filter(Number.isFinite) : [];
+    // The cut to the swimmer leads “I found dozens” by a tenth of a
+    // second. The waterline returns in the pause before “But they never knew”.
+    let innerCuts=[];
+    if(shot.name==='silent') innerCuts=[begins(35)-.1,begins(35)+2.5];
+    if(shot.name==='building') innerCuts=[cues?.beat2,cues?.beat3].filter(Number.isFinite);
     return {...shot,duration,innerCuts,held:shot.from+duration*(bestMoment[shot.name]??.55)};
   });
 }

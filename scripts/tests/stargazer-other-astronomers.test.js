@@ -108,6 +108,49 @@ test('Sophia finishes each line before starting the next', async () => {
   }
 });
 
+test('The swimmer approaches on the drafts, then the waterline holds through the unanswered call', async () => {
+  const { lines, shot } = await film();
+  const reply = lines.find(line => line.words.startsWith('I found dozens'));
+  const waiting = shot('silent');
+  const [approach, waterline] = waiting.innerCuts;
+  assert.ok(waiting.from < approach && approach <= reply.at && reply.at - approach < .3);
+  // A pause in the recorded take separates “their reply” and “But they never knew”.
+  assert.ok(waterline >= reply.at + 2.43 && waterline <= reply.at + 2.65);
+  assert.ok(waterline < waiting.held && waiting.held < shot('listen').from + 21.3,
+    'The held picture shows the fully open receiver from the waterline');
+  assert.ok(reply.until < waiting.from + waiting.duration);
+});
+
+test('At the waterline the open fan clears the relay tower and the bright band of stars', async () => {
+  const { shot } = await film();
+  const { Vector3 } = await import('../../js/vendor/three/0.185.1/three.module.min.js');
+  const { createListenerCamera } = await import('../../js/voidbound/other-astronomers/listeners-path.mjs');
+  const { relaySite } = await import('../../js/voidbound/other-astronomers/listeners-waterlight.mjs');
+  const { camera, aim } = createListenerCamera();
+  const waiting = shot('silent');
+  const { x, z, radius } = relaySite;
+  function onScreen(point) {
+    const p = point.project(camera);
+    assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) < 1, 'Landmark outside the frame');
+    return p.x;
+  }
+
+  // Check the full spread even during the fold, when a blocked view could go unnoticed.
+  for (const time of [waiting.innerCuts[1], waiting.held, waiting.from + waiting.duration - 1 / 60]) {
+    aim({ ...waiting, time }, time - shot('listen').from, 1.7);
+    onScreen(new Vector3(x - radius, 0, z));
+    onScreen(new Vector3(x, 118, z));
+    const towerEdge = onScreen(new Vector3(x + radius, 0, z));
+    // The receiver extends ten metres either side of its hub and fifteen above the sea.
+    const left = onScreen(new Vector3(-10, 4, 0));
+    const right = onScreen(new Vector3(10, 4, 0));
+    onScreen(new Vector3(0, 15, 0));
+    const stars = onScreen(camera.position.clone().add(new Vector3(180, 150, -1000)));
+    assert.ok(towerEdge < 0 && towerEdge < left, 'The left wing obscures the tower');
+    assert.ok(stars > 0 && right < stars, 'The right wing obscures the galaxy');
+  }
+});
+
 test('The first weld lands on “Generations later” and the wide shot follows the invitation', async () => {
   const { cues, lines, at, shot } = await film();
   const { beat2: welding, beat3: assembly, swell } = cues;
