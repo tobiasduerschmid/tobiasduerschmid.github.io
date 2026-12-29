@@ -37,12 +37,13 @@ export const atRest = {
 };
 const unit = v => v.map(x => x/Math.hypot(...v));
 
-export function createValley(gl, compile, { small = false } = {}) {
+export function createValley(gl, compile, { small = false, shipInSky = true } = {}) {
   gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float');
   gl.getExtension('OES_texture_float_linear');
   const store = createStore(gl), tell = createTeller(gl), programs = createPrograms(gl, compile);
   const passes = { monoliths:programs.ask(monolithFragment, monolithVertex), ground:programs.ask(groundFragment, groundVertex), shadow:programs.ask(shadowFragment, shadowVertex) };
-  const land = createLand(gl, store, programs, tell, small), dust = createDust(gl, store, programs), pictures = createPictures(gl, programs, tell, small), wall = createWall(gl, pictures.pencil), skin = createSkin(gl, store, programs, small), rocks = createRocks(gl, store, programs, tell), floor = createFloorGlow(gl, store, programs), sheet = createSheet(gl, programs, tell), sky = createSky(gl, store, programs, tell), ship = createShip(gl, store, programs, tell), pods = createPods(gl, programs, tell);
+  const land = createLand(gl, store, programs, tell, small), dust = createDust(gl, store, programs), pictures = createPictures(gl, programs, tell, small), wall = createWall(gl, pictures.pencil), skin = createSkin(gl, store, programs, small), rocks = createRocks(gl, store, programs, tell), floor = createFloorGlow(gl, store, programs), sheet = createSheet(gl, programs, tell), sky = createSky(gl, store, programs, tell), pods = createPods(gl, programs, tell);
+  const ship = shipInSky ? createShip(gl, store, programs, tell) : undefined;
   let stones, library, ground, standing;
   const shadows = createShadows(gl, store, tell, passes.shadow, castShadows, small);
 
@@ -52,7 +53,7 @@ export function createValley(gl, compile, { small = false } = {}) {
     bitByBit(function* () { ground = yield* uploadGround(gl, store, tell, small); }),
     () => { library = uploadStones(gl, store, city, contents); },
     () => { standing = paintStanding(gl, store); },
-    ...ship.jobs, ...skin.jobs, ...rocks.jobs, ...floor.jobs, ...shadows.jobs, ...pictures.jobs, ...wall.jobs, ...dust.jobs, ...land.jobs,
+    ...(ship?.jobs ?? []), ...skin.jobs, ...rocks.jobs, ...floor.jobs, ...shadows.jobs, ...pictures.jobs, ...wall.jobs, ...dust.jobs, ...land.jobs,
   ];
 
   /** Draws the monoliths that stand in LISTS, one for each mesh, with the program PASS, which is in use. */
@@ -137,11 +138,11 @@ export function createValley(gl, compile, { small = false } = {}) {
       aim(sky.pass, camera);
       sky.draw(width);
     }
-    if (now.glints.length) {
+    if (ship && now.glints.length) {
       aim(ship.glint, camera);
       ship.drawGlints(now.glints, width, now.hull);
     }
-    if (now.ship) ship.draw(camera, now.ship, { night:now.night, towardsPlates:starWay });
+    if (ship && now.ship) ship.draw(camera, now.ship, { night:now.night, towardsPlates:starWay });
     if (now.pods.length) {
       aim(pods.pass, camera);
       light(pods.pass, now);
@@ -149,7 +150,7 @@ export function createValley(gl, compile, { small = false } = {}) {
       tell.pictures(pods.pass, around);
       pods.draw(camera, now.pods, Object.keys(around).length);
     }
-    if (now.shipsLamp[3] > 0) {
+    if (ship && now.shipsLamp[3] > 0) {
       aim(ship.glint, camera);
       ship.drawGlints([now.shipsLamp], width);
     }
@@ -166,7 +167,7 @@ export function createValley(gl, compile, { small = false } = {}) {
     release() {
       pictures.release();
       wall.release();
-      ship.release();
+      ship?.release();
       sheet.release();
       store.release();
       programs.release();

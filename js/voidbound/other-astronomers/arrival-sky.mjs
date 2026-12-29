@@ -15,7 +15,8 @@ export async function createCrater(parent, { heading, above, small }) {
   const film = document.createElement('canvas');
   film.width = 1920;
   film.height = 1080;
-  const gl = film.getContext('webgl2',{ alpha:true, antialias:false, preserveDrawingBuffer:true }), library = createValley(gl,openSky,{ small });
+  // The foreground pass already has the full ship. Only bake the landscape here.
+  const gl = film.getContext('webgl2',{ alpha:true, antialias:false, preserveDrawingBuffer:true }), library = createValley(gl,openSky,{ small, shipInSky:false });
   for (let start = performance.now(); !library.advance();) {
     if (performance.now()-start < 6) continue;
     await breath();

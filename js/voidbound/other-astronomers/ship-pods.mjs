@@ -7,6 +7,7 @@ import { shipLight, painted, skylight, bakeSky } from './ship.mjs';
 import { lighterForms } from './model-detail.mjs';
 import { formatOf } from './light-fineness.mjs';
 import { surfaceGradient } from './surface-gradient.mjs';
+import { shuttleDoor } from '../wanderer-fit.mjs';
 
 const vertexShader = /* glsl */`
   ${skylight}
@@ -25,6 +26,7 @@ const fragmentShader = /* glsl */`
   ${surfaceGradient}
   uniform sampler2D colour, finish, shine;
   uniform vec4 mouth;       // the middle of the hangar's mouth, and its area
+  uniform vec2 aperture;    // half extents of the reflection in the pod
   uniform float power, lampGlow, number;
   uniform highp sampler2DShadow ownShadow;
   uniform mat4 ownFromLight;
@@ -105,7 +107,8 @@ const fragmentShader = /* glsl */`
     vec3 r_=reflect(-toEye,n);
     if(r_.z < -.02){
       vec2 at=place.xy+r_.xy*(mouth.z-place.z)/r_.z-mouth.xy; float soft=1.5+60.*s.rough*s.rough;
-      float open=smoothstep(soft,-soft,abs(at.x)-68.)*smoothstep(soft,-soft,abs(at.y)-25.), rows=1.+2.2*smoothstep(-6.,20.,at.y)*(.5+.5*cos(at.x*.52))/(1.+.1*soft);
+      vec2 clear=1.-smoothstep(vec2(-soft),vec2(soft),abs(at)-aperture);
+      float open=clear.x*clear.y, rows=1.+2.2*smoothstep(-.22,.8,at.y/aperture.y)*(.5+.5*cos(at.x*.52))/(1.+.1*soft);
       float miss=1.-max(0.,dot(n,toEye)), m2=miss*miss;
       c+=vec3(1.,.55,.20)*open*rows*1.15*mix(mix(vec3(.05),vec3(1.),m2*m2*miss),s.colour,s.metal)*(1.-.6*s.rough);
     }
@@ -168,7 +171,9 @@ export async function surveyPods(ship, count = 2) {
   const small = pod.getAttribute('position'), metres = new Float32Array(small.count*3);
   for (let i = 0; i < metres.length; i++) metres[i] = small.getComponent(Math.floor(i/3),i%3)*size.half+size.middle[i%3];
   pod.setAttribute('position',new T.BufferAttribute(metres,3)).computeBoundingSphere();
-  const { mouth } = ship.about, middle = new T.Vector4(.5*(mouth.along[0]+mouth.along[1]),.5*(mouth.high[0]+mouth.high[1]),mouth.face-6,(mouth.along[1]-mouth.along[0])*(mouth.high[1]-mouth.high[0]));
+  const { along, high, face } = shuttleDoor;
+  const aperture = new T.Vector2(along[1]-along[0],high[1]-high[0]).multiplyScalar(.5);
+  const middle = new T.Vector4(.5*(along[0]+along[1]),.5*(high[0]+high[1]),face,4*aperture.x*aperture.y);
   const plain = new T.MeshBasicMaterial({ colorWrite:false, side:T.DoubleSide }), stage = new T.Scene(), copy = new T.Mesh(pod,plain), light = new T.OrthographicCamera(-4.6,4.6,4.6,-4.6,1,21), half = new T.Matrix4().makeTranslation(.5,.5,.5).scale(new T.Vector3(.5,.5,.5));
   copy.matrixAutoUpdate = false; stage.add(copy);
   const hulls = [];
@@ -176,7 +181,7 @@ export async function surveyPods(ship, count = 2) {
     const target = new T.WebGLRenderTarget(1,1,{ format:T.RedFormat });
     const depth = target.depthTexture = new T.DepthTexture(1,1,T.FloatType);
     depth.compareFunction = T.LessEqualCompare; depth.minFilter = depth.magFilter = T.LinearFilter;
-    const uniforms = { ...ship.light, colour:{ value:colour }, finish:{ value:finish }, shine:{ value:shine }, mouth:{ value:middle }, power:{ value:1 }, lampGlow:{ value:1.6 }, number:{ value:number },
+    const uniforms = { ...ship.light, colour:{ value:colour }, finish:{ value:finish }, shine:{ value:shine }, mouth:{ value:middle }, aperture:{ value:aperture }, power:{ value:1 }, lampGlow:{ value:1.6 }, number:{ value:number },
       // A shadow sampler must have a complete depth attachment even on a
       // frame where the branch that reads it is skipped.
       ownShadow:{ value:ship.light.shipShadow.value }, ownFromLight:{ value:new T.Matrix4() }, modelTurn:{ value:new T.Matrix4() } };

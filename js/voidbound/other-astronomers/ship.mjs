@@ -11,7 +11,9 @@ import { picture, masterTexture } from './assets.mjs';
 import { formatOf } from './light-fineness.mjs';
 import { fresnel } from './glass-optics.mjs';
 import { gallery } from './ship-gallery.mjs';
-import { squeezedModel } from './ship-file.mjs';
+import { fittedShip } from './ship-fittings.mjs';
+import { shuttleDoor, hallInset } from '../wanderer-fit.mjs';
+import { hullShader } from './ship-skin.mjs';
 import { lighterForms } from './model-detail.mjs';
 
 export const golden = new T.Color(1, .47, .13);
@@ -230,14 +232,6 @@ const lampShader = /* glsl */`
     gl_FragColor=vec4(mix(vec3(1.,.42,.12),vec3(1.,.68,.36),mark.r)*glow*(.25+1.5*mark.r)*(.55+.45*facing),1.);
   }`;
 
-const nameShader = /* glsl */`
-  uniform sampler2D letters;
-  void main(){
-    vec3 toEye=normalize(cameraPosition-place), n=normalize(side); float ink=texture2D(letters,flatPlace).r;
-    Surface s=Surface(vec3(.022,.026,.034),.5,0.,n,light.a,mark.a,light.rgb*lampPower,1.);
-    gl_FragColor=vec4(lit(s,place,toEye,dot(n,sunWay) > 0. ? shipShade(place,n) : 0.),ink*.93);
-  }`;
-
 /** The picture that the star has of her. She does not move, so it is made only once. */
 function shadowOf(renderer, meshes, way) {
   const box = new T.Box3(new T.Vector3(150,-90,-125), new T.Vector3(1300,215,125));
@@ -263,17 +257,21 @@ function shadowOf(renderer, meshes, way) {
 }
 
 export async function stargazer({ renderer, sunWay = new T.Vector3(.92,.31,-.25), sunLight = golden.clone().multiplyScalar(12.5), skyLight = new T.Color(.022,.068,.185), groundLight = new T.Color(.066,.036,.014), lampPower = 1, clay = false, boarding = false }) {
-  const loading = squeezedModel('ship',['marks','lamps']), root = new T.Group();
+  const root = new T.Group();
   const tiles = async name => ({ colour:{ value:await picture('ship-'+name+'-colour',{ color:true }) }, form:{ value:await picture('ship-'+name+'-form') }, finish:{ value:await picture('ship-'+name+'-finish') } });
-  const [plates,works,bronze,deckColour,deckFinish,deckLight,letters] = await Promise.all([tiles('plates'),tiles('works'),tiles('bronze'),picture('ship-deck-colour',{ color:true }),picture('ship-deck-finish'),picture('ship-deck-light'),picture('ship-name')]);
-  const { about, parts } = await loading;
+  const [plates,works,bronze,deckColour,deckFinish,deckLight,{ about,sections,skin }] = await Promise.all([
+    tiles('plates'), tiles('works'), tiles('bronze'), picture('ship-deck-colour',{ color:true }),
+    picture('ship-deck-finish'), picture('ship-deck-light'), fittedShip(formatOf(renderer).best),
+  ]);
   const shared = {
     sunWay:{ value:sunWay.clone().normalize() }, sunLight:{ value:sunLight }, skyLight:{ value:skyLight }, groundLight:{ value:groundLight }, lampPower:{ value:lampPower },
     shipShadow:{ value:null }, shipFromLight:{ value:new T.Matrix4() }, detail:{ value:2 },
     coating:{ value:enamel },
   };
   const make = (code, own, more) => new T.ShaderMaterial({ vertexShader, fragmentShader:reading+code, uniforms:{ reach:{ value:1 }, ...shared, ...own }, side:T.DoubleSide, ...more });
-  const { mouth } = about, ceiling = mouth.high[1]-1.75;
+  const mouth = { ...about.mouth,face:about.mouth.face-hallInset }, ceiling = mouth.high[1]-1.75;
+  const [aft,fore] = shuttleDoor.along, [floor,roof] = shuttleDoor.high;
+  const portal = new T.Vector4((aft+fore)/2,(floor+roof)/2,(fore-aft)/2,(roof-floor)/2);
   const surfaces = {
     plates:make(hardware,{ ...plates, tarnish:{ value:0 }, gunmetal:{ value:1 }, bright:{ value:.78 }, dirty:{ value:1 }, bare:{ value:new T.Color(.36,.35,.34) } }),
     works:make(hardware,{ ...works, tarnish:{ value:.3 }, gunmetal:{ value:0 }, bright:{ value:1.1 }, dirty:{ value:.8 }, bare:{ value:new T.Color(.30,.30,.31) } }),
@@ -282,20 +280,27 @@ export async function stargazer({ renderer, sunWay = new T.Vector3(.92,.31,-.25)
       controlRoom:{ value:new T.Vector3(mouth.along[0]+70,12.7,mouth.face-mouth.deep+5.4) } }),
     lamp:make(lampShader,{ glow:{ value:5 } }),
     deck:make(deckShader,{ coating:{ value:satin }, colour:{ value:deckColour }, finish:{ value:deckFinish }, floorLight:{ value:deckLight }, hall:{ value:new T.Vector4(mouth.along[0]+22,ceiling,mouth.face-mouth.deep+14,mouth.face-6) } }),
-    name:make(nameShader,{ letters:{ value:letters } },{ transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }),
+    skin:make(hullShader(painted),{ ...plates, portal:{ value:portal },
+      machinery:works.colour, workForm:works.form, workFinish:works.finish,
+      brasswork:bronze.colour, brassForm:bronze.form, brassFinish:bronze.finish }),
   };
   if (clay) for (const name of ['plates','works','bronze','deck']) surfaces[name] = make(`void main(){ vec3 n=normalize(side); gl_FragColor=vec4(lit(Surface(vec3(.4),.6,0.,n,light.a,mark.a,light.rgb*lampPower,1.),place,normalize(cameraPosition-place),shipShade(place,n)),1.); }`,{});
-  about.meshes.forEach((part, i) => {
-    const mesh = new T.Mesh(parts[i],surfaces[part.surface]);
+  for (const { part,geometry } of sections) {
+    const mesh = new T.Mesh(geometry,surfaces[part.surface]);
     surfaces[part.surface].uniforms.reach.value = part.reach;
     mesh.position.set(...part.middle); mesh.scale.setScalar(part.half); mesh.name = part.surface; root.add(mesh);
     Object.assign(mesh.userData,{ small:part.small, port:part.port });
-    if (part.surface === 'name') mesh.renderOrder = 5;
-  });
+  }
+  // The pressure hull is drawn directly from the flight model, with
+  // per-face normals in the shader and no baked visibility channel.
+  surfaces.skin.defaultAttributeValues.skyAccess = [1];
+  const body = new T.Mesh(skin,surfaces.skin);
+  body.name = 'hull';
+  root.add(body);
   const format = formatOf(renderer);
   const hull = root.children.filter(mesh => !mesh.userData.small && !mesh.userData.port && /^(plates|works|bronze)$/.test(mesh.name));
   const change = boarding && lighterForms(hull,format,.44,.0012);
-  const cast = root.children.filter(mesh => !/^(glass|name)/.test(mesh.name) && (format.best || !mesh.userData.small));
+  const cast = root.children.filter(mesh => mesh.name !== 'glass' && (format.best || !mesh.userData.small));
   const shadow = shadowOf(renderer,cast,shared.sunWay.value);
   const choose = await change;
   shared.shipShadow.value = shadow.depth; shared.shipFromLight.value.copy(shadow.matrix);
@@ -307,5 +312,5 @@ export async function stargazer({ renderer, sunWay = new T.Vector3(.92,.31,-.25)
     for (const mesh of root.children) mesh.visible = level > 0 || !mesh.userData.small;
   }
   fine(format.level);
-  return { root, about, light:shared, surfaces, fine, format, dispose() { shadow.target.dispose(); for (const surface of Object.values(surfaces)) surface.dispose(); } };
+  return { root, about, light:shared, surfaces, fine, format, dispose() { skin.dispose(); shadow.target.dispose(); for (const surface of Object.values(surfaces)) surface.dispose(); } };
 }
