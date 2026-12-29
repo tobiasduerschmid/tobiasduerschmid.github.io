@@ -17,6 +17,36 @@ const thumbExtent = new T.Vector3(1.30,1.26,.735);
 const digitOf = i => Math.floor((i-3)/3);
 const sideOf = digit => digit === 0 ? -1 : 1;
 
+// Give the skin a coordinate along each finger. Integer values follow
+// the three hinges and the tip. The other two axes cross the pad and
+// run through it. Compute these once on the relaxed mesh, even on the
+// mirrored hand, so the creases stay on their knuckles during a pinch.
+export function mapFingers(geometry, bones) {
+  if (geometry.hasAttribute('finger')) return;
+  const { position,bones:slots,held } = geometry.attributes;
+  const map = new T.BufferAttribute(new Float32Array(position.count*4),4);
+  const delta = new T.Vector3();
+  for (let i=0; i<position.count; ++i) {
+    delta.fromBufferAttribute(position,i);
+    delta.x = Math.abs(delta.x);
+    let along=0, across=0, back=0, total=0;
+    for (let j=4*i; j<4*i+4; ++j) {
+      const slot = slots.array[j]%SIDE;
+      if (slot<7 || !held.array[j]) continue;
+      const { at,axes,long } = bones[slot-4], weight = held.array[j]/255;
+      const x=delta.x-at[0], y=delta.y-at[1], z=delta.z-at[2];
+      const project = ([u,v,w]) => x*u+y*v+z*w;
+      along += weight*((slot-7)%3+project(axes[2])/long);
+      across += weight*project(axes[0]);
+      back += weight*project(axes[1]);
+      total += weight;
+    }
+    if (total) map.setXYZW(i,along/total,across/total,back/total,total);
+  }
+  geometry.setAttribute('finger',map);
+}
+
+
 function shortenThumbs(local) {
   for (const digit of [0,5]) {
     const base = 3+3*digit;
@@ -34,8 +64,8 @@ function lying(along, back) {
   return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(y.clone().cross(z), y, z));
 }
 // Laid back along the body, on the way, and stretched forward. The upper arm bends towards its back side.
-const upperArm = [lying([.04,-.15,.98],[-.96,.27,.05]), lying([.66,-.72,-.05],[-.1,.1,-1]), lying([.30,-.13,-.94],[-.25,.95,0])];
-const atRest = lying([-.10,.07,.99],[-.60,-.80,0]), palmDown = lying([.14,.02,-1],[.10,1,0]);
+const upperArm = [lying([.205,-.389,.899],[-.96,.27,.05]), lying([.66,-.72,-.05],[-.1,.1,-1]), lying([.30,-.13,-.94],[-.25,.95,0])];
+const atRest = lying([.035,-.135,.99],[-.31,-.95,0]), palmDown = lying([.14,.02,-1],[.10,1,0]);
 const sweep = new T.Vector3(.66,.75,0).normalize();
 const pressed = lying([.10,.96,-.26],[0,.24,.97]);
 
@@ -91,16 +121,21 @@ export function arms(bones) {
     set(base+2,q.setFromAxisAngle(X,.58*flex-.22),slot+2,false);
   }
 
-  function arm(first, seconds, { reach, spread, point, palm }) {
+  function arm(first, seconds, { reach, spread, point, palm, look = 0 }) {
     // Shoulder, elbow, wrist and the fingers one by one: each starts when the one before is on its way.
     const stage = (from, to) => soft((reach - from)/(to - from)), at = seconds + first*.21;
-    past(q, upperArm, stage(0, .80)).multiply(r.setFromAxisAngle(X, .025*sin(.47*at) + .015*sin(.83*at)));
+    // On contact a loaded wrist stops wandering independently of the pane.
+    const free = 1 - soft((palm - .8)/.2)*stage(.42, .73);
+    past(q, upperArm, stage(0, .80)).multiply(r.setFromAxisAngle(X, free*(.025*sin(.47*at) + .015*sin(.83*at))));
     // Roll the elbow out from under the belly. Tip the whole chain
     // down and away from the crown until the fingers are past the nose.
     const out = stage(0, .20)*(1 - stage(.28, .61)), clear = stage(.22, .47)*(1 - stage(.50, .78));
-    q.premultiply(r.setFromAxisAngle(Z, 1.08*out)).premultiply(r.setFromAxisAngle(sweep, -.55*clear));
+    q.premultiply(r.setFromAxisAngle(Z, .82*out)).premultiply(r.setFromAxisAngle(sweep, -.55*clear));
+    // As the fins cup forward to look, slip both elbows below the
+    // trailing edges. A fully extended hand still reaches the same mark.
+    q.premultiply(r.setFromAxisAngle(X, .48*look*(1 - stage(.23, .47))));
     set(0, q.premultiply(r.copy(home[0]).invert()), first + 2, true);
-    const elbow = stage(0, .92), bend = mix(.46, .16, elbow) + 1.80*sin(Math.PI*elbow**.8) + .03*sin(.39*at + 1);
+    const elbow = stage(0, .92), bend = mix(.46, .16, elbow) + 1.80*sin(Math.PI*elbow**.8) + .03*free*sin(.39*at + 1);
     // The elbow is a hinge across the upper arm.
     set(1, q.setFromAxisAngle(X, 1.28 - bend).multiply(home[1]).premultiply(r.copy(home[1]).invert()), first + 4, true);
     // At rest the palms lie under the belly. On the way a loose hand goes where the forearm points, and a stretched arm turns its palm down.
@@ -108,11 +143,11 @@ export function arms(bones) {
     // Turn toward the glass after the elbow has swung forward. Earlier,
     // the pressed pose can lie on the other side of a half turn.
     q.slerp(atRest, 1 - stage(.02, .42)).slerp(palmDown, stage(.40, .96)).slerp(pressed, palm*stage(.31, .73));
-    q.multiply(r.setFromAxisAngle(X, .06*sin(.53*at + 2))).multiply(r.setFromAxisAngle(Z, .05*sin(.31*at)));
+    q.multiply(r.setFromAxisAngle(X, .06*free*sin(.53*at + 2))).multiply(r.setFromAxisAngle(Z, .05*free*sin(.31*at)));
     set(2, q.premultiply(r.setFromRotationMatrix(world[1]).multiply(home[2]).invert()), first + 6, true);
     for (let i = 0; i < FINGERS; i++) {
       const turn = (i*5) % FINGERS, open = stage(.36 + .05*turn, .80 + .04*turn);
-      const idle = .5*sin(at*(.37 + .031*i) + 2.1*i) + .5*sin(at*(.61 - .027*i) + 4.7*i);
+      const idle = free*(.5*sin(at*(.37 + .031*i) + 2.1*i) + .5*sin(at*(.61 - .027*i) + 4.7*i));
       if (thumb(i)) {
         oppose(first,i,open,spread,point,palm,idle);
         continue;

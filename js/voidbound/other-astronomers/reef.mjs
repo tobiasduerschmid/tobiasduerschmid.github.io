@@ -250,6 +250,14 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
 
   const view = new T.Frustum(), all = new T.Matrix4();
   let level = 2;
+  // For the assembly, the guide hoops carry commuters and loads below
+  // the open wings in front of the observatory. Rejoin the original
+  // route at both ends of the plaza.
+  const belowGathering = steer => (place, point) => {
+    steer?.(place, point);
+    point.y -= 9*T.MathUtils.smoothstep(place, 52, 83)*(1-T.MathUtils.smoothstep(place, 106, 139));
+  };
+
   /** For whoever adds to this place: PLACE moves the camera after the shot has been set, STEER, RIDE, FLOW, SHINE and VOICE change the road of moving water (reef-road.mjs),
    *  DAY replaces the hour of the take (dayAt() in reef-journey.mjs). */
   function update(frame, { place, steer, ride, flow, shine, voice, day:other } = {}) {
@@ -289,7 +297,7 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
       beams(time, day, seen);
       // Leave a few distant lights between the silhouettes at the gathering.
       sparks(time, name === 'crowd' ? .40 : (1.3-.35*day.sun)*(1-T.MathUtils.smoothstep(take,26,30)));
-      road({ time, light:day.sun, seen, steer, ride, flow, shine, voice });
+      road({ time, light:day.sun, seen, steer:name === 'crowd' ? belowGathering(steer) : steer, ride, flow, shine, voice });
       life({ time, camera, way, fineness });
     }
     // From here the camera looks down along the wall of the trench, which is part of that set.

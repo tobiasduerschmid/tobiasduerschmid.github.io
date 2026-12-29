@@ -123,10 +123,10 @@ export async function createModels({ renderer, rest }) {
     mist.color.copy(blue).lerp(afterglow, .41*ember);
     // Once the second sky has faded, only a little blue light through
     // the glass remains on the reader and the bronze supports.
-    mist.intensity = 45*ember+16*cold+18*away;
+    mist.intensity = 45*ember+16*cold+26*away;
     // The observer turns under the blue skylight. A narrow reflection
     // outlines the wings in the glass even when the model itself is dark.
-    roof.set(-2.48,3.3,2.68,.35+.38*ember+1.42*away);
+    roof.set(-2.48,3.3,2.68,.35+.38*ember+2.28*away);
     // While we are inside, the astronomer comes closer to the dark one.
     astronomer.root.position.lerpVectors(astronomerAt, readsAt, ease(3, 13, time));
     // Wide open wings are the way in which this people looks.

@@ -9,7 +9,14 @@ import { eyeLevel } from './spectrum.mjs';
 const mix = (a, b, t) => a + (b - a)*t;
 /** A soft way through PLACES: [time, x, y, z …]. It has no speed at the first and at the last one. */
 function way(...stops) {
-  const slope = stops.map((stop, i) => i && i < stops.length - 1 ? stop.map((v, j) => (stops[i + 1][j] - stops[i - 1][j])/(stops[i + 1][0] - stops[i - 1][0])) : stop.map(() => 0));
+  // Two identical keys are a hold. Tangents from outside the hold would
+  // carry the swimmer forward through the glass and then back out again.
+  const slope = stops.map((stop, i) => {
+    const before = stops[i - 1], after = stops[i + 1];
+    const resting = key => !key || stop.every((value, j) => !j || key[j] === value);
+    if (resting(before) || resting(after)) return stop.map(() => 0);
+    return stop.map((_, j) => (after[j] - before[j])/(after[0] - before[0]));
+  });
   return time => {
     let i = stops.findIndex(stop => stop[0] > time); i = i < 0 ? stops.length - 1 : Math.max(1, i);
     const [a, b] = [stops[i - 1], stops[i]], long = b[0] - a[0], t = Math.min(1, Math.max(0, (time - a[0])/long)), u = t*t, w = u*t;
@@ -26,11 +33,13 @@ const aim = way(
   [136.4, 0, .84, -3.3], [138.4, 0, .80, -3.3], [146.6, 0, .0, -3.3], [151.6, 0, .0, -3.3]);
 const opening = way([108, 39], [124.6, 40], [138.4, 40], [147, 42], [151.6, 42]);
 
+// The wrist angles and depth put the two outstretched pads just off
+// the curved front, above the raised metal around its edge.
 const swimmerAt = way(
-  [107.6, .45, .35, 4.9], [109.6, -.45, .05, 3.3], [111.0, -1.05, -.15, 1.9], [113.0, -2.35, -.8, -.5], [115.4, -3.45, -1.15, -1.78], [122.6, -3.45, -1.15, -1.78],
+  [107.6, .45, .35, 4.9], [109.6, -.45, .05, 3.3], [111.0, -1.05, -.15, 1.9], [113.0, -2.35, -.8, -.5], [115.4, -3.13, -1.15, -1.6622], [122.6, -3.13, -1.15, -1.6622],
   [125.4, -3.5, -3.7, -.6], [138.5, -.6, -4.6, -.4], [145.5, 0, -2.66, .0], [151.6, 0, -2.60, -.05]);
 const swimmerTurn = way(
-  [107.6, .05, .30, -.75], [109.6, .10, .36, -.92], [111.0, .06, .34, -.70], [113.0, -.02, .26, -.10], [115.4, .08, .05, .04], [122.6, .08, .05, .04],
+  [107.6, .05, .30, -.75], [109.6, .10, .36, -.92], [111.0, .06, .34, -.70], [113.0, -.02, .26, -.10], [115.4, .08, .101, .04], [122.6, .08, .101, .04],
   [125.4, -.5, .6, .2], [138.5, .35, -.1, 0], [145.5, .98, 0, 0], [151.6, 1.02, 0, 0]);
 
 /** Height of the picture in points for something one metre high at one metre's distance. */
@@ -65,8 +74,8 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     return {
       // An inward double wave while testing the map. Later the open wings answer the peaks.
       ...(time < 125 ? signal(time, 109.2, 1, 1, 4.2) : signal(time, 143.3, 2, 1.34, 6.2)),
-      energy:mix(.9, .35, ease(110, 115, time)), left:.86*ease(112.0, 115.2, time)*off, right:(.55*ease(112.0, 114.6, time) + .35*ease(115.3, 116.6, time))*off,
-      palm:ease(113.6, 116.0, time)*(1 - ease(122.4, 124, time)), look:Math.max(.45*ease(118, 122, time)*(1 - ease(123, 125, time)), .72*ease(140, 146, time)),
+      energy:mix(.9, .35, ease(110, 115, time)), left:.86*ease(112.0, 115.2, time)*off, right:(.55*ease(112.0, 114.6, time) + .31*ease(115.3, 116.6, time))*off,
+      palm:ease(113.5, 115.1, time)*(1 - ease(123.1, 124, time)), look:Math.max(.45*ease(118, 122, time)*(1 - ease(123, 125, time)), .72*ease(140, 146, time)),
     };
   }
 
@@ -88,11 +97,13 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     const pose = gesture(time);
     // The clustered bubbles just above the wrist cast blue back on the palm.
     glassLight(-2.65, -.41, glassAt, 1.15*pose.palm);
-    swimmer(clock, [px, py + .03*Math.sin(time*.9), pz], [rx, ry, rz], pose);
+    swimmer(clock, [px, py + .03*(1 - pose.palm)*Math.sin(time*.9), pz], [rx, ry, rz], pose);
     other.group.visible = false; sky.show(.35);
   }
 
   /** The second plate comes in from the left, lies down on the first one and is pushed until every peak covers a peak. */
+  // Keep one pad on the moving plate, then push off before turning.
+  const atPlate = -1.7156;
   const plateLight = (x, y, z, power) => glassLight(-3.05+x, -.59+y, glassAt+z, power);
   function comparison({ seconds }) {
     scene.environmentIntensity = .3;
@@ -103,7 +114,7 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     lookThrough([mix(-1.6, 0, ease(0, 9.5, s)), mix(1.0, eyeLevel, ease(0, 9.5, s)), mix(5.0, 5.6, ease(0, 9.5, s))], [mix(-.7, 0, ease(0, 9.5, s)), .66, glassAt], 40, .25);
     // One palm lies on the plate and takes it along.
     plateLight(x, y, z, mix(1.18, .74, aligned));
-    swimmer(clock, [-4.1 + x, -1.25 + y, -1.74 + z], [.06, -.10, .05], { energy:.25, left:.3, right:.9, palm:1, ...signal(s, 6, 1, .64, 4) }); room.beam(.16, [-4.1, -1.2, -1.7]);
+    swimmer(clock, [-4.1 + x, -1.25 + y, atPlate + z], [.06, -.10, .05], { energy:.25, left:.3, right:.9, palm:1, ...signal(s, 6, 1, .64, 4) }); room.beam(.16, [-4.1, -1.2, -1.7]);
     sky.show(.35);
   }
 
@@ -117,7 +128,8 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     lit(8*(1 - out), { sort:1, sink:1, part:1, warm:[1, 1, 1, 1, 1], strength:1.3, dark:.99, light:mix(1.5, .05, out), edge:.45*(1 - .9*out), haze:0 }, mix(1, 60, out*out), 1 - .97*out, 2.2*out);
     other.group.visible = true; other.move(0, 0, 0); other.brightness(.55*(1 - .8*out));
     lookThrough([0, mix(eyeLevel, -1.6, down), mix(5.6, 6.6, down)], [0, mix(.66, .95, down), mix(glassAt, -2.6, down)], mix(40, 60, down), mix(.25, .30, down));
-    swimmer(clock, [mix(-4.1, 0, come), mix(-1.25, -2.68, come), mix(-1.74, -.5, come)], [mix(.06, .98, come), -.10*(1 - come), .05*(1 - come)], { energy:mix(.25, .35, come), left:mix(.3, .2, come), right:mix(.9, .2, ease(.2, 3, s)), palm, look:.72*ease(3, 6, s), ...signal(s, 3.5, 2, 1.18, 5.8) });
+    const push = .043*ease(.12, .9, s)*(1 - ease(1.3, 2.5, s));
+    swimmer(clock, [mix(-4.1, 0, come), mix(-1.25, -2.68, come), mix(atPlate, -.5, come) + push], [mix(.06, .98, come), -.10*(1 - come), .05*(1 - come)], { energy:mix(.25, .35, come), left:mix(.3, .2, come), right:mix(.9, .2, ease(.2, 3, s)), palm, look:.72*ease(3, 6, s), ...signal(s, 3.5, 2, 1.18, 5.8) });
     room.beam(.16*(1 - come), [-4.1, -1.2, -1.7]); sky.show(mix(.35, 3.25, down), out);
   }
 

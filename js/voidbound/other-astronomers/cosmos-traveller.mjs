@@ -17,8 +17,15 @@ export const trail = `
   out vec3 streak;
   out vec2 direction;
   out float phase, power;
+  uniform float since;
   void trace(inout vec4 eye, float radius, vec2 velocity, float exposure) {
     float rate=length(velocity), tail=min(-eye.z*.47, rate*exposure);
+    // A foreground speck sweeps across more of the frame in a single
+    // exposure. Let it run out of focus as it passes close to the lens.
+    // Follow the last traveller into the tracking shot at full exposure.
+    float crossing=.5*projectionMatrix[1][1]*rate/(-eye.z);
+    float blur=(1.-smoothstep(0.,.82,since))*crossing/6.3;
+    power*=inversesqrt(1.+blur*blur*blur*blur);
     direction=rate>1e-5 ? velocity/rate : vec2(1.,0.);
     float x=mix(-tail-radius,radius,uv.x), y=position.y*radius;
     eye.xy+=direction*x+vec2(-direction.y,direction.x)*y;
@@ -32,11 +39,25 @@ export const neutrino = `
   in vec3 streak;
   in vec2 direction;
   in float phase, power;
-  uniform float motion;
+  uniform float motion, since;
   out vec4 colour;
   float bell(float x) { return exp(-x*x); }
+  // Keep the integrated light of a fast crossing. A Gaussian broadened
+  // along the flight axis has the variance of a uniform shutter interval
+  // plus that of the original spot. Its area stays constant as it widens.
+  float spot(vec2 p, float width, float variance) {
+    float along = inversesqrt(width*width + 2.*variance);
+    return bell(p.x*along)*bell(p.y/width)*(width*along);
+  }
   void main() {
-    float pixel=length(dFdx(streak.xy)), r=length(streak.xy);
+    float pixel=length(dFdx(streak.xy));
+    // The survivor comes to rest in the moving frame of the tracking shot.
+    float sweep=.101*streak.z;
+    float travel=sweep*inversesqrt(1.+sweep*sweep/(1.42*1.42))*(1.-smoothstep(0.,.82,since));
+    float variance=travel*travel/12.;
+    vec2 centre=streak.xy+vec2(.5*travel,0.);
+    float gather=inversesqrt(1.+variance*6.);
+    float r=length(centre*vec2(gather,1.));
     float t=phase*6.2831853, pulse=.5+.5*cos(t), age=fract(phase);
     float taper=smoothstep(-streak.z-.01,0.,streak.x)*smoothstep(0.,.29,-streak.x);
     float thin=sqrt(.004+.16*pixel*pixel);
@@ -45,12 +66,12 @@ export const neutrino = `
     if (r<1.) {
       float spread=.096+.032*pulse*motion;
       float width=sqrt(spread*spread+.17*pixel*pixel);
-      vec3 head=vec3(3.,4.,4.5)*bell(r/width)*spread*spread/(width*width);
-      head+=vec3(.06,.48,1.35)*bell(r/(spread*1.87));
-      head+=vec3(.04,.10,.22)*bell(r/.41);
-      float clear=1.-smoothstep(.06,.30,pixel);
+      vec3 head=vec3(3.,4.,4.5)*spot(centre,width,variance)*spread*spread/(width*width);
+      head+=vec3(.06,.48,1.35)*spot(centre,spread*1.87,variance);
+      head+=vec3(.04,.10,.22)*spot(centre,.41,variance);
+      float clear=gather*(1.-smoothstep(.06,.30,pixel));
       if (clear>0.) {
-        vec2 q=mat2(direction,vec2(-direction.y,direction.x))*streak.xy;
+        vec2 q=mat2(direction,vec2(-direction.y,direction.x))*vec2(centre.x*gather,centre.y);
         float angle=.5+.84*sin(.19*t), s=sin(angle), c=cos(angle);
         vec2 p=mat2(c,s,-s,c)*q;
         p.y+=.38*p.x*p.x*sin(t*.32);
@@ -66,8 +87,11 @@ export const neutrino = `
         float silk=bell(offset/fine)+.52*bell((offset+.041)/fine);
         head+=clear*mix(tint,vec3(1.),.42)*(.008/fine)*silk*bell((d-.28)/.18);
       }
-      light+=head*(1.-smoothstep(.77,1.,r));
-      shade=.78*bell(pow(r/.565,2.));
+      // Let a fast pass keep its colour through the shoulder of the tone
+      // curve. It should not flare up as more pixels leave saturation.
+      float rollOff=inversesqrt(1.+variance*13.);
+      light+=head*rollOff*(1.-smoothstep(.77,1.,r));
+      shade=.78*gather*bell(pow(r/.565,2.));
     }
     colour=vec4(light*power,shade*min(1.,power));
   }`;
@@ -76,7 +100,7 @@ export const neutrino = `
 // Carry the actual position, projected velocity, tail, phase and diameter of
 // the surviving instance into the close pass. The blend also has a velocity.
 export const followLast = `
-  uniform float since, release, gain;
+  uniform float release, gain;
   uniform vec3 target;
   uniform vec2 velocity;
   void follow(inout vec4 eye, inout float radius, inout vec2 axis, inout float exposure) {

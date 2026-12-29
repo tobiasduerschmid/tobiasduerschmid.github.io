@@ -1081,6 +1081,12 @@ vec4 behindHead(vec3 layer,mat2 footprint) {
 }
 
 void main() {
+#if defined(LIFELIKE) && !defined(ONLY_SURFACE)
+  // Keep the skin's depth test after shading. On Metal, early rejection
+  // at the folds of the nose can change the neighbouring samples used
+  // for lighting derivatives, even when the film repeats the same pose.
+  gl_FragDepth = gl_FragCoord.z;
+#endif
   vec2 platePoint = st;
 #ifdef LIFELIKE
   if (surface==10. && softness>0.) {
@@ -1271,7 +1277,8 @@ void main() {
     return;
   }
   vec3 skin = texture(plate,uv).rgb;
-  vec3 detail = skin-textureLod(plate,uv,1.23).rgb;
+  vec3 filteredPlate = textureLod(plate,uv,1.23).rgb;
+  vec3 detail = skin-filteredPlate;
   // The filmed portraits already supply pores, freckles and folds. Leave
   // a little more of the shared microstructure on the smaller crew sheet.
   float captured = isolate ? max(softness,lifelike ? .56 : .35) : 0.;
@@ -1373,7 +1380,8 @@ void main() {
   // mouth edges and highlights, and leave distant shots to the mipmaps.
   float smoothSkin = captured*muscle*smoothstep(.23,.52,skin.r)
     *(1.-smoothstep(.018,.065,length(detail)))*(1.-smoothstep(.32,.75,pixel));
-  skin += clamp((.20-.38*smoothSkin)*detail,-.034,.034);
+  const float detailLimit = .034;
+  skin += clamp((.20-.38*smoothSkin)*detail,-detailLimit,detailLimit);
   if (hidden>0.) {
     // The colour comes from below, the pores belong to this place.
     skin=mix(skin,borrowed.rgb/borrowed.a*(1.+.9*poresOn(st,pixel)),hidden);
@@ -1411,7 +1419,12 @@ void main() {
     // the photograph carry the contact colour into the open mouth.
     float depth=oral.z*min(expression.y,1.-expression.y);
     part*=1.-.72*captured*(1.-smoothstep(0.,1.18,depth));
-    skin=mix(textureLod(plate,uv,0.).rgb,cavity(expression.x,expression.y,oral),part);
+    // Opening the mouth stretches a single row of the photograph.
+    // Soften only the bright reflections it carries across the gap,
+    // leaving the dark contact line and the moving lip gloss intact.
+    vec3 contact = textureLod(plate,uv,0.).rgb;
+    if (isolate) contact -= softness*max(contact-filteredPlate-detailLimit,vec3(0.));
+    skin=mix(contact,cavity(expression.x,expression.y,oral),part);
   }
 #ifdef ONLY_SURFACE
   if (surface==1.) skin = gaze(portraitFootprint);

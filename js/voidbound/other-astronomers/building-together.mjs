@@ -89,8 +89,8 @@ export async function createTogether({ scene, renderer, light, shell }) {
     // One pulse crosses the wings as the mirror turns.
     builder.move(seconds, {
       ...signal(seconds, crosses - .32, 0, .88, 4.5),
-      look:.13*goes, left:.84 + .02*calm(.5, 1), right:.93, rolled:1, spread:.83, energy:.07,
-      aside:{ right:1.22 + .02*calm(.41, 2), left:2.45 + .03*calm(.36, 1) },
+      look:.13*goes, left:.036 + .012*calm(.5, 1), right:.93, rolled:1, spread:.83, energy:.07,
+      aside:{ right:1.22 + .02*calm(.41, 2), left:-.34 + .03*calm(.36, 1) },
     });
     builder.holdOn('right', grip);
     theirStar.colour.copy(full).multiplyScalar(sunlight);

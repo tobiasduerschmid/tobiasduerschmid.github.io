@@ -51,9 +51,10 @@ export async function createTide({ renderer, rest = rests(), fineness:first = 2 
       // The beds of sand emerge slowly through the last dim glass worlds.
       scene.userData.look.exposure = .37+.33*ease(.12,2.65,seconds);
       sea(seconds, { hour:.713 + .039*ease(0, 25, seconds), light:1.58, lagoon:.48 });
-      bed.show(moment*bed.last, towards.copy(sun.position).sub(sun.target.position).normalize(), fineness, handAt(seconds));
+      const skim = handAt(seconds);
+      bed.show(moment*bed.last, towards.copy(sun.position).sub(sun.target.position).normalize(), fineness, skim);
       slide(swingAt(seconds), fineness);
-      drift(seconds, fineness);
+      drift(seconds, fineness, skim);
       sway(seconds);
       watch(seconds, fineness);
       view(camera, [x,y,z], [tx,ty,tz]);

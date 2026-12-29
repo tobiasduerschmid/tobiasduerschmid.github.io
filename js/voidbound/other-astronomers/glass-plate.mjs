@@ -159,10 +159,10 @@ void main() {
       // the glass, out of the magnified outline of the lens.
       m=outWorld(normalize(faces)+vec3((offset+vec2(.16,.41)*fields.z)*fields.w,0.));
       scatter=.002+min(.006,.085*spread/(1.+path*fields.w));
-      backing=.055;
+      backing=.082;
     }
     vec4 image=reflectionOfOperator(at,m,scatter,fields.w>0.);
-    if (fields.w>0.) image.rgb*=vec3(.88,1.36,1.68);
+    if (fields.w>0.) image.rgb*=vec3(1.14,1.31,1.50);
     float amount=wetReflection(c,ior*1.333,backing);
     light+=coverage*(amount*image.rgb-back*reflected*image.a);
   }` : ''}

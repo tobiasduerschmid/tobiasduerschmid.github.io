@@ -15,8 +15,12 @@ const course = [
 ];
 
 const trace = seconds => ease(20.2, 24.6, seconds);
-/** Where the fingers of its lowered hand hang over the sand, and how far the water has drawn behind them. */
-export const handAt = seconds => ({ x:.55, z:.60, hand:trace(seconds) });
+// Closest point on the crest to the outer long finger, in bed metres.
+// Leave the disturbance here as the hand lifts and moves on.
+export const handAt = seconds => {
+  const age = seconds-21.8;
+  return { x:.442, z:.547, age, hand:ease(-.24,2.63,age) };
+};
 
 export function createWatcher(scene) {
   const { root, swim, draw, mesh } = createSwimmer({ seed:5 });

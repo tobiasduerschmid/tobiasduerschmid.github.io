@@ -9,9 +9,7 @@ const folder = join(__dirname, '../../assets/voidbound/other-astronomers/models'
 const { meshes, bones } = JSON.parse(readFileSync(join(folder, 'builder.json')));
 const model = readFileSync(join(folder, 'builder.bin'));
 
-// Keep the palm, knuckles and pads, including vertices shared with the wrist.
-// A bone centre alone can miss a finger grazing the side of the snout.
-function handVertices() {
+function builderMesh() {
   const body = meshes.find(part => part.name === 'near2');
   function attribute(name, ArrayType) {
     const { offset, count, size } = body.attributes[name];
@@ -20,6 +18,13 @@ function handVertices() {
   const points = attribute('position', Float32Array);
   const joints = attribute('bones', Uint8Array);
   const weights = attribute('held', Uint8Array);
+  return { body,points,joints,weights };
+}
+
+const {body,points,joints,weights} = builderMesh();
+// Keep the palm, knuckles and pads, including vertices shared with the wrist.
+// A bone centre alone can miss a finger grazing the side of the snout.
+function handVertices() {
   const hands = [];
   for (let i = 0; i < body.vertices; ++i) {
     const influences = [];
@@ -45,8 +50,7 @@ const skin = handVertices();
 // the smallest adult to the longest juvenile nose, plus clearance for skin
 // flexion. The scene test also checks the stroke and special hand constraints.
 function crown() {
-  const { attributes, vertices } = meshes.find(part => part.name === 'near2');
-  const points = new Float32Array(model.buffer, model.byteOffset + attributes.position.offset, vertices*3);
+  const { vertices } = body;
   const rings = new Float32Array(160);
   for (let i = 0; i < vertices; i++) {
     const x = points[i*3], y = points[i*3+1], z = points[i*3+2];
@@ -102,6 +106,48 @@ for (const [action,spread,palm,point] of [
     }
   });
 }
+
+// The tail root is narrow and buried behind the palms in a side view.
+// Bound the inside of the actual trunk by pairs of dorsal and ventral
+// vertices in small columns, omitting the arms themselves.
+function trunk() {
+  const columns = new Map();
+  const cell = (x,z) => Math.round(x*40)+128*Math.round(z*40);
+  for (let i=0; i<body.vertices; ++i) {
+    const x=points[3*i], y=points[3*i+1], z=points[3*i+2];
+    if (Math.abs(x)>.25 || z<-.5 || z>1) continue;
+    let arm = false;
+    for (let j=4*i; j<4*i+4; ++j) if (joints[j] && weights[j]) arm = true;
+    if (arm) continue;
+    const key = cell(x,z);
+    const column = columns.get(key) ?? { low:Infinity,high:-Infinity };
+    column.low = Math.min(column.low,y);
+    column.high = Math.max(column.high,y);
+    columns.set(key,column);
+  }
+  return ({x,y,z}) => {
+    const column = columns.get(cell(x,z));
+    return column && y>column.low && y<column.high;
+  };
+}
+
+test('Both hands emerge from the glide without crossing the belly or the tail root', async () => {
+  const { arms } = await import('../../js/voidbound/other-astronomers/builder-arms.mjs');
+  const actor = arms(bones), inside = trunk();
+  assert.ok(inside({x:0,y:0,z:.5}), 'Tail root must be represented');
+  for (const look of [0,.5,1]) {
+    for (let i=0; i<=240; ++i) {
+      const reach = .35*(1-Math.cos(Math.PI*i/120))/2;
+      const pose = { reach,look,spread:1,palm:0,point:0 };
+      actor.pose(i/10,pose,pose);
+      for (const vertex of skin) {
+        if (inside(deform(vertex,actor.matrices))) {
+          assert.fail(`${vertex.x < 0 ? 'left' : 'right'} hand entered torso at reach ${reach}, look ${look}`);
+        }
+      }
+    }
+  }
+});
 
 // Sweep in and back in one second each at the delivery rate. Turning the
 // palm towards a pane too early can make a half-turn abruptly change sign.

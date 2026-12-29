@@ -54,12 +54,18 @@ const smoothed = `
     vec2 g0=w0+w1, g1=w2+w3, h0=(base-1.+w1/g0)/size, h1=(base+1.+w3/g1)/size;
     return g0.y*(g0.x*texture(rough,h0).r+g1.x*texture(rough,vec2(h1.x,h0.y)).r)+g1.y*(g0.x*texture(rough,vec2(h0.x,h1.y)).r+g1.x*texture(rough,h1).r);
   }
-  // Round each finger the water curls, and behind it the curls leave a row of small new ridges. The rows grow longer and join.
+  // A passing pad scours a shallow groove. The current leaves a short
+  // train of smaller crests downstream, fading into the original relief.
   float drawn(vec2 p) {
-    vec2 d=p-fingers.xy; float along=d.x, turn=6.28318*d.y/.045, join_=smoothstep(.0,.12,along);
-    float wake=smoothstep(-.03,.04,along)*smoothstep(.06+.60*hand,.01+.44*hand,along)*smoothstep(.200,.140,abs(d.y+.02*sin(9.*along)));
-    float crest=.5+.5*cos(6.28318*(along+.003*cos(turn)*(1.-join_)+.10*d.y)/(.050+.055*along));
-    return .0135*hand*wake*mix(.5+.5*cos(turn),1.,join_)*(crest*crest-.37);
+    vec2 d=p-fingers.xy;
+    float along=d.x+.38*d.y;
+    float lateral=d.y-.016*sin(12.*along);
+    float span=.042+.14*max(along,0.);
+    float wake=smoothstep(.008,.069,along)*(1.-smoothstep(.035+.29*hand,.095+.38*hand,along));
+    wake*=1.-smoothstep(.18*span,span,abs(lateral));
+    float top=.5+.5*cos(6.28318*(along+.035*lateral*lateral/span)/(.052+.047*max(along,0.)));
+    float scrape=exp(-dot(d*vec2(42.,26.),d*vec2(42.,26.)));
+    return .011*hand*wake*(top*top-.375)-.0028*scrape*min(1.,hand*3.);
   }
   void main(){ ${placeInSquare} height=vec4(smoothly(at)+texture(marks,at).r+(hand>0.?drawn(p):0.),0.,0.,1.); }`;
 

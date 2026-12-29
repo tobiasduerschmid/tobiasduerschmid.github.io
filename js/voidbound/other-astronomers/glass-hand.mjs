@@ -71,8 +71,9 @@ export function workingHand(swimmer, frame) {
   const ahead = new T.Vector3().setFromMatrixColumn(frame,0);
   const back = new T.Vector3().setFromMatrixColumn(frame,2);
   // The six tips taper differently. Radii measured at the rounded end
-  // of each digit on the detailed mesh, in the rig's local metres.
-  const at = new T.Vector3(), radii = [.00585,.00559,.00554,.00550,.00558,.00581];
+  // of each digit on the detailed mesh, including the roll of each pad
+  // across the glass during a press. Values are in rig-local metres.
+  const at = new T.Vector3(), radii = [.00624,.00572,.00564,.00561,.00564,.00589];
   return (time, [x,y,z], tips) => {
     const { root } = swimmer;
     root.visible = true;

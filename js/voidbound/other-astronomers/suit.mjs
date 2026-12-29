@@ -53,7 +53,7 @@ void petal(inout vec3 p, inout vec3 n) {
 `;
 
 /** The tail can be rolled up in its sleeve, so that it is in nobody's way: from Z = 1 on it runs along a spiral beside the body. */
-const rolling = /* glsl */`
+export const rolling = /* glsl */`
 uniform float rolled;
 void roll(vec3 rest, inout vec3 p, inout vec3 n) {
   float s = p.z - 1.; if (rolled <= 0. || s <= 0. || rest.z < .9) return;

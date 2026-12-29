@@ -12,6 +12,9 @@ const plates = await masterTexture('swimmer-scales');
 if (plates) pictures.overlapMap = { value:plates };
 
 const places = /* glsl */`
+#if defined(DIGIT_RELIEF) && !defined(SIMPLE)
+varying vec4 vFinger;
+#endif
 varying vec3 vRest;       // where a point lies on the resting animal
 varying float vUp;        // 1 on the back, -1 on the belly
 varying vec2 vSkin;
@@ -176,14 +179,35 @@ vec3 readSkin(vec3 eye, vec3 n) {
       slope+=exposed*(cover.rg-.5)*.33;
       skin.through*=1.-exposed*(cover.a-.43)*.18;
     #endif
-
-    // Ridges wrap across a fingertip farther apart than on the soft pads.
-    vec3 hand = vec3(u,vRest.yz)-palmAt;
-    float arc = length(hand)*2580.+1.74*sin(297.*hand.x+119.*hand.z)+.85*wide.r;
-    float pads = limb*(.28+.72*tip)*(1.-smoothstep(.8,2.98,fwidth(arc)));
-    slope += vec2(.035,-.052)*sin(arc)*pads;
-    skin.rough += .061*cos(arc)*pads;
-    skin.colour *= 1.+.052*cos(arc)*pads;
+  #endif
+  #if defined(DIGIT_RELIEF) && !defined(SIMPLE)
+    // The last two pads have a soft underside and a taut, cooler back.
+    // Two shallower folds flank the deep crease over each hinge.
+    float joint = vFinger.x, crossPad = vFinger.y, padBack = vFinger.z;
+    float width = fwidth(joint);
+    float digit = smoothstep(.36,.97,vFinger.w)*limb*(1.-smoothstep(.10,.29,width));
+    float palmSide = 1.-smoothstep(-.007,.008,padBack);
+    float bulge = smoothstep(1.85,2.62,joint);
+    float fold = joint + 128.*crossPad*crossPad + .013*sin(441.*crossPad + 2.3*joint);
+    float crease = abs(fract(fold+.5)-.5);
+    float soft = max(.006,width*.52);
+    float hollowLine = (1.-smoothstep(.007,.024+soft,crease))*.023/(.023+soft);
+    hollowLine += (1.-smoothstep(.003,.013+soft,abs(crease-.058)))*.008/(.013+soft);
+    hollowLine *= digit*(1.-smoothstep(2.14,2.42,joint));
+    // Each print curves around the pad. Its high ridges disappear together
+    // when the pixel footprint spans multiple ridges.
+    vec2 pad = vec2(1.35*crossPad,(joint-2.61)*.057);
+    float printArc = 2280.*length(pad)+1.28*sin(226.*crossPad+joint*5.)+1.2*wide.z;
+    float ridges = digit*bulge*(.23+.77*palmSide)*(1.-smoothstep(.74,3.,fwidth(printArc)));
+    float furrow = ridges*cos(printArc);
+    float offset = (abs(crossPad)-.006)*420.;
+    float seam = digit*exp(-offset*offset)*(1.-bulge)*(.35+.65*palmSide);
+    skin.colour *= vec3(1.) + digit*bulge*vec3(.052,-.024,-.06)
+                 - .34*hollowLine - .078*seam + .088*furrow;
+    skin.through *= 1.-.36*hollowLine-.15*seam-.18*digit*bulge+.06*furrow;
+    skin.rough += .082*hollowLine + .068*furrow - .045*digit*bulge;
+    skin.reflection += digit*vec3(.009,.023,.028)*(.22+.78*grazing)*(1.-hollowLine);
+    slope += vec2(.083,-.060)*ridges*sin(printArc);
   #endif
   #ifdef MATURE_DISPLAY
     // Permanent rows of lanterns on the returning astronomer. Use the resting
@@ -292,6 +316,9 @@ export function livingSkin(matrices, { build, nicks, own, scar, individual }, pa
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, moving, pictures, { own:{ value:own }, scar:{ value:scar }, individual:{ value:individual }, palmAt:{ value:palm }, voice, phraseTime });
     shader.vertexShader = swimming + places + `
+      #if defined(DIGIT_RELIEF) && !defined(SIMPLE)
+        attribute vec4 finger;
+      #endif
       uniform float phraseTime;
       #ifdef USE_INSTANCING
         attribute vec2 voice;
@@ -301,6 +328,9 @@ export function livingSkin(matrices, { build, nicks, own, scar, individual }, pa
     ` + shader.vertexShader
       .replace('#include <beginnormal_vertex>', `vec3 placeNow, objectNormal;
         pose(position, normal, placeNow, objectNormal);
+        #if defined(DIGIT_RELIEF) && !defined(SIMPLE)
+          vFinger = finger;
+        #endif
         vRest = position; vUp = normal.y; vSkin = uv;
         vVoice = vec4(voice, phraseTime < 0. ? ownTime : phraseTime, 0.);
         #ifndef USE_INSTANCING

@@ -25,10 +25,16 @@ function coating() {
         float fresnel=.025+.975*pow(glancing,5.);
         float gold=max(0.,dot(R,normalize(vec3(-.56,.83,1.))));
         float blue=max(0.,dot(R,normalize(vec3(.66,-.45,.8))));
-        float light=pow(gold,100.), pool=pow(blue,32.);
+        // The long window at the bench and the cool return from the rail.
+        // Widen the highlight as the objective recedes into the globe.
+        float footprint=min(.2,length(fwidth(R)));
+        float light=pow(gold,68.), pool=pow(blue,29.);
+        float strip=dot(R,normalize(vec3(.58,.69,-.16)));
+        float width=.052+footprint;
+        float windowLight=exp(-strip*strip/(width*width))*(.052/width)*pow(gold,9.);
         vec3 coat=mix(vec3(.012,.07,.25),vec3(.035,.60,.64),smoothstep(.03,.20,glancing));
-        vec3 reflection=coat+vec3(3.2,2.28,1.41)*light+vec3(.12,.47,1.02)*pool;
-        gl_FragColor=vec4(reflection,clamp(.20+fresnel+.51*light+.22*pool,0.,1.));
+        vec3 reflection=coat+vec3(4.1,2.92,1.75)*(light+.63*windowLight)+vec3(.28,.95,1.68)*pool;
+        gl_FragColor=vec4(reflection,clamp(.20+fresnel+.51*light+.20*windowLight+.22*pool,0.,1.));
       }`,
   });
 }
@@ -38,11 +44,11 @@ export function recordingCamera() {
   const body = new T.Group();
   const finishes = {
     shell:new T.MeshPhysicalMaterial({ color:0x126078, metalness:.39, roughness:.31, clearcoat:.70, clearcoatRoughness:.20 }),
-    brass:new T.MeshStandardMaterial({ color:0xeab771, metalness:.66, roughness:.24, emissive:0x472607 }),
+    brass:new T.MeshStandardMaterial({ color:0xedc080, metalness:.63, roughness:.28, emissive:0x623710 }),
     black:new T.MeshStandardMaterial({ color:0x152436, metalness:.48, roughness:.32 }),
-    vanes:new T.MeshStandardMaterial({ color:0x235483, metalness:.46, roughness:.43 }),
+    vanes:new T.MeshStandardMaterial({ color:0x4179a6, metalness:.46, roughness:.37 }),
     glass:coating(),
-    lumens:new T.MeshBasicMaterial({ color:new T.Color(.14,1.92,2.78) }),
+    lumens:new T.MeshBasicMaterial({ color:new T.Color(.24,2.46,3.55) }),
     tally:new T.MeshStandardMaterial({ color:0x5b1705, emissive:0xff4718, emissiveIntensity:4.6 }),
   };
   for (const [name, material] of Object.entries(finishes)) {

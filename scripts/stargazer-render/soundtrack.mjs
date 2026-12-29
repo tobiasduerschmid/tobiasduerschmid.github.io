@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { calledName } from '../../js/voidbound/film-in-words.mjs';
 
 const stamp = ms => new Date(ms).toISOString().slice(11,23).replace('.',',');
+const sampleRate = 48000;
 
 export function captions(film,{from,duration}) {
   const cues = [];
@@ -21,7 +22,7 @@ export function captions(film,{from,duration}) {
 
 // Evaluate the film's gain automation at 100 Hz, interpolating every audio
 // sample. Replaying earlier cues keeps a partial take inside the same fade.
-export function levels(control,from,duration,rate=48000) {
+export function levels(control,from,duration,rate=sampleRate) {
   const first = Math.round(rate*from);
   const data = new Float32Array(Math.ceil(rate*duration));
   let target, start = 0, initial = 0, span = 0;
@@ -42,6 +43,29 @@ export function levels(control,from,duration,rate=48000) {
   return data;
 }
 
+// Decode through an edit before trimming. Seeking the compressed inputs
+// separately can lose the first MP3 packet and shift the score against
+// the dialogue. The automation track already starts at the edit.
+function recordedAudio({from,duration}) {
+  const start = Math.round(sampleRate*from);
+  return 'aresample='+sampleRate+',atrim=start_sample='+start+
+    ':end_sample='+(start+Math.ceil(duration*sampleRate))+',asetpts=N/SR/TB';
+}
+
+// Only soften edges created by cutting through a recording. Leave a full
+// film's opening and closing beats as its sound editor placed them.
+function cutEdges({from,duration},length) {
+  const samples = Math.round(duration*sampleRate);
+  const edge = seconds => Math.min(Math.floor(samples/2),Math.round(sampleRate*seconds));
+  const fades = [];
+  if (from>0 && edge(.045)) fades.push('afade=t=in:ns='+edge(.045)+':curve=hsin');
+  if (from+duration<length-1e-8 && edge(.1)) {
+    const end = samples-Math.min(Math.floor(samples/8),Math.round(.002*sampleRate));
+    fades.push('afade=t=out:ss='+(end-edge(.1))+':ns='+edge(.1)+':curve=hsin');
+  }
+  return fades;
+}
+
 /** FFmpeg input zero is the assembled picture. The following tracks are
  * local audio and a selectable, time-aligned English subtitle stream. */
 export async function soundtrack(film,job,dir) {
@@ -58,30 +82,38 @@ export async function soundtrack(film,job,dir) {
     inputs.push(...options,'-i',file);
     return ++count;
   }
-  const seek = from ? ['-ss',String(from)] : [];
-  input(mix ?? fileURLToPath(film.sound),seek);
+  input(mix ?? fileURLToPath(film.sound));
+  const recording = recordedAudio(job), edges = cutEdges(job,film.length);
   const stems = !mix && (film.music || film.effects);
   if (stems) {
-    const graph = [], tracks = ['[1:a]'];
+    // Match Web Audio. A mono voice goes equally to both speakers at its
+    // original level. Keep existing L/R signals in their respective channels.
+    // Letting amix infer its layout from the first input folds the film to mono.
+    const stereo = recording+',pan=stereo|FL=FL+FC|FR=FR+FC';
+    const graph = ['[1:a]'+stereo+'[speech]'], tracks = ['[speech]'];
     for (const key of ['music','effects']) {
       if (!film[key]) continue;
-      const source = input(fileURLToPath(film[key]),seek);
+      const source = input(fileURLToPath(film[key]));
+      const track = '['+source+':a]'+stereo;
       const gain = film[key+'Level'] ?? 1;
       if (typeof gain==='function') {
         const file = await temporary(key+'.f32',levels(gain,from,duration));
-        const side = input(file,['-f','f32le','-ar','48000','-ac','1']);
-        graph.push('['+side+':a]pan=stereo|c0=c0|c1=c0[envelope]');
-        graph.push('['+source+':a]aresample=48000,aformat=channel_layouts=stereo[song]');
-        graph.push('[song][envelope]amultiply['+key+']');
+        const side = input(file,['-f','f32le','-ar',String(sampleRate),'-ac','1']);
+        graph.push('['+side+':a]pan=stereo|c0=c0|c1=c0['+key+'Gain]');
+        graph.push(track+'['+key+'Audio]');
+        graph.push('['+key+'Audio]['+key+'Gain]amultiply['+key+']');
       } else {
-        graph.push('['+source+':a]volume='+gain+'['+key+']');
+        graph.push(track+',volume='+gain+'['+key+']');
       }
       tracks.push('['+key+']');
     }
-    graph.push(tracks.join('')+'amix=inputs='+tracks.length+':normalize=0:duration=longest,alimiter=level=0:latency=1:limit=0.968[mix]');
+    const filters = ['amix=inputs='+tracks.length+':normalize=0:duration=longest',
+      'alimiter=level=0:latency=1:limit=0.85',...edges];
+    graph.push(tracks.join('')+filters.join(',')+'[mix]');
     mappings.push('-filter_complex',graph.join(';'),'-map','[mix]');
   } else {
     mappings.push('-map','1:a:0');
+    if (from || duration<film.length) mappings.push('-af',[recording,...edges].join(','));
   }
   const preserve = !stems && from===0 && duration===film.length && /\.(m4a|mp4)(\?|$)/i.test(mix ?? film.sound);
   mappings.push(...(preserve ? ['-c:a','copy'] : ['-c:a','aac','-b:a','256k']));

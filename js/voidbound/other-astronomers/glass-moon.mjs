@@ -223,7 +223,7 @@ export async function createMoon({ renderer, rest = rests() }) {
     camera.updateMatrixWorld();
     suited.root.position.set(-.55+.10*seconds, 2.25+.06*Math.sin(seconds*.9), .55);
     suited.root.rotation.set(.62, -.72-.10*seconds, .16, 'YXZ');
-    suited.move(20+seconds, { look:.55, left:.35, right:.95, spread:.9, energy:.12 });
+    suited.move(20+seconds, { look:.55, left:.35, right:.95, aside:{ right:.18 }, spread:.9, energy:.12 });
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
     renderer.setRenderTarget(before);

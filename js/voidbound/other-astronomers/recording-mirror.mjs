@@ -13,7 +13,7 @@ async function operator(format) {
   const {x_center, depth, radius} = rig.userData.handle;
   // The luminous collars throw a little light across the curled fingers.
   for (const side of [-1,1]) {
-    const spill = new T.PointLight(0x84dfff, .24, .22, 2);
+    const spill = new T.PointLight(0x84dfff, .43, .26, 2);
     spill.position.set(side*(x_center-.026),.032,depth-radius-.078);
     rig.add(spill);
   }
@@ -131,8 +131,8 @@ export async function recordingMirror(renderer, { close = false } = {}) {
   const reflected = new T.Scene(), eye = new T.PerspectiveCamera(40,1,.04,90);
   const format = formatOf(renderer);
   const {rig,operate} = await operator(format);
-  reflected.add(rig,new T.HemisphereLight(0xc6faff,0x496fa6,1.05));
-  for (const [colour, power, place] of [[0xffc06b,4.2,[-2,3,-2]],[0x53c6ff,4.7,[2,-1,-1]],[0x74daff,6,[0,2,3]]]) {
+  reflected.add(rig,new T.HemisphereLight(0xc6faff,0x496fa6,1.32));
+  for (const [colour, power, place] of [[0xffc884,6.8,[-2.5,2.6,-2]],[0x60caff,5.8,[2,-1,-1]],[0x82dfff,10.4,[.35,2,2.8]]]) {
     const light = new T.DirectionalLight(colour,power);
     light.position.set(...place);
     rig.add(light,light.target);

@@ -63,9 +63,9 @@ const fragmentShader = `
     // nearer to the sphere and can obscure the camera in its reflection.
     // Both globes illuminate the wings until their first light fades.
     // Roll off the little red tally lamp without clipping its colour.
-    vec3 reflected=operatorLight.rgb*vec3(1.,1.42,1.85)*(1.+6.*ember);
+    vec3 reflected=operatorLight.rgb*vec3(1.16,1.42,1.68)*(2.2+3.*ember);
     float peak=max(max(reflected.r,reflected.g),reflected.b);
-    c=c*(1.-operatorLight.a)+reflected/(1.+.4*peak);
+    c=c*(1.-operatorLight.a)+reflected/(1.+.23*peak);
     if(shows>0.){
       vec4 one=seenIn(twin,toTwin,twinAt,from,way), two=seenIn(reader,toReader,readerAt,from,way);
       c=(c+one.rgb*shows*.72)*(1.-two.a)+two.rgb*12.;
