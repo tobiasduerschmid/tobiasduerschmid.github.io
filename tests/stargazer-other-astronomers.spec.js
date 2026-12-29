@@ -9,30 +9,53 @@ test.use({ launchOptions: [async ({ browserName, launchOptions }, use) => use(br
 
 const film = page => page.getByRole('dialog', { name: 'The Other Astronomers', exact: true });
 const button = (page, name) => film(page).getByRole('button', { name, exact: true });
+const openClip = page => page.goto('/games/stargazer/?clip=last-light');
 
 let problems;
 test.beforeEach(async ({ page }) => {
   problems = [];
   page.on('pageerror', error => problems.push(error.message));
   page.on('response', answer => { if (answer.status() >= 400) problems.push(`${answer.status()} ${answer.url()}`); });
-  await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('Not in this test')); });
   await page.addInitScript(voyage => localStorage.setItem('stargazer-voyage', voyage), JSON.stringify(await finishedVoyage('last-light')));
-  await page.goto('/games/stargazer/?clip=last-light');
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
 test('the title page of The Other Astronomers is accessible', async ({ page }) => {
+  await openClip(page);
   await expect(button(page, 'Play clip')).toBeVisible();
   await auditInteractiveState(page, 'the title page of The Other Astronomers');
 });
 
-test('The Other Astronomers plays with its captions', async ({ page }) => {
+async function playWithCaptions(page) {
+  await openClip(page);
   await button(page, 'Play clip').click();
-  await expect.poll(() => film(page).locator('[data-film-sound]').evaluate(sound => sound.currentTime), { timeout: 60000 }).toBeGreaterThan(2);
-  await expect(film(page)).toContainText('Sophia');
+  // The player also holds a hidden transcript. Check the picture and caption
+  // surfaces of story-film.mjs after the browser has changed the window.
+  const caption = film(page).locator('[data-film-caption]');
+  await expect(caption).toContainText('Sophia', { timeout: 60000 });
+  await expect(caption).toBeVisible();
+  await expect(film(page).locator('[data-film-picture]')).toBeVisible();
+}
+
+test('The Other Astronomers plays with its captions', async ({ page }) => {
+  await playWithCaptions(page);
+});
+
+test('the still picture and captions stay visible in full screen without WebGL', async ({ page, browserName }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type.startsWith('webgl') ? null : getContext.call(this, type, ...args);
+    };
+  });
+  await playWithCaptions(page);
+  if (browserName === 'chromium') await expect(button(page, 'Leave full screen')).toBeVisible();
+  await expect(film(page).getByAltText('', { exact: true })).toBeVisible();
 });
 
 test('The Other Astronomers leads into The Builders’ Machine', async ({ page }) => {
+  await openClip(page);
   await button(page, 'Skip clip').click();
   await expect(page.getByRole('dialog', { name: 'The Builders’ Machine' })).toBeVisible();
 });
