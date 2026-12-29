@@ -1,5 +1,6 @@
 // Hundreds of open fans that stand in the night sea in all directions, to the horizon. Each is a picture of the great fan, taken
 // once from its real model, and has its own lamps in front of it. A fan is flat, so that its picture turns in space as it would.
+import {seaMotion} from '../film-swell.mjs';
 import { opticsSize } from './light-fineness.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import {sequence} from './sea.mjs';
@@ -36,6 +37,7 @@ const returnAt=`
   }`;
 
 const onWater=`
+  ${seaMotion}
   ${signalAt}
   attribute vec4 stand;     // x, z, heading, size
   attribute vec2 habit;     // when it starts and stops, how far away it is, both 0 to 1
@@ -44,7 +46,12 @@ const onWater=`
   vec3 placed(vec3 p,out float height){
     vec2 c=vec2(cos(stand.z),sin(stand.z));
     p*=stand.w;
-    height=p.y+${hubHeight.toFixed(2)}*stand.w;
+    // The mooring fixes each position horizontally. Heave is felt
+    // at the float below the hub, by both the lamp and its reflection.
+    vec2 slope;
+    float crest;
+    float lift=orbit(vec3(stand.x,0.,stand.y),1.5,slope,crest).y;
+    height=p.y+${hubHeight.toFixed(2)}*stand.w+lift;
     float level=-dot(stand.xy,stand.xy)/84000.;
     return vec3(stand.x+p.x*c.x+p.z*c.y,level+height*(1.-2.*flip),stand.y-p.x*c.y+p.z*c.x);
   }
@@ -120,11 +127,11 @@ const lampFragment=`${medium}
     gl_FragColor=vec4((flip<.5&&underWater()?0.:1.)*lampLight*flux*weight.x*weight.y,1.);
   }`;
 
-export function createField({state,fan}){
+export function createField({state,fan,ocean}){
   const target=()=>new T.WebGLRenderTarget(opticsSize(2048,3072),opticsSize(1300,1950),{type:T.HalfFloatType,samples:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:8});
   const lit=target(), dark=target(), stands=places(), relay=createRelay(state);
   state.stations.value=moorings(stands);
-  const uniforms={...state,lit:{value:lit.texture},dark:{value:dark.texture},clock:state.receiverTime,waking:state.firstSignal,sleeping:state.lastSignal,
+  const uniforms={...state,...ocean.uniforms,lit:{value:lit.texture},dark:{value:dark.texture},clock:state.receiverTime,waking:state.firstSignal,sleeping:state.lastSignal,
     lampLight:{value:lampGold.clone()},tall:{value:1080}};
   const stand=new T.InstancedBufferAttribute(new Float32Array(stands.flatMap(({x,z,heading,size})=>[x,z,heading,size])),4);
   const habit=new T.InstancedBufferAttribute(new Float32Array(stands.flatMap(({late,far})=>[late,far/1500])),2);
@@ -148,9 +155,9 @@ export function createField({state,fan}){
 
   function standing(flip){
     const group=new T.Group(), mine={...uniforms,flip:{value:flip}};
-    const cards=new T.Mesh(card,new T.ShaderMaterial({uniforms:mine,vertexShader:cardVertex,fragmentShader:cardFragment,
+    const cards=new T.Mesh(card,new T.ShaderMaterial({defines:ocean.defines,uniforms:mine,vertexShader:cardVertex,fragmentShader:cardFragment,
       side:T.DoubleSide,transparent:true,depthWrite:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}));
-    const lamps=new T.Points(points,new T.ShaderMaterial({uniforms:mine,vertexShader:lampVertex,fragmentShader:lampFragment,
+    const lamps=new T.Points(points,new T.ShaderMaterial({defines:ocean.defines,uniforms:mine,vertexShader:lampVertex,fragmentShader:lampFragment,
       transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor}));
     cards.renderOrder=3;lamps.renderOrder=4;
     // A low-resolution mirror must receive the same integrated glint.

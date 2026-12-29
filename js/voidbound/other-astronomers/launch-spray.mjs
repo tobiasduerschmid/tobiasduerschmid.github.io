@@ -1,6 +1,7 @@
 // Water that is thrown up and falls: the crown that the nose tears out of the sea, what the hull carries along and loses, and the mist of it.
 // Sheets and drops follow the same laws: thrown at a certain moment with a certain speed, slowed by the air, pulled down. So every second can be opened directly.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { seaMotion } from '../film-swell.mjs';
 import { airOf, skyOf } from './launch-air.mjs';
 import { moments, waterRate, gravity } from './launch-path.mjs';
 import { starLight, jetSpill } from './launch-sea.mjs';
@@ -9,6 +10,7 @@ import { opticsSize } from './light-fineness.mjs';
 import { engrave } from './surface-detail.mjs';
 
 const law = /* glsl */`
+  ${seaMotion}
   uniform sampler2D ripples; uniform float seconds, shift; uniform vec3 eye;
   const float nose=${moments.nose.toFixed(4)}, free=${moments.free.toFixed(4)}, rise=${(moments.nose - moments.free).toFixed(4)};
   const float foot=${moments.foot.toFixed(6)}, rate=${waterRate.toFixed(4)};
@@ -24,12 +26,20 @@ const law = /* glsl */`
     float e=exp(-drag*age); vec3 fall=vec3(0.,-${gravity.toFixed(2)}/drag,0.);
     now=(fall+(v-fall)*e)*rate; return p+fall*age+(v-fall)*(1.-e)/drag;
   }
+  // Sample once at detachment. Airborne drops keep that launch height
+  // even when a trough has since moved under them.
+  float surfaceAtBirth(vec3 p,float sinceBreach){
+    vec2 slope;
+    float crest;
+    return orbitAt(vec3(p.x,0.,p.z),0.,sinceBreach*rate,slope,crest).y;
+  }
   // The crown: thrown up all round the nose. Where the sea was a little thicker it flies farther: those are the fingers.
   void crown(float round_,float born,float loose,out vec3 p,out vec3 v){
     vec2 out_=vec2(cos(round_),sin(round_)); float finger=ruffle(out_*.60+vec2(.1,born*.08)), small=ruffle(out_*2.3+vec2(.5,born*.21)), k=born/.62;
     float up=mix(21.,8.,sqrt(k))*(.13+2.26*finger*finger+.36*small);
     float wide=mix(4.3,7.5,k)*(.43+1.11*small+.34*finger);
     float r=hullAt(-risingHull(nose+born))+.5; p=vec3(out_.x*r,1.6*(1.-k),out_.y*r); v=vec3(out_.x*wide,up,out_.y*wide)*(1.+loose);
+    p.y+=surfaceAtBirth(p,born);
   }`;
 
 const lit = /* glsl */`
@@ -51,14 +61,14 @@ const lit = /* glsl */`
 const blend = { transparent:true, depthWrite:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor, glslVersion:T.GLSL3 };
 
 /** Single drops and tufts of drops, drawn out along their way as a lens sees them that is open for a fiftieth of a second. */
-function drops(count, uniforms) {
+function drops(count, {uniforms,ocean}) {
   const random = sequence(911), shape = new T.InstancedBufferGeometry();
   shape.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   shape.setIndex([0, 1, 2, 0, 2, 3]);
   for (const name of ['own', 'more']) shape.setAttribute(name, new T.InstancedBufferAttribute(Float32Array.from({ length:count*4 }, random), 4));
   shape.instanceCount = count;
   const mesh = new T.Mesh(shape, new T.ShaderMaterial({
-    ...blend, uniforms,
+    ...blend, uniforms, defines:ocean.defines,
     vertexShader:`
       in vec4 own, more; out vec2 at; out vec4 look; out vec3 way, where;
       ${law}
@@ -69,7 +79,7 @@ function drops(count, uniforms) {
         } else if(own.x<.68){
           // Along the hull while it slides out of the sea.
           born=mix(nose,foot,own.y); float a=own.z*6.28318, r=hullAt(-risingHull(born))+.25; vec2 o=vec2(cos(a),sin(a)); float f=ruffle(o*.8+born*.3);
-          p=vec3(o.x*r,.4,o.y*r); v=vec3(o.x,0.,o.y)*(1.+4.6*more.x*more.x)+vec3(0.,(3.+14.*f*more.y),0.);
+          p=vec3(o.x*r,.4,o.y*r); p.y+=surfaceAtBirth(p,born-nose); v=vec3(o.x,0.,o.y)*(1.+4.6*more.x*more.x)+vec3(0.,(3.+14.*f*more.y),0.);
         } else {
           // What the hull has carried up and loses again, in strands.
           born=mix(nose+.06,foot,own.y); float a=(floor(own.z*46.)+.5+(more.x-.5)*.5)/46.*6.28318, high=risingHull(born), rel=mix(max(-44.,-high),43.5,pow(more.y,1.5)), r=hullAt(rel)+.12; vec2 o=vec2(cos(a),sin(a));
@@ -106,7 +116,7 @@ function drops(count, uniforms) {
 }
 
 /** A thin skin of water between the drops: the crown while it is still whole, and what runs down the hull. It tears where it gets thin. */
-function sheet(kind, uniforms) {
+function sheet(kind, {uniforms,ocean}) {
   const around = opticsSize(320,896), along = opticsSize(60,200), shape = new T.PlaneGeometry(1, 1, around, along);
   return new T.Mesh(shape, new T.ShaderMaterial({
     ...blend, uniforms, side:T.DoubleSide,
@@ -162,14 +172,14 @@ function sheet(kind, uniforms) {
         `)}
         color=vec4((light+lightFromJet(place)*(.2+.8*white))*cover,cover);
       }`,
-    defines:kind === 'crown' ? { CROWN:1 } : {},
+    defines:kind === 'crown' ? { ...ocean.defines,CROWN:1 } : ocean.defines,
   }));
 }
 
 const many = opticsSize(64000,93600);
 
-export function createSpray({ uniforms }) {
-  const root = new T.Group(), parts = [sheet('hull', uniforms), sheet('crown', uniforms), drops(many, uniforms)];
+export function createSpray(sea) {
+  const root = new T.Group(), parts = [sheet('hull', sea), sheet('crown', sea), drops(many, sea)];
   parts.forEach((part, i) => { part.frustumCulled = false; part.renderOrder = 7 + i*.1; });
   root.add(...parts);
   return { root, update(t, fineness) { parts[2].geometry.instanceCount = [.15, .28, 1][fineness]*many;

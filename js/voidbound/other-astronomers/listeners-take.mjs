@@ -4,7 +4,7 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import {createSwimmer,signal} from './swimmer.mjs';
 import {ease} from './sea.mjs';
 import {picture} from './assets.mjs';
-import {conditions,openSea,waterlineAt} from './listeners-sea.mjs';
+import {conditions,listenerSwell,openSea,waterlineAt} from './listeners-sea.mjs';
 import {createFan,emergingSpan,opening} from './listeners-fan.mjs';
 import {createField} from './listeners-field.mjs';
 import {createShafts} from './listeners-shafts.mjs';
@@ -42,13 +42,15 @@ const passing=track([0,14.5,-17.6,8.5],[2.2,10,-15.8,6.6],[4.6,3.6,-12.2,6.4],[7
 const breathing=track([18.6,16.5,-3.4,15.5],[20.6,13.2,-.35,14.4],[21.5,11.4,.10,13.8],[22.4,9.4,-.60,13.1],[24.8,4.8,-4.6,11]);
 const risen=21.35;
 
-/** Places a swimmer on its WAY at a second, turned to where it goes and leaning into its curve. */
-function along(swimmer,way,s,scale,lean=0){
+/** Follow the swimmer's course in the moving water. Return its height relative to that water for the wake. */
+function along(swimmer,way,ocean,s,scale,lean=0){
   const [a,b,c]=[-.25,0,.25].map(d=>new T.Vector3(...way(s+d))), ahead=c.clone().sub(a), turn=(c.x-b.x)*(b.z-a.z)-(c.z-b.z)*(b.x-a.x);
   const {root}=swimmer;
-  root.position.copy(b);
+  const [dx,dy,dz]=ocean.offsetAt(b.x,b.z,Math.max(0,-b.y),s);
+  root.position.set(b.x+dx,b.y+dy,b.z+dz);
   root.rotation.set(Math.atan2(ahead.y,Math.hypot(ahead.x,ahead.z)),Math.atan2(-ahead.x,-ahead.z),T.MathUtils.clamp(turn*6,-.6,.6)+lean,'YXZ');
   root.scale.setScalar(scale);
+  return b.y;
 }
 const unfolds=opening(.9,7.2), folds=opening(21.3,25.1);
 
@@ -79,10 +81,11 @@ export async function createListeners({renderer}={}){
   const scene=new T.Scene(), below=new T.Scene(), camera=new T.PerspectiveCamera(39,16/9,.08,3200), state=conditions();
   const operator=await recordingMirror(renderer);
   const fan=await createFan({state,operator});
-  const field=createField({state,fan}), shafts=createShafts({state,fan});
+  const ocean=listenerSwell();
+  const field=createField({state,fan,ocean}), shafts=createShafts({state,fan});
   scene.add(fan.upright,field.upright,shafts.mesh);
   below.add(fan.mirrored,field.mirrored);
-  const sea=await openSea(scene,{state,cast:below,renderer,sunWay:new T.Vector3(-.40,.745,-.53)});
+  const sea=await openSea(scene,{state,ocean,cast:below,renderer,sunWay:new T.Vector3(-.40,.745,-.53)});
   scene.userData.water.apply();
   field.portrait(renderer);
   scene.userData.water.leave();
@@ -99,7 +102,9 @@ export async function createListeners({renderer}={}){
   scene.userData.look={exposure:1,shade:0,haze:0,lampHaze:0,bloom:1.2};
 
   function update({name,seconds,time,fineness=2}){
-    const s=starts[name]+seconds, at=eye(s), hub=hubHeight(s)[0]+.05*Math.sin(time*.6);
+    const s=starts[name]+seconds, at=eye(s), height=hubHeight(s)[0];
+    const hub=height+ocean.offsetAt(0,0,Math.max(1.5,-height),s)[1];
+    const lensHeight=at[1]-ocean.offsetAt(at[0],at[2],0,s)[1];
     const evening=ease(6.2,surfacing+.2,s), emerged=ease(.02,1.15,at[1]), out=s-surfacing;
     const wake=emergingSpan(hub)*(1-ease(11.8,13.5,s));
     view(camera,at,target(s),.03*Math.sin(s*.31)*ease(0,2,s));
@@ -110,7 +115,7 @@ export async function createListeners({renderer}={}){
     // shoreline soften as the lens comes back to the breaking wave.
     const wide=ease(12.4,15.5,s)*(1-ease(17.55,21.3,s));
     camera.userData.aperture=.5-.18*wide;
-    waterlineAt(at[1],s,state.waterline.value);
+    waterlineAt(lensHeight,s,state.waterline.value);
     // Two and two, a long wait, and no answer.
     const pulse=from=>ease(from,from+.07,s)*(1-ease(from+.22,from+.5,s)), sent=beats.map(pulse).reduce((a,b)=>a+b);
     // Each beat of the marks runs out along the rays as a wave of light in the glass.
@@ -125,14 +130,16 @@ export async function createListeners({renderer}={}){
     field.update({clock:s,waking:[surfacing-.4,15.2],sleeping:[21.9,24.2]});
     shafts.update({visible:at[1]<-.3,fineness,half:Math.max(.12,84*Math.PI/180*unfolds(s,3))});
     guide.root.visible=s<9.4;
-    if(guide.root.visible){along(guide,passing,s,1.25);guide.swim(time,{energy:.8,glide:.45*ease(1,2.5,s),look:.6*ease(2.5,4.5,s),
+    if(guide.root.visible){along(guide,passing,ocean,s,1.25);guide.swim(time,{energy:.8,glide:.45*ease(1,2.5,s),look:.6*ease(2.5,4.5,s),
       ...signal(s,2.3,2,1.08,4.1)});}
     visitor.root.visible=s>18.7;
     state.skimming.value.set(0,0,0);
-    if(visitor.root.visible){along(visitor,breathing,s,1.25,.5);visitor.swim(time,{energy:.35,glide:.5,
+    if(visitor.root.visible){
+      const heightAboveWater=along(visitor,breathing,ocean,s,1.25,.5);
+      visitor.swim(time,{energy:.35,glide:.5,
       ...signal(s,19.8,0,.82,3.4)});
       const {position,rotation}=visitor.root;
-      state.skimming.value.set(position.x,position.z,ease(-.50,.04,position.y));
+      state.skimming.value.set(position.x,position.z,ease(-.50,.04,heightAboveWater));
       state.course.value.set(-Math.sin(rotation.y),-Math.cos(rotation.y));
     }
     lamp.position.set(0,hub+2.5,3);
@@ -140,11 +147,11 @@ export async function createListeners({renderer}={}){
     scene.userData.look.clarity=1-.45*evening;
     scene.userData.look.vibrance=.41*evening;
     scene.userData.look.exposure=.96+.16*evening;
-    lens.update(at[1],s-surfacing-.55);
+    lens.update(lensHeight,s-surfacing-.55);
     burst.update(s-surfacing,fineness);
     fan.fineness(fineness);
     field.upright.visible=field.mirrored.visible=at[1]>-1;
-    sea.update({time,camera,sun:T.MathUtils.lerp(T.MathUtils.lerp(.87,.42,evening),.03,emerged),gold:.13+.67*evening,sky:evening,air:0,fineness,
+    sea.update({time,waveTime:s,camera,sun:T.MathUtils.lerp(T.MathUtils.lerp(.87,.42,evening),.03,emerged),gold:.13+.67*evening,sky:evening,air:0,fineness,
       foam:[.75*ease(6.5,8.5,s)*(1-ease(surfacing,surfacing+1.4,s)),wake,out,hub],burst:[x,z],
       swell:T.MathUtils.lerp(.045+.018*ease(6.5,9,s),.0035,ease(surfacing,surfacing+1.3,s)),fine:T.MathUtils.lerp(.032,.0032,ease(surfacing-.3,surfacing+1.5,s)),glow:1,
       turn:new T.Quaternion(),starlight:1.08,lastLight:(1.68-.92*ease(11.5,17,s))*(1-ease(17.6,21.4,s)),broken:s<17?[x,z,out]:[11.6,13.9,s-risen]});

@@ -6,7 +6,7 @@ import { createCrossing } from './launch-crossing.mjs';
 import { createDeep } from './launch-deep.mjs';
 import { heave } from './launch-heave.mjs';
 import { createMirrors } from './launch-mirrors.mjs';
-import { cameraAt, flightTime, heightAt, moments, thrustAt } from './launch-path.mjs';
+import { cameraAt, flightTime, heightAt, moments, thrustAt, waterRate } from './launch-path.mjs';
 import { createSea, starLight, sunFrom } from './launch-sea.mjs';
 import { createSpray } from './launch-spray.mjs';
 import { createSteam } from './launch-steam.mjs';
@@ -175,6 +175,7 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     uniforms.octaves.value = opticsSize([8, 7, 9][fineness],11);
     uniforms.eye.value.set(camera.position.x, lens, camera.position.z);
     uniforms.seconds.value = t;
+    uniforms.tideTime.value = (t - moments.nose)*waterRate;
     uniforms.shift.value = shift;
     uniforms.vesselAt.value = high;
     mirrors.mix(under ? -1 : rungOf(lens/1000));
@@ -199,7 +200,7 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     vessel.lamps[0].intensity *= 1 + 1.10*orbit;
     shade.intensity = 3.25*orbit + 1.2*ease(6.8,7.65,t)*(1-orbit);
     scene.environmentIntensity = 1 + 2.6*orbit;
-    if (!under) sea.mirror?.draw(renderer, scene, camera, high, [dry]);
+    if (!under) sea.mirror.draw(renderer, scene, camera, high, [dry]);
   }
   return { scene, camera, update, filterLens:splashOnLens.draw, dispose() { for (const thing of [air, sea, sky, mirrors, steam, operator, splashOnLens]) thing.dispose(); } };
 }
