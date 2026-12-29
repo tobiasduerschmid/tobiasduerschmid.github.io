@@ -39,6 +39,22 @@ export function listenerSwell(){
   ]});
 }
 
+const curvature=`float levelAt(vec2 p){return -dot(p,p)/${(2*radius).toFixed(1)};}`;
+
+/** The swell at the actor's world position, once the spray has settled. */
+export const surfaceAtActor=`
+  ${curvature}
+  ${seaMotion}
+  float surfaceAt(vec2 p,out vec2 slope){
+    float crest;
+    vec3 sea=orbit(vec3(p.x,0.,p.y),0.,slope,crest);
+    // Invert the horizontal orbit to first order. Ignoring it leaves
+    // the film of water on the skin up to a centimetre off the mesh.
+    float height=sea.y-dot(slope,sea.xz-p)+levelAt(p);
+    slope-=p/${radius}.;
+    return height;
+  }`;
+
 /** Light under and over the water, for everything that stands in this sea. Put it before the shaders that call it. */
 export const medium=`
   ${optics}
@@ -54,7 +70,7 @@ export const medium=`
     vec2 q=gl_FragCoord.xy/pictureSize;
     return q.y<waterlineAt(q.x);
   }
-  float levelAt(vec2 p){return -dot(p,p)/${(2*radius).toFixed(1)};}
+  ${curvature}
   // Light that the water itself sends from one direction to a place so many metres deep.
   vec3 waterLight(float depth,vec3 way){return between(max(depth,0.),way,400.);}
   vec3 throughWater(vec3 light,vec3 way,float metres){
@@ -234,6 +250,10 @@ const surfaceShader=`
     float high=mix(7.,47.,relayView);
     float share=mix(high/(high+max(.1,cameraPosition.y)),beyond/(beyond+distanceToWave),nearFan);
     float stretch=share+.18*smoothstep(0.,.13,share)*(1.-share);
+    // The reflected animal is centimetres from the surface. Large
+    // deflections appropriate to distant lamps detach it from its wake.
+    float nearby=skimming.z*(1.-smoothstep(.58,1.85,distance(place.xz,skimming.xy)));
+    stretch=mix(stretch,.085,nearby);
     vec3 movement=(reflected-calm)*vec3(1.13,-1.42,1.13);
     // Project the ray into the unshifted camera that drew the mirror.
     vec3 sight=mat3(viewMatrix)*(way+stretch*movement);
@@ -250,7 +270,10 @@ const surfaceShader=`
     vec4 light=textureLod(lampsBelow,at,level)*.34;
     light+=(textureLod(lampsBelow,at+shift,level)+textureLod(lampsBelow,at-shift,level))*.216;
     light+=(textureLod(lampsBelow,at+2.4*shift,level+.66)+textureLod(lampsBelow,at-2.4*shift,level+.66))*.114;
-    return light;
+    // A ray bent beyond the mirror must not repeat the outermost
+    // illuminated pixel in a streak along the edge of the picture.
+    vec2 edge=.5-abs(at-.5);
+    return light*smoothstep(-.009,.0,min(edge.x,edge.y));
   }
   vec3 fromAbove(vec3 way,vec3 normal,float plankton,float lost,vec3 gleam){
     // Where a wave is smaller than a point of the picture, its slope still spreads the mirror image upright.
@@ -341,6 +364,7 @@ export async function openSea(scene,{state,cast,renderer,sunWay,ocean=listenerSw
   const shape=oceanDisc({reach,inner:2.4,rings:opticsSize(160,384),spokes:opticsSize(256,576)});
   const material=defines=>new T.ShaderMaterial({defines:{...defines,...ocean.defines},uniforms,side:T.DoubleSide,
     vertexShader:`${seaMotion}
+      ${curvature}
       varying vec3 place;
       varying vec2 seaSlope;
       #ifdef CROSSING
@@ -352,7 +376,7 @@ export async function openSea(scene,{state,cast,renderer,sunWay,ocean=listenerSw
       void main(){
         float crest;
         place=orbit(position,0.,seaSlope,crest);
-        place.y-=dot(place.xz,place.xz)/${2*radius}.;
+        place.y+=levelAt(place.xz);
         // The rising fan adds a short, local wake on top of the swell.
         float nearFan=1.-smoothstep(11.,17.,length(position.xz));
         float ruffle=textureLod(ripples,position.xz*.07+seconds*vec2(-.028,.032),3.).z-.5;

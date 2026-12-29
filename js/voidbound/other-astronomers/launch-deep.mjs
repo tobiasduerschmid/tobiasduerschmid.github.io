@@ -110,16 +110,22 @@ function dawn(sun, port) {
       }`,
     fragmentShader:`
       varying vec3 path; varying float across, power;
+      uniform float seconds;
       void main(){
         float far=length(path), depth=-cameraPosition.y-path.y;
         float veil=(1.-across*across)*smoothstep(0.,30.,depth)*(1.-smoothstep(65.,165.,depth));
         float beam=power*veil*veil*smoothstep(15.,50.,far)*exp(-.007*far);
         // Narrow caustic cores split the broad shafts at dawn. They share
         // the motion of the wave above, disappearing into blue at depth.
-        float crest=across+.21*sin(6.*power);
-        float focus=exp(-64.*crest*crest)+.42*exp(-142.*(crest-.31)*(crest-.31));
+        // The finite angular size of the star softens the cores with depth.
+        // Small eddies in the suspended silt break up the long, even streaks.
+        vec3 p=cameraPosition+path;
+        float silt=.78+.13*sin(dot(p,vec3(.12,.19,.21))+.37*seconds)
+                      +.09*sin(dot(p,vec3(.29,-.36,.17))-.64*seconds);
+        float crest=across+.21*sin(6.*power), width=1.+.00015*depth*depth;
+        float focus=(exp(-64.*crest*crest/width)+.42*exp(-142.*(crest-.31)*(crest-.31)/width))*inversesqrt(width);
         vec3 tint=mix(vec3(.094,.054,.016),vec3(.008,.043,.104),smoothstep(30.,112.,depth));
-        gl_FragColor=vec4(tint*beam*(.72+1.85*focus),1.);
+        gl_FragColor=vec4(tint*beam*silt*(.82+1.6*focus),1.);
       }`,
   });
   const mesh = new T.Mesh(geometry, material);

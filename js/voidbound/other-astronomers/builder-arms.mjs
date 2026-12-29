@@ -75,7 +75,7 @@ function past(out, [from, by, to], t) {
   return out.copy(first).slerp(second, t);
 }
 
-export function arms(bones) {
+export function arms(bones, brace) {
   const inModel = bones.map(({ at, axes }) => new T.Matrix4().makeBasis(...axes.map(a => new T.Vector3(...a))).setPosition(...at));
   const away = inModel.map(m => m.clone().invert());
   const local = bones.map(({ parent }, i) => parent < 0 ? inModel[i].clone() : away[parent].clone().multiply(inModel[i]));
@@ -124,8 +124,10 @@ export function arms(bones) {
   function arm(first, seconds, { reach, spread, point, palm, look = 0 }) {
     // Shoulder, elbow, wrist and the fingers one by one: each starts when the one before is on its way.
     const stage = (from, to) => soft((reach - from)/(to - from)), at = seconds + first*.21;
-    // On contact a loaded wrist stops wandering independently of the pane.
-    const free = 1 - soft((palm - .8)/.2)*stage(.42, .73);
+    // The hand supporting the body takes the roll of its grip. Leave the
+    // idle motion of the other wrist and its six fingers alone.
+    const planted = brace?.side === (first ? 'left' : 'right');
+    const free = planted ? 0 : 1 - soft((palm - .8)/.2)*stage(.42, .73);
     past(q, upperArm, stage(0, .80)).multiply(r.setFromAxisAngle(X, free*(.025*sin(.47*at) + .015*sin(.83*at))));
     // Roll the elbow out from under the belly. Tip the whole chain
     // down and away from the crown until the fingers are past the nose.
@@ -143,7 +145,8 @@ export function arms(bones) {
     // Turn toward the glass after the elbow has swung forward. Earlier,
     // the pressed pose can lie on the other side of a half turn.
     q.slerp(atRest, 1 - stage(.02, .42)).slerp(palmDown, stage(.40, .96)).slerp(pressed, palm*stage(.31, .73));
-    q.multiply(r.setFromAxisAngle(X, .06*free*sin(.53*at + 2))).multiply(r.setFromAxisAngle(Z, .05*free*sin(.31*at)));
+    const roll = planted ? brace.roll : .05*free*sin(.31*at);
+    q.multiply(r.setFromAxisAngle(X, .06*free*sin(.53*at + 2))).multiply(r.setFromAxisAngle(Z, roll));
     set(2, q.premultiply(r.setFromRotationMatrix(world[1]).multiply(home[2]).invert()), first + 6, true);
     for (let i = 0; i < FINGERS; i++) {
       const turn = (i*5) % FINGERS, open = stage(.36 + .05*turn, .80 + .04*turn);

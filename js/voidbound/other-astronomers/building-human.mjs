@@ -3,10 +3,13 @@
 // The suit, its folds and the way it is posed come from clip 3 (glass-suit-*.mjs). It is posed once, and floats as a whole.
 //
 //   const human = await createHuman({ star, hand:[x, y, z] });     HAND: where the left glove lies, in metres from the ground between her feet
-//   scene.add(human.root); human.live(seconds, lit, fineness);     LIT: how much of the star reaches her, 0 to 1
+//   scene.add(human.root); human.live(seconds, { crosses, fineness });     CROSSES: when the light reaches the swimmer
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { createFaces } from '../film-faces.mjs';
-import { takeOf } from './library/first-word-acting.mjs';
+import { lidPosition } from '../attention.mjs';
+import { lidFollow } from '../eye-motion.mjs';
+import { planTurns, trailing } from '../head-turn.mjs';
+import { track } from './glass-track.mjs';
 import { fallenCloth } from './library/glass-suit-folds.mjs';
 import { bones, sleeves } from './library/glass-suit-kinds.mjs';
 import { materials, visorOf } from './library/glass-suit-materials.mjs';
@@ -167,6 +170,49 @@ vec3 throughVisor(vec3 place, vec3 way, vec3 normal_, float edge) {
 const touch = 1.44, humanScale = 1.08;
 export const rail = { touch, humanScale, hand:[.70, (touch - .10)/humanScale, 0] };
 
+// Zero is “They grew up in the sea”. Her eyes trace the two hands first.
+// As the mirror moves she looks up through the other visor. The neck follows.
+const atRail = planTurns([
+  [-5.55, .77, .82, .26, .16, .10],
+  [-4.95, .90, 1.15, .32, .30, .16],
+  [-3.87, .95, 1.10, .32, .30, .16],
+  [-3.08, 1.04, .97, .36, .26, .20],
+  [-1.95, .99, 1.01, .36, .26, .20],
+  [ -.69, .96, .92, .35, .24, .21],
+  [ -.22, .94, -.33, .39, -.16, .36],
+  [  .69, 1.01, -.40, .39, -.16, .36],
+  [ 1.44, .96, -.34, .37, -.12, .48],
+  [ 2.63, .91, -.29, .36, -.16, .42],
+  [ 3.42, .95, -.33, .36, -.16, .42],
+].map(([at, gazeX, gazeY, turn, nod, incline]) => ({ at, aim:{ gazeX, gazeY, turn, nod, incline } })));
+const downAtRail = time => ({ down:atRail(time).gazeY });
+const blinks = [
+  { at:-3.06, closing:.086, shut:.018, opening:.16, depth:.88 },
+  ...atRail.blinks.map(at => ({ at, closing:.084, shut:.025, opening:.17 })),
+];
+// Recognition comes after the first wave of light. The smile settles
+// before the cheeks do. Columns are attention, smile and cheek lift.
+const recognition = track([
+  [-1.4, .04, 0, 0], [0, .60, 0, 0], [.38, 1, 0, 0], [.77, .72, .23, .04],
+  [1.36, .31, .92, .72], [1.66, .22, 1, .96], [1.92, .16, .96, 1],
+  [2.85, .10, .72, .79], [4.1, .05, .62, .65],
+]);
+const breathing = track([[0,.62], [.55,.79], [2.1,.20], [3.6,.76], [5.1,.25], [7.04,.72], [9.6,.33]]);
+
+/** Silent reaction inside the helmet, in seconds from the cut to the rail. */
+export function faceAtRail(seconds, crosses) {
+  const time = seconds - crosses, look = atRail(time);
+  const [attention, smile, cheeks] = recognition(time);
+  const hairLag = ['turn','nod'].map(axis => trailing(t => atRail(t)[axis], time));
+  return {
+    ...look, clock:seconds, hairLag, breath:breathing(seconds)[0],
+    blink:lidPosition(blinks, time), follow:lidFollow(downAtRail, time, look.gazeY),
+    awake:.10*attention, brow:.05+.14*attention, inner:.08*attention+.15*cheeks,
+    jaw:0, press:.12-.09*smile, smile:.02+.34*smile, asymmetry:.07*smile+.13*(smile-cheeks),
+    squint:.09*cheeks-.04*attention, dimple:.06*cheeks,
+  };
+}
+
 /** Bake the rigid suit at every detail level before preparing the animated portrait inside the visor. */
 export async function bakeHuman({ faces = 145*degrees, hand = [.66, 1.30, 0] }) {
   const stands = pose(faces, hand);
@@ -175,7 +221,7 @@ export async function bakeHuman({ faces = 145*degrees, hand = [.66, 1.30, 0] }) 
 
 export async function createHuman({ star, ...reach }) {
   const { stands, shapes } = await bakeHuman(reach);
-  const engine = createFaces({ small:film.fineness === 0 }), take = takeOf('Sophia reads the door');
+  const engine = createFaces({ small:film.fineness === 0 });
   const rest = rests();
   await engine.prepare(['hana'], rest);
   const [sky,twill] = await Promise.all([clouds(rest),masterTexture('woven-suit')]);
@@ -272,16 +318,18 @@ export async function createHuman({ star, ...reach }) {
   const fogAt = seconds => [.55, 3.6].reduce((sum, at) => { const t = seconds - at; return sum + (t > 0 ? Math.min(1, t/.55)*Math.exp(-Math.max(0, t - .55)*.95) : 0); }, 0);
   let shown;
   const turned = new T.Matrix3(), a = new T.Vector3(), b = new T.Vector3(), d = new T.Vector3();
-  function live(seconds, lit = 1, fineness = 2) {
+  function live(seconds, { crosses, lit = 1, fineness = 2 }) {
     mesh.geometry = shapes[fineness];
-    const at = take.ends - 5.15 + .35*seconds, side = .25 + .75*lit;
-    const face = [fineness, opticsSize(Math.floor(seconds*[8, 15, 24][fineness]), seconds), Math.round(lit*20)].join();
+    // Sampling the centre of the preview tick makes a seek match playback.
+    const rate = [8, 15, 24][fineness], at = opticsSize(Math.round(seconds*rate)/rate, seconds);
+    const side = .25 + .75*lit;
+    const face = [fineness, at, crosses, lit].join();
     if (face !== shown) {
       shown = face;
       // The face renderer resizes the same square canvas in place.
       // A resolution change needs fresh GPU storage for the portrait.
       const previousWidth = map.image.width;
-      map.image = engine.draw('hana', { ...take.pose(at), hairLag:take.hairLag(at), clock:at }, opticsSize(portrait.pixels[fineness],1152), {
+      map.image = engine.draw('hana', faceAtRail(at, crosses), opticsSize(portrait.pixels[fineness],1152), {
         direction:[.80, -.08], key:[5.2, 3.5, 1.9].map(v => v*side), fill:[.27, .41, .65], rim:[1.6, .85, .32].map(v => v*side), modelled:1,
         mirrors:{ at:[.34, -.05, .16, .16], look:[.6, .1, -.2, .1], colour:[1.6, 1.0, .5].map(v => v*side), world:[0, 0, 0, .15] },
       }, 1);
@@ -296,10 +344,12 @@ export async function createHuman({ star, ...reach }) {
     uniforms.faceFrame.value.set(...[a.copy(own.right).applyMatrix3(turned), b.copy(own.up).applyMatrix3(turned), d.copy(own.to).applyMatrix3(turned)].reduce((rows, v) => rows.map((row, i) => [...row, v.getComponent(i)]), [[], [], []]).flat());
     uniforms.faceMiddle.value.copy(own.middle).applyMatrix4(root.matrixWorld);
   }
-  // The wrist can move as she floats, but the palm stays on the rail.
-  const palm = flip(stands.palms.slice(0, 3)).lerp(flip(stands.palms.slice(3, 6)), .44);
+  // Pivot on the padded fingertip that bears against the rail. The
+  // offset from the glove centre is in the unscaled suit's own axes.
+  const pad = flip(stands.palms.slice(0, 3)).lerp(flip(stands.palms.slice(3, 6)), .44)
+    .add(new T.Vector3(.0209, .1046, -.030));
   function holdOn(rail) {
-    root.position.copy(palm).multiply(root.scale).applyQuaternion(root.quaternion).negate().add(rail);
+    root.position.copy(pad).multiply(root.scale).applyQuaternion(root.quaternion).negate().add(rail);
   }
   return { root, live, holdOn, mesh, head:own.middle, dispose() { map.dispose(); } };
 }

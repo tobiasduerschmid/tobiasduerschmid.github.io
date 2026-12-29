@@ -100,7 +100,7 @@ export const neutrino = `
 // Carry the actual position, projected velocity, tail, phase and diameter of
 // the surviving instance into the close pass. The blend also has a velocity.
 export const followLast = `
-  uniform float release, gain;
+  uniform float release, gain, trailTime;
   uniform vec3 target;
   uniform vec2 velocity;
   void follow(inout vec4 eye, inout float radius, inout vec2 axis, inout float exposure) {
@@ -116,7 +116,7 @@ export const followLast = `
     eye = vec4(depth*mix(incoming,outgoing,blend),-depth,1.);
     axis = depth*tracking;
     power = mix(power,gain,blend);
-    exposure = mix(exposure,.106,blend);
+    exposure = mix(exposure,trailTime,blend);
   }`;
 
 // Framing offsets in picture heights along the free flight after isolation.
@@ -125,17 +125,37 @@ export function soloCamera(cue, contact) {
   const x = curve(marks,[.34,.32,-.18,.04,.39,-.12,-.18,.12,.10]);
   const y = curve(marks,[.085,.085,.02,.095,-.11,.01,.10,-.09,.04]);
   const target = new T.Vector3(), velocity = new T.Vector2(), point = new T.Vector3();
-  const uniforms = { target:{value:target}, velocity:{value:velocity}, since:{value:0}, release:{value:0}, gain:{value:0} };
+  const before = new T.Vector2(), after = new T.Vector2(), step = 1/480;
+  const uniforms = { target:{value:target}, velocity:{value:velocity}, since:{value:0}, release:{value:0}, gain:{value:0}, trailTime:{value:.106} };
+  const freeFlight = time => ease(0,.47,contact.time-time);
+
+  // Blend the image coordinates before restoring depth. The approaching
+  // glass starts many metres behind the particle and would pull its path
+  // sharply sideways if we blended the two positions in 3D.
+  function projected(time, high, out) {
+    const flown = flight(time-cue.free).flown, reach = freeFlight(time);
+    out.set(x(flown)*high, y(flown)*high);
+    if (reach === 1) return 1.3;
+    contact.inView(time,point);
+    const distance = -point.z;
+    out.x = T.MathUtils.lerp(point.x/distance,out.x,reach);
+    out.y = T.MathUtils.lerp(point.y/distance,out.y,reach);
+    return Math.min(1.3,distance*(1-.34*reach));
+  }
+
   function follow(camera, time) {
     const since = uniforms.since.value = time-cue.gone;
     const left = contact.time-time;
     if (since<=0 || left<=0) return;
-    const high = 2/camera.projectionMatrix.elements[5], reach = ease(0,.47,left);
-    const flown = flight(time-cue.free).flown, before = flight(time-cue.free-.01).flown;
-    const depth = left<1 ? Math.min(1.3,camera.position.distanceTo(contact.point)*.66) : 1.3;
-    target.set(x(flown)*high*depth,y(flown)*high*depth,-depth);
-    if (reach<1) target.lerp(point.copy(contact.point).applyMatrix4(camera.matrixWorldInverse),1-reach);
-    velocity.set(x(flown)-x(before),y(flown)-y(before)).multiplyScalar(high*reach/.01);
+    const high = 2/camera.projectionMatrix.elements[5];
+    const depth = projected(time, high, before);
+    target.set(before.x*depth,before.y*depth,-depth);
+    // The shutter follows the camera turn and the change of course, even
+    // when a single frame is drawn in isolation. Shorten it near the glass.
+    projected(time-step, high, before);
+    projected(time+step, high, after);
+    velocity.subVectors(after,before).multiplyScalar(.5/step);
+    uniforms.trailTime.value = T.MathUtils.lerp(.018,.106,freeFlight(time));
     uniforms.release.value = (.064/1.3)*(.58+.42*ease(0,.16,left));
     uniforms.gain.value = ease(0,.034,left)*1.18;
   }

@@ -15,13 +15,17 @@ import { signal } from './swimmer.mjs';
 import { createSuited } from './suit.mjs';
 import { createVessel } from './vessel.mjs';
 
-// Both hands stay on the rail as they drift. The two upper fingertips meet above the shadow line.
+// Both hands lie on the near face of the girder. Her thumb meets one of
+// the swimmer's pads, with the two middle fingers resting on the bronze.
 const { touch, humanScale } = rail;
-const palm = vector(-.057, touch, .076);
-const grip = vector(.082, touch - .079, .090);
+const fingertip = vector(-.030, touch + .1125, .04228);
+const thumb = vector(.030, touch - .0255, .06628);
+const pivot = thumb.clone().sub(fingertip).normalize();
+const grip = vector(.144, touch - .174, .0934);
+// Keep the dolly level so the swimmer's coiled tail clears the lower edge.
 const course = [
   [0, [0,1.03,5.67], [0,1.03,0], 0],
-  [1, [0,1.089,4.97], [0,1.089,0], 0],
+  [1, [0,1.03,4.97], [0,1.03,0], 0],
 ];
 
 export async function createTogether({ scene, renderer, light, shell }) {
@@ -29,7 +33,8 @@ export async function createTogether({ scene, renderer, light, shell }) {
   const ours = { way:vector(.62,.06,-.78).normalize() };
   const theirStar = { way:vector(-.62,.06,-.78).normalize(), skyReflection:true, wide:.20, colour:full.clone() };
   const [parts, human, builder, vessel, ship] = await Promise.all([
-    model('building-girder'), createHuman({ star:ours, hand:rail.hand }), createSuited({ seed:3, star:theirStar }), createVessel({ crew:false }),
+    model('building-girder'), createHuman({ star:ours, hand:rail.hand }),
+    createSuited({ seed:3, star:theirStar, brace:{ side:'right', roll:.357 } }), createVessel({ crew:false }),
     stargazer({ renderer, sunWay:vector(.55,.20,-.60).normalize(), sunLight:new T.Color(5.2,3.6,2.1), skyLight:new T.Color(.010,.014,.030), groundLight:new T.Color(.03,.018,.008) }),
   ]);
   const girder = copies(root, parts.slim, broadSun(bronze({ silt:0, wear:1.3, scale:.25 })), 29, (pose, i) => pose.position.set(0, (i - 12)*.21, 0));
@@ -81,16 +86,20 @@ export async function createTogether({ scene, renderer, light, shell }) {
     const goes = ease(crosses - .35, crosses + 1.9, seconds);
     const sunlight = .065 + .935*goes;
     bounce.intensity = .16 + .10*goes;
-    human.root.rotation.set(.02*calm(.37, 1), .02*calm(.29, 0), -.05 + .012*calm(.41, 2));
-    human.holdOn(palm);
-    human.live(seconds, 1, fineness);
-    // Its hand lies still on the girder, and the body moves a little, as one does in water.
-    hang(builder, vector(-.55,.05,.83), vector(.10 + .015*calm(.3, 0),-1,-.10 + .015*calm(.23, 1)));
+    human.root.rotation.set(.017, 0, -.039);
+    human.root.rotateOnWorldAxis(pivot, .017*(1 + calm(.47, .2)));
+    human.holdOn(fingertip);
+    human.live(seconds, { crosses, fineness });
+    // As the body floats, the loaded shoulder turns back by the same
+    // amount. This keeps every finger still through the change of light.
+    const sway = .02*calm(.41, 2);
+    hang(builder, vector(-.55,.05,.83), vector(.10,-1,-.10));
+    builder.root.rotateY(sway);
     // One pulse crosses the wings as the mirror turns.
     builder.move(seconds, {
       ...signal(seconds, crosses - .32, 0, .88, 4.5),
-      look:.13*goes, left:.036 + .012*calm(.5, 1), right:.93, rolled:1, spread:.83, energy:.07,
-      aside:{ right:1.22 + .02*calm(.41, 2), left:-.34 + .03*calm(.36, 1) },
+      look:.13*goes, left:.036 + .012*calm(.5, 1), right:.93, rolled:1, spread:.70, energy:.07,
+      aside:{ right:1.22 + sway, left:-.34 + .03*calm(.36, 1) },
     });
     builder.holdOn('right', grip);
     theirStar.colour.copy(full).multiplyScalar(sunlight);

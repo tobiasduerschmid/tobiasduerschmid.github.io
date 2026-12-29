@@ -93,8 +93,8 @@ function sphereOfAir(scene, at, radius) {
       vec3 fire(vec3 p) {
         p.y+=.58; float h=p.y/1.25; if (h<0.||h>1.15) return vec3(0.);
         float t=pow(max(h,0.),1.3); p.x+=t*(.30*(lump(vec3(p.x*3.,p.y*3.1+3.,p.z*3.))-.5)+.07*sin(p.y*7.)); p.z+=t*.20*(lump(vec3(p.x*3.+9.,p.y*3.1,p.z*3.))-.5);
-        float wide=.235*pow(max(0.,sin(3.14159265*pow(clamp(h,0.,1.),.60))),1.1)+.002, r=length(p.xz)/wide, torn=lump(p*vec3(9.,4.,9.)+2.)*.7*t, body=smoothstep(1.05,.55,r+torn), heart=smoothstep(.95,.1,r+torn*.8);
-        vec3 gold=mix(vec3(1.,.30,.05),vec3(1.,.66,.26),heart); return mix(vec3(.08,.22,.9)*.35*smoothstep(1.1,.8,r)*smoothstep(.2,.7,r),gold*(1.2+7.*heart)*body,smoothstep(.03,.22,h))*smoothstep(1.12,.75,h+torn*.4);
+        float wide=.235*pow(max(0.,sin(3.14159265*pow(clamp(h,0.,1.),.60))),1.1)+.002, r=length(p.xz)/wide, torn=lump(p*vec3(9.,4.,9.)+2.)*.7*t, body=(1.-smoothstep(.55,1.05,r+torn)), heart=(1.-smoothstep(.1,.95,r+torn*.8));
+        vec3 gold=mix(vec3(1.,.30,.05),vec3(1.,.66,.26),heart); return mix(vec3(.08,.22,.9)*.35*(1.-smoothstep(.8,1.1,r))*smoothstep(.2,.7,r),gold*(1.2+7.*heart)*body,smoothstep(.03,.22,h))*(1.-smoothstep(.75,1.12,h+torn*.4));
       }
       vec3 around(vec3 d) { float g=max(0.,dot(d,vec3(0.,1.,0.))); return mix(vec3(.002,.008,.022),vec3(.03,.11,.26),g*g*g)+vec3(1.,.52,.18)*.10*pow(max(0.,-d.y+.3),2.); }
       void main(){

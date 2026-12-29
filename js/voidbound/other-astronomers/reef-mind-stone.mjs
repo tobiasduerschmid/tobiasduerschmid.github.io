@@ -72,7 +72,7 @@ export async function askingStone(scene, { stone, angles, heights }, radii, shel
       alphamap_fragment:`
         // Nothing grows where wings are laid. The hollows of the relief are dark with age, its edges are polished.
         grown=texture2D(shell,shellAt);
-        float touched=exp(-dot(groundAt-warm.xyz,groundAt-warm.xyz)*.22), deep=smoothstep(.85,.30,grown.a);
+        float touched=exp(-dot(groundAt-warm.xyz,groundAt-warm.xyz)*.22), deep=(1.-smoothstep(.30,.85,grown.a));
         vec3 bare=mix(vec3(.105,.098,.088),vec3(.27,.245,.205),smoothstep(.25,.8,near.a*.6+wide.a*.4))*(.72+.5*crust.a);
         diffuseColor.rgb=mix(diffuseColor.rgb*.8,bare,clamp(.45+.75*touched,0.,.95))*mix(1.,.30,deep);
         rough=mix(rough,.40+.3*near.a,.8*touched*(1.-deep));slope*=mix(.45,.22,touched);`,

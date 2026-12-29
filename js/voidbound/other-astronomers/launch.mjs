@@ -25,8 +25,8 @@ const pictureSize = new T.Vector2(), toSun = new T.Vector3(), skyTurn = new T.Qu
 /** It is just before sunrise when the shot begins, and the first gold comes down while the gas rises. */
 const hourAt = t => ({ hour:.224 + .052*ease(0, 6.4, t), light:1.45 });
 const blue = new T.Color(.17, 1.04, 1.83), gold = new T.Color(1.62, .63, .10);
-// Where the bright place in the surface stands, seen from below: beside the vessel, not behind it.
-const below = new T.Vector3(-.62, .42, -.66).normalize();
+// The water refracts the sun upward. Its bearing is the same on both sides of the surface.
+const sunAbove = sunFrom(0, new T.Vector3());
 
 // What a metre of this water takes, compared with the water of the city, for red, green and blue.
 const clearness = { eye:new T.Vector3(.355, .292, .31), day:new T.Vector3(.36, .31, .44), sun:new T.Vector3(.50, .55, .62) };
@@ -38,7 +38,7 @@ function clearer(scene) {
     shared.clear.multiply(clearness.eye); shared.down.multiply(clearness.day); shared.sunDown.multiply(clearness.sun);
     // The deep is dark blue. Jade is only what the sun makes of the water near the surface.
     shared.veil.multiply(blue);
-    shared.halo.multiplyScalar(.47);
+    shared.halo.multiplyScalar(.74);
   };
   // The shared water listens to the lens: in the air the card must not hear of it.
   scene.onBeforeRender = () => { if (scene.userData.water) { fill(); clear(); } };
@@ -82,7 +82,7 @@ async function mirrorsOnTheWay({ renderer, rest, scene, water, air, sea }) {
 
 export async function createLaunch({ renderer, rest = () => {}, fineness:begin = 2 } = {}) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(50, 16/9, .3, 2500), wet = new T.Group(), dry = new T.Group();
-  const immerse = underWater(scene, { density:.02, surface:0, snow:1 }), ocean = scene.children.filter(one => one.isMesh || one.isPoints);
+  const immerse = underWater(scene, { density:.02, surface:0, snow:1, sunAbove }), ocean = scene.children.filter(one => one.isMesh || one.isPoints);
   const { sun } = scene.userData, surface = ocean.find(one => one.isMesh).material.uniforms, water = clearer(scene);
   const air = createAir(begin), sea = await createSea(air, heave, begin), sky = heavens({ renderer });
   const operator = await recordingMirror(renderer);
@@ -104,7 +104,7 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     sun.position.copy(way).multiplyScalar(130).add(vessel.root.position);
   }
   vessel.root.position.y = heightAt(0);
-  aim(below);
+  aim(sunAbove);
   immerse(3, hourAt(3));
   scene.updateMatrixWorld();
   const mirrors = await mirrorsOnTheWay({ renderer, rest, scene, water, air, sea });
@@ -149,7 +149,7 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
       camera.userData.focus = 1/T.MathUtils.lerp(1/Math.max(depth,18),1/camera.userData.focus,rack);
     }
     camera.userData.aperture = under ? (.46+.34*rack)*(1 - ease(2, 5, t)) : 0;
-    aim(below);
+    aim(sunAbove);
     immerse(t, hourAt(t), .63*(1-ease(1.5,4.1,t)));
     // From so deep down the bright place in the surface is small and far away. It grows as we rise.
     surface.lowSun.value *= .24 + .26*ease(4, 6.8, t);
@@ -160,9 +160,12 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     wet.visible = under;
     dry.visible = !under;
     scene.userData.water = under ? water : undefined;
+    // Keep the long beams in the harbour. On the way up the path through
+    // suspended water shortens and the sunlit hull regains contrast.
+    const immersed = ease(0,8,-lens), deepLight = ease(9,75,-lens);
     scene.userData.look = under ? {
-      haze:1.17*ease(0,8,-lens), lampHaze:.42*ease(0,8,-lens),
-      exposure:1+.115*ease(0,8,-lens), clarity:1.05,
+      haze:(.71 + .58*deepLight)*immersed, lampHaze:.42*immersed,
+      exposure:1+(.09+.09*deepLight)*immersed, clarity:1.05,
     } : { clarity:.75, haze:0, shade:t > 9.5 && fineness > 1 ? .8 : 0, lampHaze:0 };
     if (!under) {
       scene.fog.density = 0;

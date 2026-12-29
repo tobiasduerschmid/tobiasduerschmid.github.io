@@ -93,7 +93,7 @@ export function turningMirror(star) {
         float off=acos(clamp(dot(normalize(at-cameraPosition),starWay),-1.,1.))/wide, along=exp(-max(0.,off-.3)*1.1), d=inwards/${far}.;
         // It mirrors the same sky that lies behind it, so away from the star nobody can tell that it is there. Along the hem the light of the star creeps round.
         vec3 c=vec3(.0014,.0024,.0085)+vec3(1.,.50,.14)*(3.4*exp(-d*900.)*along+.10*exp(-d*60.)*along*along);
-        gl_FragColor=vec4(c,max(smoothstep(1.55,1.15,off),exp(-d*900.)*along*along));
+        gl_FragColor=vec4(c,max((1.-smoothstep(1.15,1.55,off)),exp(-d*900.)*along*along));
       }`,
   }));
   mesh.frustumCulled = false;

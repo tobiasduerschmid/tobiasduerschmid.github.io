@@ -4,7 +4,7 @@ import { model } from './assets.mjs';
 import { arms, mapFingers } from './builder-arms.mjs';
 import { film } from './light-fineness.mjs';
 import { livingSkin, wornBy } from './swimmer-skin.mjs';
-import { ROUND } from './builder-stroke.mjs';
+import { braceWrists, ROUND } from './builder-stroke.mjs';
 
 const [shape, bands] = await Promise.all([model('builder'), model('builder-band')]);
 const nearby = [shape.near0, shape.near1, shape.near2], distant = [shape.far0, shape.far1, shape.far2];
@@ -51,8 +51,8 @@ export async function createRecordingSwimmer({ seed = 17, best = 2 } = {}) {
   return swimmer({ seed, fineness:best, braced:true }, [nearby[1], nearby[2], operator]);
 }
 
-function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness, coarser = 0, braced = false }, close) {
-  const self = being(seed, marked, young), limbs = arms(shape.about.bones), skin = livingSkin(limbs.matrices, self, palm);
+function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness, coarser = 0, braced = false, brace }, close) {
+  const self = being(seed, marked, young), limbs = arms(shape.about.bones, brace), skin = livingSkin(limbs.matrices, self, palm);
   if (!schoolSize) skin.material.defines.DIGIT_RELIEF = 1;
   const mesh = schoolSize ? new T.InstancedMesh(distant[2], skin.material, schoolSize) : new T.Mesh(close[2], skin.material);
   const voices = schoolSize && new T.InstancedBufferAttribute(new Float32Array(2*schoolSize), 2);
@@ -71,8 +71,8 @@ function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness
       root.add(piece);
     }
   }
-  if (braced) for (const part of root.children) {
-    for (const material of [part.material, part.customDepthMaterial, part.customDistanceMaterial]) material.defines = { ...material.defines, BRACED_WRISTS:1 };
+  if (braced || brace) for (const part of root.children) {
+    braceWrists([part.material, part.customDepthMaterial, part.customDistanceMaterial], brace?.side);
   }
   let follows = fineness === undefined, drawn;
   const start = ROUND*self.lot(20), pace = .94 + .12*self.lot(21);

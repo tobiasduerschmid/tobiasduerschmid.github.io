@@ -88,7 +88,7 @@ vec3 readSkin(vec3 eye, vec3 n) {
   float u = abs(vRest.x), limb = step(.634, vSkin.x), wing = (1. - limb)*smoothstep(.12, .26, u)*step(vRest.z, .95);
   float edgeA = leadingEdge(min(u, .99)), edgeB = rearEdge(min(u, .99)), chord = clamp((edgeB - vRest.z)/(edgeB - edgeA), 0., 1.);
   float drift = sin(7.1*vRest.x + 3.7*vRest.z + individual.y*1.7)*sin(4.3*vRest.z - 5.9*vRest.x + individual.y*2.9);
-  float belly = smoothstep(.22, -.42, vUp + .22*(deep.g - .5) + .10*drift);
+  float belly = (1. - smoothstep(-.42, .22, vUp + .22*(deep.g - .5) + .10*drift));
 
   // How near to the tips of the fingers.
   float tip = limb*smoothstep(.20, .37, length(vec3(u, vRest.yz) - palmAt))*step(vRest.z, palmAt.z + .05);
@@ -97,7 +97,7 @@ vec3 readSkin(vec3 eye, vec3 n) {
   vec3 ink = vec3(.0030,.0055,.0135), sea = vec3(.0062,.0190,.0480), slate = vec3(.0260,.0490,.0860);
   vec3 back = mix(slate, sea, smoothstep(.18, .52, dark));
   back = mix(back, ink, smoothstep(.48, .92, dark));
-  vec3 breast = mix(vec3(.330,.285,.225), vec3(.105,.115,.135), smoothstep(.35, .95, dark + .55*wing*smoothstep(.55, 1., u) + .5*wing*smoothstep(.12, 0., chord)));
+  vec3 breast = mix(vec3(.330,.285,.225), vec3(.105,.115,.135), smoothstep(.35, .95, dark + .55*wing*smoothstep(.55, 1., u) + .5*wing*(1. - smoothstep(0., .12, chord))));
   skin.colour = mix(back*mix(vec3(1), vec3(1.35,1.02,.78), own.w), breast, belly*(1. - .72*limb));
   // Hands and the tips of the fingers are paler and warmer than the arm.
   skin.colour = mix(skin.colour, vec3(.190,.180,.150), .55*tip);
@@ -112,9 +112,9 @@ vec3 readSkin(vec3 eye, vec3 n) {
   float ivory = 0.;
   if (individual.x > .5 && vRest.x < -.2 && vRest.x > -.7) {
     float d = spots(.16*(deep.b - .5) + .10*(layers.g - .5) + (.08*(.35 - cells.z) + .13*(.30 - wide.z))*near);
-    ivory = smoothstep(1.13, .84, d)*smoothstep(-.1, .25, vUp);
-    skin.colour = mix(skin.colour, ink, .55*smoothstep(1.75, 1.05, d)*(1. - ivory)*smoothstep(-.1, .25, vUp));
-    skin.colour = mix(skin.colour, vec3(1.18,.97,.62)*(.74 + .26*layers.b)*(1. - .22*cells.z*near), ivory*(.86 + .14*smoothstep(1., .5, d)));
+    ivory = (1. - smoothstep(.84, 1.13, d))*smoothstep(-.1, .25, vUp);
+    skin.colour = mix(skin.colour, ink, .55*(1. - smoothstep(1.05, 1.75, d))*(1. - ivory)*smoothstep(-.1, .25, vUp));
+    skin.colour = mix(skin.colour, vec3(1.18,.97,.62)*(.74 + .26*layers.b)*(1. - .22*cells.z*near), ivory*(.86 + .14*(1. - smoothstep(.5, 1., d))));
   }
 
   float hollow = folds.z*(1. - .5*healed);

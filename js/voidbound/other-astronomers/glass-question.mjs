@@ -1,10 +1,11 @@
-// The last page: a proposal of the Architects. On the left a universe as it was found, with the rows 2, 3, 5 and 7. On the right the place for another one, which is empty and stays so.
+// The proposal shows the entire measured spectrum on the left. The field for the new universe stays empty.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { glassLight, layHand } from './glass-hand.mjs';
 import { globe } from './glass-metal.mjs';
 import { roomSeenInTime, shadowOf } from './glass-mirror.mjs';
 import { createPlate } from './glass-plate.mjs';
 import { pageOfSigns } from './glass-signs.mjs';
+import { peakGroups } from './peak-groups.mjs';
 import { stand, track } from './glass-track.mjs';
 import { ease, sequence } from './sea.mjs';
 
@@ -15,12 +16,14 @@ const at = [.4, -1.15, 1.1], lamp = [-.62, -1.60, 2.02];
 const cloud = numbers => new T.InstancedBufferAttribute(new Float32Array(numbers), 4);
 /** The peaks as the great glass shows them, small: many points under a curve, and brighter ones along it. */
 function rows() {
-  const random = sequence(31), out = [], pitch = .051, high = .062;
-  [2, 3, 5, 7].forEach((many, row) => {
-    const foot = field.y+.105-row*.088;
+  const random = sequence(31), out = [];
+  const span = field.half*1.8, step = span/peakGroups.length;
+  const pitch = span/Math.max(...peakGroups), high = step*.72;
+  peakGroups.forEach((many, row) => {
+    const foot = field.y+((peakGroups.length-1)/2-row)*step-high/2;
     for (let peak = 0; peak < many; peak++) {
       const x = -field.x+(peak-(many-1)/2)*pitch;
-      for (let i = 0; i < 620; i++) {
+      for (let i = 0; i < 410; i++) {
         const f = 2*random()-1, top = Math.exp(-7*f*f), on = random() < .62, up = on ? top : top*random();
         out.push(x+f*pitch/2+(random()-.5)*.0009, foot+high*up+(random()-.5)*.0011, .004+(random()-.5)*(on ? .003 : .010), on ? 1 : .45);
       }

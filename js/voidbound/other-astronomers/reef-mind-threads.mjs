@@ -64,7 +64,7 @@ export async function threads(scene, points, numbers, starts, rest) {
         float open=smoothstep(.38,.64,lump(at*1.7)*.6+lump(at*.43)*.4+.20*own.z);
         // Grown glass is thicker here and thinner there.
         float girth=.55+.9*mix(lump(at*9.),lump(at*2.6),smoothstep(4.,7.,own.x*${root.toFixed(1)}));
-        float core=exp(-across*across*3.4/(girth*girth))*mix(.30,1.,open), soft=exp(-across*across*.32)*mix(.40,.30,open)*smoothstep(4.,3.,abs(across));
+        float core=exp(-across*across*3.4/(girth*girth))*mix(.30,1.,open), soft=exp(-across*across*.32)*mix(.40,.30,open)*(1.-smoothstep(3.,4.,abs(across)));
         ${engrave(`
         // Grown filaments lie either side of the bright heart beneath
         // one glass jacket. They merge on the distant side of the city.

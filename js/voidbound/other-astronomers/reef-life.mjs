@@ -84,7 +84,7 @@ function skin(kind, maps, mineral) {
         flesh=mix(${vec(body)},${vec(other)},smoothstep(.35,.65,own));
         flesh=mix(flesh,${vec(tip)},openness.a*(.55+.45*fine.a));
         flesh*=(.62+.75*fine.a)*(.75+.5*fract(own*13.));
-        ${kind === 'kelp' ? 'flesh*=.75+.5*lives.g; flesh=mix(flesh,flesh*.45,smoothstep(.10,.0,abs(lives.b-.5))); flesh=mix(flesh,vec3(.24,.21,.14),.55*smoothstep(.62,.78,fine.a+.12*lives.r));' : ''}
+        ${kind === 'kelp' ? 'flesh*=.75+.5*lives.g; flesh=mix(flesh,flesh*.45,(1.-smoothstep(.0,.10,abs(lives.b-.5)))); flesh=mix(flesh,vec3(.24,.21,.14),.55*smoothstep(.62,.78,fine.a+.12*lives.r));' : ''}
         ${kind === 'boulder' ? 'flesh=mix(flesh,vec3(.20,.17,.11),smoothstep(.45,.75,fine.a*.6+.5*n.y));' : ''}
         ${engrave(`
         float specks=mineral(rooted*73.), reading=seenAt(rooted*73.);
@@ -306,7 +306,7 @@ function bells(scene, format) {
   const strings = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(threads, 3));
   const move = `
     float beat=sin(seconds*1.1+offset*6.28), low=max(0.,-p.y);
-    p.xz*=1.-.10*beat*smoothstep(.3,-.05,p.y); p.y*=1.+.08*beat;
+    p.xz*=1.-.10*beat*smoothstep(-.3,.05,-p.y); p.y*=1.+.08*beat;
     p.xz+=vec2(sin(seconds*.7-low*4.+offset*9.),cos(seconds*.6-low*3.+offset*5.))*.10*low;`;
   const make = (line, strength) => new T.ShaderMaterial({
     uniforms:{ ...shared, offset:{ value:0 } }, transparent:true, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending,

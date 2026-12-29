@@ -76,6 +76,31 @@ function deform(p,matrices) {
   return {x,y,z};
 }
 
+test('Holding the girder keeps the loaded palm and all six fingers still while the free hand moves', async () => {
+  const { arms } = await import('../../js/voidbound/other-astronomers/builder-arms.mjs');
+  for (const side of ['right','left']) {
+    const actor = arms(bones, { side, roll:.357 });
+    function positions(time,look) {
+      const hold = { reach:.93, spread:.70, palm:0, point:0, look };
+      const free = { ...hold, reach:.036 };
+      if (side === 'right') actor.pose(time,hold,free);
+      else actor.pose(time,free,hold);
+      return skin.map(p => deform(p,actor.matrices));
+    }
+    const start = positions(0,0);
+    let drift = 0, motion = 0;
+    for (const [time,look] of [[1.75,0],[5.55,.07],[9.50,.13],[4,0]]) {
+      positions(time,look).forEach(({x,y,z},i) => {
+        const p = start[i], distance = Math.hypot(x-p.x,y-p.y,z-p.z);
+        if ((skin[i].x > 0) === (side === 'right')) drift = Math.max(drift,distance);
+        else motion = Math.max(motion,distance);
+      });
+    }
+    assert.ok(drift < .0001, `${side} grip shifted by ${drift} m`);
+    assert.ok(motion > .001, 'The opposite hand must remain free to drift');
+  }
+});
+
 function checkPose(matrices, time, reach) {
   for (const p of skin) {
     const { x,y,z } = deform(p,matrices);

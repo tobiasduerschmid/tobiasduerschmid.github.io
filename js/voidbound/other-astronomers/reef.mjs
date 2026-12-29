@@ -66,8 +66,8 @@ function followedBySun(sun, extent) {
   const right = new T.Vector3(), up = new T.Vector3(), towards = new T.Vector3(), middle = new T.Vector3(), sky = new T.Vector3(0,1,0), step = 2*extent/2048;
   const places = { city:new T.Vector3(0,-14,40), lantern:new T.Vector3(-6,-8,6) };
   let drawn;
-  // STAYS names a place where the shadows are drawn once and kept. Without it they follow the camera. THRIFTY: then they are drawn anew only when the camera
-  // has come four metres farther or the sun has sunk by a tenth of a degree. Otherwise they follow the film clock, including fractional frames.
+  // STAYS anchors the shadow map. The sun still moves, even at an anchored view.
+  // Preview frames may reuse the map until the centre or sun direction changes appreciably.
   return (camera, stays, thrifty, time) => {
     towards.copy(sun.position).sub(sun.target.position).normalize();
     right.crossVectors(sky, towards).normalize();
@@ -77,7 +77,7 @@ function followedBySun(sun, extent) {
     sun.target.position.set(0,0,0).addScaledVector(right,a).addScaledVector(up,b).addScaledVector(towards,c);
     sun.position.copy(sun.target.position).addScaledVector(towards,80);
     sun.target.updateMatrixWorld();
-    const now = stays ?? (thrifty ? [a,b,c,...towards.toArray().map(v => Math.round(v*570))].join() : time);
+    const now = thrifty ? [a,b,c,...towards.toArray().map(v => Math.round(v*570))].join() : time;
     sun.shadow.autoUpdate = false;
     if (now !== drawn) sun.shadow.needsUpdate = true;
     drawn = now;
@@ -100,7 +100,9 @@ function secondWindow({ camera, move, time, progress }) {
   const { grown, little } = yearsLater(progress, time);
   // Years later the astronomer gives that first greeting to another child.
   const s = progress*11;
-  const answer = s < 6.4 ? signal(s, 3.1, 1, .78) : signal(s, 6.55, 0, 1.18, 3.95);
+  // Let the greeting cross the adult's wing first. The child's reply
+  // reaches the wing tips on “too” and fades before the next cut.
+  const answer = s < 6.4 ? signal(s, 3.1, 1, .78) : signal(s, 7.95, 0, 1.18, 3.05);
   move('astronomer', grown.at, grown.turn, adult, { energy:.12+.35*grown.moving, reach:.1, ...signal(s, 4.9, 0, .92, 4.4) });
   move('little', little.at, little.turn, child, { energy:T.MathUtils.lerp(.9, .14, little.still), reach:.12*little.still, ...answer });
   onDuty(move, time);
@@ -284,7 +286,7 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
     // The three spots are ivory, so the sun on them is a little whiter than on the city.
     sun.color.lerp(white, .19*(day.near ?? 0));
     sun.intensity *= 1+.82*day.sun-.24*lagoon;
-    // At night, and on a small computer, one picture of the shadows has to do. At full quality daylight shadows follow each frame of the camera move.
+    // A fixed centre prevents the lantern shadows from crawling across the glass during a close-up.
     throwShadows(camera, fineness === 0 ? 'city' : day.hour > .84 || name === 'child' || name === 'crowd' ? 'lantern' : undefined, fineness < 2, time);
     camera.updateMatrixWorld();
     const way = wayOf(name);

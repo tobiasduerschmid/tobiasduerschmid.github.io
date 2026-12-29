@@ -26,6 +26,22 @@ export function pass(fragmentShader, inputs, defines = {}) {
 
 export const canvas = (options = {}) => new T.WebGLRenderTarget(16, 9, { type:T.HalfFloatType, depthBuffer:false, ...options });
 
+/** Draw transparent layers synchronously. The caller chooses the target and
+ * clears each layer explicitly. Leave the surrounding frame as we found it. */
+export function transparentPass(renderer, draw) {
+  const target = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel();
+  const colour = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha(), auto = renderer.autoClear;
+  try {
+    renderer.autoClear = false;
+    renderer.setClearColor(0, 0);
+    draw();
+  } finally {
+    renderer.autoClear = auto;
+    renderer.setClearColor(colour, alpha);
+    renderer.setRenderTarget(target, face, level);
+  }
+}
+
 // Check the exponent bits. On devices that optimize away isnan(), a
 // single invalid half-float would otherwise blacken a whole lens disc.
 export const finiteLight = `

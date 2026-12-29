@@ -107,7 +107,7 @@ export function lightNearThreads(scene, field, { low, cell, cells }, except = []
         { vec3 placeOf=cameraPosition-vViewPosition*mat3(viewMatrix); vec4 near=texture(nearThreads,(placeOf-${vec(low)})/${vec(size)});
           if (near.x>.004&&mind.y>0.) {
             // On the road, high above the sand, it comes from below, draws golden rims, and only when the answer is known.
-            float above=smoothstep(.80,.86,near.w)*smoothstep(.985,.94,near.w), under=(.45+1.5*max(0.,-(normal*mat3(viewMatrix)).y)+2.2*pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.))*smoothstep(${when.answered.toFixed(2)},${(when.home+.6).toFixed(2)},mind.x);
+            float above=smoothstep(.80,.86,near.w)*(1.-smoothstep(.94,.985,near.w)), under=(.45+1.5*max(0.,-(normal*mat3(viewMatrix)).y)+2.2*pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.))*smoothstep(${when.answered.toFixed(2)},${(when.home+.6).toFixed(2)},mind.x);
             irradiance+=thoughtAt(near.yzw,.5,1.)*near.x*near.x*mix(vec3(46.,20.,6.),vec3(46.,31.,15.)*under*${gilds},above);
           } }`);
     };

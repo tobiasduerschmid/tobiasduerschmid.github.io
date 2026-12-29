@@ -62,11 +62,11 @@ const veilMoves = movement => `
     gl_PointSize=min(wide,260.);
     vec3 look=normalize(at-cameraPosition); float ahead=max(dot(look,water.toSun),0.);
     // Where a builder, or the next crest, keeps the sun away, the veil is dark too.
-    vec4 q=toShadow*vec4(at,1.); vec2 edge=smoothstep(vec2(.5),vec2(.46),abs(q.xy/q.w-.5));
+    vec4 q=toShadow*vec4(at,1.); vec2 edge=1.-smoothstep(vec2(.46),vec2(.5),abs(q.xy/q.w-.5));
     float open=mix(1.,texture(shadow,vec3(q.xy/q.w,q.z/q.w-.0004)),edge.x*edge.y)*mix(crest.a,1.,.5*up);
     float alpha=density*up*(1.-t)*(seen*seen)/(wide*wide)*smoothstep(.10,.45,z);
     float metres=length(at-cameraPosition);
-    light=vec4((sun*open*sunInWater(at)*(.045+.10*pow(ahead,3.))+water.veil*.5+bounce)*vec3(1.,.86,.62)*exp(-water.clear*metres),alpha*smoothstep(8.,4.,metres));
+    light=vec4((sun*open*sunInWater(at)*(.045+.10*pow(ahead,3.))+water.veil*.5+bounce)*vec3(1.,.86,.62)*exp(-water.clear*metres),alpha*(1.-smoothstep(4.,8.,metres)));
     turn=own.z*6.28;
   }`;
 const veilLooks = `

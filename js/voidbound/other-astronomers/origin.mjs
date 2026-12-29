@@ -50,7 +50,7 @@ function theirStar() {
         float stream=cos(around*19.+r*.55)*cos(around*7.-r*.28);
         e*=1.+.166*stream*smoothstep(.78,1.33,r)*(1.-smoothstep(.035,.13,fwidth(around)));
         `)}
-        color=vec4(power*(core*smoothstep(1.06,.94,r)+vec3(1.5,.92,.45)*e*e*.55/(1.+max(0.,r-1.)*1.8)),0.);
+        color=vec4(power*(core*(1.-smoothstep(.94,1.06,r))+vec3(1.5,.92,.45)*e*e*.55/(1.+max(0.,r-1.)*1.8)),0.);
       }`,
   }));
   mesh.frustumCulled = false;

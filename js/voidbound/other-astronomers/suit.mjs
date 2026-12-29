@@ -1,6 +1,7 @@
 // One of the builders in a space suit: a thin clear skin that is filled with water, closed round the whole body. They take the sea along.
 //
-//   const worker = await createSuited({ marked, seed, star });
+//   const worker = await createSuited({ marked, seed, star, brace });
+//   brace: optional { side, roll } for one hand planted on a support, with wrist roll in radians.
 //   scene.add(worker.root);                 its measures are those of createSwimmer: half a wing span is 1, scale 1.25 is a grown one, forward is -z, up is +y
 //   worker.move(seconds, { look:1, reach:.6, aside:{ right:1.2 }, … });   everything that swim() of createSwimmer takes, and
 //       rolled   0 to 1: how far the tail is rolled up
@@ -19,7 +20,7 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { model } from './assets.mjs';
 import { bronze } from './materials.mjs';
 import { createSwimmer } from './swimmer.mjs';
-import { swimming } from './builder-stroke.mjs';
+import { braceWrists, swimming } from './builder-stroke.mjs';
 import { broadSun, ownStar } from './building-light.mjs';
 import { inWater, waterSkin } from './suit-water.mjs';
 import { film } from './light-fineness.mjs';
@@ -99,7 +100,7 @@ function gearOf(moving, light) {
         vec2 pane = vec2(vRest.x/.066, (vRest.z - .13)/.195); float inPane = pow(pow(abs(pane.x), 3.) + pow(abs(pane.y), 3.), 1./3.);
         if (vDeep.b > .02 && inPane < 1.06) {
           // An instrument that breathes: rings of fine teeth turn into each other, and a bright drop runs round in each channel.
-          vec2 q = (vRest.xz - vec2(0.,.13))*100.; float rim = smoothstep(1.0, .95, inPane); vec3 light_ = vec3(.006,.011,.020); float bronze_ = 0.;
+          vec2 q = (vRest.xz - vec2(0.,.13))*100.; float rim = (1. - smoothstep(.95, 1.0, inPane)); vec3 light_ = vec3(.006,.011,.020); float bronze_ = 0.;
           for (int i = 0; i < 3; i++) {
             float k = float(i), turn = (mod(k,2.) < .5 ? 1. : -1.)*gearClock*(.55 + .20*k); vec2 o = q - vec2(0., (k - 1.)*11.); float r = length(o), a = atan(o.y, o.x), wide = max(fwidth(r), .02);
             float teeth = 4.7 + .28*smoothstep(-.35, .35, sin(24.*a + turn*24.*.12)), ring_ = smoothstep(wide, -wide, abs(r - teeth + .30) - .30), spokes = smoothstep(wide, -wide, abs(sin(6.*a + turn*.72))*r*.5 - .16)*step(1.5, r)*step(r, 4.4);
@@ -118,9 +119,9 @@ function gearOf(moving, light) {
   return broadSun(metal);
 }
 
-export async function createSuited({ marked = false, seed = 1, star } = {}) {
+export async function createSuited({ marked = false, seed = 1, star, brace } = {}) {
   const light = star ?? { way:new T.Vector3(-.8,.3,.5).normalize(), wide:.5, colour:new T.Color(9,6.2,3.4) };
-  const wearer = createSwimmer({ marked, seed }), root = wearer.root, moving = movingOf(wearer.mesh);
+  const wearer = createSwimmer({ marked, seed, brace }), root = wearer.root, moving = movingOf(wearer.mesh);
   const now = { seconds:{ value:0 }, lamps:{ value:1 }, detail:{ value:2 } }, pictures = await inWater.pictures();
   inWater(wearer.mesh.material, light, now);
   const bare = wearer.mesh.material.onBeforeCompile;
@@ -163,6 +164,13 @@ export async function createSuited({ marked = false, seed = 1, star } = {}) {
   for (const part of ['hull','sleeve','other']) skins.push(add(shape[part], skin, false));
   for (const part of skins) part.name = 'skin';
   const metal = gearOf(moving, now);
+  if (brace) {
+    braceWrists([skin, simple, metal, shadow], brace.side);
+    // Cast from the body inside the transparent sleeve. Use the suited
+    // depth pass so the rolled tail has the same silhouette as the skin.
+    wearer.mesh.customDepthMaterial = shadow;
+    wearer.mesh.castShadow = wearer.mesh.receiveShadow = true;
+  }
   for (const part of ['gear','cuffs']) waterLayer(add(shape[part], metal, true), false);
 
   // The lamps of the harness light the one who wears it: from below the neck and from between the shoulders.

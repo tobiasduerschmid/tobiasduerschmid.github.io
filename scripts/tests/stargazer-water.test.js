@@ -96,3 +96,20 @@ test('the adaptive sea covers the disc with upward facing triangles even at offl
     }
   }
 });
+
+test('the light below the launch shares the sunrise bearing and bends towards vertical at the waterline', async () => {
+  const { Vector3 } = await import('../../js/vendor/three/0.185.1/three.module.min.js');
+  const { refractedSun } = await import('../../js/voidbound/other-astronomers/water-optics.mjs');
+  const below = new Vector3();
+  for (const elevation of [0, 3.7, 42, 90]) {
+    const angle = elevation * Math.PI / 180;
+    const above = new Vector3(-.6 * Math.cos(angle), Math.sin(angle), -.8 * Math.cos(angle));
+    const before = above.clone();
+    refractedSun(above, below);
+    near(below.length(), 1);
+    near(1.34 * Math.hypot(below.x, below.z), Math.cos(angle));
+    near(below.x * above.z, above.x * below.z);
+    assert.ok(below.dot(above) > 0 && below.y >= above.y);
+    assert.deepEqual(above, before);
+  }
+});

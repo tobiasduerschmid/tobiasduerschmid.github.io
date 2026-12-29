@@ -75,9 +75,9 @@ function probes(bones,suited,shapes) {
   return { geometry,head,end,points,suited };
 }
 
-function markers({ geometry,points,suited }, braced, school) {
+function markers({ geometry,points,suited }, brace, school) {
   const material = new T.ShaderMaterial({
-    defines:{ ...braced && { BRACED_WRISTS:1 }, ...school && { USE_INSTANCING:1 } },
+    defines:{ ...brace, ...school && { USE_INSTANCING:1 } },
     uniforms:{ row:{ value:0 } },
     vertexShader:swimming+(suited ? rolling : '')+`
       uniform float row;
@@ -182,10 +182,15 @@ export function gauge(builder,suit) {
     if (!count) return;
     if (count>capacity) throw Error('Increase pose buffer for '+stamp);
     if (queue.length+count>capacity) flush();
-    const braced = !!mesh.material.defines?.BRACED_WRISTS;
-    const key = [suited,braced,!!mesh.isInstancedMesh].join('/');
+    // Copy the visible rig's constraint. At the girder the other hand
+    // must still swing with the shoulder when checking for contact.
+    const { BRACED_WRISTS, BRACED_SIDE } = mesh.material.defines ?? {};
+    const key = [suited,BRACED_WRISTS,BRACED_SIDE,!!mesh.isInstancedMesh].join('/');
     const group = samples[+suited];
-    if (!clouds.has(key)) clouds.set(key,markers(group,braced,mesh.isInstancedMesh));
+    if (!clouds.has(key)) {
+      const brace = BRACED_WRISTS ? { BRACED_WRISTS, BRACED_SIDE } : {};
+      clouds.set(key,markers(group,brace,mesh.isInstancedMesh));
+    }
     const cloud = clouds.get(key);
     const { material,geometry } = cloud;
     const size = uniforms.build.value.x;

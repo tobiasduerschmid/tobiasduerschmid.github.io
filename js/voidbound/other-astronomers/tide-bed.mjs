@@ -37,12 +37,19 @@ const placeInSquare = 'vec2 p=(fract(at+.5)-.5)*metres;';
 const scoured = marks => `
   in vec2 at; out vec4 height; uniform float metres; uniform vec4 stones[${marks}];
   void main(){
-    ${placeInSquare} float sum=0.;
+    ${placeInSquare} float sum=0., mobile=1.;
     for (int i=0;i<${marks};i++) {
-      vec2 d=(p-stones[i].xy)/stones[i].z; float r=length(d*vec2(.86,1.)), lee=exp(-pow(d.y/.75,2.))*smoothstep(1.1,1.9,abs(d.x))*exp(-max(abs(d.x)-1.6,0.)*.75);
-      sum+=stones[i].z*(.22*lee-.24*exp(-pow((r-1.05)/.42,2.)));
+      float radius=stones[i].z;
+      vec2 d=(p-stones[i].xy)/radius;
+      float r=length(d*vec2(.86,1.)), across=d.y/.75, edge=(r-1.05)/.42;
+      float lee=exp(-across*across)*smoothstep(1.1,1.9,abs(d.x))*exp(-max(abs(d.x)-1.6,0.)*.75);
+      sum+=radius*(.22*lee-.24*exp(-edge*edge));
+      // Sand packed under the stone resists erosion. Resolve even a
+      // small pebble's footing over several cells of the bed.
+      float footing=max(.020,radius);
+      mobile=min(mobile,smoothstep(.65*footing,2.95*footing,r*radius));
     }
-    height=vec4(sum,0.,0.,1.);
+    height=vec4(sum,mobile,0.,1.);
   }`;
 
 // The cells are 8 mm wide. Between them the height follows a smooth curve in both directions, and whatever lies on the sand adds its mark.
@@ -67,7 +74,14 @@ const smoothed = `
     float scrape=exp(-dot(d*vec2(42.,26.),d*vec2(42.,26.)));
     return .011*hand*wake*(top*top-.375)-.0028*scrape*min(1.,hand*3.);
   }
-  void main(){ ${placeInSquare} height=vec4(smoothly(at)+texture(marks,at).r+(hand>0.?drawn(p):0.),0.,0.,1.); }`;
+  void main(){
+    ${placeInSquare}
+    vec2 mark=texture(marks,at).rg;
+    // Crests can still bury a stone. A passing trough cannot undercut it.
+    float ripple=smoothly(at);
+    float bed=mark.r+ripple*mix(mark.g,1.,smoothstep(0.,.004,ripple));
+    height=vec4(bed+(hand>0.?drawn(p):0.),0.,0.,1.);
+  }`;
 
 const lit = `
   in vec2 at; out vec4 bed; uniform sampler2D height; uniform vec3 toSun; uniform float metres;
@@ -155,7 +169,7 @@ export async function createBed(renderer, { stones, leave = 0, rest }) {
   const bed = canvas({ generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter, anisotropy:8, ...repeats });
   now.setSize(textures[0].image.width, textures[0].image.width);
   const join = pass(joined, { a:null, b:null, c:null, d:null, share:new T.Vector4() });
-  const digs = canvas({ format:T.RedFormat, ...repeats }), dig = pass(scoured(marks.length), { metres, stones:marks });
+  const digs = canvas({ format:T.RGFormat, ...repeats }), dig = pass(scoured(marks.length), { metres, stones:marks });
   digs.setSize(opticsSize(1024,2048), opticsSize(1024,2048));
   dig.draw(renderer, digs);
   renderer.setRenderTarget(null);

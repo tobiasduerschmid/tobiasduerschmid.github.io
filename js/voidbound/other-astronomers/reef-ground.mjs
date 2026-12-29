@@ -52,7 +52,7 @@ export async function stony({ sandy = true } = {}) {
         ${sandy ? `
         // Sand lies where the maker of the ground laid it, and as dust on everything that is flat.
         vec4 ripple=texture2D(sandMap,p.xz*vec2(.42,.55)+.1*wide.xz);
-        float dust=smoothstep(.72,.97,up+.35*(near.a-.5)+.25*(patches-.5))*smoothstep(.80,.42,near.a)*.85;
+        float dust=smoothstep(.72,.97,up+.35*(near.a-.5)+.25*(patches-.5))*(1.-smoothstep(.42,.80,near.a))*.85;
         float bed=max(smoothstep(.35,.62,openness.b+.45*(near.a-.5)),dust);
         // Broad pools of skylight between the columns. A drift of amber over
         // blue shell sand stays fixed in the bed while the caustics pass over it.

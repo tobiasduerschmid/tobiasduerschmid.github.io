@@ -420,7 +420,14 @@ function starlit(seconds) {
 const outline = [[9.06,4.12],[8.2,4.55],[7,5],[5.6,5.62],[4.3,6.42],[3.2,7.4],[2.3,8.7],[1.55,10.4],[1,12.5],[.6,15],[.32,18],[.13,21],[.02,23.6]];
 /** Caps, ribs and arches as one sees them from far away. */
 function plainHouse(material) {
-  const house = new T.Group(), rim = [[6.7,3.9],[8.98,4]], cap = points => new T.LatheGeometry(points.map(([r,y]) => new T.Vector2(r,y)), 48);
+  const house = new T.Group(), rim = [[6.7,3.9],[8.98,4]];
+  // When the detailed house is visible the caps draw only into the shadow
+  // map. Their silhouette must not depend on which shot was opened first.
+  function cap(points) {
+    const surface = new T.LatheGeometry(points.map(([r,y]) => new T.Vector2(r,y)), opticsSize(48,96));
+    surface.userData.master = film.ultra;
+    return surface;
+  }
   house.add(new T.Mesh(cap([...rim, ...outline]), material));
   house.add(new T.Mesh(cap([...rim, ...outline.slice(0,7)].map(([r,y]) => [r,-y]).reverse()), material));
   // Build one bay facing +z. Its rose and crossing arches stand halfway between two ribs.
