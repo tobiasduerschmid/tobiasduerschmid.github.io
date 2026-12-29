@@ -5,13 +5,31 @@ import { atWork, film, running } from './light-fineness.mjs';
 
 const alone = 1 << 30, portion = 1.2e6;
 
-// The player owns the main thread and the graphics queue. Offer preparation a
-// small slice only after a completed picture and when the browser has idle time.
-// A paused picture or a requested seek is allowed to prepare at full speed.
+// The loaders for the suit, shell and textures yield independently. They
+// share one budget per picture, including the deadline of the incoming set.
+const cuts = new Set();
+export async function beforeCut(due, work) {
+  cuts.add(due);
+  try { return await work(); } finally { cuts.delete(due); }
+}
+function nearCut() {
+  for (const due of cuts) if (due()) return true;
+  return false;
+}
+
 let sliceEnds = 0, lastPicture;
 const spare = () => !film.quiet && (!film.spare || film.spare());
 export async function nextPicture() {
   for (;;) {
+    // A busy card may never report idle time. When the cut is close,
+    // share a small slice once per displayed frame so sound needn't stop.
+    if (running() && nearCut() && !document.hidden) {
+      await new Promise(requestAnimationFrame);
+      if (running() && lastPicture === film.moved) continue;
+      lastPicture = film.moved;
+      sliceEnds = performance.now() + 3;
+      break;
+    }
     const left = running() ? await idleWindow(spare) : await new Promise(done => setTimeout(done,0,0));
     if (!running()) break;
     if (document.hidden || left < 4 || film.moved === lastPicture || !spare()) continue;

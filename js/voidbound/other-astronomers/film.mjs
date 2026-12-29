@@ -2,7 +2,7 @@ import {sceneAt} from '../film-in-words.mjs';
 import {ease} from './sea.mjs';
 import {lens} from './lens.mjs';
 import {running} from './light-fineness.mjs';
-import {nextPicture,rests,strike} from './light-prepare.mjs';
+import {beforeCut,nextPicture,rests,strike} from './light-prepare.mjs';
 import {modelStream} from './model-stream.mjs';
 
 /** The suits come from another film, whose modules use every quiet moment to prepare the acting of its whole crew: a second in which our pictures stand still. */
@@ -29,6 +29,8 @@ const locations = [
   ['building', async options=> (await withoutIdleWork(()=>import('./building.mjs'))).createBuilding(options)],
   ['star', async options=> (await import('./star.mjs')).createStar(options)],
 ];
+// Start preparing the next set in idle time, then reserve short slices before the cut.
+const aheadSeconds=16, cutLead=6;
 const factory = new Map(locations.flatMap(([names,create])=>names.split(' ').map(name=>[name,create])));
 const written = new Map(locations.filter(([,,began])=>began!==undefined).flatMap(([names,,began])=>names.split(' ').map((name,i,all)=>[name,{first:all[0],began}])));
 
@@ -90,10 +92,10 @@ export function createFilm(host,timeline,capture) {
   }
   let requested=0;
   function open(time) {
-    requested++;
-    return drawing(()=>openAt(time));
+    const ticket=++requested;
+    return drawing(()=>openAt(time,ticket));
   }
-  async function openAt(time){
+  async function openAt(time,ticket){
     const frame=cue(time),previous=transition(frame);
     // While a jump gets its set ready in larger steps, the picture before it stays and the page keeps answering.
     for(const at of [previous?.frame,frame]) if(at&&!gone){
@@ -102,6 +104,14 @@ export function createFilm(host,timeline,capture) {
       // A second seek into the same set must wait for the first warm-up too.
       if(!opened.has(set)) opened.set(set,lensOf.warm(set,[at],rests(24),()=>gone));
       await opened.get(set);
+    }
+    // On a seek just before a cut, there may be no idle frames left to build
+    // the next set. Give it a head start while the sound is still stopped.
+    if(capture || gone || ticket!==requested) return;
+    const next=runsFrom(time)[1];
+    if(next && next.shots[0].from-time<=cutLead && !sets.has(next.make)){
+      try { await prepare(next.shots[0].name); }
+      catch { pending.delete(next.make); } // Retry on demand, as for an early fetch.
     }
   }
   async function still(time){
@@ -127,8 +137,14 @@ export function createFilm(host,timeline,capture) {
     if (running()) await nextPicture();
     if (stale() || (running() && factory.get(cue(displayed).name) === make)) return;
     const set=await prepare(shots[0].name);
-    // While playing, never advance the active set to a speculative time.
-    // Get the next set ready in idle slices, leaving trial draws for a still.
+    // Compile the first view of an incoming set before the camera gets there.
+    // Once visible it belongs exclusively to the playback clock.
+    if (running()) {
+      const cut=shots[0].from;
+      const stop=()=>stale() || displayed>=cut || factory.get(cue(displayed).name)===make;
+      if (!stop()) await lensOf.warm(set,[cue(cut+.02)],rests(),stop);
+      return;
+    }
     const stop=()=>stale()||running();
     if (stop()) return;
     const frames = shots.flatMap(shot=>Array.from({length:Math.ceil(shot.duration)+1},(_,i)=>cue(Math.min(shot.from+.02+i,shot.from+shot.duration-.02))));
@@ -161,7 +177,7 @@ export function createFilm(host,timeline,capture) {
     if(gone || capture) return;
     const ahead=[2,3,4][lensOf.fineness], comes=runsFrom(time);
     const upcoming=comes[1];
-    files.ahead(upcoming && !sets.has(upcoming.make) && upcoming.shots[0].from-time <= 16
+    files.ahead(upcoming && !sets.has(upcoming.make) && upcoming.shots[0].from-time <= aheadSeconds
       ? upcoming.shots[0].name : undefined);
     if(working) return working;
     const needed=new Set(comes.slice(0,ahead).map(run=>run.make));
@@ -173,7 +189,9 @@ export function createFilm(host,timeline,capture) {
       !ready.has(run.shots.at(-1).name)&&run.shots[0].from<time+soon);
     if(!next) return;
     // Whatever goes wrong here shows itself again, and is reported, when the set is needed.
-    return working=drawing(()=>makeReady(next)).catch(error=>{
+    const cut=next.shots[0].from, ticket=requested;
+    const due=()=>!gone && ticket===requested && displayed>=cut-cutLead && displayed<cut;
+    return working=drawing(()=>beforeCut(due,()=>makeReady(next))).catch(error=>{
       ready.add(next.shots.at(-1).name);
       if(!sets.has(next.make)) pending.delete(next.make);
       console.error(error);
@@ -182,7 +200,7 @@ export function createFilm(host,timeline,capture) {
   function anticipate(time){
     if(Math.abs(time-looked)<.5) return;
     looked=time;
-    void goOn(time,running()?10:Infinity);
+    void goOn(time,running()?aheadSeconds:Infinity);
   }
   /** Behind the title page: gets everything ready that this computer has room for, until SIGNAL says that the film begins. */
   async function settle(signal){

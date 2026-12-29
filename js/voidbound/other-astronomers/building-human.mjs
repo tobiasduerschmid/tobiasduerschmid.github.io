@@ -278,10 +278,14 @@ export async function createHuman({ star, ...reach }) {
     const face = [fineness, opticsSize(Math.floor(seconds*[8, 15, 24][fineness]), seconds), Math.round(lit*20)].join();
     if (face !== shown) {
       shown = face;
+      // The face renderer resizes the same square canvas in place.
+      // A resolution change needs fresh GPU storage for the portrait.
+      const previousWidth = map.image.width;
       map.image = engine.draw('hana', { ...take.pose(at), hairLag:take.hairLag(at), clock:at }, opticsSize(portrait.pixels[fineness],1152), {
         direction:[.80, -.08], key:[5.2, 3.5, 1.9].map(v => v*side), fill:[.27, .41, .65], rim:[1.6, .85, .32].map(v => v*side), modelled:1,
         mirrors:{ at:[.34, -.05, .16, .16], look:[.6, .1, -.2, .1], colour:[1.6, 1.0, .5].map(v => v*side), world:[0, 0, 0, .15] },
       }, 1);
+      if (previousWidth !== map.image.width) map.dispose();
       map.needsUpdate = true;
     }
     uniforms.clock.value = seconds;

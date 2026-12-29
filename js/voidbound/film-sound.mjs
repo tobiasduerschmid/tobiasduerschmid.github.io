@@ -3,9 +3,9 @@
 // clock of the pictures, and the others keep to them.
 import { music, voices } from './mixer.mjs';
 
-// Safari can report media times in steps. Allow a short discrepancy before
-// seeking, measured in seconds of dialogue so a slow frame rate costs no extra beats.
-const astray = .06, grace = .75;
+// Media clocks can update in steps. Measure sustained drift in seconds of
+// dialogue, limiting how much a single missed picture can count towards it.
+const astray = .06, grace = .75, longestStep = .125;
 // Milliseconds that the beginning waits for the music. After that the voices begin, and the music joins them when it is there.
 const longest = 3000;
 
@@ -14,14 +14,31 @@ const longest = 3000;
  */
 export function createFilmSound(spoken, score, effects, stopped) {
   let connected = false, sounds = false, waiting = false, musicAt, effectsAt, musicLevel = 1, effectsLevel = 1;
-  const strayedAt = new Map();
+  const drift = new Map();
   /** The recordings that keep to the voices. */
   const others = () => [score, effects].filter(one => one.hasAttribute('src'));
 
   // A film can say for each of its moments how loud its music is, and in how many seconds it gets there.
   const setMusic = () => typeof musicLevel === 'function' ? musicAt(...musicLevel(spoken.currentTime)) : musicAt(musicLevel);
+  // After an expensive draw the browser may refresh one clock before the
+  // others. Seek only on repeated evidence in the same direction.
+  function drifting(one, now) {
+    const delta = one.currentTime-now;
+    if (Math.abs(delta) <= astray) {
+      drift.delete(one);
+      return false;
+    }
+    const previous = drift.get(one), direction = Math.sign(delta);
+    if (!previous || previous.direction !== direction || now < previous.last) {
+      drift.set(one, { direction, last:now, elapsed:0 });
+      return false;
+    }
+    previous.elapsed += Math.min(longestStep, now-previous.last);
+    previous.last = now;
+    return previous.elapsed >= grace;
+  }
   function join(one) {
-    strayedAt.delete(one);
+    drift.delete(one);
     // A shorter track must stay silent at the end. Calling play on an
     // ended media element can restart it at the beginning.
     if (spoken.paused || waiting || one.error || spoken.currentTime >= one.duration) return;
@@ -31,6 +48,7 @@ export function createFilmSound(spoken, score, effects, stopped) {
   }
   for (const event of ['pause', 'waiting']) spoken.addEventListener(event, () => {
     // Buffering freezes the voice clock even though paused is still false.
+    drift.clear();
     if (event === 'waiting') waiting = true;
     for (const one of others()) {
       one.pause();
@@ -50,7 +68,7 @@ export function createFilmSound(spoken, score, effects, stopped) {
     get paused() { return spoken.paused; },
     get time() { return spoken.currentTime; },
     set time(seconds) {
-      strayedAt.clear();
+      drift.clear();
       for (const one of [spoken, ...others()]) one.currentTime = seconds;
     },
     /** What the student wants to hear: the voices, and the music with the effects. */
@@ -67,7 +85,7 @@ export function createFilmSound(spoken, score, effects, stopped) {
       effectsAt(effectsLevel);
     },
     load(film) {
-      strayedAt.clear();
+      drift.clear();
       waiting = false;
       // The first picture comes first. Both recordings together are larger than everything that it needs.
       for (const one of [spoken, score, effects]) one.preload = 'metadata';
@@ -131,13 +149,11 @@ export function createFilmSound(spoken, score, effects, stopped) {
       for (const one of others()) {
         if (now >= one.duration && !one.paused) one.pause();
         if (one.seeking || one.error || now >= one.duration) {
-          strayedAt.delete(one);
+          drift.delete(one);
           continue;
         }
         if (one.paused && !one.ended && one.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) { join(one); continue; }
-        if (Math.abs(one.currentTime-now) <= astray) strayedAt.delete(one);
-        else if (!strayedAt.has(one)) strayedAt.set(one, now);
-        else if (now-strayedAt.get(one) >= grace) join(one);
+        if (drifting(one, now)) join(one);
       }
     },
   };
