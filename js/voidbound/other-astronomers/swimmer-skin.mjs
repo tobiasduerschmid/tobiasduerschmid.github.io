@@ -12,6 +12,9 @@ const plates = await masterTexture('swimmer-scales');
 if (plates) pictures.overlapMap = { value:plates };
 
 const places = /* glsl */`
+#if defined(DIGIT_RELIEF) && !defined(SIMPLE)
+varying vec4 vFinger;
+#endif
 varying vec3 vRest;       // where a point lies on the resting animal
 varying float vUp;        // 1 on the back, -1 on the belly
 varying vec2 vSkin;
@@ -85,7 +88,7 @@ vec3 readSkin(vec3 eye, vec3 n) {
   float u = abs(vRest.x), limb = step(.634, vSkin.x), wing = (1. - limb)*smoothstep(.12, .26, u)*step(vRest.z, .95);
   float edgeA = leadingEdge(min(u, .99)), edgeB = rearEdge(min(u, .99)), chord = clamp((edgeB - vRest.z)/(edgeB - edgeA), 0., 1.);
   float drift = sin(7.1*vRest.x + 3.7*vRest.z + individual.y*1.7)*sin(4.3*vRest.z - 5.9*vRest.x + individual.y*2.9);
-  float belly = smoothstep(.22, -.42, vUp + .22*(deep.g - .5) + .10*drift);
+  float belly = (1. - smoothstep(-.42, .22, vUp + .22*(deep.g - .5) + .10*drift));
 
   // How near to the tips of the fingers.
   float tip = limb*smoothstep(.20, .37, length(vec3(u, vRest.yz) - palmAt))*step(vRest.z, palmAt.z + .05);
@@ -94,7 +97,7 @@ vec3 readSkin(vec3 eye, vec3 n) {
   vec3 ink = vec3(.0030,.0055,.0135), sea = vec3(.0062,.0190,.0480), slate = vec3(.0260,.0490,.0860);
   vec3 back = mix(slate, sea, smoothstep(.18, .52, dark));
   back = mix(back, ink, smoothstep(.48, .92, dark));
-  vec3 breast = mix(vec3(.330,.285,.225), vec3(.105,.115,.135), smoothstep(.35, .95, dark + .55*wing*smoothstep(.55, 1., u) + .5*wing*smoothstep(.12, 0., chord)));
+  vec3 breast = mix(vec3(.330,.285,.225), vec3(.105,.115,.135), smoothstep(.35, .95, dark + .55*wing*smoothstep(.55, 1., u) + .5*wing*(1. - smoothstep(0., .12, chord))));
   skin.colour = mix(back*mix(vec3(1), vec3(1.35,1.02,.78), own.w), breast, belly*(1. - .72*limb));
   // Hands and the tips of the fingers are paler and warmer than the arm.
   skin.colour = mix(skin.colour, vec3(.190,.180,.150), .55*tip);
@@ -109,9 +112,9 @@ vec3 readSkin(vec3 eye, vec3 n) {
   float ivory = 0.;
   if (individual.x > .5 && vRest.x < -.2 && vRest.x > -.7) {
     float d = spots(.16*(deep.b - .5) + .10*(layers.g - .5) + (.08*(.35 - cells.z) + .13*(.30 - wide.z))*near);
-    ivory = smoothstep(1.13, .84, d)*smoothstep(-.1, .25, vUp);
-    skin.colour = mix(skin.colour, ink, .55*smoothstep(1.75, 1.05, d)*(1. - ivory)*smoothstep(-.1, .25, vUp));
-    skin.colour = mix(skin.colour, vec3(1.18,.97,.62)*(.74 + .26*layers.b)*(1. - .22*cells.z*near), ivory*(.86 + .14*smoothstep(1., .5, d)));
+    ivory = (1. - smoothstep(.84, 1.13, d))*smoothstep(-.1, .25, vUp);
+    skin.colour = mix(skin.colour, ink, .55*(1. - smoothstep(1.05, 1.75, d))*(1. - ivory)*smoothstep(-.1, .25, vUp));
+    skin.colour = mix(skin.colour, vec3(1.18,.97,.62)*(.74 + .26*layers.b)*(1. - .22*cells.z*near), ivory*(.86 + .14*(1. - smoothstep(.5, 1., d))));
   }
 
   float hollow = folds.z*(1. - .5*healed);
@@ -176,14 +179,71 @@ vec3 readSkin(vec3 eye, vec3 n) {
       slope+=exposed*(cover.rg-.5)*.33;
       skin.through*=1.-exposed*(cover.a-.43)*.18;
     #endif
+  #endif
+  #if defined(DIGIT_RELIEF) && !defined(SIMPLE)
+    // The last two pads have a soft underside and a taut, cooler back.
+    // Two shallower folds flank the deep crease over each hinge.
+    float joint = vFinger.x, crossPad = vFinger.y, padBack = vFinger.z;
+    float width = fwidth(joint);
+    float digit = smoothstep(.36,.97,vFinger.w)*limb*(1.-smoothstep(.10,.29,width));
+    float palmSide = 1.-smoothstep(-.007,.008,padBack);
+    float bulge = smoothstep(1.85,2.62,joint);
+    float fold = joint + 128.*crossPad*crossPad + .013*sin(441.*crossPad + 2.3*joint);
+    float crease = abs(fract(fold+.5)-.5);
+    float soft = max(.006,width*.52);
+    float hollowLine = (1.-smoothstep(.007,.024+soft,crease))*.023/(.023+soft);
+    hollowLine += (1.-smoothstep(.003,.013+soft,abs(crease-.058)))*.008/(.013+soft);
+    hollowLine *= digit*(1.-smoothstep(2.14,2.42,joint));
+    // Each print curves around the pad. Its high ridges disappear together
+    // when the pixel footprint spans multiple ridges.
+    vec2 pad = vec2(1.35*crossPad,(joint-2.61)*.057);
+    float printArc = 2280.*length(pad)+1.28*sin(226.*crossPad+joint*5.)+1.2*wide.z;
+    float ridges = digit*bulge*(.23+.77*palmSide)*(1.-smoothstep(.74,3.,fwidth(printArc)));
+    float furrow = ridges*cos(printArc);
+    float offset = (abs(crossPad)-.006)*420.;
+    float seam = digit*exp(-offset*offset)*(1.-bulge)*(.35+.65*palmSide);
+    skin.colour *= vec3(1.) + digit*bulge*vec3(.052,-.024,-.06)
+                 - .34*hollowLine - .078*seam + .088*furrow;
+    skin.through *= 1.-.36*hollowLine-.15*seam-.18*digit*bulge+.06*furrow;
+    skin.rough += .082*hollowLine + .068*furrow - .045*digit*bulge;
+    skin.reflection += digit*vec3(.009,.023,.028)*(.22+.78*grazing)*(1.-hollowLine);
+    slope += vec2(.083,-.060)*ridges*sin(printArc);
+  #endif
+  #ifdef MATURE_DISPLAY
+    // Permanent rows of lanterns on the returning astronomer. Use the resting
+    // membrane so the fine branches bend with the ribs, even in a steep bank.
+    float dorsal = clear*(1.-limb)*smoothstep(-.08,.32,vUp);
+    float root = smoothstep(.086,.225,u);
+    float fade = 1.-smoothstep(.43,.68,u);
+    float canopy = dorsal*root*fade*smoothstep(.05,.17,chord)*(1.-smoothstep(.90,1.,chord));
+    float vane = 10.*chord - .55*sin(3.14159*u) + .17*drift + .075*(deep.b-.5);
+    float spiral = 18.3*u + .21*sin(8.3*chord+5.*u) + .34*cos(3.14159*vane);
+    // The pearls break up into smaller cells along each branch. At a distance
+    // their light merges into the tissue rather than winking on and off.
+    float pitch = max(fwidth(vane),fwidth(spiral));
+    float separate = 1.-smoothstep(.19,.68,pitch);
+    float branch = fract(vane)-.5;
+    float bud = fract(spiral)-.5;
+    float seed = 106.*branch*branch + 62.*bud*bud;
+    float bead = mix(.039,exp(-seed),separate);
+    float filament = branch-.17-.095*bud;
+    float sideBuds = mix(.018,exp(-188.*filament*filament-172.*bud*bud),separate);
+    float line = mix(.22,exp(-64.*branch*branch),separate);
+    float veil = mix(.43,exp(-16.*branch*branch),separate);
+    float path = .5+.5*cos(10.*u-3.6*chord+.82*drift-.7*vVoice.w);
+    float tide = .74+.19*vVoice.w+.22*path;
+    vec3 marine = mix(vec3(.18,.18,1.),vec3(.003,.86,.89),smoothstep(.01,.76,path+.12*chord));
+    float granules = .67+.33*smoothstep(.21,.64,wide.b+.28*(cells.b-.5));
+    vec3 current = mix(marine,vec3(.51,1.,.94),.45);
+    skin.glow += canopy*tide*granules*(1.-.60*inner.g)*
+      (marine*(.049*veil+.123*line)+current*bead*(.53+1.56*path) + mix(marine,vec3(.62,.76,1.),.39)*sideBuds*(.59+.27*drift));
 
-    // Ridges wrap across a fingertip farther apart than on the soft pads.
-    vec3 hand = vec3(u,vRest.yz)-palmAt;
-    float arc = length(hand)*2580.+1.74*sin(297.*hand.x+119.*hand.z)+.85*wide.r;
-    float pads = limb*(.28+.72*tip)*(1.-smoothstep(.8,2.98,fwidth(arc)));
-    slope += vec2(.035,-.052)*sin(arc)*pads;
-    skin.rough += .061*cos(arc)*pads;
-    skin.colour *= 1.+.052*cos(arc)*pads;
+    // The real recessed lenses flank the spine, all the way to the crown.
+    // Leave their dark rims and the ivory marks intact during the greeting.
+    float trail = dorsal*(1.-smoothstep(.61,.89,vRest.z))*fade;
+    float pulse = .5+.5*sin(6.9*vRest.z-.83*vVoice.w+.38*drift);
+    skin.glow += trail*lens*mix(vec3(.14,.35,1.),vec3(.12,1.,.88),pulse)
+      *(.94+1.13*pulse+.28*vVoice.w);
   #endif
   if (vVoice.x > .001) {
     float ray = chord*10. - .55*sin(3.14159*u) + .42*(layers.g-.5) + .19*drift;
@@ -256,6 +316,9 @@ export function livingSkin(matrices, { build, nicks, own, scar, individual }, pa
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, moving, pictures, { own:{ value:own }, scar:{ value:scar }, individual:{ value:individual }, palmAt:{ value:palm }, voice, phraseTime });
     shader.vertexShader = swimming + places + `
+      #if defined(DIGIT_RELIEF) && !defined(SIMPLE)
+        attribute vec4 finger;
+      #endif
       uniform float phraseTime;
       #ifdef USE_INSTANCING
         attribute vec2 voice;
@@ -265,6 +328,9 @@ export function livingSkin(matrices, { build, nicks, own, scar, individual }, pa
     ` + shader.vertexShader
       .replace('#include <beginnormal_vertex>', `vec3 placeNow, objectNormal;
         pose(position, normal, placeNow, objectNormal);
+        #if defined(DIGIT_RELIEF) && !defined(SIMPLE)
+          vFinger = finger;
+        #endif
         vRest = position; vUp = normal.y; vSkin = uv;
         vVoice = vec4(voice, phraseTime < 0. ? ownTime : phraseTime, 0.);
         #ifndef USE_INSTANCING

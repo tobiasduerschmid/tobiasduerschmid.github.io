@@ -37,7 +37,7 @@ const dropFragment=`
     float r=length(on)+.05*sin(atan(on.y,on.x)*3.+on.x*2.);
     float body=1.-smoothstep(.62,1.,r);
     // A drop is a tiny lens that shows the whole view upside down, too near to be sharp.
-    vec3 view=textureLod(heavensBelow,.5+on*vec2(-.42,.42)*(.6+.5*r),4.5).rgb*smoothstep(.45,-.35,on.y);
+    vec3 view=textureLod(heavensBelow,.5+on*vec2(-.42,.42)*(.6+.5*r),4.5).rgb*(1.-smoothstep(-.35,.45,on.y));
     float rim=smoothstep(.45,.85,r)*body;
     ${engrave(`
     // Water clings at the receding rim. The same star forms a second,

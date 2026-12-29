@@ -86,7 +86,7 @@ vec4 bubble(vec4 ball, vec3 from, vec3 way, vec3 inWorld, mat3 turn, float numbe
   float rim = smoothstep(.52, .86, off);
   // The star stands in it twice: small and sharp on the side towards it, and as a soft crescent on the other one.
   float spark = pow(max(0., dot(out_, normalize(starWay - inWorld))), 90.), crescent = pow(max(0., -dot(out_, starWay)), 3.)*rim;
-  return vec4(thrown*(.05 + .55*rim*rim) + past*.05*(1. - rim) + starColour*(.012 + 1.2*spark + .16*crescent), smoothstep(1.03, .97, off)*mix(.14 + spark, .86, rim));
+  return vec4(thrown*(.05 + .55*rim*rim) + past*.05*(1. - rim) + starColour*(.012 + 1.2*spark + .16*crescent), (1. - smoothstep(.97, 1.03, off))*mix(.14 + spark, .86, rim));
 }
 // How it glows, how high it lies, how much of it is metal, for the parts of the skin that work.
 /** Fine grains that hang in the water and drift through it. Q is a place a little under the skin. */
@@ -230,7 +230,7 @@ const through = /* glsl */`
   totalDiffuse += starColour*vec3(.7, .95, 1.1)*.012*edge_*lit*(.4 + .6*suit.mesh_);
   totalDiffuse += (starColour*.030*(.15 + lit*lit) + .004)*suit.worn_;
   // On the side away from the star the water has begun to freeze on the inner face.
-  float cold = suit.frost*smoothstep(.20, .02, lit)*smoothstep(.45, .85, flat_);
+  float cold = suit.frost*(1. - smoothstep(.02, .20, lit))*smoothstep(.45, .85, flat_);
   totalDiffuse = mix(totalDiffuse, starColour*vec3(.020, .028, .034)*(1. + 2.*towards), .38*cold);
 }`;
 
@@ -240,11 +240,11 @@ const relief = /* glsl */`
   bool arm = vDeep.g > .5;
   vec3 grown = arm ? vec3(0.) : texture2D(veins, at).rgb*step(at.y, 1.);
   if (!arm) { float t = vRest.z - 1.2; grown.r = max(grown.r, step(0., t)*pow(clamp(.5 + .5*cos(t*70.), 0., 1.), 24.)*.8); }
-  suit.vein = grown.r; suit.mesh_ = grown.g; suit.frost = grown.b*smoothstep(.75, .45, vRest.z);
+  suit.vein = grown.r; suit.mesh_ = grown.g; suit.frost = grown.b*(1. - smoothstep(.45, .75, vRest.z));
   suit.light = suit.metal = 0.;
   // It has been worn for long: fine scratches, and on one wing a patch where it was mended.
   vec4 used = texture2D(touched, vRest.xz*2.6 + vRest.y); float mended = arm ? 9. : length((vRest.xz - vec2(-.44,.06))*vec2(1.,1.35) + .012*(used.b - .5))/.062;
-  suit.worn_ = used.r*smoothstep(.25, .6, used.b)*.8 + smoothstep(.07, .02, abs(mended - 1.))*step(0., vRest.y + .2) + .25*used.g*step(mended, 1.);
+  suit.worn_ = used.r*smoothstep(.25, .6, used.b)*.8 + (1. - smoothstep(.02, .07, abs(mended - 1.)))*step(0., vRest.y + .2) + .25*used.g*step(mended, 1.);
   float high = .0016*suit.vein;
   #ifdef SUIT_OPTICS
     // Fine radial ribs stretch between the reinforced veins. At the
@@ -268,11 +268,11 @@ const relief = /* glsl */`
     // Along the forearm runs a line of digits. They count.
     vec2 at_ = vec2((t - 1.28)*26., (vArm.y - .5)*15.); float slot = floor(at_.x), sizes = 2.1*length(fwidth(at_)), beat_ = floor(waterClock*(slot > 6. ? 1.5 : .4) + slot*.37);
     if (slot >= 0. && slot < 10. && abs(at_.y) < 1.2) suit.light = 2.2*digit((vec2(fract(at_.x) - .5, at_.y))*2.1, floor(12.*fract(sin(slot*12.99 + beat_*78.23)*43758.5)), sizes);
-    suit.light += .5*smoothstep(.02, .0, abs(abs(vArm.y - .5) - .20))*step(1.1, t)*step(t, 1.72)*(.3 + .7*smoothstep(.12, .0, abs(fract(t*1.6 - waterClock*.45) - .5)));
+    suit.light += .5*(1. - smoothstep(.0, .02, abs(abs(vArm.y - .5) - .20)))*step(1.1, t)*step(t, 1.72)*(.3 + .7*(1. - smoothstep(.0, .12, abs(fract(t*1.6 - waterClock*.45) - .5))));
   } else {
     // Light runs outwards through the finest channels in the ribs, like blood.
     float way = length(vRest.xz*vec2(1.,.6)), runs = fract(way*1.5 - waterClock*.34 + .3*sin(vRest.z*3.));
-    suit.light = suit.vein*suit.vein*(.05 + 1.0*smoothstep(.16, .0, abs(runs - .5))*smoothstep(1.15, .3, way));
+    suit.light = suit.vein*suit.vein*(.05 + 1.0*(1. - smoothstep(.0, .16, abs(runs - .5)))*(1. - smoothstep(.3, 1.15, way)));
   }
   vec3 eye = -vViewPosition, px = dFdx(eye), py = dFdy(eye), one = cross(py, normal), two = cross(normal, px); float det = dot(px, one);
   normal = fromGradient(normal,det,dFdx(high)*one + dFdy(high)*two);

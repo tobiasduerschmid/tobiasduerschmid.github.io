@@ -24,24 +24,48 @@ const cuts = [
   ['crowd',31,-.54,'The gathering','Swimmers gather at the observatory and turn away in different directions.'],
   ['listen',32,-1.18,'The Listeners','A receiver unfolds under the surface.'],
   ['everywhere',33,-.44,'A greeting','Tiny lights come on in every direction across the reef.'],
-  ['silent',35,-.56,'Did it reach anyone?','A tall blue tower stands to the left of the receivers, its gold rings reflected in the sea. The fans fold shut and the lights go out.'],
+  ['silent',35,-.56,'Did it reach anyone?','A violet swimmer reaches toward a receiver. From the waterline, we see a tall blue tower on the left and a bright band of stars on the right. The fans fold shut and their reflections go dark.'],
   ['check',36,-.6,'The Architects','A researcher feeds a known pattern into a calculating instrument. A second set of marks appears.'],
   ['simulation',38,-.76,'Inside the calculation','The camera pulls back through glass. Copies of the astronomer float in a vast spiral of tiny blue worlds.'],
   ['tide',40,-.65,'The Skeptics','The tide sweeps sand into evenly spaced ridges across the sea floor.'],
   ['models',44,-.56,'Initial conditions','Two models start with different amounts of variation in the density of matter.'],
   ['gravity',46,-.75,'Two calculations','One model forms a bright spiral of stars. The other stays dark and diffuse.'],
   ['record',49,-1.36,'A record for strangers','A swimmer brings three accounts to the archive. The plates fill with marks.'],
-  ['launch',50,-.1,'Out of the sea','A slender glass vessel full of water rises from the deep, breaks through the surface and climbs into the sky on burning hydrogen. Three folded robots hang in cradles above the swimming crew.'],
-  ['building','beat1',-3.37,'The builders at work','Sophia and a swimmer in a water-filled suit reach toward each other. Two small robots weld adjacent faces of a bronze girder. Another pair draws a truss from a hub while four more follow the surrounding beams. Rows of triangular mirrors turn toward the star.'],
+  // Begin on the amber window as the archive narration ends. Give the
+  // release and breach room before the orchestra brings in the builders.
+  ['launch',50,-1.35,'Out of the sea','Trains glide past the amber observatory. Beyond the last towers, a water-filled ship rises between two turbines. Its tail clears the waves before the engines light. Three folded robots hang above the swimming crew.'],
+  // Let both faces settle at the rail before “We grew up”. The weld
+  // stays on the next line and the second beat, independently of this cut.
+  ['building',51,-.25,'The builders at work','Sophia and a swimmer in a water-filled suit reach toward each other. Two small robots weld adjacent faces of a bronze girder. Another pair draws a truss from a hub while four more follow the surrounding beams. Rows of triangular mirrors turn toward the star.'],
   // The invitation begins on the first weld. Let the orchestra carry the
   // unfolding mirrors into the wide shot after six seconds of assembly.
-  ['star','beat3',6,'The invitation','In time lapse, tiny lights trace the growing ends of two arches. Mirrors fill the gaps across the face of the star. The star dims twice.'],
-  ['child',54,-1.3,'A place at the window','The astronomer’s three white spots turn into the light. The sea pens beside the familiar window have grown. The astronomer makes room for another child.'],
+  ['star','beat3',6,'The invitation','In time lapse, tiny lights trace the growing ends of two arches. Mirrors fill the gaps across the face of the star. Above a swirl of clouds on the ocean planet, the mirrors close and open twice.'],
+  ['child',54,-1.3,'A place at the window','Blue-green lights ripple along the astronomer’s wings, past three familiar white spots. The sea pens beside the window have grown. The astronomer makes room for another child.'],
   ['question',56,-1,'Their proposal','A hand with six fingers reaches across two spaces for measurements. Only the first is filled. The other stays empty.'],
 ];
 // How far into a shot its best picture lies, for those who see one held picture of each. Without a number it is a little after the middle.
 // Hold the second pinch while the other thumb is still planted on the rail.
-const bestMoment = { glass:.86, library:.82, reef:.28, window:.64, detector:.98, watch:.34, count:.974, other:.83, silent:.23, check:.395, gravity:.36, record:.83, launch:.94, building:.74, star:.17 };
+const bestMoment = { glass:.86, library:.82, reef:.28, window:.64, detector:.98, watch:.34, count:.974, other:.83, silent:.50, check:.395, gravity:.36, record:.83, launch:.225, building:.014, star:.17 };
+// The transcript and the camera still refer to whole recording takes.
+// On longer takes with measured pauses, reveal one clause at a time.
+// Offsets are local to the recording so recutting earlier scenes is safe.
+export function narration(takes, speaker) {
+  const lines=takes.map(take=>({...take,speaker}));
+  const englishCaptions=lines.flatMap(line=>{
+    if(!line.phraseStarts) return [line];
+    const phrases=line.words.split(/(?<=[,.?!]) /);
+    const starts=[0,...line.phraseStarts].map(offset=>line.at+offset);
+    if(phrases.length!==starts.length) return [line];
+    // Clear the caption when the score carries a pause between phrases.
+    return phrases.map((words,i)=>{
+      const end=line.phraseEnds?.[i];
+      const until=end==null ? (starts[i+1]??line.until) : line.at+end;
+      return {words,speaker,at:starts[i],until};
+    });
+  });
+  return {lines,englishCaptions};
+}
+
 export function plan({length,lines,cues}) {
   const begins = mark => {
     const time = typeof mark === 'number' ? lines[mark-1]?.at : cues?.[mark];
@@ -53,14 +77,19 @@ export function plan({length,lines,cues}) {
   }));
   const descent = shots.find(s=>s.name==='descent'), detector = shots.find(s=>s.name==='detector');
   const window = shots.find(s=>s.name==='window');
+  const builders = shots.find(s=>s.name==='building');
+  // The second pause in the suits take leads into “They grew up in the sea”.
+  builders.lightAt = begins(51) + (lines[50].phraseStarts?.[1] ?? 5.30) - builders.from;
   window.dropAt = begins(12)+dropLead-window.from;
   window.tiltAt = begins(13)+tiltLead-window.from;
   detector.approach = detector.from-descent.from;
   return shots.map((shot,i)=>{
     const duration=(shots[i+1]?.from??length)-shot.from;
-    // Three camera positions share one set and one narration entry.
-    // Only these two cues change cameras in the middle of the shot.
-    const innerCuts = shot.name==='building' ? [cues?.beat2,cues?.beat3].filter(Number.isFinite) : [];
+    // The cut to the swimmer leads “I found dozens” by a tenth of a
+    // second. The waterline returns in the pause before “But they never knew”.
+    let innerCuts=[];
+    if(shot.name==='silent') innerCuts=[begins(35)-.1,begins(35)+2.5];
+    if(shot.name==='building') innerCuts=[cues?.beat2,cues?.beat3].filter(Number.isFinite);
     return {...shot,duration,innerCuts,held:shot.from+duration*(bestMoment[shot.name]??.55)};
   });
 }

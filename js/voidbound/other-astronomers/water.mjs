@@ -4,7 +4,7 @@ import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import {answer} from './assets.mjs';
 import {marineSnow} from './sea.mjs';
-import {optics, water} from './water-optics.mjs';
+import {optics, water, waterIndex, refractedSun} from './water-optics.mjs';
 import {film} from './light-fineness.mjs';
 
 export {optics, water};
@@ -73,7 +73,8 @@ function capillaryWaves() {
 // The surface from below: a window to the sky straight above, a mirror of the dark water beside it, and a sun that breaks up in the waves.
 const surface=()=>`
   ${optics}
-  uniform vec3 sunlight,sky; uniform float lowSun;
+  const float ior = ${waterIndex};
+  uniform vec3 sunlight,sky,skySun; uniform float lowSun;
   varying vec3 ray;
   vec2 slope; float lost;
   void wave(vec2 k,float pace,float phase,float steep,vec2 p,float foot) {
@@ -107,21 +108,20 @@ const surface=()=>`
       slope*=.72+.48*sin(p.x*.071+1.3*sin(p.y*.053))*sin(p.y*.089+1.1*sin(p.x*.043));
       vec3 n=normalize(vec3(slope.x,-1.,slope.y));
       float inside=max(dot(v,-n),.0);
-      vec3 out_=refract(v,n,1.34), back=reflect(v,n); back.y=-abs(back.y);
+      vec3 out_=refract(v,n,ior), back=reflect(v,n); back.y=-abs(back.y);
       float f=1.;
       if (dot(out_,out_)>.01) {
-        float o=max(dot(out_,-n),0.), a=(1.34*inside-o)/(1.34*inside+o), b=(inside-1.34*o)/(inside+1.34*o);
+        float o=max(dot(out_,-n),0.), a=(ior*inside-o)/(ior*inside+o), b=(inside-ior*o)/(inside+ior*o);
         f=.5*(a*a+b*b);
       }
       // Beyond the reach of single waves the edge of the window is a soft one.
-      f=mix(f,smoothstep(.72,.60,v.y),clamp(lost*14.,0.,1.));
+      f=mix(f,(1.-smoothstep(.60,.72,v.y)),clamp(lost*14.,0.,1.));
       // Low suns: no flat sea lets them through at this angle, but the flanks of its waves do. A broken bright place with sparks around it.
       float towards=max(dot(normalize(v-vec3(slope.x,0.,slope.y)*.55),water.toSun),0.), around=max(dot(v,water.toSun),0.);
       // Towards the horizon the surface dissolves in the water, so that no line stays where the picture of it ends.
       vec3 broken=lowSun*smoothstep(.012,.30,v.y)*(sunlight*(9.*pow(towards,420.)+.9*pow(towards,60.))+sky*1.2*pow(around,10.));
-      vec3 flat_=vec3(water.toSun.xz*1.34,0.), sun=normalize(vec3(flat_.x,sqrt(max(1.-dot(flat_.xy,flat_.xy),.02)),flat_.y));
-      vec3 up=dot(out_,out_)>.01?normalize(out_):normalize(vec3(v.x*1.34,.15,v.z*1.34));
-      light=mix(overhead(up,sun,lost),between(0.,back,60.)*1.1,f)*exp(-water.clear*s)+broken*exp(-mix(water.clear,water.clear.ggg,.8)*min(s,45.)*.8)+between(depth,v,s);
+      vec3 up=dot(out_,out_)>.01?normalize(out_):normalize(vec3(v.x*ior,.15,v.z*ior));
+      light=mix(overhead(up,skySun,lost),between(0.,back,60.)*1.1,f)*exp(-water.clear*s)+broken*exp(-mix(water.clear,water.clear.ggg,.8)*min(s,45.)*.8)+between(depth,v,s);
     }
     gl_FragColor=vec4(light,1.);
   }`;
@@ -156,6 +156,7 @@ function lightAt(hour){
  * surface  height of the surface of the sea in the coordinates of the scene
  * light    'day', or 'deep' where no daylight comes and only lamps give light
  * snow     how much drifts in the water: 1 is ordinary
+ * sunAbove optional unit vector to an exterior sun when an hourly scene crosses the waterline
  *
  * Returns water(seconds, sun = 1, pull = 0): SUN from 1 at noon over about .45 at dusk to .05 at night; PULL up to 1 makes the water clearer.
  * SUN may also be { sun, dusk }: with DUSK from 0 to 1 the light turns golden and low without getting darker by itself.
@@ -164,10 +165,11 @@ function lightAt(hour){
  * It can then stand low enough to be seen in the picture as a bright broken place in the surface. LIGHT (1) makes all of it stronger or weaker.
  * The sun stands where scene.userData.sun stands; it shines towards its target. Under water it is never lower than 42 degrees.
  */
-export function underWater(scene,{density=.05,surface:height=38,light='day',snow=1}={}){
+export function underWater(scene,{density=.05,surface:height=38,light='day',snow=1,sunAbove}={}){
   const deep=light==='deep';
   const own={here:1,clock:0,surface:height,sees:height,brightness:1,painted:1,lagoon:0,toSun:new T.Vector3(),veil:new T.Color(),halo:new T.Color(),clear:new T.Vector3(),down:new T.Vector3(.060,.050,.026),sunDown:new T.Vector3(.040,.018,.025)};
-  const uniforms={water:{value:water},sunlight:{value:new T.Color()},sky:{value:new T.Color()},lowSun:{value:0}};
+  const skySun=sunAbove ?? new T.Vector3();
+  const uniforms={water:{value:water},skySun:{value:skySun},sunlight:{value:new T.Color()},sky:{value:new T.Color()},lowSun:{value:0}};
   const material=new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,fragmentShader:surface(),
     // At the very end of the depth range, so that the card draws it only where nothing stands before it.
@@ -210,7 +212,8 @@ export function underWater(scene,{density=.05,surface:height=38,light='day',snow
   function byHour({level,high,round,sun,veil,sky},more,away){
     // The eye gets used to the dark: at night the water is not as black as it would be by its light alone.
     const seen=level**.55*more;
-    tilt(high);
+    if (sunAbove) refractedSun(sunAbove,own.toSun);
+    else tilt(high);
     // The lamp that throws the shadows stands where the sun is seen.
     key.position.copy(own.toSun).multiplyScalar(away).add(to);
     if(key.parent) key.parent.worldToLocal(key.position);
@@ -223,7 +226,7 @@ export function underWater(scene,{density=.05,surface:height=38,light='day',snow
     key.color.setRGB(...sun);
     key.intensity=8.5*level*more;
     uniforms.sky.value.setRGB(...sky).multiplyScalar(seen*1.3);
-    uniforms.lowSun.value=falls(high,.55,.75);
+    uniforms.lowSun.value=falls(own.toSun.y,.55,.75);
   }
   function byLevel(high,gold){
     const level=deep?.0002:Math.max(high,.02), golden=gold??falls(level,.5,.9)*T.MathUtils.smoothstep(level,.1,.35), dark=falls(level,.08,.4);
@@ -252,6 +255,12 @@ export function underWater(scene,{density=.05,surface:height=38,light='day',snow
     const away=own.toSun.length();
     own.toSun.normalize();
     if(hour!==undefined&&!deep) byHour(lightAt(hour),more,away); else byLevel(high,gold);
+    if (!sunAbove) {
+      // At twilight the painted glow can lie below the limit for a flat surface.
+      // Keep its source on the sky side of the horizon when individual waves catch it.
+      const x=own.toSun.x*waterIndex, z=own.toSun.z*waterIndex;
+      skySun.set(x,Math.sqrt(Math.max(1-x*x-z*z,.02)),z).normalize();
+    }
     if(lagoon>0){
       // The headland shelters the city from suspended sediment. Keep warm
       // highlights on the buildings but separate them from the water behind.

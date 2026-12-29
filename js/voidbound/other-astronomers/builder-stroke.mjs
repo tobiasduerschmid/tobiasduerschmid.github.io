@@ -69,6 +69,15 @@ export function strokeTable() {
   return table;
 }
 
+/** The same wrist constraint must reach the wearer, the water in the
+ * sleeve, the metal fittings and their shadow passes. */
+export function braceWrists(materials, side) {
+  const direction = side ? (side === 'right' ? 1 : -1) : 0;
+  for (const material of materials) {
+    material.defines = { ...material.defines, BRACED_WRISTS:1, BRACED_SIDE:direction };
+  }
+}
+
 /** Vertex shader. flex(p) puts a point of the resting animal where the water and the muscles have it now. */
 export const swimming = /* glsl */`
 uniform sampler2D strokes;
@@ -144,10 +153,10 @@ vec3 wings(vec3 p) {
 vec3 flex(vec3 p) {
   vec3 q = wings(p);
   float t = ownTime, strong = swim.y*(1. - .8*swim.w);
-  float behind = max(0., p.z + .15), ahead = smoothstep(-.35, -.95, p.z), tail = max(0., p.z - .55);
+  float behind = max(0., p.z + .15), ahead = smoothstep(.35, .95, -p.z), tail = max(0., p.z - .55);
   vec4 now = beat(t), then = beat(t - .42*behind);
   // The body goes up and down with every stroke. The head keeps its course better, the tail passes where the body has been.
-  q.y += strong*(mix(then.y, .45*now.y, ahead) + .10*now.w*(p.z + .2)*(1. - ahead)*smoothstep(1.4, .4, p.z));
+  q.y += strong*(mix(then.y, .45*now.y, ahead) + .10*now.w*(p.z + .2)*(1. - ahead)*smoothstep(-1.4, -.4, -p.z));
   q.z -= strong*now.z;
   float loose = tail*tail/(tail + .55);
   q.x += loose*(.085*sin(.71*t - 1.9*tail) + .050*sin(1.13*t - 3.1*tail + 1.3));
@@ -158,7 +167,7 @@ vec3 flex(vec3 p) {
   if (laid.x + laid.y > 0.) {
     float yaw = (laid.x - laid.y)*aside, lay = p.x < 0. ? laid.x : laid.y;
     q.xz = vec2(q.x*cos(yaw) - q.z*sin(yaw), q.x*sin(yaw) + q.z*cos(yaw));
-    q = mix(q, against(p, lay), smoothstep(0., .3, lay)*smoothstep(.08, .20, abs(p.x))*smoothstep(.95, .75, p.z));
+    q = mix(q, against(p, lay), smoothstep(0., .3, lay)*smoothstep(.08, .20, abs(p.x))*smoothstep(-.95, -.75, -p.z));
   }
   return q;
 }
@@ -166,8 +175,8 @@ vec3 flex(vec3 p) {
 vec3 grown(vec3 p, float arm) {
   float s = min(abs(p.x), .995), v = (rearEdge(s) - p.z)/(rearEdge(s) - leadingEdge(s));
   vec2 far = (abs(vec2(p.x) - nicks.xz)/vec2(.013, .020));
-  p.z -= (1. - arm)*smoothstep(.20, 0., v)*smoothstep(.1, .2, s)*dot(nicks.yw, exp(-far*sqrt(far)));
-  float head = smoothstep(-.42, -.62, p.z)*(1. - arm);
+  p.z -= (1. - arm)*smoothstep(-.20, 0., -v)*smoothstep(.1, .2, s)*dot(nicks.yw, exp(-far*sqrt(far)));
+  float head = smoothstep(.42, .62, -p.z)*(1. - arm);
   p = mix(p, vec3(p.xy*build.x, -.5 + (p.z + .5)*build.x), head);
   p.z += max(0., p.z - .7)*(build.y - 1.);
   p.z = mix(p.z, p.z*build.z, smoothstep(.12, .4, abs(p.x))*(1. - arm)*(1. - head));
@@ -237,6 +246,9 @@ void pose(vec3 rest, vec3 straight, out vec3 place, out vec3 facing) {
       // When holding the camera or operating the glass, let the stroke
       // move the shoulder without prying the fingertips off the surface.
       float brace = smoothstep(.14, .59, length(p-o));
+      #if BRACED_SIDE != 0
+        brace *= step(0., float(BRACED_SIDE)*rest.x);
+      #endif
       hung = mix(hung, p, brace);
       stiff = stiff*(1.-brace) + mat3(brace);
     #endif

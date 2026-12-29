@@ -5,6 +5,8 @@
 //   const state=conditions(), below=new T.Scene();
 //   const sea=await openSea(scene,{state,cast:below,renderer,sunWay}); await sea.ready;     SUNWAY: towards the sun, as one sees it from under the water
 //   sea.update({time,camera,sun,gold,swell,fine,glow,turn,starlight,broken});               in every picture, after the camera has been placed
+// WAVE TIME defaults to TIME. Pass a shared ocean and a continuous waveTime
+// when a take spans multiple shots or includes floating actors.
 // SUN 1 is day and .03 night, GOLD 1 a low sun, STARLIGHT 1 the full night sky and 0 none. SWELL and FINE are slopes: .0035 is dead calm, .045 a light wind.
 // FOAM [on the folds, half the width of the emerging fan, seconds since a burst at BURST [x,z], height of the joint]. SKY 1: the blue evening. FINENESS 2, 1 or 0.
 // GLOW: the lamps of the city below. LASTLIGHT 1: a band of dusk on the horizon. BROKEN [x,z,seconds]: rings where something came through the surface so long ago, [0,0,-1] for none.
@@ -12,6 +14,9 @@
 // Shaders of things that stand in this sea begin with MEDIUM and end with throughWater() where underWater() is true.
 // By day the scene draws its own sky; openAir(way) in MEDIUM is the light that this water mirrors from there.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import {swell,seaMotion} from '../film-swell.mjs';
+import {reflectCamera,waterReflection} from '../film-reflection.mjs';
+import {oceanDisc} from './ocean-surface.mjs';
 import {film,formatOf,opticsSize} from './light-fineness.mjs';
 import {engrave} from './surface-detail.mjs';
 import {heavens} from './heavens.mjs';
@@ -23,6 +28,32 @@ import {curtains} from './listeners-aurora.mjs';
 /** In metres. Small enough for a horizon that is faintly curved. */
 export const radius=42000;
 const reach=2600;
+
+// Long, low swell under the receivers. Leave the little scales of wind
+// and the wake around the swimmer to the surface material.
+export function listenerSwell(){
+  return swell({gravity:9.81,baked:false,falloff:.055,waves:[
+    [23.5,-.92,.62,.078], [13.1,-.54,2.9,.044], [7.65,1.09,3.71,.026],
+    [4.29,-1.31,1.75,.016], [2.61,.36,5.08,.009], [1.42,1.57,1.2,.0051],
+    [.81,-.84,4.5,.0028], [.47,2.02,.3,.0014],
+  ]});
+}
+
+const curvature=`float levelAt(vec2 p){return -dot(p,p)/${(2*radius).toFixed(1)};}`;
+
+/** The swell at the actor's world position, once the spray has settled. */
+export const surfaceAtActor=`
+  ${curvature}
+  ${seaMotion}
+  float surfaceAt(vec2 p,out vec2 slope){
+    float crest;
+    vec3 sea=orbit(vec3(p.x,0.,p.y),0.,slope,crest);
+    // Invert the horizontal orbit to first order. Ignoring it leaves
+    // the film of water on the skin up to a centimetre off the mesh.
+    float height=sea.y-dot(slope,sea.xz-p)+levelAt(p);
+    slope-=p/${radius}.;
+    return height;
+  }`;
 
 /** Light under and over the water, for everything that stands in this sea. Put it before the shaders that call it. */
 export const medium=`
@@ -39,7 +70,7 @@ export const medium=`
     vec2 q=gl_FragCoord.xy/pictureSize;
     return q.y<waterlineAt(q.x);
   }
-  float levelAt(vec2 p){return -dot(p,p)/${(2*radius).toFixed(1)};}
+  ${curvature}
   // Light that the water itself sends from one direction to a place so many metres deep.
   vec3 waterLight(float depth,vec3 way){return between(max(depth,0.),way,400.);}
   vec3 throughWater(vec3 light,vec3 way,float metres){
@@ -89,27 +120,10 @@ export function conditions(){
 const domeHeight=.56;
 export const waterlineAt=(height,seconds,out)=>out.set(.5-height/domeHeight,.05*Math.sin(seconds*2.1),.05,seconds);
 
-function disc(){
-  const rings=opticsSize(96,320), spokes=opticsSize(160,480), points=[0,0,0], index=[];
-  for(let i=1;i<=rings;i++){
-    const r=reach*(i/rings)**3;
-    for(let j=0;j<spokes;j++){
-      const a=2*Math.PI*j/spokes;
-      points.push(r*Math.cos(a),0,r*Math.sin(a));
-    }
-  }
-  const at=(i,j)=>i?1+(i-1)*spokes+j%spokes:0;
-  for(let j=0;j<spokes;j++) index.push(0,at(1,j+1),at(1,j));
-  for(let i=1;i<rings;i++) for(let j=0;j<spokes;j++)
-    index.push(at(i,j),at(i,j+1),at(i+1,j), at(i,j+1),at(i+1,j+1),at(i+1,j));
-  const shape=new T.BufferGeometry();
-  shape.setAttribute('position',new T.Float32BufferAttribute(points,3));
-  shape.setIndex(index);
-  return shape;
-}
-
 const surfaceShader=`
   ${medium}
+  ${waterReflection}
+  varying vec2 seaSlope;
   varying vec3 place;
   #ifdef CROSSING
     varying float wetSide;
@@ -202,7 +216,6 @@ const surfaceShader=`
     if(much<.02) return 0.;
     return clamp(much*(.14+.93*froth(p)),0.,1.);
   }
-  float mirrored(float cosine){return .02+.98*pow(1.-clamp(cosine,0.,1.),5.);}
   // The roofs of the submerged city rise from 38 m to 16 m below
   // the waves. Project through the surface normal into each neighbourhood.
   vec3 cityBelow(vec2 p,float footprint){
@@ -237,6 +250,10 @@ const surfaceShader=`
     float high=mix(7.,47.,relayView);
     float share=mix(high/(high+max(.1,cameraPosition.y)),beyond/(beyond+distanceToWave),nearFan);
     float stretch=share+.18*smoothstep(0.,.13,share)*(1.-share);
+    // The reflected animal is centimetres from the surface. Large
+    // deflections appropriate to distant lamps detach it from its wake.
+    float nearby=skimming.z*(1.-smoothstep(.58,1.85,distance(place.xz,skimming.xy)));
+    stretch=mix(stretch,.085,nearby);
     vec3 movement=(reflected-calm)*vec3(1.13,-1.42,1.13);
     // Project the ray into the unshifted camera that drew the mirror.
     vec3 sight=mat3(viewMatrix)*(way+stretch*movement);
@@ -253,18 +270,20 @@ const surfaceShader=`
     vec4 light=textureLod(lampsBelow,at,level)*.34;
     light+=(textureLod(lampsBelow,at+shift,level)+textureLod(lampsBelow,at-shift,level))*.216;
     light+=(textureLod(lampsBelow,at+2.4*shift,level+.66)+textureLod(lampsBelow,at-2.4*shift,level+.66))*.114;
-    return light;
+    // A ray bent beyond the mirror must not repeat the outermost
+    // illuminated pixel in a streak along the edge of the picture.
+    vec2 edge=.5-abs(at-.5);
+    return light*smoothstep(-.009,.0,min(edge.x,edge.y));
   }
   vec3 fromAbove(vec3 way,vec3 normal,float plankton,float lost,vec3 gleam){
     // Where a wave is smaller than a point of the picture, its slope still spreads the mirror image upright.
     vec3 r=reflect(way,normal);
     r.y=max(r.y,.004);
-    vec3 v=mat3(viewMatrix)*vec3(r.x,-r.y,r.z);
-    vec2 q=.5+.5*vec2(v.x,-v.y)/max(.05,-v.z)/lensOf.zw;
-    float soft=1.2+2.2*lost;
+    vec2 q=mirrorUV(r,1./lensOf.zw);
+    float soft=max(1.2+2.2*lost,mirrorLod(heavensBelow,q,lost));
     vec3 image=air*openAir(r)+duskLight(r)+textureLod(heavensBelow,q,soft).rgb*.5+textureLod(heavensBelow,q+vec2(0.,.012*(.3+lost)),soft+.7).rgb*.25+textureLod(heavensBelow,q-vec2(0.,.012*(.3+lost)),soft+.7).rgb*.25;
     vec4 lamps=goldBelow(way,r,lost);
-    float f=mirrored(dot(-way,normal)+.02);
+    float f=waterFresnel(dot(-way,normal)+.02,.02,5.);
     vec3 down=refract(way,normal,.75);
     vec2 path=down.xz/max(.2,-down.y);
     float width=length(fwidth(place.xz));
@@ -298,7 +317,7 @@ const surfaceShader=`
     float c=dot(way,normal), k=1.-1.7796*(1.-c*c), rough=.17+.20*lost;
     vec3 out_=normalize(1.334*way+(sqrt(max(k,.0004))-1.334*c)*normal), back=reflect(way,-normal);
     // On every wave are smaller ones that no lens can tell apart, so the window and the mirror flow into each other over its slope.
-    float inside=smoothstep(-rough,rough*1.9,k)*(1.-mirrored(sqrt(max(k,0.))+.12));
+    float inside=smoothstep(-rough,rough*1.9,k)*(1.-waterFresnel(sqrt(max(k,0.))+.12,.02,5.));
     // Where a crest just lets the light through, it gathers it into a thin line.
     float fold=(k-.16)/(.042+.05*lost), crest=exp(-fold*fold)*(1.-lost);
     vec3 above=openAir(out_)+skyLight(out_)*1.5;
@@ -320,7 +339,7 @@ const surfaceShader=`
     #endif
     float lost, plankton;
     vec2 drift, slope=slopes(place.xz,lost,plankton,drift);
-    slope*=mix(1.,.55,lost);
+    slope=seaSlope+slope*mix(1.,.55,lost);
     vec3 gleam=vec3(0.);
     if(gl_FrontFacing) gleam=waterlight(place.xz,length(fwidth(place.xz)),drift,slope);
     vec3 normal=normalize(vec3(-slope.x+place.x/${radius}.,1.,-slope.y+place.z/${radius}.));
@@ -331,20 +350,23 @@ const surfaceShader=`
   }`;
 
 /** CAST is everything that the water has to mirror: a scene of its own, already turned upside down at the surface. */
-export async function openSea(scene,{state,cast,renderer,sunWay}){
+export async function openSea(scene,{state,cast,renderer,sunWay,ocean=listenerSwell()}){
   const ripples=await picture('listeners-ripples');
   const {capture}=formatOf(renderer);
   const central=capture?.ultra ? new T.PerspectiveCamera() : null;
   const target=(size,options)=>new T.WebGLRenderTarget(size,size*9/16,{type:T.HalfFloatType,...options});
   const heavensBelow=target(opticsSize(1024,3072),{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const lampsBelow=target(opticsSize(1280,3840),{samples:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
-  const uniforms={...state,
+  const uniforms={...state,...ocean.uniforms,
     seconds:{value:0}, swell:{value:.01}, fine:{value:.01}, cityGlow:{value:1}, air:{value:0}, foam:{value:new T.Vector4()}, broken:{value:new T.Vector2()}, rings:{value:new T.Vector3(0,0,-1)},
     ripples:{value:ripples}, heavensBelow:{value:heavensBelow.texture}, lampsBelow:{value:lampsBelow.texture}, lensOf:{value:new T.Vector4()},
   };
-  const shape=disc();
-  const material=defines=>new T.ShaderMaterial({defines,uniforms,side:T.DoubleSide,
-    vertexShader:`varying vec3 place;
+  const shape=oceanDisc({reach,inner:2.4,rings:opticsSize(160,384),spokes:opticsSize(256,576)});
+  const material=defines=>new T.ShaderMaterial({defines:{...defines,...ocean.defines},uniforms,side:T.DoubleSide,
+    vertexShader:`${seaMotion}
+      ${curvature}
+      varying vec3 place;
+      varying vec2 seaSlope;
       #ifdef CROSSING
         varying float wetSide;
       #endif
@@ -352,12 +374,13 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
       uniform float seconds;
       uniform vec4 foam;
       void main(){
-        place=vec3(position.x,-dot(position.xz,position.xz)/${2*radius}.,position.z);
-        // Displace the water around the rising fan without disturbing
-        // the lens crossing farther out or the flat night reflections.
+        float crest;
+        place=orbit(position,0.,seaSlope,crest);
+        place.y+=levelAt(place.xz);
+        // The rising fan adds a short, local wake on top of the swell.
         float nearFan=1.-smoothstep(11.,17.,length(position.xz));
-        float wave=textureLod(ripples,position.xz*.07+seconds*vec2(-.028,.032),3.).z-.5;
-        place.y+=nearFan*foam.x*wave*.42;
+        float ruffle=textureLod(ripples,position.xz*.07+seconds*vec2(-.028,.032),3.).z-.5;
+        place.y+=nearFan*foam.x*ruffle*.42;
         #ifdef CROSSING
           // The top and bottom of the dome see opposite faces at once. Keep
           // the near patch outside the lens so the near plane cannot cut a
@@ -419,20 +442,7 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
   const sky=heavens({renderer}), skyBelow=heavens({renderer});
   const aurora=curtains(sky,skyBelow);
   scene.add(sky,dome);
-  const eye=new T.PerspectiveCamera(), size=new T.Vector2(), wide=1.35, right=new T.Vector3(), up=new T.Vector3(), back=new T.Vector3();
-
-  function mirrorSky(camera){
-    camera.matrixWorld.extractBasis(right,up,back);
-    // The way into the mirror, with its upright axis turned round so that it stays a real turn of a camera.
-    right.y*=-1;back.y*=-1;up.set(-up.x,up.y,-up.z);
-    eye.projectionMatrix.copy(camera.projectionMatrix);
-    eye.projectionMatrix.elements[0]/=wide;
-    eye.projectionMatrix.elements[5]/=wide;
-    eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
-    eye.matrixWorld.makeBasis(right,up,back);
-    eye.matrixWorldInverse.copy(eye.matrixWorld).invert();
-  }
-  eye.matrixAutoUpdate=eye.matrixWorldAutoUpdate=false;
+  const eye=new T.PerspectiveCamera(), size=new T.Vector2(), wide=1.35;
   function mirror(card,_,camera){
     // The 4x multisampled mirror belongs to the surface. Render it at the
     // lens centre once, then shift each film sample when looking it up.
@@ -441,13 +451,14 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
       camera=central;
     }
     const before=card.getRenderTarget(), lens=camera.projectionMatrix.elements;
+    const face=card.getActiveCubeFace(), level=card.getActiveMipmapLevel();
     const clear=card.getClearColor(new T.Color()), alpha=card.getClearAlpha(), automatic=card.shadowMap.autoUpdate;
     uniforms.lensOf.value.set(1/lens[0],1/lens[5],wide/lens[0],wide/lens[5]);
     try {
       card.shadowMap.autoUpdate=false;
       card.setClearColor(0,0);
       if(camera.position.y>-.5){
-        mirrorSky(camera);
+        reflectCamera(camera,eye,wide);
         card.setRenderTarget(heavensBelow);
         card.render(skyBelow,eye);
       }
@@ -457,7 +468,7 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
     } finally {
       card.setClearColor(clear,alpha);
       card.shadowMap.autoUpdate=automatic;
-      card.setRenderTarget(before);
+      card.setRenderTarget(before,face,level);
     }
   }
   for(const mesh of surfaces) mesh.onBeforeRender=mirror;
@@ -478,8 +489,9 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
   return {
     ready:Promise.all([sky.ready,skyBelow.ready]), sky, heavensBelow:heavensBelow.texture,
     /** SUN from 1 at noon to .02 at night, GOLD from 0 to 1 when it stands low. */
-    update({time,camera,sun,gold,swell,fine,glow,turn,starlight,broken,lastLight=0,foam=[0,0,0,0],burst=[0,0],air=1-starlight,sky:blue=0,fineness=2}){
+    update({time,waveTime=time,camera,sun,gold,swell,fine,glow,turn,starlight,broken,lastLight=0,foam=[0,0,0,0],burst=[0,0],air=1-starlight,sky:blue=0,fineness=2}){
       refine(fineness);
+      uniforms.tideTime.value=waveTime;
       if(central) central.copy(camera,false);
       uniforms.air.value=air;uniforms.foam.value.set(...foam);uniforms.broken.value.set(...burst);
       state.lastLight.value=lastLight;

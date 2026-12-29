@@ -8,6 +8,7 @@ import { discMotion, settled } from './cosmos-orbits.mjs';
 import { createGlass } from './cosmos-glass.mjs';
 import { alongPath } from './cosmos-path.mjs';
 import { createWeb } from './cosmos-web.mjs';
+import { track } from './glass-track.mjs';
 import { bronze, nacre } from './materials.mjs';
 import { ease, plankton } from './sea.mjs';
 import { view } from './set.mjs';
@@ -16,6 +17,10 @@ import { createSwimmer, signal } from './swimmer.mjs';
 import { reflectionOn } from './reef-reflection.mjs';
 
 const radius = 1.9, bright = new T.Vector3(-2.45, 0, -2.4), dark = new T.Vector3(2.45, 0, -2.4), astronomerAt = new T.Vector3(.10, -.62, 2.1), readsAt = new T.Vector3(-.70, -.62, .70);
+
+// The observer checks the quieter sphere, then leads the camera back
+// toward the denser patches. The small bank settles inside the glass.
+const comparison = track([[-10.48,0], [-8.47,-1], [-5.33,-1], [-2,1], [3,0]]);
 
 /** Where the camera is, where it looks and how it leans. Seconds count from the border between the two shots, so the first one lies before 0. */
 const path = [
@@ -123,16 +128,18 @@ export async function createModels({ renderer, rest }) {
     mist.color.copy(blue).lerp(afterglow, .41*ember);
     // Once the second sky has faded, only a little blue light through
     // the glass remains on the reader and the bronze supports.
-    mist.intensity = 45*ember+16*cold+18*away;
+    mist.intensity = 45*ember+16*cold+26*away;
     // The observer turns under the blue skylight. A narrow reflection
     // outlines the wings in the glass even when the model itself is dark.
-    roof.set(-2.48,3.3,2.68,.35+.38*ember+1.42*away);
+    roof.set(-2.48,3.3,2.68,.35+.38*ember+2.28*away);
     // While we are inside, the astronomer comes closer to the dark one.
     astronomer.root.position.lerpVectors(astronomerAt, readsAt, ease(3, 13, time));
     // Wide open wings are the way in which this people looks.
     const feeling = time < 0 ? signal(time, -8.5, 1, 1.02, 5.3) : signal(time, 12.4, 2, 1.14, 6.8);
     astronomer.swim(time+20, { energy:.30, reach:.2, look:.85, ...feeling });
-    astronomer.root.rotation.set(.12, .04+.22*ease(-2, 3, time)-1.05*ease(5, 13, time), .05*Math.sin(time*.5), 'YXZ');
+    const [bank] = comparison(time);
+    const heading = .04+.13*bank+.22*ease(-2, 3, time)-1.05*ease(5, 13, time);
+    astronomer.root.rotation.set(.12, heading, .05*Math.sin(time*.5)+.037*bank, 'YXZ');
     const focus = T.MathUtils.lerp(camera.position.distanceTo(bright), camera.position.distanceTo(dark), ease(9, 12, time));
     camera.userData.focus = Math.max(.25, focus-radius*.8);
     // Inside the glass everything is sharp, for its matter hangs at all distances.

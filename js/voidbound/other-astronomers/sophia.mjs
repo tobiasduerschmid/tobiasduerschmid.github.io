@@ -164,7 +164,10 @@ export async function createSophia({ renderer }) {
   world.background = new T.Color(.0008, .0012, .0018);
   const [expose, glass, touched, set] = await Promise.all([reader(world, renderer), model('glass-plate'), picture('glass-touched'), workshop(world)]);
   expose(0, 0, .5);
-  const around = await roomSeenInTime(renderer, world, [.2, 0, .3], 128);
+  // Both eyes read the same side of the glass. Keep the near edge clear
+  // of her face and take the reflection from the centre of the plate.
+  const centre = new T.Vector3(.263, .030, .270);
+  const around = await roomSeenInTime(renderer, world, centre.toArray(), 128);
   const room = new T.Scene();
   room.background = world.background;
   room.add(set);
@@ -178,7 +181,7 @@ export async function createSophia({ renderer }) {
   plate.look.rim.value.setRGB(.009, .059, .093);
   plate.look.lampFrom.value.set(-.4, .2, -.4);
   plate.look.lampLight.value.setRGB(.004, .0026, .0014);
-  const place = new T.Matrix4().compose(new T.Vector3(.222, .030, .285), new T.Quaternion().setFromEuler(new T.Euler(-.05, -.98, .035, 'YXZ')), new T.Vector3(1, 1, 1)), straight = new T.Matrix4();
+  const place = new T.Matrix4().compose(centre, new T.Quaternion().setFromEuler(new T.Euler(-.05, -.55, .035, 'YXZ')), new T.Vector3(1, 1, 1)), straight = new T.Matrix4();
   lens.scene.userData.look = { shade:0, haze:0, lampHaze:0, clarity:.54 };
   function update({ seconds, duration, fineness = 2 }) {
     lens.fineness(fineness);

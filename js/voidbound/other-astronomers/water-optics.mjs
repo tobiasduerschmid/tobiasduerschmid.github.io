@@ -2,6 +2,15 @@
 // so nobody has to do anything to stand in the water. Without underWater() a scene keeps its ordinary fog.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 
+export const waterIndex = 1.34;
+
+/** Direction to a source seen through a level sea. Both vectors point towards the source. */
+export function refractedSun(inAir, inWater) {
+  // Snell's law scales the horizontal component of the unit vector.
+  const x = inAir.x/waterIndex, z = inAir.z/waterIndex;
+  return inWater.set(x, Math.sqrt(1-x*x-z*z), z);
+}
+
 /** What the water is like in the scene that is being drawn. underWater() fills it in just before its scene is drawn. */
 export const water = {
   here:0, fine:2, clock:0, surface:38, sees:0, brightness:1, lagoon:0, master:0,

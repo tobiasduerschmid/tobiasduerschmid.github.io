@@ -37,12 +37,19 @@ const placeInSquare = 'vec2 p=(fract(at+.5)-.5)*metres;';
 const scoured = marks => `
   in vec2 at; out vec4 height; uniform float metres; uniform vec4 stones[${marks}];
   void main(){
-    ${placeInSquare} float sum=0.;
+    ${placeInSquare} float sum=0., mobile=1.;
     for (int i=0;i<${marks};i++) {
-      vec2 d=(p-stones[i].xy)/stones[i].z; float r=length(d*vec2(.86,1.)), lee=exp(-pow(d.y/.75,2.))*smoothstep(1.1,1.9,abs(d.x))*exp(-max(abs(d.x)-1.6,0.)*.75);
-      sum+=stones[i].z*(.22*lee-.24*exp(-pow((r-1.05)/.42,2.)));
+      float radius=stones[i].z;
+      vec2 d=(p-stones[i].xy)/radius;
+      float r=length(d*vec2(.86,1.)), across=d.y/.75, edge=(r-1.05)/.42;
+      float lee=exp(-across*across)*smoothstep(1.1,1.9,abs(d.x))*exp(-max(abs(d.x)-1.6,0.)*.75);
+      sum+=radius*(.22*lee-.24*exp(-edge*edge));
+      // Sand packed under the stone resists erosion. Resolve even a
+      // small pebble's footing over several cells of the bed.
+      float footing=max(.020,radius);
+      mobile=min(mobile,smoothstep(.65*footing,2.95*footing,r*radius));
     }
-    height=vec4(sum,0.,0.,1.);
+    height=vec4(sum,mobile,0.,1.);
   }`;
 
 // The cells are 8 mm wide. Between them the height follows a smooth curve in both directions, and whatever lies on the sand adds its mark.
@@ -54,14 +61,27 @@ const smoothed = `
     vec2 g0=w0+w1, g1=w2+w3, h0=(base-1.+w1/g0)/size, h1=(base+1.+w3/g1)/size;
     return g0.y*(g0.x*texture(rough,h0).r+g1.x*texture(rough,vec2(h1.x,h0.y)).r)+g1.y*(g0.x*texture(rough,vec2(h0.x,h1.y)).r+g1.x*texture(rough,h1).r);
   }
-  // Round each finger the water curls, and behind it the curls leave a row of small new ridges. The rows grow longer and join.
+  // A passing pad scours a shallow groove. The current leaves a short
+  // train of smaller crests downstream, fading into the original relief.
   float drawn(vec2 p) {
-    vec2 d=p-fingers.xy; float along=d.x, turn=6.28318*d.y/.045, join_=smoothstep(.0,.12,along);
-    float wake=smoothstep(-.03,.04,along)*smoothstep(.06+.60*hand,.01+.44*hand,along)*smoothstep(.200,.140,abs(d.y+.02*sin(9.*along)));
-    float crest=.5+.5*cos(6.28318*(along+.003*cos(turn)*(1.-join_)+.10*d.y)/(.050+.055*along));
-    return .0135*hand*wake*mix(.5+.5*cos(turn),1.,join_)*(crest*crest-.37);
+    vec2 d=p-fingers.xy;
+    float along=d.x+.38*d.y;
+    float lateral=d.y-.016*sin(12.*along);
+    float span=.042+.14*max(along,0.);
+    float wake=smoothstep(.008,.069,along)*(1.-smoothstep(.035+.29*hand,.095+.38*hand,along));
+    wake*=1.-smoothstep(.18*span,span,abs(lateral));
+    float top=.5+.5*cos(6.28318*(along+.035*lateral*lateral/span)/(.052+.047*max(along,0.)));
+    float scrape=exp(-dot(d*vec2(42.,26.),d*vec2(42.,26.)));
+    return .011*hand*wake*(top*top-.375)-.0028*scrape*min(1.,hand*3.);
   }
-  void main(){ ${placeInSquare} height=vec4(smoothly(at)+texture(marks,at).r+(hand>0.?drawn(p):0.),0.,0.,1.); }`;
+  void main(){
+    ${placeInSquare}
+    vec2 mark=texture(marks,at).rg;
+    // Crests can still bury a stone. A passing trough cannot undercut it.
+    float ripple=smoothly(at);
+    float bed=mark.r+ripple*mix(mark.g,1.,smoothstep(0.,.004,ripple));
+    height=vec4(bed+(hand>0.?drawn(p):0.),0.,0.,1.);
+  }`;
 
 const lit = `
   in vec2 at; out vec4 bed; uniform sampler2D height; uniform vec3 toSun; uniform float metres;
@@ -149,7 +169,7 @@ export async function createBed(renderer, { stones, leave = 0, rest }) {
   const bed = canvas({ generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter, anisotropy:8, ...repeats });
   now.setSize(textures[0].image.width, textures[0].image.width);
   const join = pass(joined, { a:null, b:null, c:null, d:null, share:new T.Vector4() });
-  const digs = canvas({ format:T.RedFormat, ...repeats }), dig = pass(scoured(marks.length), { metres, stones:marks });
+  const digs = canvas({ format:T.RGFormat, ...repeats }), dig = pass(scoured(marks.length), { metres, stones:marks });
   digs.setSize(opticsSize(1024,2048), opticsSize(1024,2048));
   dig.draw(renderer, digs);
   renderer.setRenderTarget(null);

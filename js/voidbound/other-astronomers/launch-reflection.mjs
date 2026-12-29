@@ -2,9 +2,9 @@
 // subpixel samples of one instant. The sky and wake are shaded by the sea itself.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 
-export function vesselReflection() {
-  const map = new T.WebGLRenderTarget(1280, 2048, {
-    type:T.HalfFloatType, samples:2, minFilter:T.LinearMipmapLinearFilter, generateMipmaps:true,
+export function vesselReflection(width = 1280) {
+  const map = new T.WebGLRenderTarget(width, width*1.6, {
+    type:T.HalfFloatType, samples:width>=640?2:0, minFilter:T.LinearMipmapLinearFilter, generateMipmaps:true,
   });
   const lens = new T.PerspectiveCamera(60, map.width/map.height, .1, 1200);
   const centre = new T.Vector3(), projected = new T.Matrix4();

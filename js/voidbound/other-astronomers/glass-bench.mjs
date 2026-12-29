@@ -3,14 +3,14 @@ import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { pictures } from './library/library-valley-pictures.mjs';
 import { model, picture } from './assets.mjs';
-import { angle, createDive, engravingLight, entry, moonVisible, photographs, wayInside } from './glass-dive.mjs';
+import { archiveCamera, createDive, engravingLight, moonVisible, photographs } from './glass-dive.mjs';
 import { macroLens } from './glass-lens.mjs';
 import { shining, worn } from './glass-metal.mjs';
 import { createMoon } from './glass-moon.mjs';
 import { roomSeenInTime } from './glass-mirror.mjs';
 import { createPlate } from './glass-plate.mjs';
 import { numberAt, pageOfSigns } from './glass-signs.mjs';
-import { stand, track } from './glass-track.mjs';
+import { stand } from './glass-track.mjs';
 import { album } from './photos.mjs';
 import { ease } from './sea.mjs';
 
@@ -21,29 +21,6 @@ const row = { names:['big', 'little', 'water', 'light'], x:i => -.112+.068*i, y:
 const units = { metre:.000005, strong:1/8000 };
 /** All times in this file and in glass-dive.mjs are those of one clock, on which the two shots begin like this. The film may begin them whenever it wants. */
 const began = { glass:11.39, library:22.49 };
-// Stop down while looking along the inscription. Adjacent rows share
-// the focus band, then the iris opens again for the four index symbols.
-const way = track([
-  [11.30, -.128, .012, .046, -.072, .062, .005, 30, 7.9, .05],
-  [14.10, -.118, -.040, .050, -.056, .012, .003, 30, 5.4, .02],
-  [16.25, -.118, -.172, .094, -.086, -.114, .001, 30, 4.4, .03],
-  [17.75, .040, -.176, .112, .062, -.113, .001, 30, 5.2, .01],
-  [18.45, .060, -.190, .230, .026, -.085, .001, 30, 8, .02],
-  [19.75, .060, -.060, .600, .030, -.004, 0, 30, 15, 0],
-  [21.45, .010, -.020, .555, .022, -.001, 0, 30, 15, 0],
-  [21.95, -.004, -.008, .330, .004, .003, 0, 31, 9, 0],
-  [22.30, -.022, .006, .130, -.022, .010, 0, 34, 4, 0],
-  [22.62, ...entry, .045, ...entry, .002, 39, 1.5, 0],
-  [22.95, ...entry, .013, ...entry, .004, angle, .22, 0],
-]);
-
-/** The same row while the camera is in the glass. */
-function inside(time) {
-  const unit = .00045, [x, y, z, sharp] = wayInside(time), next = wayInside(time+.45), at = [entry[0]+x*unit, entry[1]+y*unit, z/1000];
-  // It looks a little ahead to where it goes, as somebody does who walks through a street.
-  const turn = .30*(next[0]-x)*unit, tilt = .30*(next[1]-y)*unit;
-  return [...at, at[0]+turn, at[1]+tilt, at[2]-sharp/1000, angle, .055+.165*(1-ease(22.95, 23.6, time)), 0];
-}
 
 /** Points from a file, and which of them belong together. */
 async function points(name) {
@@ -205,13 +182,13 @@ export async function createGlassBench({ renderer, rest }) {
     lens.fineness(fineness);
     plate.thin([.5, .75, 1][fineness]);
     now = time;
-    const dived = time > 22.95, flat = dive(time, fineness);
-    stand(camera, dived ? inside(time) : way(time), place);
+    const shot = archiveCamera(time);
+    stand(camera, shot, place);
+    const flat = dive(time, fineness, shot[2]);
     light(time);
     // Reject more of the workshop reflection while reading the index.
     const polarised = ease(14.6, 16, time)*(1-ease(21.55, 22.45, time));
     plate.look.clear.value = (1-.38*polarised)*(1-ease(22.53, 22.88, time));
-    plate.look.within.value = +dived;
     plate.look.nearest.value = camera.near;
     solid.forEach(part => { part.visible = time < 22.88; });
     Object.assign(look, { bloom:1-flat, vignette:1-flat, warmth:1-flat, grain:ease(17.9,19.5,time)*(1-flat), clarity:(.46+.30*ease(24,25,time))*(1-flat) });

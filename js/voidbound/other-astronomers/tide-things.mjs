@@ -29,7 +29,7 @@ function lay(scene, shapes) {
   const materials = { stone:sand({ scale:.35, color:new T.Color(.62,.60,.60) }), shell:nacre({ scale:.10, side:T.DoubleSide, color:0xf2dfc4 }) };
   for (const [kind, x, z, size, turn, lean] of lying) {
     const mesh = new T.Mesh(shapes[kind], materials[kind.startsWith('stone') ? 'stone' : 'shell']);
-    mesh.position.set(x, size*(kind.startsWith('stone') ? .13 : kind === 'whorl' ? .10 : -.02) + swellsAt(x, z), z);
+    mesh.position.set(x, size*(kind.startsWith('stone') ? .09 : kind === 'whorl' ? .10 : -.02) + swellsAt(x, z), z);
     mesh.rotation.set(lean, turn, lean*.6, 'YXZ');
     mesh.scale.setScalar(size);
     scene.add(mesh);

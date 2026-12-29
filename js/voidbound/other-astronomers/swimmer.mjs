@@ -1,10 +1,10 @@
 // One of the builders, or a school of them. js/builder-stroke.mjs moves the body, js/builder-arms.mjs the arms, j./swimmer-skin.mjs is the skin.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { model } from './assets.mjs';
-import { arms } from './builder-arms.mjs';
+import { arms, mapFingers } from './builder-arms.mjs';
 import { film } from './light-fineness.mjs';
 import { livingSkin, wornBy } from './swimmer-skin.mjs';
-import { ROUND } from './builder-stroke.mjs';
+import { braceWrists, ROUND } from './builder-stroke.mjs';
 
 const [shape, bands] = await Promise.all([model('builder'), model('builder-band')]);
 const nearby = [shape.near0, shape.near1, shape.near2], distant = [shape.far0, shape.far1, shape.far2];
@@ -51,8 +51,9 @@ export async function createRecordingSwimmer({ seed = 17, best = 2 } = {}) {
   return swimmer({ seed, fineness:best, braced:true }, [nearby[1], nearby[2], operator]);
 }
 
-function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness, coarser = 0, braced = false }, close) {
-  const self = being(seed, marked, young), limbs = arms(shape.about.bones), skin = livingSkin(limbs.matrices, self, palm);
+function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness, coarser = 0, braced = false, brace }, close) {
+  const self = being(seed, marked, young), limbs = arms(shape.about.bones, brace), skin = livingSkin(limbs.matrices, self, palm);
+  if (!schoolSize) skin.material.defines.DIGIT_RELIEF = 1;
   const mesh = schoolSize ? new T.InstancedMesh(distant[2], skin.material, schoolSize) : new T.Mesh(close[2], skin.material);
   const voices = schoolSize && new T.InstancedBufferAttribute(new Float32Array(2*schoolSize), 2);
   // Every school has forms of its own, because each of its members has a voice of its own.
@@ -70,8 +71,8 @@ function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness
       root.add(piece);
     }
   }
-  if (braced) for (const part of root.children) {
-    for (const material of [part.material, part.customDepthMaterial, part.customDistanceMaterial]) material.defines = { ...material.defines, BRACED_WRISTS:1 };
+  if (braced || brace) for (const part of root.children) {
+    braceWrists([part.material, part.customDepthMaterial, part.customDistanceMaterial], brace?.side);
   }
   let follows = fineness === undefined, drawn;
   const start = ROUND*self.lot(20), pace = .94 + .12*self.lot(21);
@@ -93,7 +94,7 @@ function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness
     skin.laid.set(laid.left, laid.right);
     skin.voice.set(speak, tone);
     skin.phraseTime.value = phraseTime;
-    limbs.pose(own, { reach:right, spread, point, palm }, { reach:left, spread, point, palm, touch }, grip);
+    limbs.pose(own, { reach:right, spread, point, palm, look }, { reach:left, spread, point, palm, look, touch }, grip);
   }
   /** How much this computer can draw: 2, 1 or 0, as in frame.fineness. May change at any time. */
   function draw(level) { follows = false; take(level); }
@@ -101,6 +102,7 @@ function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, fineness
     drawn = level;
     const own = film.ultra ? 2 : Math.max(0, level - coarser);
     mesh.geometry = forms[own];
+    if (own===2 && !schoolSize) mapFingers(mesh.geometry,shape.about.bones);
     skin.simple(own < 2);
   }
   /** Lets one of a school speak. */

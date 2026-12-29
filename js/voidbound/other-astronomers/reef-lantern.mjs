@@ -33,14 +33,14 @@ const seaBronze = /* glsl */`
   if (council>.5) {
     vec3 grain=texture2D(castTone,vNormalMapUv).rgb;
     vec3 wide=texture2D(castTone,vNormalMapUv*.219+.37).rgb;
-    float height=abs(vWet.y), radius=length(vWet.xz);
+    float height=abs(castingAt.y), radius=length(castingAt.xz);
     float crown=smoothstep(4.08,4.48,height);
     float flange=(1.-smoothstep(.09,.19,abs(height-3.95)))*smoothstep(6.65,7.08,radius);
     // Deposits collect beside the twenty-four standing seams. The raised
     // rib itself is scoured bright, down to the foot of the roof.
-    float section=atan(vWet.x,vWet.z)*3.81971863;
+    float section=atan(castingAt.x,castingAt.z)*3.81971863;
     float seam=abs(fract(section+.5)-.5)*radius*.26179939;
-    float pixel=length(fwidth(vWet));
+    float pixel=length(fwidth(castingAt));
     float scored=crown*smoothstep(.27,.33,castWear.y)*(1.-smoothstep(.41,.47,castWear.y));
     float pitch=clamp(radius*.2,.22,1.);
     float raised=scored*smoothstep(.35,.39,castWear.y);
@@ -69,7 +69,7 @@ const seaBronze = /* glsl */`
     roughnessFactor=mix(clamp(.36+.17*old+.23*oxide-.14*rubbed,.23,.84),.43,.72*flange);
     ${engrave(`
     // Hammer marks too wide for the engraved grain perturb the sky itself.
-    vec3 casts=vWet*5.8;
+    vec3 casts=castingAt*5.8;
     float hammer=mineral(casts)+.27*mineral(casts*2.71);
     normal=raisedBy(normal,-vViewPosition,.0058*hammer,seenAt(casts)*(1.-.45*flange));
     `)}
@@ -420,7 +420,14 @@ function starlit(seconds) {
 const outline = [[9.06,4.12],[8.2,4.55],[7,5],[5.6,5.62],[4.3,6.42],[3.2,7.4],[2.3,8.7],[1.55,10.4],[1,12.5],[.6,15],[.32,18],[.13,21],[.02,23.6]];
 /** Caps, ribs and arches as one sees them from far away. */
 function plainHouse(material) {
-  const house = new T.Group(), rim = [[6.7,3.9],[8.98,4]], cap = points => new T.LatheGeometry(points.map(([r,y]) => new T.Vector2(r,y)), 48);
+  const house = new T.Group(), rim = [[6.7,3.9],[8.98,4]];
+  // When the detailed house is visible the caps draw only into the shadow
+  // map. Their silhouette must not depend on which shot was opened first.
+  function cap(points) {
+    const surface = new T.LatheGeometry(points.map(([r,y]) => new T.Vector2(r,y)), opticsSize(48,96));
+    surface.userData.master = film.ultra;
+    return surface;
+  }
   house.add(new T.Mesh(cap([...rim, ...outline]), material));
   house.add(new T.Mesh(cap([...rim, ...outline.slice(0,7)].map(([r,y]) => [r,-y]).reverse()), material));
   // Build one bay facing +z. Its rose and crossing arches stand halfway between two ribs.
@@ -454,6 +461,78 @@ function plainHouse(material) {
   return house;
 }
 
+// A second view of this building stands out on the harbour reef. Use
+// the casting's own axis for the radial inlay even when the whole house
+// is rotated and translated. Keep lighting and eye rays in world space.
+function bronzeTrim(metal, council, tone, moved=false) {
+  // The flange catches the same warmer light as the panels beneath it.
+  patched(metal, moved ? 'harbour bronze' : 'evening bronze', {
+    uniforms:{ council, castTone:{ value:tone } },
+    declare:'varying vec2 castWear;\n'+(moved ? 'varying vec3 castingAt;\n' : ''),
+    vertexDeclare:'attribute vec4 mask;\n',
+    vertex:{ begin_vertex:'castWear=mask.xy;'+(moved ? ' castingAt=position;' : '') },
+    fragmentDeclare:'uniform float council;uniform sampler2D castTone;\n'+(moved ? '' : '#define castingAt vWet\n'),
+    fragment:{ normal_fragment_maps:seaBronze, opaque_fragment:`
+      if (council>.5) {
+        float height=abs(castingAt.y), radius=length(castingAt.xz);
+        float nearPane=smoothstep(5.,6.55,radius)*(1.-smoothstep(4.2,5.7,height));
+        float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+        vec3 glint=vec3(.38,.121,.012)*grazing*grazing;
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.89,.45,.125)+glint,nearPane);
+        ${engrave(`
+        // In the flat of each cap the same interlocking arches as on the
+        // glass are chased into the bronze between a pair of turned lines.
+        float band=radius-8.1;
+        float weave=.39*cos(36.*atan(castingAt.x,castingAt.z));
+        float cut=min(abs(abs(band)-.60),abs(abs(band)-abs(weave)));
+        float pixel=max(.012,fwidth(band)+fwidth(weave));
+        float stroke=(1.-smoothstep(.018,.021+pixel,cut))*(1.-smoothstep(.047,.14,pixel));
+        float bead=1.-smoothstep(.009,.022+pixel,abs(cut-.055));
+        float flange=(1.-smoothstep(.09,.16,abs(height-3.95)));
+        gl_FragColor.rgb*=1.+flange*(bead*vec3(.26,.19,.084)-.52*stroke);
+        `)}
+      }` },
+  });
+}
+
+function sealBays(root, plain) {
+  // At eye level the gap between the ends of the panes and the caps
+  // exposes slivers of the room. A turned bronze collar seals each joint.
+  const lip = [[6.61,3.68],[6.67,3.75],[6.72,3.78],[6.73,3.81],[6.75,3.84],[6.77,3.89]];
+  const collars = new T.InstancedMesh(new T.LatheGeometry(lip.map(([r,y]) => new T.Vector2(r,y)),144),plain,2);
+  collars.setMatrixAt(1,new T.Matrix4().makeRotationX(Math.PI));
+  collars.userData.throwsShadow = false;
+  root.add(collars);
+  return collars;
+}
+
+/** The harbour looks across the old telescope cables towards the five
+ * luminous bays. Use the same bronze, relief and baked lamp as the council.
+ * Keep a private draw range so a cut back to the room can show every rib. */
+export async function distantLantern(rest) {
+  const [{ outside }, map, { most }, relief, tone] = await Promise.all([
+    lanternShapes(rest), picture('lantern-glow'),
+    fetch(fileRoot + 'textures/lantern-glow.json').then(answer => answer.json()),
+    picture('lantern-metal-relief', { repeat:1/1.6 }), picture('lantern-metal-tone', { repeat:1/1.6 }),
+  ]);
+  const house = new T.Group(), lamps = { value:1.4 };
+  const metal = lamplit(bronze({ normalMap:relief }), map, most[0], lamps, 1);
+  const council = { value:1 };
+  bronzeTrim(metal,council,tone,true);
+  const shell = glowing(nacre({ side:T.DoubleSide, scale:4 }), map, most[0], lamps, { value:.3 }, council);
+  const plain = bronze({ normalMap:relief });
+  for (const part of ['caps', 'ribs', 'rails', 'panes-nacre', 'cables']) {
+    const source = outside[part], shape = new T.BufferGeometry();
+    for (const [name, data] of Object.entries(source.attributes)) shape.setAttribute(name, data);
+    shape.setIndex(source.index);
+    shape.setDrawRange(0, source.userData.grades[0]);
+    const material = part === 'panes-nacre' ? shell : source.attributes.uv1 ? metal : plain;
+    house.add(new T.Mesh(shape, material));
+  }
+  sealBays(house, plain);
+  return house;
+}
+
 export async function reefLantern(scene, rest, mirror, format) {
   const [{ outside, inside }, map, { most }, tone, relief] = await Promise.all([lanternShapes(rest), picture('lantern-glow'),
     fetch((fileRoot + 'textures/lantern-glow.json')).then(answer => answer.json()), picture('lantern-metal-tone', { repeat:1/1.6 }),
@@ -464,39 +543,8 @@ export async function reefLantern(scene, rest, mirror, format) {
   instrument.position.set(...rings.at);
   root.add(instrument);
   const metal = lamplit(bronze({ normalMap:relief }), map, most[0], lamps, 1), plain = bronze({ normalMap:relief }), shell = glowing(nacre({ side:T.DoubleSide, scale:4 }), map, most[0], lamps, close, council);
-  // At eye level the gap between the ends of the panes and the caps
-  // exposes slivers of the room. A turned bronze collar seals each joint.
-  const lip = [[6.61,3.68],[6.67,3.75],[6.72,3.78],[6.73,3.81],[6.75,3.84],[6.77,3.89]];
-  const collars = new T.InstancedMesh(new T.LatheGeometry(lip.map(([r,y]) => new T.Vector2(r,y)),144),plain,2);
-  collars.setMatrixAt(1,new T.Matrix4().makeRotationX(Math.PI));
-  collars.userData.throwsShadow = false;
-  root.add(collars);
-  // The flange catches the same warmer light as the panels beneath it.
-  patched(metal, 'evening bronze', {
-    uniforms:{ council, castTone:{ value:tone } },
-    declare:'varying vec2 castWear;\n', vertexDeclare:'attribute vec4 mask;\n', vertex:{ begin_vertex:'castWear=mask.xy;' },
-    fragmentDeclare:'uniform float council;uniform sampler2D castTone;\n',
-    fragment:{ normal_fragment_maps:seaBronze, opaque_fragment:`
-      if (council>.5) {
-        float height=abs(vWet.y), radius=length(vWet.xz);
-        float nearPane=smoothstep(5.,6.55,radius)*(1.-smoothstep(4.2,5.7,height));
-        float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
-        vec3 glint=vec3(.38,.121,.012)*grazing*grazing;
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.89,.45,.125)+glint,nearPane);
-        ${engrave(`
-        // In the flat of each cap the same interlocking arches as on the
-        // glass are chased into the bronze between a pair of turned lines.
-        float band=radius-8.1;
-        float weave=.39*cos(36.*atan(vWet.x,vWet.z));
-        float cut=min(abs(abs(band)-.60),abs(abs(band)-abs(weave)));
-        float pixel=max(.012,fwidth(band)+fwidth(weave));
-        float stroke=(1.-smoothstep(.018,.021+pixel,cut))*(1.-smoothstep(.047,.14,pixel));
-        float bead=1.-smoothstep(.009,.022+pixel,abs(cut-.055));
-        float flange=(1.-smoothstep(.09,.16,abs(height-3.95)));
-        gl_FragColor.rgb*=1.+flange*(bead*vec3(.26,.19,.084)-.52*stroke);
-        `)}
-      }` },
-  });
+  const collars = sealBays(root, plain);
+  bronzeTrim(metal,council,tone);
   const plates = lamplit(new T.MeshStandardMaterial({ color:0x055274, roughness:.29, side:T.DoubleSide }), map, most[0], lamps, 1), dark = new T.MeshStandardMaterial({ color:0x05080a, roughness:.3 });
   // A frosted edge and two thin inlays on each night's set of glass records.
   // The engravings follow the actual width of the plates and soften at distance.

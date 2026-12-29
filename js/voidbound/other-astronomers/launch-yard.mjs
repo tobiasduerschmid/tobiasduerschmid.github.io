@@ -1,161 +1,167 @@
-// The same lanterns that served as dwellings now shelter the launch watch.
-// The upper galleries carry optical relays. The lower ones supply the combs.
+// Two instrument banks watch the same hull. The tower at the left houses
+// the pilots' gallery, the one at the right the fuel works. The smaller
+// relays keep the launch in sight as it clears the water.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { metalwork } from './listeners-metalwork.mjs';
-import { patched } from './reef-surface.mjs';
-
-const turn = 2*Math.PI, bearing = turn/12;
-const shell = 0, bronze = 1, fibre = 2, amber = 3, panes = 4, opal = 5;
-const moving = 10, pivot = 58;
-const radial = (angle,r,y) => [r*Math.cos(angle),y,r*Math.sin(angle)];
+import { amber, bronze, fibre, finish, foil, foundry, grille, lantern, moving,
+  nacre, opal, panes, pivot, radial, row, shell, turn } from './launch-yard-metal.mjs';
+import { tideWorks } from './launch-current.mjs';
+import { express } from './launch-express.mjs';
+import { harbour, linkBanks } from './launch-yard-docks.mjs';
+import { serviceCraft } from './launch-yard-traffic.mjs';
+import { bankOffset, harbourBearing } from './launch-channel.mjs';
 
 // Metres along and behind the two banks, height and width relative to the
 // mould, then the level of the hull each instrument follows.
 const banks = [
-  [[-73,15,1,1,40],[-52,-13,.82,.72,-9],[-66,-45,.66,.94,36],
-    [-103,-74,.87,.89,-29],[-108,-29,.54,.84,13],[-132,-47,.88,1.18,7],[-78,-102,.59,.74,-33]],
-  [[57,6,1.05,1.04,11],[44,-24,.73,.76,42],[70,-52,.83,1,-26],
-    [94,-78,.65,.83,33],[92,-25,.55,.75,-23],[122,-60,.91,1.16,20],[71,-106,.56,.69,6]],
+  [[-39,112,1.08,1.15,40],[-51,145,1.25,1.02,-9],[-67,165,.84,.94,36],
+    [-63,191,.78,.82,-29],[-85,143,.98,1.16,13],[-113,138,1.71,1.36,7],[-94,187,.91,.85,-33]],
+  [[39,115,1.26,1.2,11],[41,155,1.28,1.18,42],[29,181,1.48,1.16,-26],
+    [4,216,1.26,1.1,33],[72,185,1.88,1.27,-23],[91,151,1.54,1.21,20],[58,207,1.36,1.4,6]],
 ];
 
-// Filter the lights in the local frame of each gallery. At grazing angles
-// individual rooms merge into a ribbon with the same mean brightness.
-const windows = `
-  float slot(float x,float halfWidth,float px){
-    return clamp(.5+(halfWidth-abs(x))/max(.01,px),0.,1.);
-  }
-  vec3 galleryLight(vec3 p,vec3 pixel,float face) {
-    float u=atan(p.z,p.x)*6.366198, v=p.y/2.2;
-    vec2 px=vec2(6.366198*length(pixel.xz)/length(p.xz),pixel.y/2.2);
-    vec2 cell=fract(vec2(u,v))-.5;
-    float bay=floor(u), row=floor(v);
-    float power=.5+.5*sin(bay*2.042035+row*2.7+yardSeed);
-    float warm=.5+.5*cos(bay*.785398+row);
-    // Arch, bronze mullions, a recessed wall with a strip of ceiling
-    // light, and the row of small lamps on the desk under the window.
-    float width=.28+.094*warm;
-    float arch=cell.y+.92*cell.x*cell.x;
-    float glass=slot(cell.x,width,px.x)*slot(arch,.282,px.y);
-    float opening=slot(cell.x,.91*width,px.x)*slot(arch+.012,.245,px.y);
-    float sill=slot(cell.y+.32,.024,px.y)*slot(cell.x,width+.035,px.x);
-    float grille=.88*slot(cell.x,.022,px.x)+.55*slot(cell.y-.102,.019,px.y);
-    float lamp=slot(cell.y-.154,.047,px.y)*slot(cell.x,.20,px.x);
-    float room=.17+.48*smoothstep(-.18,.22,cell.y)+.92*lamp;
-    vec3 tint=mix(vec3(.21,.76,.89),vec3(4.39,1.63,.38),smoothstep(.08,.36,warm));
-    float view=smoothstep(.04,.65,face), lit=.055+.98*power;
-    vec3 bulbs=vec3(.35,.81,.84)*slot(cell.y+.153,.035,px.y)*slot(abs(cell.x)-.14,.07,px.x);
-    vec3 wall=(opening*room*(1.-clamp(grille,0.,1.))+.13*(glass-opening)+.28*sill)*tint;
-    float lost=smoothstep(.23,.81,max(px.x,px.y));
-    return view*mix((wall+bulbs)*lit,vec3(.294,.133,.058),lost);
-  }
-`;
-
-// Broad reflections of the yard lights run over the patina. The directional
-// key, environment and absorption still come from the vessel's own ocean.
-const surface = `
-  vec3 pixel=fwidth(yard.xyz), eye=normalize(vViewPosition);
-  float face=clamp(dot(normal,eye),0.,1.), rim=pow(1.-face,2.);
-  vec3 mirror=transpose(mat3(viewMatrix))*reflect(-eye,normal);
-  float glint=pow(max(0.,dot(mirror,normalize(vec3(-.33,.8,.44)))),12.);
-  float relief=.49+.62*stuffWhat.b+.34*stuffWide;
-  vec3 copper=vec3(.77,.37,.12), ice=vec3(.02,.34,.51);
-  int kind=int(yard.w+.5);
-  if(kind==${bronze} || kind==${shell}){
-    float ledge=min(abs(yard.y-24.2),abs(yard.y-46.2));
-    float spill=.32*exp(-.48*max(0.,ledge-2.2));
-    vec3 shine=copper*(spill+.25*rim+.37*glint)+ice*(.16*rim+.18*max(mirror.y,0.));
-    totalEmissiveRadiance=relief*shine*(kind==${bronze}?1.:.24);
-    if(kind==${shell}) diffuseColor.rgb*=vec3(.1,.44,.6);
-  } else {
-    diffuseColor.rgb*=.25;
-    metalnessFactor=.34;
-    if(kind==${fibre}) totalEmissiveRadiance=vec3(.018,.32,.37)*relief*(.41+.59*face);
-    if(kind==${amber}) totalEmissiveRadiance=vec3(3.1,1.16,.21)*(.39+.86*face);
-    if(kind==${panes}) totalEmissiveRadiance=galleryLight(yard.xyz,pixel,face)*relief;
-    if(kind==${opal}){
-      float band=yard.y-${pivot}.;
-      float focus=pow(face,5.)*exp(-.62*band*band);
-      float layers=.66+.19*sin(4.*band+2.*yard.z)+.15*stuffWide;
-      totalEmissiveRadiance=ice*(.22+rim)+vec3(.022,.33,.29)*layers*face
-        +vec3(.66,1.71,1.37)*focus+vec3(.86,1.17,1.32)*glint;
-    }
-  }
-  totalEmissiveRadiance*=1.-.74*smoothstep(95.,202.,length(vViewPosition));
-`;
-
-function finish(body,rise) {
-  return patched(body,'deep launch galleries',{
-    uniforms:{yardRise:rise},
-    declare:'centroid varying vec4 yard; varying float yardSeed;\n',
-    vertexDeclare:'attribute float skin; attribute vec2 target; uniform float yardRise;\n',
-    vertex:{beginnormal_vertex:`
-      yardSeed=0.; yard=vec4(position,mod(skin,${moving}.));
-      #ifdef USE_INSTANCING
-        yardSeed=instanceMatrix[3].x;
-        vec2 aim=normalize(target+vec2(0.,yardRise));
-        mat2 tilt=mat2(aim.y,aim.x,-aim.x,aim.y);
-        if(skin>=${moving}.) objectNormal.xy=tilt*objectNormal.xy;
-      #endif`,begin_vertex:`
-      #ifdef USE_INSTANCING
-        vec2 hub=vec2(0.,${pivot}.);
-        if(skin>=${moving}.) transformed.xy=hub+tilt*(position.xy-hub);
-      #endif`},
-    fragmentDeclare:windows,fragment:{emissivemap_fragment:surface},
-  });
-}
-
-function lookoutDecks(kit,cast,{sides,near}) {
-  for(const [h,r] of [[22,5.25],[44,6.6]]){
+function lookoutDecks(kit,{decks,arches}) {
+  const {cast,ring}=kit;
+  for(const [h,r] of decks){
     cast(bronze,[[h-3,2.8],[h-1,r*.9],[h-.55,r*1.07],[h,r*1.07],[h+.16,r*.89]]);
     cast(panes,[[h,r*.95],[h+2.2,r],[h+4.4,r*.97]]);
     cast(bronze,[[h+4.23,r*.86],[h+4.42,r*1.09],[h+5,r*1.05],[h+6.85,r*.46]]);
-    kit.strand(fibre,.16,sides,5,t=>radial(turn*t,r*1.067,h-.25),true);
-    kit.strand(bronze,.13,sides,5,t=>radial(turn*t,r*1.051,h+2.22),true);
+    ring(fibre,h-.25,r*1.067,.16);
+    ring(foil,h+2.22,r*1.051,.13);
     for(let j=0;j<8;j++) {
-      const angle=turn*(j+.5)/8;
-      kit.strand(bronze,.20,5,5,t=>radial(angle,r*(1.03+.045*Math.sin(t*Math.PI)),h-.46+5*t));
-      if(near) for(const hand of [-1,1]) {
-        kit.strand(bronze,.105,6,5,t=>radial(angle+hand*t*t*.39,r*(1.045+.03*Math.sin(t*Math.PI)),h+2.1+t*2.47));
+      const a=turn*(j+.5)/8;
+      kit.strand(bronze,.20,5,5,t=>radial(a,r*(1.03+.045*Math.sin(t*Math.PI)),h-.46+5*t));
+      if(arches) for(const hand of [-1,1]) {
+        kit.strand(bronze,.105,6,5,t=>radial(a+hand*t*t*.39,r*(1.045+.03*Math.sin(t*Math.PI)),h+2.1+t*2.47));
       }
     }
   }
 }
 
-function station(near) {
-  const kit=metalwork(), sides=near?40:24;
-  function cast(skin,profile) {
-    const n=profile.length-1, at=t=>profile[Math.round(n*t)];
-    kit.strand(skin,t=>at(t)[1],n,sides,t=>[0,at(t)[0],0]);
+// A suspended landing curves out beyond the glass. Gallery rafters line up
+// with the roof bearings above it. Each carries its own small amber lamp.
+function balcony(kit,h,r) {
+  kit.ring(grille,h,r,.39);
+  kit.ring(foil,h+1.22,r,.135);
+  for(let j=0;j<24;j++){
+    const a=turn*j/24;
+    kit.strand(bronze,.115,2,5,t=>radial(a,r,h+t*1.22));
+    kit.strand(bronze,.16,4,5,t=>radial(a,r-2.1*t,h-2.7*t*t));
+    if(j%3===0) kit.lens(amber,radial(a,r,h+1.32),[.21,.26,.21],7,4);
   }
-  cast(shell,[[-7,8],[1,7.5],[6,4.6],[15,3.1],[21,4.3],[26,4.3],
-    [31,2.4],[37,2.2],[43,3.7],[47,4.4],[50,3.9],[52,2.5],[53,.05]]);
-  lookoutDecks(kit,cast,{sides,near});
-  for(let j=0;j<6;j++) {
-    // Bring each fibre out of the roof casting above the windows.
-    const trace=(t,r)=>radial(j*turn/6+.35*t,r+5.1-2.05*Math.sin(t*Math.PI),26.6+16.4*t);
-    kit.strand(bronze,.46,10,6,t=>trace(t,0));
-    kit.strand(fibre,.16,10,5,t=>trace(t,.41));
-    kit.strand(bronze,.51,10,6,t=>radial(j*turn/6-.22*t,6.8-3.3*Math.sin(2.46*t),2+19*t));
-  }
-  opticalHead(kit,near);
-  return kit.geometry();
 }
 
-// Two nested bearings carry a glass eye above the lookout deck, sheltered
-// by two swept horns. Each horn has a dark brass spine and a fine glass vein.
-function opticalHead(kit,near) {
-  const steps=near?36:20;
+// The pilots' balcony is reached along a spiral ramp. Between the landings
+// the dry routes and the power lines wind round the opposite side.
+function pilotHouse(kit) {
+  lookoutDecks(kit,{decks:[[22,6.25],[44,7.1]],arches:true});
+  balcony(kit,43.3,8.05);
+  for(let j=0;j<6;j++){
+    const trace=(t,r)=>radial(j*turn/6+.63*t,r+5.8-2.75*Math.sin(t*Math.PI),26.6+16.4*t);
+    kit.strand(bronze,.51,13,6,t=>trace(t,0));
+    kit.strand(fibre,.18,13,5,t=>trace(t,.46));
+    kit.strand(grille,.61,10,6,t=>radial(j*turn/6-.28*t,6.8-3.3*Math.sin(2.8*t),2+19*t));
+  }
+  const spiral=(t,y)=>radial(t*turn*1.15+.83,6.4+.44*t,26+18*t+y);
+  kit.strand(grille,.52,64,7,t=>spiral(t,0));
+  kit.strand(foil,.14,64,5,t=>spiral(t,.53));
+  for(let i=0;i<12;i++) kit.strand(bronze,.19,4,5,t=>{
+    const u=(i+.5)/12;
+    return radial(u*turn*1.15+.83,6.4+.44*u-4.15*t,26+18*u-t*2);
+  });
+}
+
+// Condensers sit in sealed cages. A bundle at each end returns to the
+// riser inside the central shaft. The outer band bears the lifting load.
+function condenser(kit,a) {
+  const q=(x,y,z)=>[x*Math.cos(a)-z*Math.sin(a),y,x*Math.sin(a)+z*Math.cos(a)];
+  kit.lens(nacre,q(5.9,35,0),[1.48,6.7,1.48],14,12);
+  for(const h of [-1,1]){
+    kit.strand(grille,.68,6,7,t=>q(5.9-2.7*t*t,35+h*(6.35+2.68*t),0));
+    kit.lens(foil,q(5.9,35+6.15*h,0),[1.11,.84,1.11],10,6);
+    kit.strand(bronze,.20,16,5,t=>q(5.9+1.4*Math.cos(turn*t),35+h*2.38,1.4*Math.sin(turn*t)),true);
+  }
+  for(let i=0;i<4;i++) kit.strand(bronze,.12,11,5,t=>{
+    const r=1.52*Math.sin(Math.PI*t), angle=.79+i*turn/4+.48*t;
+    return q(5.9+r*Math.cos(angle),35-6.77*Math.cos(Math.PI*t),r*Math.sin(angle));
+  });
+}
+
+function fuelWorks(kit) {
+  lookoutDecks(kit,{decks:[[22,7.24],[44,5.73]],arches:true});
+  balcony(kit,21.3,8.18);
+  kit.ring(bronze,36.2,7.73,.35);
+  kit.ring(fibre,36.44,7.84,.17);
+  for(let j=0;j<6;j++){
+    const a=turn*j/6;
+    condenser(kit,a);
+    kit.strand(bronze,.47,9,6,t=>radial(a,7.42-3.74*Math.sin(t*Math.PI),2+19*t));
+    kit.strand(bronze,.28,4,5,t=>radial(a+.45,2+5.87*t,34+2.2*t));
+  }
+}
+
+// Lighter relays use pressure hulls slung low between the decks. The spaces
+// between the spokes remain open to the sea all the way through the frame.
+function relay(kit) {
+  lookoutDecks(kit,{decks:[[22,5.48],[44,5.3]],arches:false});
+  kit.lens(lantern,[0,34.8,0],[3.07,5.08,3.07],14,8);
+  kit.ring(bronze,34.8,3.15,.26);
+  kit.ring(fibre,35.03,3.19,.105);
+  for(let j=0;j<6;j++) {
+    // Tie each leg into the flared footing and the gallery sill above.
+    const a=j*turn/6;
+    kit.strand(bronze,t=>.58-.31*t,6,5,t=>
+      radial(a-.45*t,6.48-2.98*Math.sin(2.72*t),1+20.1*t));
+  }
+  for(let j=0;j<5;j++){
+    kit.strand(foil,.28,7,5,t=>radial(j*turn/5+.93*t,4.95-.91*Math.sin(t*Math.PI),26.9+16*t));
+  }
+}
+
+function telescope(kit,steps) {
   for(const side of [-1,1]){
     const horn=(t,dr)=>[side*(4.4+2.8*Math.sin(4.5*t)-.63*t+dr),49+21*t,t*1.9];
-    kit.strand(bronze,t=>.87-.74*t,steps,7,t=>horn(t,0));
+    kit.strand(bronze,t=>.87-.74*t,steps,6,t=>horn(t,0));
     kit.strand(fibre,t=>.21-.10*t,steps,5,t=>horn(t,-.83+.72*t));
     kit.lens(amber,horn(1,0),[.21,.41,.21],8,4);
-    kit.strand(bronze,.31,5,6,t=>[side*(4.5+2.4*t),pivot,t*.8]);
+    kit.strand(bronze,.31,2,6,t=>[side*(4.5+2.4*t),pivot,t*.8]);
+    // The upper vanes carry a cascade of signal lanterns above the glass.
+    if(steps>20) for(let i=0;i<5;i++){
+      const u=.27+i*.105, [x,y,z]=horn(u,0);
+      kit.strand(foil,.15,5,5,t=>[x+side*t*2.36,y+2.65*t*t,z-1.28*t]);
+      kit.lens(i%2?fibre:amber,[x+side*2.36,y+2.65,z-1.28],[.27,.51,.27],8,5);
+    }
   }
-  kit.hoop(bronze,[0,pivot,0],4.81,.39,steps,7);
-  kit.hoop(fibre,[0,pivot,.22],4.52,.14,steps,5);
+}
+
+// An exposed fork leaves the upper horizon unobstructed, with a pair of
+// navigation beacons standing outboard of the bearing.
+function fork(kit) {
+  for(const side of [-1,1]) {
+    const arm=(t,r)=>[side*(3.14+4.4*Math.sin(t*1.32)+r),49+9*t,t*.38];
+    kit.strand(grille,t=>1.2-.47*t,10,7,t=>arm(t,0));
+    kit.strand(foil,.18,10,5,t=>arm(t,.87-.26*t));
+    kit.strand(bronze,.42,2,6,t=>[side*(4.7+t*2.8),pivot,.38*t]);
+    kit.lens(bronze,arm(1,0),[1.1,.98,1.1],10,5);
+    kit.strand(foil,t=>.55-.43*t,8,5,t=>[side*(7.28-.48*t),pivot+5*t,.38]);
+    kit.lens(amber,[side*6.8,pivot+5,.38],[.24,.42,.24],8,4);
+  }
+}
+
+function station(places,house,head,sides,settings) {
+  const kit=foundry(sides), steps=sides-4;
+  kit.cast(shell,[[-48,8],[-7,8],[1,7.5],[6,4.6],[15,3.1],[21,4.3],[26,4.3],
+    [31,2.4],[37,2.2],[43,3.7],[47,4.4],[50,3.9],[52,2.5],[53,.05]]);
+  kit.cast(grille,[[6.2,4.27],[7,4.74],[8.47,4.53],[9.5,3.8]]);
+  kit.ring(foil,7.4,4.66,.16);
+  house(kit);
+  head(kit,steps);
+  // The silhouette of the bearing stays round in the closer travelling shot.
+  const rim=Math.max(28,steps);
+  kit.hoop(bronze,[0,pivot,0],4.81,.39,rim,7);
+  kit.hoop(fibre,[0,pivot,.22],4.52,.14,rim,5);
   for(const side of [-1,1]) kit.lens(amber,[side*4.81,pivot,.35],[.39,.39,.33],10,5);
   iris(kit,steps);
+  return row(kit.geometry(),places,settings.material,settings.ground);
 }
 
 function iris(kit,steps){
@@ -163,7 +169,7 @@ function iris(kit,steps){
   for(const side of [-1,1]){
     kit.strand(moving+bronze,.31,2,6,t=>[0,pivot+side*(3.21+t*1.65),0]);
     kit.lens(moving+bronze,[0,pivot+side*3.54,0],[.75,.61,.75],10,6);
-    kit.strand(moving+bronze,.15,steps/2,6,t=>{
+    kit.strand(moving+foil,.15,steps/2,6,t=>{
       const a=t*Math.PI, twist=.94*Math.cos(a), r=1.54*Math.sin(a)*side;
       return [r*Math.sin(twist),pivot-3.65*Math.cos(a),r*Math.cos(twist)];
     });
@@ -171,49 +177,30 @@ function iris(kit,steps){
   }
 }
 
-function stations(places,near,{material,ground}) {
-  const towers=new T.InstancedMesh(station(near),material,places.length);
-  const targets=[];
-  places.forEach(([x,z,height,width,level],i)=>{
-    // Keep the gimbal's plane through the vessel axis. Compensate for
-    // nonuniform casting scale before turning the eye towards its target.
-    const matrix=new T.Matrix4().makeRotationY(-Math.atan(z/x));
-    targets.push(Math.sign(x)*Math.hypot(x,z)*height/width,level-ground-pivot*height);
-    matrix.scale(new T.Vector3(width,height,width)).setPosition(x,0,z);
-    towers.setMatrixAt(i,matrix);
-  });
-  towers.geometry.setAttribute('target',new T.InstancedBufferAttribute(new Float32Array(targets),2));
-  return towers;
-}
-
-// The feeds hang from insulated collars. The coloured strands ride on the
-// upper surface of the cable and meet the gallery and the comb at its ends.
-function conduit(kit,a,b,sag) {
-  const arc=(t,rise=0)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-4*sag*t*(1-t)+rise,a[2]+(b[2]-a[2])*t];
-  kit.strand(shell,.59,22,7,t=>arc(t));
-  kit.strand(fibre,.17,22,5,t=>arc(t,.53));
-  for(let i=1;i<10;i++){
-    kit.lens(bronze,arc(i/10),[.85,.85,.85],8,4);
-    if(i%3===2) kit.lens(amber,arc(i/10,.81),[.23,.30,.23],8,4);
-  }
-}
-
-/** Stand the monitoring stations on the same ground as the launch cradle.
- * Comb bearings use the original model's axes, before the yard turns. */
-export function launchYard({ground,comb},angles,body) {
-  const yard=new T.Group(), kit=metalwork(), rise={value:0}, material=finish(body,rise);
-  yard.position.y=ground;
-  yard.rotation.y=bearing;
-  yard.add(stations(banks.flatMap(bank=>bank.slice(0,2)),true,{material,ground}),
-    stations(banks.flatMap(bank=>bank.slice(2)),false,{material,ground}));
-  const deck=([x,z,height],level)=>[x,level*height,z];
-  banks.forEach((bank,i)=>{
-    const contact=radial(angles[i]+bearing,comb.radius+comb.deep+.25,comb.top-1.6-ground);
-    conduit(kit,deck(bank[0],21.6),contact,5);
-    for(const [a,b,level,sag] of [[0,1,43.6,7],[1,2,21.6,4],[2,3,43.6,6],[2,6,21.6,4],[3,4,21.6,4],[4,5,43.6,6]]){
-      conduit(kit,deck(bank[a],level),deck(bank[b],level),sag);
-    }
-  });
-  yard.add(new T.Mesh(kit.geometry(),material));
-  return {root:yard,track(y){rise.value=y;}};
+/** Install the two banks on the original seabed. Bearings are measured
+ * before the yard turns. Travel and time are both absolute within the shot. */
+export function launchYard({ground},body,middle) {
+  const root=new T.Group(), rise={value:0}, material=finish(body,rise,middle+ground);
+  const settings={material,ground}, [west,east]=banks;
+  root.position.y=ground;
+  root.rotation.y=harbourBearing;
+  const port=new T.Group();
+  port.position.fromArray(bankOffset);
+  root.add(port);
+  port.add(station([west[0]],pilotHouse,telescope,40,settings),
+    station([east[0]],fuelWorks,fork,40,settings),
+    station([west[1],west[3],west[5],east[2],east[4],east[6]],relay,fork,36,settings),
+    station([east[1],east[3],east[5],west[2],west[4],west[6]],relay,telescope,36,settings));
+  const current=tideWorks(root,material);
+  const traffic=serviceCraft(material), trains=express(port,material,banks);
+  port.add(linkBanks(material,banks),...harbour(material),traffic.mesh);
+  return {root,port,track(y,seconds=0){
+    // When the last gallery is behind the lens, omit the whole port,
+    // including its small craft, from the upward view and shadow map.
+    port.visible=seconds<3.48;
+    rise.value=y;
+    current(seconds);
+    traffic.move(seconds);
+    trains(seconds);
+  }};
 }

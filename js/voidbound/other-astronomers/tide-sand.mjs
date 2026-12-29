@@ -48,7 +48,7 @@ const look = `
   vec3 sandHere() {
     vec2 p=lies.xz, q=bedPlace(p); here=texture2D(bed,q);
     float around=textureLod(bed,q,bedLod(5.5)).r, high=clamp((here.r-around)/.014,-1.,1.), low=max(-high,0.);
-    float metres=distance(lies,cameraPosition), near=smoothstep(5.,.6,metres);
+    float metres=distance(lies,cameraPosition), near=(1.-smoothstep(.6,5.,metres));
     // The topmost grains go with the water, most of all on the crests.
     vec2 slid=p-vec2(swing*(.004+.009*max(high,0.)),0.);
     vec2 g=slid/${GRAINS}, g2=mat2(.788,.616,-.616,.788)*slid/${(GRAINS*1.37).toFixed(3)};
@@ -82,7 +82,7 @@ const look = `
     // The sand just below a crest sees blue skylight but no direct sun.
     tone*=mix(vec3(.57,.82,1.17),vec3(1.),smoothstep(.06,.91,here.a));
     // Where the water has just swept a crest bare, the grains lie close and wet, and mirror the low sun for a moment.
-    float swept=.5+.5*sin(sweeps-9.*wide-1.2*middle); gleam=smoothstep(.05,.7,high)*swept*swept*(1.-lie)*smoothstep(9.,2.,metres);
+    float swept=.5+.5*sin(sweeps-9.*wide-1.2*middle); gleam=smoothstep(.05,.7,high)*swept*swept*(1.-lie)*(1.-smoothstep(2.,9.,metres));
     slope*=1.-.55*gleam;
     slopeOfSand=vec3(-here.g,1.,-here.b)-vec3(slope.x,0.,slope.y)*mix(.14,.32,near);
     return tone;

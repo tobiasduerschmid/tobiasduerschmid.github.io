@@ -9,35 +9,14 @@ import { recordingMirror } from './recording-mirror.mjs';
 import { revisit } from './cosmos-return.mjs';
 import { snowfall } from './detector-water.mjs';
 import { wholeScreen } from './cosmos-fog.mjs';
-import { curve } from './cosmos-path.mjs';
+import { descentTo, surface } from './cosmos-descent.mjs';
 import { ease, sequence } from './sea.mjs';
+
+export { surface };
 
 /** About there, on a line beside the knot, hangs the eye that catches it. */
 const wanted = new T.Vector3(7*2*Math.sqrt(3)/2, NET.height-3.4-3.3*4, 7*(3+2/2));
-/** All moments are seconds since the beginning of the shot. At this one we go through the surface. */
-export const surface = 14.75;
-const moments = { in:17.02, lamp:17.21 };
-const crossing = curve([surface-.1, surface, 15.1, 15.45, 15.75, 16, 16.25, 16.5, 16.75, 17.05, 17.6, 19.7], [44, 38, 27, 6, -23, -98, -253, -322, -342.3, -345.85, -346.32, -346.36]);
-// During the speed ramp, average positions over a symmetric interval.
-// A centred kernel preserves constant motion, has no lag and can be sought
-// in either direction. Return to the original path before the eye fills
-// the lens so its registration and the contact instant stay exact.
-function height(t) {
-  const width = .072*ease(14.74,15.54,t)*(1-ease(16.31,16.83,t));
-  if (width===0) return crossing(t);
-  return (crossing(t-2*width)+4*crossing(t-width)+6*crossing(t)+4*crossing(t+width)+crossing(t+2*width))/16;
-}
-
-// Ease into a long, nearly constant angular velocity and ease out again.
-// This lets the eye follow the roofs when the view is turning fastest.
-function tilt(t) {
-  const progress = T.MathUtils.clamp((t-14.74)/(16.05-14.74),0,1);
-  const edge = .275, p = Math.min(progress,1-progress);
-  const u = Math.min(1,p/edge);
-  const turn = (p<edge ? edge*u*u*u*(1-.5*u) : p-.5*edge)/(1-edge);
-  return progress<.5 ? turn : 1-turn;
-}
-const beside = curve([surface, 16.3, 16.8, 17.3, 19.7], [.9, .9, .95, .98, .84]);
+const lamp = 17.21;
 
 /** Where the sun stands over the water: before us and to the left, late in the afternoon. */
 const sunWay = new T.Vector3(-.46, .62, -.64).normalize();
@@ -154,12 +133,9 @@ export async function createDive(renderer, rest = async () => {}) {
   const water = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ glslVersion:T.GLSL3, uniforms, vertexShader:wholeScreen, fragmentShader:sea, depthTest:false, depthWrite:false }));
   water.frustumCulled = false;
   water.renderOrder = -50;
-  const { caught, seat } = sleepingEye(array.eyes, wanted), sunk = caught.y-wanted.y;
+  const { caught, seat } = sleepingEye(array.eyes, wanted);
   const towns = await revisit(caught,uniforms,waterColour,rest);
-  const view = new T.PerspectiveCamera();
-  aim(view,moments.in);
-  const normal = view.position.clone().sub(caught).normalize();
-  const contact = { point:caught.clone().addScaledVector(normal,.212), time:moments.in };
+  const { aim, contact, speedAt } = descentTo(caught,wanted.y);
   // During the steep drop the whole array comes into view within a second.
   await array.plan(aim, 16.3, 17.2, .025);
   await array.plan(aim, 17.2, 19.7, .25);
@@ -169,26 +145,11 @@ export async function createDive(renderer, rest = async () => {}) {
     const deep = new T.Scene();
     deep.background = new T.Color(.0008, .0055, .0205);
     deep.add(array.root);
-    array.work(moments.in-1.6);
+    array.work(contact.time-1.6);
     await array.mirror(renderer,deep,rest,caught);
   }
   const shoal = school(), gate = new T.Vector3(caught.x-2.6, 19, caught.z-8.5);
   root.add(water, shoal.fish, towns.root, array.root, snow.mesh);
-
-  function aim(camera, time) {
-    const y = height(time)+sunk*ease(16.2, 16.7, time), out = beside(time), late = ease(16.3, 17.2, time);
-    camera.position.set(caught.x+.36*out, y, caught.z+out*1.02);
-    // At first we look ahead into the light, then the depth draws our look down, and at the end it rests on the eye.
-    const down = tilt(time);
-    if (time < 16.05) {
-      camera.rotation.set(T.MathUtils.lerp(-.12, -Math.PI/2, down), T.MathUtils.lerp(.34, 0, down), 0, 'YXZ');
-      camera.updateMatrixWorld();
-    }
-    camera.up.set(0, late, -1+late).normalize();
-    if (time >= 16.05) camera.lookAt(caught.x-.44*late+.36*out*(1-late), Math.min(y-1e-3, caught.y+.02) , caught.z);
-    camera.updateMatrixWorld();
-    return y;
-  }
 
   /** Sets the camera and everything below the surface for a second of the shot. Returns how much light the lamp gives. */
   function update(camera, time) {
@@ -203,14 +164,14 @@ export async function createDive(renderer, rest = async () => {}) {
     if (shoal.fish.visible) shoal.swim(time, y, gate);
     array.root.visible = y < -40;
     snow.mesh.visible = time>surface;
-    const speed = (height(time+.02)-height(time-.02))/.04;
+    const speed = speedAt(time);
     if (array.root.visible) {
       // At these seconds of its work the broad beams of the knot pass far from our eye, which is dark until its own lamp comes on.
       array.work(time-1.6);
       array.observe(camera,time,caught,Math.abs(speed));
     }
     snow.fall(time, new T.Vector3(0, speed, 0).clampLength(0,60),ease(surface,surface+.63,time));
-    const on = ease(moments.lamp, moments.lamp+.22, time);
+    const on = ease(lamp, lamp+.22, time);
     array.signal(contact.point, time-contact.time, on);
     return on;
   }

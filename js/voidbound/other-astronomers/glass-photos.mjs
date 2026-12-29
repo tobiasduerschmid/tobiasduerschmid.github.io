@@ -19,8 +19,8 @@ function lies(root, at, ahead, back, size = 1.25) {
   root.scale.setScalar(size);
 }
 /** Somebody in the picture. POSE is what swimmer.mjs understands. */
-function somebody(scene, { at, ahead, back = [0, 1, 0], seed, young = 0, marked = false, size = young ? .62 : 1.25, seconds = seed*3.7, ...pose }) {
-  const one = createSwimmer({ seed, young, marked });
+function somebody(scene, { at, ahead, back = [0, 1, 0], seed, young = 0, marked = false, braced = false, size = young ? .62 : 1.25, seconds = seed*3.7, ...pose }) {
+  const one = createSwimmer({ seed, young, marked, braced });
   lies(one.root, at, ahead, back, size);
   one.swim(seconds, { energy:.5, ...pose });
   one.mesh.castShadow = true;
@@ -93,8 +93,8 @@ function sphereOfAir(scene, at, radius) {
       vec3 fire(vec3 p) {
         p.y+=.58; float h=p.y/1.25; if (h<0.||h>1.15) return vec3(0.);
         float t=pow(max(h,0.),1.3); p.x+=t*(.30*(lump(vec3(p.x*3.,p.y*3.1+3.,p.z*3.))-.5)+.07*sin(p.y*7.)); p.z+=t*.20*(lump(vec3(p.x*3.+9.,p.y*3.1,p.z*3.))-.5);
-        float wide=.235*pow(max(0.,sin(3.14159265*pow(clamp(h,0.,1.),.60))),1.1)+.002, r=length(p.xz)/wide, torn=lump(p*vec3(9.,4.,9.)+2.)*.7*t, body=smoothstep(1.05,.55,r+torn), heart=smoothstep(.95,.1,r+torn*.8);
-        vec3 gold=mix(vec3(1.,.30,.05),vec3(1.,.66,.26),heart); return mix(vec3(.08,.22,.9)*.35*smoothstep(1.1,.8,r)*smoothstep(.2,.7,r),gold*(1.2+7.*heart)*body,smoothstep(.03,.22,h))*smoothstep(1.12,.75,h+torn*.4);
+        float wide=.235*pow(max(0.,sin(3.14159265*pow(clamp(h,0.,1.),.60))),1.1)+.002, r=length(p.xz)/wide, torn=lump(p*vec3(9.,4.,9.)+2.)*.7*t, body=(1.-smoothstep(.55,1.05,r+torn)), heart=(1.-smoothstep(.1,.95,r+torn*.8));
+        vec3 gold=mix(vec3(1.,.30,.05),vec3(1.,.66,.26),heart); return mix(vec3(.08,.22,.9)*.35*(1.-smoothstep(.8,1.1,r))*smoothstep(.2,.7,r),gold*(1.2+7.*heart)*body,smoothstep(.03,.22,h))*(1.-smoothstep(.75,1.12,h+torn*.4));
       }
       vec3 around(vec3 d) { float g=max(0.,dot(d,vec3(0.,1.,0.))); return mix(vec3(.002,.008,.022),vec3(.03,.11,.26),g*g*g)+vec3(1.,.52,.18)*.10*pow(max(0.,-d.y+.3),2.); }
       void main(){
@@ -119,7 +119,7 @@ async function flame(scene, camera) {
   lampAt(scene, [0, 1.72, 0], new T.Color(1, .56, .22), 62, { size:.06, shadow:true });
   ground(scene, 3, [[-4.6, 2.2, .7], [4.9, 1.0, .5], [7.5, -8, 2.6], [-9, -9, 3.4], [-1.5, -13, 3]]);
   // Where each one hangs: its direction from the flame, how far, how high. In front the ring is open for us.
-  const places = [[2.62, 4.3, 1.0], [2.12, 4.0, 2.7], [.96, 4.05, 2.9], [.44, 4.25, .95], [-.02, 3.6, 2.3], [-.42, 3.9, 1.1], [-.86, 3.7, 2.7], [-1.30, 4.3, 1.25], [-1.72, 3.8, 2.9], [-2.16, 4.1, 1.3], [-2.62, 3.7, 2.5], [-3.10, 3.7, 1.7]];
+  const places = [[2.62, 4.3, 1.0], [2.12, 4.0, 2.7], [.96, 4.05, 2.9], [.44, 4.25, .95], [-.02, 3.6, 2.3], [-.42, 3.9, 1.1], [-.86, 3.7, 2.7], [-1.30, 4.3, 1.25], [-1.72, 3.8, 2.9], [-2.16, 4.1, 1.3], [-2.62, 3.7, 2.5], [-3.13, 4.05, 1.45]];
   places.forEach(([a, r, y], i) => {
     const at = [r*Math.cos(a), y, r*Math.sin(a)], in_ = [-at[0], 1.7-y, -at[2]], child = i === 3 || i === 7;
     // The body stands steeply in the water, so that both wings can open to the light.
@@ -265,8 +265,8 @@ function wedding(scene, camera) {
   }
   for (const side of [-1, 1]) {
     const partner = somebody(scene, { at:[side*1.248, 3, 0], ahead:[-side, .32, 0],
-      back:[0, .62, 1], size:1.23, seed:63+side, seconds:1.8, energy:.25, glide:.95,
-      look:.38, right:side < 0 ? .43 : .68, left:side < 0 ? .68 : .43, spread:.57, palm:.6, speak:1, tone:side < 0 ? 1 : 0 });
+      back:[0, .62, 1], size:1.23, braced:true, seed:63+side, seconds:1.8, energy:.25, glide:.95,
+      look:.38, right:side < 0 ? .43 : .625, left:side < 0 ? .625 : .43, spread:.57, palm:.6, speak:1, tone:side < 0 ? 1 : 0 });
     vows(partner.mesh.material);
   }
   const random = sequence(235), fire = [];

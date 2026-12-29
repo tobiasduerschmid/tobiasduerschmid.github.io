@@ -1,10 +1,15 @@
 // The place under the sea from which the vessels leave: the cradle, the two combs that split the water, the ground, and builders who came to look.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { model } from './assets.mjs';
+import { observatory } from './launch-channel.mjs';
+import { cradleLights } from './launch-cradle.mjs';
 import { createBubbles } from './launch-bubbles.mjs';
 import { heightAt, moments } from './launch-path.mjs';
+import { channelFloor } from './launch-seabed.mjs';
+import { metropolis } from './launch-metropolis.mjs';
 import { launchYard } from './launch-yard.mjs';
 import { bronze, rock } from './materials.mjs';
+import { distantLantern } from './reef-lantern.mjs';
 import { createSwimmer, signal } from './swimmer.mjs';
 import { grownBronze } from './vessel-metal.mjs';
 
@@ -12,11 +17,13 @@ import { grownBronze } from './vessel-metal.mjs';
 const across = -27*Math.PI/180, angles = [Math.PI + across + .16, across - .1];
 const middle = -90;
 
-// Where they hang, how large they are, where they look. The first ones are close to the lens.
+// Spectators keep to the observatory, the second bridge and harbour
+// railings. The remote cradle and its power station operate unattended.
 const lookers = [
-  { at:[46.4, -48.6, 57.2], tilt:.25 }, { at:[33.5, -41.5, 61], tilt:-.35 },
-  { at:[21, -52, 24], tilt:.2 }, { at:[25.5, -47, 15], tilt:-.3 }, { at:[4, -50, 30], tilt:.15 }, { at:[-6, -44, 27], tilt:-.2 }, { at:[-20, -50, 22], tilt:.3 },
-  { at:[17, -30, 17], tilt:.1 }, { at:[13, -12, 19], tilt:-.15 }, { at:[-16, -22, 14], tilt:.25 }, { at:[22, -8, 3], tilt:-.1 },
+  { at:[-49,77,224], tilt:.25 }, { at:[-45,71,206], tilt:-.35 },
+  { at:[-43,74,200], tilt:.2 }, { at:[-47,68,193], tilt:-.3 }, { at:[-31,62,193], tilt:.15 },
+  { at:[-38,70,162], tilt:-.2 }, { at:[-31,77,143], tilt:.3 }, { at:[-21,58,135], tilt:.1 },
+  { at:[22,60,160], tilt:-.15 }, { at:[21,65,145], tilt:.25 }, { at:[18,54,131], tilt:-.1 },
 ];
 
 function placed(place, { at, tilt }) {
@@ -40,13 +47,11 @@ function crowd(root, fineness) {
   });
   return t => {
     for (const { one, place, home, i } of people) {
-      // They hang in the water and tread it slowly. When the vessel goes, the pull of the water takes them along a little.
-      const pulled = T.MathUtils.smoothstep(t, moments.free + .2, moments.free + 2.4);
       // Wonder spreads through the spectators in the last moments before release.
       const wave = signal(t, .3 + .31*i, 2, .95, 3.8);
       if (one.mesh.isInstancedMesh) one.say(0, wave.speak, wave.tone);
       one.swim(t, { reach:.2 + .15*Math.sin(i*2.1), energy:.25, look:.85, ...wave });
-      place.position.set(home.x*(1 - .05*pulled), home.y + .25*Math.sin(t*.6 + i*1.7) + 3*pulled, home.z*(1 - .05*pulled));
+      place.position.set(home.x + .44*Math.sin(t*.39+i), home.y + .25*Math.sin(t*.6+i*1.7), home.z);
     }
   };
 }
@@ -79,39 +84,48 @@ function dissolving(material) {
 
 /** Dawn comes in through gaps between the long waves. Each shaft follows the
  * direction of the sun in the water. Depth testing lets a rib interrupt it. */
-function dawn(sun) {
+function dawn(sun, port) {
   const geometry = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1, 1));
-  geometry.instanceCount = 24;
+  geometry.instanceCount = 40;
+  const galleries = port.localToWorld(new T.Vector3(-23,77,172));
   const material = new T.ShaderMaterial({
     transparent:true, depthWrite:false, blending:T.AdditiveBlending, side:T.DoubleSide, forceSinglePass:true,
-    uniforms:{ toSun:{ value:new T.Vector3() }, seconds:{ value:0 } },
+    uniforms:{ harbour:{ value:galleries }, toSun:{ value:new T.Vector3() }, seconds:{ value:0 } },
     vertexShader:`
-      uniform vec3 toSun; uniform float seconds;
+      uniform vec3 toSun, harbour; uniform float seconds;
       varying vec3 path; varying float across, power;
       void main(){
         float i=float(gl_InstanceID), a=fract(i*.618034), b=fract(i*.414214+.31);
         vec3 side=normalize(cross(toSun,vec3(0.,1.,0.)));
-        vec3 base=vec3(0.,-90.,0.)+side*(116.*a-58.)+vec3(0.,52.*b-26.,0.);
+        bool town=i>=24.;
+        vec3 centre=town?harbour:vec3(0.,-90.,0.);
+        vec3 base=centre+side*(116.*a-58.)+vec3(0.,52.*b-26.,0.);
         base+=side*1.6*sin(.4*seconds+17.*i);
         vec3 axis=normalize(cross(toSun,cameraPosition-base));
         across=2.*position.x;
         vec3 here=base-toSun*((base.y+165.*uv.y)/toSun.y)+axis*across*(4.+8.*b);
         path=here-cameraPosition;
-        power=.68+.32*sin(seconds*.63+23.*i);
+        power=(town?.58:1.)*(.68+.32*sin(seconds*.63+23.*i));
         gl_Position=projectionMatrix*viewMatrix*vec4(here,1.);
       }`,
     fragmentShader:`
       varying vec3 path; varying float across, power;
+      uniform float seconds;
       void main(){
         float far=length(path), depth=-cameraPosition.y-path.y;
         float veil=(1.-across*across)*smoothstep(0.,30.,depth)*(1.-smoothstep(65.,165.,depth));
         float beam=power*veil*veil*smoothstep(15.,50.,far)*exp(-.007*far);
         // Narrow caustic cores split the broad shafts at dawn. They share
         // the motion of the wave above, disappearing into blue at depth.
-        float crest=across+.21*sin(6.*power);
-        float focus=exp(-64.*crest*crest)+.42*exp(-142.*(crest-.31)*(crest-.31));
+        // The finite angular size of the star softens the cores with depth.
+        // Small eddies in the suspended silt break up the long, even streaks.
+        vec3 p=cameraPosition+path;
+        float silt=.78+.13*sin(dot(p,vec3(.12,.19,.21))+.37*seconds)
+                      +.09*sin(dot(p,vec3(.29,-.36,.17))-.64*seconds);
+        float crest=across+.21*sin(6.*power), width=1.+.00015*depth*depth;
+        float focus=(exp(-64.*crest*crest/width)+.42*exp(-142.*(crest-.31)*(crest-.31)/width))*inversesqrt(width);
         vec3 tint=mix(vec3(.094,.054,.016),vec3(.008,.043,.104),smoothstep(30.,112.,depth));
-        gl_FragColor=vec4(tint*beam*(.72+1.85*focus),1.);
+        gl_FragColor=vec4(tint*beam*silt*(.82+1.6*focus),1.);
       }`,
   });
   const mesh = new T.Mesh(geometry, material);
@@ -153,14 +167,23 @@ export async function createDeep({ axis, lampLight, lampEnds, tanks, sun, finene
   ground.receiveShadow = true;
   // It lies nearly in the dark: small computers leave it out.
   ground.visible = fineness > 1;
-  const yard = launchYard(shapes.about, angles, bronze({ silt:.08, wear:1.35, scale:2.6 }));
+  const yard = launchYard(shapes.about, bronze({ silt:.08, wear:1.35, scale:2.6 }), middle);
+  const [lantern, traffic, floor] = await Promise.all([distantLantern(),metropolis(yard.root),channelFloor()]);
+  yard.root.add(floor);
+  lantern.position.fromArray(observatory);
+  lantern.rotation.y = .57;
+  yard.port.add(lantern);
   standing.add(ground, yard.root);
-  const live = crowd(standing, fineness), bubbles = createBubbles({ comb:shapes.about.comb, angles, intakes:[tanks[0] + 5, tanks[1] + 3], free:moments.free, rise:moments.nose - moments.free, axis, lampLight, sun });
-  const rays = dawn(sun);
+  const live = crowd(yard.port, fineness), bubbles = createBubbles({ comb:shapes.about.comb, angles, intakes:[tanks[0] + 5, tanks[1] + 3], free:moments.free, rise:moments.nose - moments.free, axis, lampLight, sun });
+  const rays = dawn(sun, yard.port), illuminate = cradleLights(standing, shapes.about.ribs);
   root.add(bubbles.root, rays.mesh);
-  return { root, update(t, fineness) {
+  const window = lantern.localToWorld(new T.Vector3(0,0,6.6));
+  return { root, window, update(t, fineness) {
     rays.update(t, fineness);
-    yard.track(heightAt(t)-middle);
+    charged.emissiveIntensity = 1.45 + 1.03*T.MathUtils.smoothstep(t,1.2,moments.free);
+    illuminate(t);
+    yard.track(heightAt(t)-middle, t);
+    traffic(t);
     fine.visible = fineness > 1;
     light.visible = !fine.visible;
     live(t);

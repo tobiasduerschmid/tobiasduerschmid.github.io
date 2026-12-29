@@ -1,5 +1,6 @@
 // Inside the first plate. What is a hair's breadth in the glass becomes a street: pages of writing and drawings hang behind each other, then photographs, and the last one is the first picture of the next shot.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { travel } from './dive-timing.mjs';
 import { filmCurve } from './lens.mjs';
 import { pageOfSigns } from './glass-signs.mjs';
 import { track } from './glass-track.mjs';
@@ -8,11 +9,12 @@ import { ease, sequence } from './sea.mjs';
 
 const mm = .001, pale = [.26, .76, 1.14], gold = [1.16, .64, .22];
 /** Where the camera goes in: in the round map of the great drawing. */
-export const entry = [-.031, .013];
+const entry = [-.031, .013];
+const handoff = 22.95;
 /** The height of an ordinary photograph. */
 const unit = .45*mm;
 /** While it dives the camera sees wider. */
-export const angle = 46;
+const angle = 46;
 const last = { z:-6.0*mm, from:.5*unit/Math.tan(angle*Math.PI/360) };
 
 // Each pair shares a focal plane. Keep both prints sharp during a slow push,
@@ -35,24 +37,39 @@ const large = [
 ];
 export const photographs = large.map(({ name }) => name).filter(name => name !== 'moving');
 
-// Track the depth of the camera and the depth of the subject in millimetres.
-// This keeps the focus on the print even while the camera is easing to a stop.
-// At the end, space the camera stops by the fraction of the screen the
-// reef fills. This avoids a burst of acceleration in the final few frames.
+// Depths in the plate are in millimetres. Space the closing stops
+// by the fraction of the screen the last print (the reef) fills.
 const reefDistance = fraction => (last.z+last.from/fraction)/mm;
-const depth = track([
-  [22.95, 13, 4], [23.25, 8.7, 5.7], [23.48, 4.8, 3.15],
+const inPlate = [
+  [23.25, 8.7, 5.7], [23.48, 4.8, 3.15],
   [first.arrive, first.z+1.74, first.z], [first.leave, first.z+1.60, first.z],
   [second.arrive, second.z+1.74, second.z], [second.leave, second.z+1.60, second.z],
   [moon.arrive, moon.z+1.16, moon.z], [moon.leave, moon.z+1.04, moon.z],
   [moon.leave+.18, -2.54, -5.4], [moon.leave+.29, reefDistance(.40), -5.94],
   [moon.leave+.37, reefDistance(.68), last.z/mm], [moon.leave+.48, reefDistance(.91), last.z/mm],
   [moon.leave+.57, reefDistance(1), last.z/mm],
+].map(([time, eye, subject]) => {
+  const opening = .055+.165*(1-ease(handoff, 23.6, time));
+  return [time, ...entry, eye*mm, ...entry, subject*mm, angle, opening, 0];
+});
+
+/** Sample the bench and plate in one continuous move. Starting a second
+ * track at the handoff would bring the camera to rest mid-dive. */
+export const archiveCamera = track([
+  // Stop down along the inscription, then open up for the index symbols.
+  [11.30, -.128, .012, .046, -.072, .062, .005, 30, 7.9, .05],
+  [14.10, -.118, -.040, .050, -.056, .012, .003, 30, 5.4, .02],
+  [16.25, -.118, -.172, .094, -.086, -.114, .001, 30, 4.4, .03],
+  [17.75, .040, -.176, .112, .062, -.113, .001, 30, 5.2, .01],
+  [18.45, .060, -.190, .230, .026, -.085, .001, 30, 8, .02],
+  [19.75, .060, -.060, .600, .030, -.004, 0, 30, 15, 0],
+  [21.45, .010, -.020, .555, .022, -.001, 0, 30, 15, 0],
+  [21.95, -.004, -.008, .330, .004, .003, 0, 31, 9, 0],
+  [22.30, -.022, .006, .130, -.022, .010, 0, 34, 4, 0],
+  [22.62, ...entry, .045, ...entry, .002, 39, 1.5, 0],
+  [handoff, ...entry, .013, ...entry, .004, angle, .22, 0],
+  ...inPlate,
 ]);
-export function wayInside(time) {
-  const [z, focus] = depth(time);
-  return [0, 0, z, z-focus];
-}
 
 const photoVertex = `varying vec2 at; varying float bright; varying float far; varying vec3 ray; attribute vec4 piece; void main(){
   at=piece.xy+uv*piece.z; bright=piece.w; mat4 view=modelViewMatrix*instanceMatrix;
@@ -168,15 +185,16 @@ export function createDive({ plate, place, world, panes, lens, leaves, photos, s
   root.add(wall, final);
   root.applyMatrix4(place);
   world.add(root);
-  /** What the dive looks like at a TIME of the film. */
-  return (time, fineness) => {
+  /** CAMERA Z is the position along the plate normal, in metres. */
+  return (time, fineness, cameraZ) => {
     final.material.uniforms.photo.value = next[fineness];
     const inside = ease(22.53, 23.02, time), pictures = ease(23.24, first.arrive, time), alone = 1-ease(moon.leave, full, time);
     foreground.visible = root.visible = time > 23;
-    const [eye] = depth(time);
+    plate.look.within.value = +(time > handoff);
+    const eye = cameraZ/mm;
     // Across the gaps between prints the unfocused wall still has one
     // apparent distance. Use its plane until the final push reaches it.
-    lens.uniforms.wallDistance.value = root.visible ? eye*mm-last.z : 0;
+    lens.uniforms.wallDistance.value = root.visible ? cameraZ-last.z : 0;
     // Let the camera pass the nearest glyphs before their defocused
     // highlights obscure the drawings on the next layer of glass.
     // As the lens enters the dense pages, shorten the distance the light
@@ -194,10 +212,13 @@ export function createDive({ plate, place, world, panes, lens, leaves, photos, s
     shown.forEach((one, i) => {
       const { at, layer } = large[i];
       const film = layer === moon;
-      const part = ease(layer.leave, film ? clear : layer.leave+.40, time);
+      // Ease into the slide for the first quarter. Coast before the lens
+      // gets close enough to magnify the trailing edge's acceleration.
+      const span = film ? clear-layer.leave : .40;
+      const part = travel(time-layer.leave, span, 1, 0, 0, span/4, span/2);
       one.position.x = Math.sign(at[0])*unit*part*(film ? 3.2 : 1.5);
       one.material.uniforms.light.value = 1.16*(film ? ease(moon.light, second.leave, time) : pictures);
-      one.visible = part < 1;
+      one.visible = time < layer.leave+span;
     });
     // Keep the other prints lit for the first few frames of the push.
     const wallLight = 1-ease(moon.leave+.12, full, time);

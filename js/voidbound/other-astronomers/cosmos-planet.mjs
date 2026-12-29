@@ -2,6 +2,7 @@
 // It is drawn for every point of the picture, so it stays sharp from a dot in the sky to the last kilometres above the water.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { opticsSize } from './light-fineness.mjs';
+import { orbitalWeather } from './orbital-weather.mjs';
 import { engrave } from './surface-detail.mjs';
 import { turbulence, wholeScreen } from './cosmos-fog.mjs';
 
@@ -15,6 +16,9 @@ const fragmentShader = `
   uniform mat3 toPlanet;
   uniform float brightness, haze, cloudy;
   uniform int layers;
+  #ifdef ABOVE_OCEAN
+    ${orbitalWeather}
+  #endif
   const vec3 jade=vec3(.0085,.072,.056);
   float wisps(vec3 q,float share){return share<=0.?0.:(textureLod(gas,q,0.).r-.5)*share;}
   // Storms wind the weather up around their eyes.
@@ -57,6 +61,10 @@ const fragmentShader = `
     vec3 n=normalize(d*t-centre), p=toPlanet*n;
     float facing=clamp(-dot(n,d),0.,1.), grain=px*t/max(.25,facing);
     float day=dot(n,sun), light=smoothstep(-.10,.45,day)*max(.0,day*.9+.1);
+    #ifdef ABOVE_OCEAN
+      vec3 ocean = oceanFromOrbit(p,n,d,light,grain,facing,rim);
+      color = vec4(mix(rim,ocean,solid)*brightness,solid);
+    #else
     float w=weather(p,grain), cover=smoothstep(-.06,.30,w), thick=smoothstep(.08,.62,w);
     // Clouds stand above the sea and throw shadows on it and on each other.
     vec3 toSun=toPlanet*normalize(sun-n*day+1e-4);
@@ -109,12 +117,14 @@ const fragmentShader = `
     rgb=mix(rgb,vec3(.15,.27,.25),cloudy*.75);
     float opacity=(1.-haze)*(1.+(cloudPath-.5)*.83*haze);
     color=vec4(rgb*brightness*solid+rim*brightness*(1.-solid),solid)*opacity;
+    #endif
   }`;
 
 /** PLACE it with `centre` in front of the camera and `sun`, the way to the sun, both in the camera's own frame. */
-export async function createPlanet() {
+export async function createPlanet({ orbital = false } = {}) {
   const uniforms = { gas:{value:await turbulence()}, lens:{value:new T.Vector2()}, centre:{value:new T.Vector3(0,0,-4)}, sun:{value:new T.Vector3(1,0,0)}, toPlanet:{value:new T.Matrix3()}, brightness:{value:1}, haze:{value:0}, cloudy:{value:0}, layers:{value:8} };
   const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    defines:orbital ? { ABOVE_OCEAN:1 } : {},
     glslVersion:T.GLSL3, uniforms, vertexShader:wholeScreen, fragmentShader, transparent:true, depthTest:false, depthWrite:false,
     blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
   }));

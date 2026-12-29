@@ -15,8 +15,7 @@ async function play({from,fps,frames}) {
   const { model } = await import('/js/voidbound/other-astronomers/assets.mjs');
   const { photographers,sitting } = await import('/js/voidbound/other-astronomers/glass-photos.mjs');
   const { gauge } = await import('/scripts/stargazer-render/hand-probes.mjs');
-  const { about } = await model('builder');
-  const check = gauge(about.bones);
+  const check = gauge(await model('builder'),await model('suit'));
   const rigs = new WeakMap(), counts = {}, coverage = new Set();
   let seen,stamp;
 

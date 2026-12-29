@@ -1,7 +1,7 @@
 // When Sophia says each line, and the CUES of the music: the three blows of the orchestra and the great opening after them. Seconds of the film.
 export const timeline = {
-  length: 379.14,
-  cues: {"beat1": 324.62, "beat2": 327.27, "beat3": 329.92, "swell": 331.89},
+  length: 387.09,
+  cues: {"beat1": 332.57, "beat2": 335.22, "beat3": 337.87, "swell": 339.84},
   lines: [
     {"scene": "01", "words": "We made it back to the Stargazer. All eight of us. And twelve glass plates.", "at": 3.4, "until": 8.89},
     {"scene": "02", "words": "We shone polarized light through the glass, one layer at a time.", "at": 11.39, "until": 15.74},
@@ -52,14 +52,14 @@ export const timeline = {
     {"scene": "07", "words": "Turn the ripples down far enough, and billions of years later, their sky was still dark.", "at": 285.9, "until": 292.51},
     {"scene": "07", "words": "That told them how much those ripples mattered. It couldn't tell them who, if anyone, had set them.", "at": 293.6, "until": 299.71},
     {"scene": "08", "words": "Our astronomer put all three accounts in the archive. Along with the measurements, and plans for a detector.", "at": 301.35, "until": 307.5},
-    {"scene": "08", "words": "I kept wondering how they ever got from the ocean into space. They'd split seawater into hydrogen and oxygen, and used that as rocket fuel.", "at": 308.65, "until": 317.732},
-    {"scene": "08", "words": "We grew up with air around us, so our ships and spacesuits are filled with air. They grew up in the sea, so theirs were filled with water.", "at": 318.0, "until": 326.95},
-    {"scene": "08", "words": "Generations later, they sent out an invitation to anyone who was puzzled by the same pattern.", "at": 327.27, "until": 333.18},
-    {"scene": "08", "words": "They made their star count prime numbers.", "at": 339.2, "until": 341.95},
-    {"scene": "09", "words": "I thought once I found whoever was counting, I could ask them who else was out there.", "at": 344.53, "until": 349.82},
-    {"scene": "09", "words": "They were asking, too.", "at": 351.74, "until": 353.41},
-    {"scene": "09", "words": "The last thing we could read was a question in a proposal from the Architects.", "at": 355.47, "until": 360.2},
-    {"scene": "09", "words": "If we could start a universe of our own, could we put a number in it?", "at": 362.14, "until": 367.19},
-    {"scene": "09", "words": "And would somebody, one day, find it?", "at": 369.24, "until": 372.03},
+    {"scene": "08", "words": "I kept wondering how they ever got from the ocean into space. They'd split seawater into hydrogen and oxygen, and used that as rocket fuel. And there they were, swimming in space.", "at": 308.95, "until": 325.26, "phraseStarts": [5.33, 8.97, 12.66, 14.29], "phraseEnds": [3.73, null, 11.032]},
+    {"scene": "08", "words": "We grew up with air around us, so our ships and spacesuits are filled with air. They grew up in the sea, so theirs were filled with water.", "at": 325.95, "until": 334.9, "phraseStarts": [2.16, 5.3, 6.95]},
+    {"scene": "08", "words": "Generations later, they sent out an invitation to anyone who was puzzled by the same pattern.", "at": 335.22, "until": 341.13},
+    {"scene": "08", "words": "They made their star count prime numbers.", "at": 347.15, "until": 349.9},
+    {"scene": "09", "words": "I thought once I found whoever was counting, I could ask them who else was out there.", "at": 352.48, "until": 357.77},
+    {"scene": "09", "words": "They were asking, too.", "at": 359.69, "until": 361.36},
+    {"scene": "09", "words": "The last thing we could read was a question in a proposal from the Architects.", "at": 363.42, "until": 368.15},
+    {"scene": "09", "words": "Could we encode a message in the initial conditions of a universe we designed?", "at": 370.09, "until": 375.32},
+    {"scene": "09", "words": "And would somebody, one day, find it?", "at": 377.19, "until": 379.98},
   ],
 };

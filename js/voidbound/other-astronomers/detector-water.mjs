@@ -115,7 +115,7 @@ export function shafts(beams, { uniforms = {}, loss = [.02, .02, .02] } = {}) {
         // No edge anywhere: the strip has faded out long before it ends.
         float e = exp(-q.x*q.x*4.5)*(1.-q.x*q.x), own = light.r*37., streak = .80+.12*sin(q.x*6.+seconds*.13+own)+.08*sin(q.x*15.-seconds*.09+own*2.);
         streak *= .72+.28*sin(q.y*7.+own*3.+seconds*.10)*sin(q.y*16.-own+q.x*2.);
-        gl_FragColor = vec4(light*e*streak*exp(-q.y*1.5)*smoothstep(0.,.05,q.y)*smoothstep(1.,.55,q.y)*smoothstep(1.,6.,d)*exp(-loss*d),1.);
+        gl_FragColor = vec4(light*e*streak*exp(-q.y*1.5)*smoothstep(0.,.05,q.y)*(1.-smoothstep(.55,1.,q.y))*smoothstep(1.,6.,d)*exp(-loss*d),1.);
       }`,
   }));
   mesh.frustumCulled = false;

@@ -102,14 +102,14 @@ export async function createWork({ scene, light, shell }) {
     });
     tool.finish();
     lies(near, vector(.15,-.86,-.50), vector(-1,.42 + .02*calm(.4, 0),.30));
-    near.move(20 + seconds, { left:.70, right:.78 + .02*calm(.8, 1), spread:.95, energy:.08 });
+    near.move(20 + seconds, { left:.70, right:.78 + .02*calm(.8, 1), aside:{ right:.095, left:.095 }, spread:.95, energy:.08 });
     near.holdOn('right', hand);
     lies(distant, vector(-.3,-.8,.3), vector(1,.35,.25));
-    distant.move(31 + seconds, { look:.1, reach:.75 });
+    distant.move(31 + seconds, { look:.1, reach:.75, aside:{ left:.078, right:.078 } });
     distant.holdOn('left', farHand);
     lines[0].lay(near, vector(-3.6,1.9,-4.5), seconds);
     lines[1].lay(distant, hitch, seconds);
-    ice.blow(distant, seconds, 6.4);
+    ice.blow(distant, seconds, .38);
     light.follow(shell, camera, seconds, { eye:placed.clone().multiplyScalar(1.32).toArray(), turns, ...grownTo(.42 + .03*part), detail:[.5, .8, 1.1][fineness], vague:true, once:fineness ? undefined : 'work', halo:0, starGain:.55, grain:1.1, nights:.6, vignette:.1 }, near.root.position);
   }
   return { root, draw };

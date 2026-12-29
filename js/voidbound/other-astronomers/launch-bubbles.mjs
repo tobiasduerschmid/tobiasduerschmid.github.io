@@ -13,7 +13,7 @@ const drawing = {
       vec2 p=(gl_PointCoord-.5)*2.; float r=length(p); if(light.a<.002) discard;
       float dot_=1.-smoothstep(.35,1.,r);
       // A bubble is a mirror at its rim, bright above where it sees the surface, and clear in the middle.
-      float shell=smoothstep(.55,.92,r)*(1.-smoothstep(.93,1.,r))*(.45+.9*smoothstep(.4,-.9,p.y))+.9*exp(-dot(p-vec2(-.25,-.5),p-vec2(-.25,-.5))*26.);
+      float shell=smoothstep(.55,.92,r)*(1.-smoothstep(.93,1.,r))*(.45+.9*(1.-smoothstep(-.9,.4,p.y)))+.9*exp(-dot(p-vec2(-.25,-.5),p-vec2(-.25,-.5))*26.);
       #ifdef CAPTURE_DROPS
         // Critical angle at a water-to-air interface on a sphere, sin(i)=r.
         float pixel=max(fwidth(r),.007), rim=smoothstep(.752-pixel,.752+pixel,r);

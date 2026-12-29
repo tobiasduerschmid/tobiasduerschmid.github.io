@@ -163,3 +163,63 @@ test('a partly submerged lens keeps the reflection below its waterline', async (
     expect(wet, 'card hidden by the reflection at ' + y).toBeLessThan(.01);
   }
 });
+
+test('a swimmer follows the rendered swell after a seek, at the surface and below it', async ({ page }) => {
+  await page.goto('/games/stargazer/');
+  const errors = [];
+  page.on('console', entry => { if (entry.type() === 'error') errors.push(entry.text()); });
+  const differences = await page.evaluate(async () => {
+    const T = await import('/js/vendor/three/0.185.1/three.module.min.js');
+    const { swell, seaMotion } = await import('/js/voidbound/film-swell.mjs');
+    const renderer = new T.WebGLRenderer();
+    const scene = new T.Scene(), camera = new T.Camera();
+    const target = new T.WebGLRenderTarget(1, 1, { type: T.FloatType });
+    const plane = new T.PlaneGeometry(2, 2);
+    const pixel = new Float32Array(4), results = [];
+    try {
+      for (const baked of [true, false]) {
+        const ocean = swell({ baked, gravity: 9.81, waves: [[23, -.7, 1, .14], [4, 1.2, .3, .04]] });
+        const probe = new T.Vector3(5, 0, -8);
+        const material = new T.ShaderMaterial({
+          defines: ocean.defines, uniforms: { ...ocean.uniforms, probe: { value: probe } },
+          vertexShader: `${seaMotion}
+            uniform vec3 probe;
+            varying vec3 offset;
+            void main(){
+              vec2 slope;
+              float crest;
+              offset=orbit(probe,-probe.y,slope,crest)-probe;
+              gl_Position=vec4(position.xy,0.,1.);
+            }`,
+          fragmentShader: 'varying vec3 offset; void main(){ gl_FragColor=vec4(offset,1.); }',
+        });
+        const mesh = new T.Mesh(plane, material);
+        mesh.frustumCulled = false;
+        scene.add(mesh);
+        try {
+          renderer.setRenderTarget(target);
+          for (const [time, depth] of [[3.4, 0], [22.8, 1.5], [0, 7.6], [3.4, 0]]) {
+            probe.y = -depth;
+            ocean.uniforms.tideTime.value = time;
+            renderer.render(scene, camera);
+            renderer.readRenderTargetPixels(target, 0, 0, 1, 1, pixel);
+            if (pixel[3] !== 1 || renderer.getContext().getError()) throw Error('No wave sample');
+            const expected = ocean.offsetAt(probe.x, probe.z, depth, time);
+            results.push(Math.hypot(...expected.map((value, i) => value - pixel[i])));
+          }
+        } finally {
+          scene.remove(mesh);
+          material.dispose();
+        }
+      }
+    } finally {
+      plane.dispose();
+      target.dispose();
+      renderer.dispose();
+    }
+    return results;
+  });
+  expect(errors).toEqual([]);
+  // A millimetre is well below a pixel in the closest view of the swimmer.
+  for (const difference of differences) expect(difference).toBeLessThan(.001);
+});

@@ -134,8 +134,12 @@ function travellers(scene, on, length) {
     mesh.frustumCulled = false;
     mesh.userData.throwsShadow = false;
     scene.add(root);
-    // They keep their distance, two or three beside each other, then a gap.
-    const riders = Array.from({ length:each }, (_, i) => ({ place:(i*groups+g+.7*random()*2.)/(each*groups)*length, angle:random()*Math.PI*2, off:.35+random()*.75, size:random()<.2 ? .7 : 1.12+.2*random(), roll:(random()-.5)*.9 }));
+    // Stagger the four schools along the current. Keep at least three
+    // quarters of a slot between noses, including across the loop.
+    const riders = Array.from({ length:each }, (_, i) => ({ place:(i*groups+g+.55+.25*random())/(each*groups)*length, angle:random()*Math.PI*2, off:.35+random()*.75, size:random()<.2 ? .7 : 1.12+.2*random(), roll:(random()-.5)*.9 }));
+    // Keep outstretched hands and trailing fins in separate lanes as
+    // the current banks. Loads follow the centre of the channel.
+    const lane = g % 2 ? 1.28 : -1.28;
     let spoke = false;
     return (time, ride, voice, fineness) => {
       draw(fineness >> 1);
@@ -146,7 +150,7 @@ function travellers(scene, on, length) {
       riders.forEach(({ place, angle, off, size, roll }, i) => {
         const { at, ahead } = on((place+speed*time) % length);
         side.crossVectors(ahead, up).normalize();
-        pose.position.copy(at).addScaledVector(side, Math.cos(angle)*off).addScaledVector(up, Math.sin(angle)*off);
+        pose.position.copy(at).addScaledVector(side, Math.cos(angle)*off).addScaledVector(away.crossVectors(side,ahead), lane + .22*Math.sin(angle)*off);
         look.lookAt(at, away.copy(at).add(ahead), up);
         pose.quaternion.setFromRotationMatrix(look);
         pose.rotateZ(roll+.12*Math.sin(time*.4+angle));

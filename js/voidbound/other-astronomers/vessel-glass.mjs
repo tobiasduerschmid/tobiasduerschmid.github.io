@@ -61,7 +61,7 @@ const far = uniforms => wall(uniforms, { name:'far', side:T.BackSide, transparen
       float line=exp(-pow((around+wave)/.085,2.))*2.6+exp(-pow(around/.42,2.))*.5;
       vec3 water=waterTint*(1.-keep)*(sunLight*(.035+.16*line*max(.25,1.-sunIn.y*sunIn.y)));
       // The lamp in the middle lights the water round it, most where one looks close by it.
-      vec3 round_=lampLight*(exp(-abs(side)*6.)*.8+.03)*smoothstep(-8.,2.,vAt.y)*smoothstep(38.,28.,vAt.y);
+      vec3 round_=lampLight*(exp(-abs(side)*6.)*.8+.03)*smoothstep(-8.,2.,vAt.y)*(1.-smoothstep(28.,38.,vAt.y));
       water+=round_*vec3(.24,.25,.17)*(1.-keep)*.5;
       float a=dry(), open_=1.-through;
       behind*=open_; water*=mix(1.,.45,through);

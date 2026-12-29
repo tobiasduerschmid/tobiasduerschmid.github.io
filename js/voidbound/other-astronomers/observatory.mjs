@@ -13,7 +13,7 @@ import { underWater } from './water.mjs';
 
 /** The astronomer, and its picture in the great glass: a second one stands behind the glass the wrong way round, and the glass lets as much of it through as it would mirror. */
 function astronomer(scene) {
-  const self = createSwimmer({ marked:true, seed:0 }), mirrored = createSwimmer({ marked:true, seed:0 }), behind = inGroup(scene, [0, 0, 2*(glassAt + .06)]);
+  const self = createSwimmer({ marked:true, seed:0, braced:true }), mirrored = createSwimmer({ marked:true, seed:0, braced:true }), behind = inGroup(scene, [0, 0, 2*(glassAt + .06)]);
   behind.scale.z = -1; behind.add(mirrored.root); scene.add(self.root); self.root.traverse(part => { part.castShadow = part.receiveShadow = true; });
   const [hand, image] = [self, mirrored].map(one => reflectionOn(one.mesh.material, ice.toArray(), .54));
   function glassLight(x, y, z, power) {

@@ -32,6 +32,9 @@ export function keepAboveFullScreen(room) {
     if (!room.open || shown() !== root) return;
     const focus = document.activeElement, scroll = room.scrollTop;
     room.close();
+    // Flush the closed layout once on entry. If Chromium coalesces both
+    // states, the film’s size container can lose its picture and captions.
+    void room.offsetHeight;
     room.showModal();
     if (room.contains(focus)) focus.focus({ preventScroll: true });
     room.scrollTop = scroll;

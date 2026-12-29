@@ -36,6 +36,28 @@ for (const fps of [12,60,120]) test('the score and effects recover from drift wi
   assert.equal(effects.currentTime, voice.currentTime);
 });
 
+test('two stale clock readings across a blocked draw do not interrupt the soundtrack', async t => {
+  const { voice, score, effects, sound } = await player(t);
+  for (const [time, ahead] of [[2, .71], [2.76, .21], [2.99, 0]]) {
+    voice.currentTime = time;
+    effects.currentTime = score.currentTime = time+ahead;
+    sound.keepTogether();
+    assert.equal(score.currentTime, time+ahead);
+    assert.equal(effects.currentTime, time+ahead);
+  }
+});
+
+test('drift has to persist in the same direction before seeking', async t => {
+  const { voice, score, effects, sound } = await player(t);
+  for (let frame=0; frame<60; frame++) {
+    voice.currentTime = effects.currentTime = 1+frame/60;
+    const reading = voice.currentTime+(frame<30 ? .1 : -.1);
+    score.currentTime = reading;
+    sound.keepTogether();
+    assert.equal(score.currentTime, reading);
+  }
+});
+
 test('a seek starts a fresh observation even if a media clock is briefly late on both sides', async t => {
   const { voice, score, effects, sound } = await player(t);
   for (const start of [1,30]) {

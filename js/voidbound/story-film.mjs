@@ -218,6 +218,9 @@ export function storyFilm() {
     if (stamp-shownAt < soonest) { loop = requestAnimationFrame(follow); return; }
     shownAt = stamp;
     const time = heard(stamp);
+    // Read all the media clocks together. A slow draw between readings can
+    // otherwise look like audio drift and cause a needless seek in the score.
+    sound.keepTogether();
     if (!shows(time)) {
       late ??= stamp;
       if (stamp-late > patience && !sound.paused) {
@@ -228,7 +231,6 @@ export function storyFilm() {
       }
     } else {
       late = undefined;
-      sound.keepTogether();
       withTheme(time);
       watchPace(stamp);
     }

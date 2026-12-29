@@ -30,15 +30,19 @@ export function createFire({ radius, mouth }) {
         // Where the line of sight comes nearest to the middle of the jet.
         float flat_=max(1.-way.y*way.y,.02), t=-dot(eye.xz,way.xz)/flat_;
         vec3 p=eye+way*t; float s=-p.y, off=length(p.xz);
-        float shake=.03*sin(seconds*57.+own*2.4)+.02*sin(seconds*91.+own*5.1);
+        float shake=.026*sin(seconds*32.+own*2.4)+.017*sin(seconds*39.+own*5.1);
         float open=mix(.26,.012,air), cell=2.35*air+.6, beat=s/cell, k=fract(beat);
         float girth=.86*(1.-.20*air*sin(3.14159*k)*exp(-s*.07))+open*s+.012*s;
-        float core=exp(-off*off/(girth*girth*.55))*.9, edge=exp(-pow((off-girth*.86)/(.16+.03*s),2.))*.42;
+        float boundary=(off-girth*.86)/(.135+.023*abs(s));
+        float core=exp(-off*off/(girth*girth*.39))*.89, edge=exp(-boundary*boundary)*.31;
         // The bright knots stand still where the jet is narrowest.
-        float knot=air*exp(-pow((k-.80)/.055,2.))*exp(-off*off/.30)*exp(-s*.075)*1.1;
-        float tail=exp(-s*mix(.11,.085,air))*smoothstep(0.,.25,s)*smoothstep(${long.toFixed(1)},${(long*.6).toFixed(1)},s);
-        float hot=exp(-s*1.3);
-        vec3 light=vec3(.045,.16,.33)*(core+edge)*(1.+shake*3.)+vec3(.62,.80,1.)*knot+vec3(.75,.85,1.)*core*hot*1.6;
+        float pinch=(k-.80)/.077;
+        float knot=air*exp(-pinch*pinch)*exp(-off*off/.25)*exp(-s*.105)*1.4;
+        float tail=exp(-s*mix(.14,.115,air))*smoothstep(0.,.25,s)*(1.-smoothstep(${(long*.52).toFixed(1)},${long.toFixed(1)},s));
+        float hot=exp(-max(s,0.)*.62);
+        float mantle=exp(-max(s,0.)*.21)*exp(-off*off*1.45);
+        vec3 light=vec3(.064,.34,.84)*(core+edge)*(1.+shake*2.)+vec3(.62,.80,1.)*knot+vec3(.79,.92,1.)*core*hot*4.8;
+        light+=vec3(.25,.67,1.32)*mantle*(.79+.21*cos(6.283185*beat+own*.11));
         ${engrave(`
           // Shock diamonds converge on the axis. The outer shear layer
           // twists with the escaping plume and breaks up downstream.
@@ -48,10 +52,11 @@ export function createFire({ radius, mouth }) {
           float shock=abs(radius-.81*abs(2.*fract(beat+.2)-1.));
           float width=max(fwidth(shock),.046);
           float glint=(1.-smoothstep(.0,width,shock))*(.046/width);
-          light*=1.+.30*(mix_-.65)*smoothstep(.12,.82,radius)*smoothstep(1.,7.,s);
+          light*=1.+.78*(mix_-.65)*smoothstep(.09,.69,radius)*smoothstep(1.,7.,s);
+          light+=vec3(.076,.19,.54)*core*exp(-.31*abs(s-3.))*(.42+.58*cos(6.283*beat));
           light+=vec3(.18,.39,.75)*air*glint*exp(-.13*max(s,0.))*core;
         `)}
-        gl_FragColor=vec4(light*tail*power*.42*min(1./sqrt(flat_),3.),1.);
+        gl_FragColor=vec4(light*tail*power*.68*min(1./sqrt(flat_),3.),1.);
       }`,
   });
   const mesh = new T.InstancedMesh(shape, material, 12), pose = new T.Object3D();

@@ -3,6 +3,7 @@
 // two harbour lights and open water are its broad sources of light.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
+import { optics, water } from './water-optics.mjs';
 import { film } from './light-fineness.mjs';
 import { tower, gallery, lantern, route, cabin } from './gathering-windows.mjs';
 import { landings, shells } from './gathering-towers.mjs';
@@ -12,6 +13,15 @@ const passing=/* glsl */`
   varying vec2 castUV, barrel;
   varying vec4 panel, casting;
 `;
+
+// The night council is drawn at the origin. On the way to the port the
+// same districts stand on separate shelves, facing the shipping channel.
+const project = /* glsl */`
+    #ifdef HARBOUR
+      world=(modelMatrix*vec4(world,1.)).xyz;
+      outward=transpose(mat3(viewMatrix))*normalMatrix*outward;
+    #endif
+    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);`;
 
 // The footprint gives the centre at the seabed. The upper decks bend
 // sideways with the current, so each normal also follows that bend.
@@ -32,7 +42,7 @@ const houseVertex=/* glsl */`
     casting=vec4(radius,shape.w,address,length(position.xz));
     // An integer number of tiles closes the seam at the back of a casting.
     castUV=vec2(uv.x*max(1.,floor(3.927*radius+.5)),h*rise*.625)+address*vec2(.127,.171);
-    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+    ${project}
   }`;
 
 const routeVertex=/* glsl */`
@@ -53,7 +63,7 @@ const routeVertex=/* glsl */`
     casting=vec4(radius,trim.z,trim.w,normal.x);
     barrel=vec2(0.);
     castUV=vec2(uv.x,panel.z*.625)+trim.w*vec2(.071,.031);
-    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+    ${project}
   }`;
 
 const carriageVertex=/* glsl */`
@@ -89,7 +99,7 @@ const carriageVertex=/* glsl */`
     barrel=vec2(0.);
     casting=vec4(.292,.75,0.,1.);
     castUV=vec2(uv.x,position.x);
-    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+    ${project}
   }`;
 
 const evening=/* glsl */`
@@ -164,6 +174,9 @@ const evening=/* glsl */`
 function finish(interior){
   return /* glsl */`
     ${evening}
+    #ifdef HARBOUR
+      ${optics}
+    #endif
     void main(){
       vec3 eye=cameraPosition-world;
       float d=length(eye);
@@ -185,6 +198,12 @@ function finish(interior){
         ${interior}
       }
       vec3 metal=seaBronze(view,n,patina,clamp(rubbed,0.,1.),tint);
+      #ifdef HARBOUR
+        vec3 mist=between(water.surface-cameraPosition.y,-view,d);
+        vec3 transmittance=exp(-mix(water.clear,lampTakes(),.87)*d);
+        float above=smoothstep(-171.,-132.,world.y);
+        gl_FragColor=vec4(mist+above*transmittance*(metal*access*2.6+glow*3.25),1.);
+      #else
       // The most distant lights merge with the blue water below them.
       // Keep the falloff continuous across the six rows of houses.
       vec3 pass=exp(-vec3(.019,.015,.0135)*max(0.,d-42.));
@@ -192,13 +211,15 @@ function finish(interior){
       vec3 horizon=mix(vec3(.001,.009,.032),vec3(.014,.046,.115),high);
       vec3 water=horizon*(1.-pass)*.91;
       gl_FragColor=vec4(water+(metal*access+glow*.72)*pass,1.);
+      #endif
     }`;
 }
 
-export function cityMetal(banks){
+export function cityMetal(banks,{harbour=false}={}){
   const [left,right]=banks.children;
   const intensity=lamp=>lamp.color.clone().multiplyScalar(lamp.intensity);
   const uniforms={
+    ...(harbour && {water:{value:water}}),
     west:{value:left.position},east:{value:right.position},
     cold:{value:intensity(left)},copper:{value:intensity(right)},
     toneMap:{value:null},reliefMap:{value:null},
@@ -208,7 +229,7 @@ export function cityMetal(banks){
     .then(([tone,relief])=>{uniforms.toneMap.value=tone;uniforms.reliefMap.value=relief;});
   function material(interior,vertexShader=houseVertex,local={}){
     return new T.ShaderMaterial({
-      uniforms:{...uniforms,...local},defines:film.ultra?{CLOSE:1}:{},
+      uniforms:{...uniforms,...local},defines:{...(film.ultra && {CLOSE:1}),...(harbour && {HARBOUR:1})},
       vertexShader,fragmentShader:finish(interior),
     });
   }

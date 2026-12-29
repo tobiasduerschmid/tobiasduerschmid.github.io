@@ -2,6 +2,7 @@
 // draw back through the glass, until the vessel is one small light in an endless store of little worlds.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { film, opticsSize } from './light-fineness.mjs';
+import { transparentPass } from './light-pass.mjs';
 import { engrave } from './surface-detail.mjs';
 import { alongPath } from './cosmos-path.mjs';
 import { RADIUS, createVessel, hours, setHour } from './cosmos-vessel.mjs';
@@ -40,6 +41,7 @@ function patterns() {
   });
   let cell = fine, kinds = across*down;
   const sheet = new T.WebGLRenderTarget(across*fine, down*fine, { type:T.HalfFloatType, samples:2, generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter, anisotropy:4 });
+  sheet.scissorTest = true;
   const stepOf = new Float64Array(across*down).fill(NaN);
   return {
     sheet,
@@ -50,28 +52,23 @@ function patterns() {
       stepOf.fill(NaN);
     },
     paint(renderer, seconds) {
-      const target = renderer.getRenderTarget();
-      const clears = renderer.autoClear;
-      renderer.setRenderTarget(sheet);
-      renderer.setClearColor(0, 0);
-      renderer.autoClear = false;
-      sheet.scissorTest = true;
-      worlds.slice(0, kinds).forEach((world, i) => {
-        // Keep the staggered updates online. A recorded shutter can see
-        // the swimmers in the surrounding vessels at every sub-frame.
-        const step = film.ultra ? seconds : Math.floor(seconds*12+i*.377);
-        if (step === stepOf[i]) return;
-        stepOf[i] = step;
-        world.swim(film.ultra ? seconds : (step-i*.377)/12);
-        setHour(world.hour);
-        sheet.viewport.set(i%across*cell, (down-1-Math.floor(i/across))*cell, cell, cell);
-        sheet.scissor.copy(sheet.viewport);
-        renderer.setRenderTarget(sheet);
-        renderer.clear();
-        renderer.render(world.scene, camera);
+      transparentPass(renderer, () => {
+        for (let i = 0; i < kinds; i++) {
+          // Keep the staggered updates online. A recorded shutter can see
+          // the swimmers in the surrounding vessels at every sub-frame.
+          const step = film.ultra ? seconds : Math.floor(seconds*12+i*.377);
+          if (step === stepOf[i]) continue;
+          const world = worlds[i];
+          world.swim(film.ultra ? seconds : (step-i*.377)/12);
+          setHour(world.hour);
+          sheet.viewport.set(i%across*cell, (down-1-Math.floor(i/across))*cell, cell, cell);
+          sheet.scissor.copy(sheet.viewport);
+          renderer.setRenderTarget(sheet);
+          renderer.clear();
+          renderer.render(world.scene, camera);
+          stepOf[i] = step;
+        }
       });
-      renderer.autoClear = clears;
-      renderer.setRenderTarget(target);
     },
   };
 }

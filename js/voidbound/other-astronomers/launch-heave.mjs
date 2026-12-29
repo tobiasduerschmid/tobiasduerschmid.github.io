@@ -18,9 +18,10 @@ export const heave = /* glsl */`
   float foamAt(vec2 p){
     float b=seconds-${number(moments.nose)}, r=length(p); if(b<-.12||r>170.) return 0.;
     vec2 round_=p/max(r,.01); float front=5.+15.5*max(b,0.), uneven=ridge(round_*.17+.3)+.5*ridge(round_*.43)-.75;
-    float web=ridge(p*.031+.2)*.40+ridge(p*.093)*.30+ridge(p*.29+.4)*.24+ridge(p*.9)*.16, inside=smoothstep(front+2.,front-5.,r);
-    float amount=smoothstep(-.12,.1,b)*((.60+.35*smoothstep(.3,.9,b))*exp(-max(r-6.,0.)/(2.5+4.*max(b,0.)))+inside*.30+.42*exp(-pow((r-front-uneven*3.+1.2)/2.4,2.)));
+    float web=ridge(p*.031+.2)*.40+ridge(p*.093)*.30+ridge(p*.29+.4)*.24+ridge(p*.9)*.16, inside=1.-smoothstep(front-5.,front+2.,r);
+    float crest=(r-front-uneven*3.+1.2)/2.4;
+    float amount=smoothstep(-.12,.1,b)*((.60+.35*smoothstep(.3,.9,b))*exp(-max(r-6.,0.)/(2.5+4.*max(b,0.)))+inside*.30+.42*exp(-crest*crest));
     // Torn into streaks that point outwards.
     amount*=.55+.9*ridge(vec2(atan(p.y,p.x)*1.9,r*.012+.3));
-    return clamp(smoothstep(1.,.58,web+.52-amount*.9),0.,1.)*min(1.,amount*2.5);
+    return (1.-smoothstep(.58,1.,web+.52-amount*.9))*min(1.,amount*2.5);
   }`;

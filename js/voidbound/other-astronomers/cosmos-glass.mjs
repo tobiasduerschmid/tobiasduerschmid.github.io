@@ -1,6 +1,7 @@
 // The two balls of glass that hold the universes. Glass is seen by what it mirrors: its rim, the bronze around it, and in the dark one
 // the bright one and the astronomer, small and bent, as a round mirror shows them.
 import { film, opticsSize } from './light-fineness.mjs';
+import { transparentPass } from './light-pass.mjs';
 import { engrave } from './surface-detail.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { createWeb, webSheet } from './cosmos-web.mjs';
@@ -63,9 +64,9 @@ const fragmentShader = `
     // nearer to the sphere and can obscure the camera in its reflection.
     // Both globes illuminate the wings until their first light fades.
     // Roll off the little red tally lamp without clipping its colour.
-    vec3 reflected=operatorLight.rgb*vec3(1.,1.42,1.85)*(1.+6.*ember);
+    vec3 reflected=operatorLight.rgb*vec3(1.16,1.42,1.68)*(2.2+3.*ember);
     float peak=max(max(reflected.r,reflected.g),reflected.b);
-    c=c*(1.-operatorLight.a)+reflected/(1.+.4*peak);
+    c=c*(1.-operatorLight.a)+reflected/(1.+.23*peak);
     if(shows>0.){
       vec4 one=seenIn(twin,toTwin,twinAt,from,way), two=seenIn(reader,toReader,readerAt,from,way);
       c=(c+one.rgb*shows*.72)*(1.-two.a)+two.rgb*12.;
@@ -154,71 +155,85 @@ export async function createGlass(scene, { renderer, radius, bright, dark, astro
   other.add(webSheet(own, { additive:false }));
   let surrounded = false, often = 60, painted;
 
-  /** Paints what the glass mirrors at this moment. */
-  function mirror(camera, time) {
-    const distance = Math.min(camera.position.distanceTo(bright), camera.position.distanceTo(dark))-radius;
-    // Taper the faint reflection before the lens enters the model.
-    operator.update(camera, time, T.MathUtils.smoothstep(distance, .55, 1.85), distance);
-    const target = renderer.getRenderTarget(), hidden = balls;
-    for (const ball of hidden) ball.visible = false;
-    if (!surrounded) {
-      surrounded = true;
-      // The first frame requested may be anywhere in the take. Bake only
-      // the static room, illuminated by the same pair of lamps on every seek.
-      const lights = scene.children.filter(it => it.isPointLight);
-      const before = lights.map(light => ({ intensity:light.intensity, color:light.color.clone() }));
+  // The first frame requested may be anywhere in the take. Bake only
+  // the static room, illuminated by the same pair of lamps on every seek.
+  function paintRoom() {
+    const lights = scene.children.filter(it => it.isPointLight);
+    const before = lights.map(light => ({ intensity:light.intensity, color:light.color.clone() }));
+    const moving = [sheet, galaxy, astronomer].filter(item => item.visible);
+    try {
       lights.forEach((light, i) => {
         light.intensity = i ? 1 : 10;
         light.color.set(i ? 0x348eff : 0xffcf88);
       });
-      const moving = [sheet, galaxy, astronomer].filter(item => item.visible);
       for (const it of moving) it.visible = false;
       all.position.set(0, 0, -2.4);
       all.update(renderer, scene);
+      surrounded = true;
+    } finally {
       for (const it of moving) it.visible = true;
       lights.forEach((light, i) => {
         light.intensity = before[i].intensity;
         light.color.copy(before[i].color);
       });
     }
-    // What stands in the mirror is small and slow. Smaller computers paint it anew only so many times in a second.
-    // Seeking back to the unlit globes must not retain the later reflections.
-    balls[1].material.uniforms.shows.value = time > 10 ? 1 : 0;
-    const moment = film.ultra ? time : Math.floor(time*often);
-    if (time > 10 && moment !== painted) {
-      painted = moment;
-      const [from] = web.uniforms, [to] = own.uniforms;
-      for (const name of ['growth','ignite','hollow']) to[name].value = from[name].value;
-      to.slice.value.set(dark.distanceTo(bright), radius*.5);
-      own.clouds[0].position.copy(web.clouds[0].position); own.clouds[0].quaternion.copy(web.clouds[0].quaternion); own.clouds[0].scale.copy(web.clouds[0].scale);
-      renderer.setRenderTarget(twin);
-      own.gather(renderer, toTwin);
-      const home = galaxy.parent;
+  }
+
+  function paintReflections() {
+    const [from] = web.uniforms, [to] = own.uniforms;
+    for (const name of ['growth','ignite','hollow']) to[name].value = from[name].value;
+    to.slice.value.set(dark.distanceTo(bright), radius*.5);
+    for (const name of ['position','quaternion','scale']) own.clouds[0][name].copy(web.clouds[0][name]);
+    renderer.setRenderTarget(twin);
+    own.gather(renderer, toTwin);
+    const home = galaxy.parent, usual = galaxy.brightness.value;
+    try {
       other.add(galaxy);
-      renderer.setRenderTarget(twin);
       renderer.clear();
       // Its light has to be seen beside that of the whole web in a mirror that shows it so small.
-      const usual = galaxy.brightness.value;
       galaxy.brightness.value = usual*2.5;
       renderer.render(other, toTwin);
+    } finally {
       galaxy.brightness.value = usual;
       home.add(galaxy);
-      // The astronomer alone, lit as in the room.
-      toReader.lookAt(astronomer.position);
-      toReader.updateMatrixWorld();
-      shared.toReader.value.copy(matrixOf(toReader));
-      const others = scene.children.filter(it => it.visible && !it.isLight && it !== astronomer), ground = scene.background;
+    }
+    // The astronomer alone, lit as in the room.
+    toReader.lookAt(astronomer.position);
+    toReader.updateMatrixWorld();
+    shared.toReader.value.copy(matrixOf(toReader));
+    const others = scene.children.filter(it => it.visible && !it.isLight && it !== astronomer), ground = scene.background;
+    try {
       for (const it of others) it.visible = false;
       scene.background = null;
       renderer.setRenderTarget(reader);
-      renderer.setClearColor(0, 0);
       renderer.clear();
       renderer.render(scene, toReader);
+    } finally {
       scene.background = ground;
       for (const it of others) it.visible = true;
     }
-    for (const ball of hidden) ball.visible = true;
-    renderer.setRenderTarget(target);
+  }
+
+  /** Paints what the glass mirrors at this moment. */
+  function mirror(camera, time) {
+    const distance = Math.min(camera.position.distanceTo(bright), camera.position.distanceTo(dark))-radius;
+    // Taper the faint reflection before the lens enters the model.
+    operator.update(camera, time, T.MathUtils.smoothstep(distance, .55, 1.85), distance);
+    // Seeking back to the unlit globes must not retain the later reflections.
+    balls[1].material.uniforms.shows.value = time > 10 ? 1 : 0;
+    const moment = film.ultra ? time : Math.floor(time*often);
+    if (surrounded && (time <= 10 || moment === painted)) return;
+    const hidden = balls.filter(ball => ball.visible);
+    try {
+      for (const ball of hidden) ball.visible = false;
+      if (!surrounded) paintRoom();
+      if (time > 10) {
+        transparentPass(renderer, paintReflections);
+        painted = moment;
+      }
+    } finally {
+      for (const ball of hidden) ball.visible = true;
+    }
   }
   return {
     mirror, light:sheet.material.uniforms,

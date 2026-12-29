@@ -26,7 +26,7 @@ const march = `
         vec2 c=q.xy*2.-1.; float inside=q.w>0.?1.-smoothstep(.75,1.,dot(c,c)):0.;
         return inside<=0.?0.:inside*texture(shadow,vec3(q.xy,q.z-.0005));
       #else
-        vec2 edge=smoothstep(vec2(.5),vec2(.47),abs(q.xy-.5));
+        vec2 edge=1.-smoothstep(vec2(.47),vec2(.5),abs(q.xy-.5));
         return q.z>1.?1.:mix(1.,texture(shadow,vec3(q.xy,q.z-.0006)),edge.x*edge.y);
       #endif
     #else
