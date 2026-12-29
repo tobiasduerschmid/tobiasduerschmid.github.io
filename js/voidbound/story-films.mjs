@@ -179,7 +179,7 @@ export const storyFilms = {
   'last-light': {
     ...otherAstronomers,
     sound: dialogue('other-astronomers'),
-    music: file('other-astronomers-music.m4a?mix=605c873d488ceaf3'),
+    music: file('other-astronomers-music.m4a?mix=ae63f1e88df4d45f'),
     effects: file('other-astronomers-effects.m4a?mix=38c1f6f77de611ae'),
   },
 };

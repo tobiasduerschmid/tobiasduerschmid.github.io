@@ -52,7 +52,7 @@ export const timeline = {
     {"scene": "07", "words": "Turn the ripples down far enough, and billions of years later, their sky was still dark.", "at": 285.9, "until": 292.51},
     {"scene": "07", "words": "That told them how much those ripples mattered. It couldn't tell them who, if anyone, had set them.", "at": 293.6, "until": 299.71},
     {"scene": "08", "words": "Our astronomer put all three accounts in the archive. Along with the measurements, and plans for a detector.", "at": 301.35, "until": 307.5},
-    {"scene": "08", "words": "I kept wondering how they ever got from the ocean into space. They'd split seawater into hydrogen and oxygen, and used that as rocket fuel. They didn't split all of it.", "at": 308.95, "until": 324.93, "phraseStarts": [5.33, 8.97, 13.95], "phraseEnds": [3.73, null, 11.032]},
+    {"scene": "08", "words": "I kept wondering how they ever got from the ocean into space. They'd split seawater into hydrogen and oxygen, and used that as rocket fuel. And there they were, swimming in space.", "at": 308.95, "until": 325.26, "phraseStarts": [5.33, 8.97, 12.66, 14.29], "phraseEnds": [3.73, null, 11.032]},
     {"scene": "08", "words": "We grew up with air around us, so our ships and spacesuits are filled with air. They grew up in the sea, so theirs were filled with water.", "at": 325.95, "until": 334.9, "phraseStarts": [2.16, 5.3, 6.95]},
     {"scene": "08", "words": "Generations later, they sent out an invitation to anyone who was puzzled by the same pattern.", "at": 335.22, "until": 341.13},
     {"scene": "08", "words": "They made their star count prime numbers.", "at": 347.15, "until": 349.9},

@@ -163,10 +163,14 @@ test('The flight captions follow the spoken phrases and the light crosses the ra
   const fuel = captions.find(c => c.words.endsWith('rocket fuel.'));
   const question = captions.find(c => c.words.endsWith('into space.'));
   const answer = captions.find(c => c.words.startsWith("They'd split seawater"));
-  const aside = captions.find(c => c.words === "They didn't split all of it.");
+  const crew = captions.find(c => c.words === 'And there they were,');
+  const space = captions.find(c => c.words === 'swimming in space.');
+  const { flightTime, moments } = await import('../../js/voidbound/other-astronomers/launch-path.mjs');
   assert.ok(question.at >= launch.from && answer.at - question.until >= 1.5, 'Clear the question for the pause before the answer');
-  assert.ok(answer.until <= fuel.at && aside.at - fuel.until >= 2.5, 'Leave a stretch of the climb to the score');
-  assert.ok(aside.until < rail.from && air.at > rail.from, 'Save the comparison for the two-shot');
+  assert.ok(answer.until <= fuel.at && crew.at - fuel.until >= 1.5, 'Leave a stretch of the climb to the score');
+  assert.ok(crew.until <= space.at && flightTime(space.at - launch.from, launch.duration) >= moments.out,
+    'Reveal “swimming in space” as we see the crew after engine cutoff');
+  assert.ok(space.until < rail.from && air.at > rail.from, 'Save the comparison for the two-shot');
   assert.equal(air.at, takes[1].at);
   assert.ok(Math.abs(rail.from + rail.lightAt - water.at) < 1 / 60);
 });
