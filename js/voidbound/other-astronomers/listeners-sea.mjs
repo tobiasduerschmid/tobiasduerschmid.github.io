@@ -111,6 +111,9 @@ function disc(){
 const surfaceShader=`
   ${medium}
   varying vec3 place;
+  #ifdef CROSSING
+    varying float wetSide;
+  #endif
   uniform float seconds, swell, fine, cityGlow;
   uniform float air;          // how much daylight is left over the water
   uniform vec4 foam;
@@ -312,7 +315,8 @@ const surfaceShader=`
     float far=length(way);
     way/=far;
     #ifdef CROSSING
-      if(underWater()==gl_FrontFacing) discard;
+      bool wet=wetSide>.5;
+      if(wet==gl_FrontFacing || wet!=underWater()) discard;
     #endif
     float lost, plankton;
     vec2 drift, slope=slopes(place.xz,lost,plankton,drift);
@@ -341,6 +345,9 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
   const shape=disc();
   const material=defines=>new T.ShaderMaterial({defines,uniforms,side:T.DoubleSide,
     vertexShader:`varying vec3 place;
+      #ifdef CROSSING
+        varying float wetSide;
+      #endif
       uniform sampler2D ripples;
       uniform float seconds;
       uniform vec4 foam;
@@ -351,12 +358,25 @@ export async function openSea(scene,{state,cast,renderer,sunWay}){
         float nearFan=1.-smoothstep(11.,17.,length(position.xz));
         float wave=textureLod(ripples,position.xz*.07+seconds*vec2(-.028,.032),3.).z-.5;
         place.y+=nearFan*foam.x*wave*.42;
+        #ifdef CROSSING
+          // The top and bottom of the dome see opposite faces at once. Keep
+          // the near patch outside the lens so the near plane cannot cut a
+          // horizontal strip from the reflection as the lens centre surfaces.
+          wetSide=float(gl_InstanceID);
+          float side=2.*wetSide-1.;
+          float gap=side*(place.y-cameraPosition.y);
+          float closeUp=1.-smoothstep(.75,3.5,distance(cameraPosition.xz,place.xz));
+          place.y+=side*max(0.,${domeHeight/2}-gap)*closeUp;
+        #endif
         gl_Position=projectionMatrix*viewMatrix*vec4(place,1.);
       }`,
     fragmentShader:surfaceShader});
-  // Only while the lens is half in the water do both sides show at once. The plain surface keeps the card fast.
+  // Draw both sides of the dome in one call, sharing a single mirror pass.
+  // Once the lens clears the surface, the ordinary sea needs no extra work.
   const surfaces=[{CELLS:9},{CELLS:9,CROSSING:''}].map(defines=>{
-    const mesh=new T.Mesh(shape,material(defines));
+    const mesh='CROSSING' in defines
+      ? new T.InstancedMesh(shape,material(defines),2)
+      : new T.Mesh(shape,material(defines));
     mesh.frustumCulled=false;
     scene.add(mesh);
     return mesh;
