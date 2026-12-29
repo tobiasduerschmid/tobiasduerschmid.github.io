@@ -1,0 +1,339 @@
+/* A contact sheet for the local review room. Keep the full frame visible. */
+:root {
+  color-scheme: light;
+  --paper: #f7f5f1;
+  --ink: #202027;
+  --subtle: #545660;
+  --rule: #b9b7b3;
+  --accent: #805019;
+  --focus: #134bc0;
+  --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --numeric: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --gutter: clamp(1em, 3.8vw, 5em);
+}
+
+@media screen {
+  html.dark-mode {
+    color-scheme: dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html:not(.light-mode, .print-light-mode) {
+      color-scheme: dark;
+    }
+  }
+
+  @supports (color: light-dark(black, white)) {
+    :root {
+      --paper: light-dark(#f7f5f1, #0c0e13);
+      --ink: light-dark(#202027, #f6f1e7);
+      --subtle: light-dark(#545660, #b1b6c1);
+      --rule: light-dark(#b9b7b3, #393c46);
+      --accent: light-dark(#805019, #efc48a);
+      --focus: light-dark(#134bc0, #a5d9ff);
+    }
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font: normal max(100%, 16px)/1.5 system-ui, sans-serif;
+}
+
+body {
+  max-inline-size: 164em;
+  margin: 0 auto;
+  padding-inline: var(--gutter);
+}
+
+h1, h2, p {
+  margin: 0;
+}
+
+h1, h2 {
+  font-family: var(--serif);
+  font-weight: normal;
+  line-height: 1.14;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.65em, 5vw, 5.4em);
+  letter-spacing: -.035em;
+}
+
+h2 {
+  font-size: clamp(1.55em, 2.15vw, 2.65em);
+}
+
+a {
+  color: inherit;
+  text-underline-offset: .23em;
+  text-decoration-thickness: .08em;
+  scroll-margin: 1em;
+}
+
+a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.skip {
+  position: absolute;
+  inset-block-start: 1em;
+  padding: .75em 1em;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  padding: 0;
+}
+
+.masthead, .cue, .caption, nav, nav div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.masthead {
+  align-items: end;
+  justify-content: space-between;
+  gap: .75em 2em;
+  padding-block: clamp(1.4em, 3.1vw, 3.4em) clamp(1.25em, 2.2vw, 2.5em);
+}
+
+.series {
+  color: var(--accent);
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: .15em;
+  margin-block-end: .4em;
+}
+
+.series span {
+  margin-inline: .35em;
+}
+
+.guide {
+  color: var(--subtle);
+  padding-block-end: .35em;
+}
+
+.guide strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 550;
+}
+
+nav {
+  gap: 0 1.5em;
+  border-block: 1px solid var(--rule);
+  padding-block: .45em;
+}
+
+nav > span {
+  color: var(--subtle);
+  font-weight: 600;
+}
+
+nav div {
+  flex: 1 1 auto;
+  gap: .35em clamp(.4em, 1vw, 1.4em);
+}
+
+nav a, time, .caption span, h2 span {
+  font: normal 1em/1.5 var(--numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+nav a {
+  min-inline-size: 2.15em;
+  padding: .5em .2em;
+  text-align: center;
+  text-decoration-color: var(--rule);
+}
+
+nav a:hover, .return:hover, .reel a:hover, h2 a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+article {
+  padding-block: clamp(1.6em, 2.45vw, 3.4em) clamp(2em, 3.5vw, 4em);
+}
+
+article + article {
+  border-block-start: 1px solid var(--rule);
+}
+
+.matched {
+  padding-block-end: 0;
+  break-after: avoid;
+}
+
+.matched + article {
+  border: 0;
+  padding-block-start: 1.25em;
+}
+
+.cue {
+  gap: .45em 1.2em;
+  margin-block-end: 1.1em;
+}
+
+h2 a {
+  text-decoration: none;
+}
+
+h2 span {
+  display: inline-block;
+  margin-inline-end: .3em;
+  font-size: max(16px, .65em);
+  vertical-align: .1em;
+  color: var(--accent);
+}
+
+time, .return {
+  color: var(--subtle);
+}
+
+.return {
+  margin-inline-start: auto;
+  padding-block: .45em;
+}
+
+.views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.35em clamp(1em, 1.6vw, 2.25em);
+}
+
+.frame {
+  display: block;
+  text-decoration: none;
+}
+
+.frame img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+
+.caption {
+  justify-content: space-between;
+  gap: .3em 1em;
+  padding-block-start: .6em;
+  color: var(--subtle);
+}
+
+.caption b {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.frame:is(:hover, :focus-visible) b {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.reel {
+  margin-block-start: 1.1em;
+}
+
+.reel a {
+  display: inline-block;
+  padding-block: .5em;
+  font-weight: 550;
+  color: var(--accent);
+}
+
+@media screen and (min-width: 52.01em) {
+  .matched, .matched + article {
+    padding-block-start: 1em;
+  }
+
+  .matched .cue, .matched + article .cue {
+    margin-block-end: .6em;
+  }
+}
+
+@media screen and (max-width: 52em) {
+  .views {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  nav {
+    gap: .3em;
+    padding-block: .8em;
+  }
+
+  nav > span, h2 {
+    flex: 1 0 100%;
+  }
+
+  nav a {
+    padding-block: .35em;
+  }
+
+  .cue {
+    gap: 0 1em;
+    margin-block-end: .5em;
+  }
+}
+
+@media print {
+  :root {
+    --paper: white;
+    --ink: #111;
+    --subtle: #222;
+    --accent: #222;
+  }
+
+  body {
+    padding-inline: 0;
+  }
+
+  .guide, .skip, .return, nav {
+    display: none;
+  }
+
+  .masthead, article {
+    padding-block: .85em;
+  }
+
+  .masthead, .cue {
+    break-after: avoid;
+  }
+
+  .frame, article {
+    break-inside: avoid;
+  }
+
+  .cue {
+    margin-block-end: .5em;
+  }
+
+  h1 {
+    font-size: 2.2em;
+  }
+
+  h2 {
+    font-size: 1.5em;
+  }
+
+  .caption {
+    gap: .15em;
+  }
+}

@@ -1,0 +1,70 @@
+// Dinner interrupted. Every open wing faces the source above the garden.
+import * as T from '/three/three.module.js';
+import { facing, lots } from './draft-kit.mjs';
+import { put } from './film-forms.mjs';
+import { company } from './film-school.mjs';
+import { swimmer } from './film-swimmers.mjs';
+import { backlight } from './film-garden-backlight.mjs';
+
+const origin=[9,-22.2,62.3];
+
+async function guest(parent,random,number,[x,h,z,size,lean,twist,child=0]) {
+  const nose=[lean,.91+random()*.39,-.62-.74*random()];
+  const back=[twist,1,.56+random()*.51];
+  const one=await swimmer(parent,{
+    number,at:[x,h,z],kind:child?undefined:'skeptics',child,nose,back,size,level:0,
+    strength:(child ? .49 : .51)+.42*random(),transmission:.53,scattered:child?2.66:.45,
+    posture:{energy:.27+.48*random(),left:.39+.66*random(),right:.3+.69*random(),
+      bank:twist*.46,look:.62+.31*random(),spread:.77+.22*random()},phase:random()*8.
+  });
+  backlight(one);
+  one.root.name=(child?'Child ':'At the table ')+number;
+  return one;
+}
+
+function families(parent,random) {
+  const groups=[[],[],[]];
+  for(let k=0;k<39;k++){
+    const t=k/39;
+    const x=-12.9+25.8*t+.57*random();
+    const h=.65+random()*3.63+.55*Math.sin(6.3*t);
+    const z=-15.9-5.4*random()+1.6*Math.cos(t*7.);
+    const nose=[-.38+.81*random(),.46+.89*random(),-.76-.56*random()];
+    const back=[random()-.5,.84,.71];
+    groups[k%3].push(facing([x,h,z],nose,back,.72+.51*random()));
+  }
+  return groups.map((places,i)=>company(parent,'skeptics',places,{
+    level:0,seed:84+13*i,strength:.55+i*.092,energy:.44,left:[.53,.83,.98][i],
+    right:[.98,.46,.33][i],phase:1+2.45*i,look:.71
+  }));
+}
+
+export async function atSupper(scene) {
+  const guests=put(scene,new T.Group(),origin);
+  guests.name='People over the crescent';
+  const random=lots(241);
+  const distant=families(guests,random);
+  const invited=[
+    [-9.72,2.47,-8.34,1.22,0.66,0.27],[-8.65,5.22,-10.82,0.89,0.11,0.62],
+    [-6.62,2.56,-11.12,0.87,-0.03,0.16],[-5.12,4.11,-12.18,0.98,0.66,-0.28],
+    [-3.32,3.37,-10.55,1.12,0.43,0.38],[-2.18,4.24,-11.54,0.87,0.48,-0.66],
+    [-0.56,2.25,-9.65,0.94,0.21,-0.62],[0.77,4.25,-10.43,1.12,-0.31,0.12],
+    [2.24,4.94,-9.17,0.58,0.44,-0.29,0.93],[3.5,2.83,-10.19,0.85,-0.71,-0.52],
+    [5.01,4.57,-9.49,1.12,-0.38,0.23],[7.71,2.1,-9.03,1.16,-0.08,0.71],
+    [8.98,3.68,-8.76,1.14,-0.65,0.28],[9.4,1.68,-7.28,0.66,-0.47,-0.52,0.76],
+    [-5.96,2.08,-5.9,0.71,0.66,-0.33,0.89],[-4.1,3.57,-5.36,1.16,0.55,0.4],
+    [-1.6,2.77,-7.89,0.59,0.42,0.2,0.85],[2.78,2.53,-5.31,1.13,-0.62,-0.24],
+    [4.18,2.35,-4.28,0.65,-0.58,0.23,0.95],[5.66,3.1,-4.17,1.02,-0.86,0.19],
+  ];
+  const guestsAtTable=[];
+  for(const [i,pose] of invited.entries())guestsAtTable.push(await guest(guests,random,i+52,pose));
+  const friend=await swimmer(guests,{
+    number:14,kind:'skeptics',size:1.17,at:[-.42,2.35,-3.37],
+    nose:[-.14,.92,-.65],back:[.16,.76,1.],build:[1.06,.73,1.05,1.],
+    strength:1.26,transmission:.92,phase:3.82,
+    posture:{energy:.39,left:.965,right:.115,palm:.71,bank:-.14,look:.68,spread:1.}
+  });
+  backlight(friend);
+  friend.root.name='The one who stayed';
+  return {guests,guestsAtTable,friend,distant};
+}

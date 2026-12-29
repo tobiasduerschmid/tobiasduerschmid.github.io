@@ -1,0 +1,73 @@
+// Keep the reef's lighting and caustics. The same city is visible behind all
+// the plant close-ups, at the last meal and on the return after seven years.
+import { water } from '/js/water.mjs';
+import { lightInWater } from './film-garden.mjs';
+import { moteField } from './film-forms.mjs';
+import { ease } from './film-garden-camera.mjs';
+
+const afternoon={hour:.596,sun:.76,light:1.12,bed:.32,lantern:.21,clear:.23};
+const counting={hour:.568,sun:.62,light:1.04,bed:.53,lantern:.21,clear:.06};
+const twilight={hour:.824,sun:.21,light:1.55,bed:.20,lantern:.95,clear:.33};
+const abandoned={hour:0,sun:0,light:.029,bed:1.18,lantern:0,clear:0};
+const grades=new Map([
+  [afternoon,{exposure:1.17,haze:.19,lampHaze:.071,bloom:.94,clarity:.84,vibrance:.34,warmth:.86}],
+  [counting,{exposure:1.12,haze:.24,lampHaze:.015,bloom:.63,clarity:.82,vibrance:.32,warmth:.68}],
+  [twilight,{exposure:1.19,haze:.00105,lampHaze:.146,bloom:.97,clarity:.76,vibrance:.44,warmth:.84}],
+  [abandoned,{exposure:1.08,haze:.018,lampHaze:0,bloom:.62,clarity:.74,vibrance:.17,warmth:.24}]
+]);
+
+/** Gather the reef's visitors before adding the garden or its guests. */
+export function daylight(reef,live){
+  const {scene}=reef, sun=scene.userData.sun;
+  const visitors=[],lights=[],distant=[];
+  let hidden=[],wash=false;
+  scene.traverse(part=>{
+    if(part.geometry?.attributes.roundIn||part.material?.uniforms?.extent)visitors.push(part);
+    // The four practical lights at the old window sit ~70 m from this bed.
+    // Their tiny contribution is kept for the offline capture only.
+    if(live&&part.isPointLight)distant.push(part);
+    if(part.isPoints||part.material?.uniforms?.daylight||part.isSpotLight||part.isPointLight
+      ||live&&part.isLight)lights.push(part);
+  });
+  const quiet=[...visitors,...lights],garden=[...visitors,...distant];
+  const prepareWater=scene.onBeforeRender;
+  scene.onBeforeRender=(...args)=>{
+    prepareWater(...args);
+    if(wash){
+      water.clear.multiplyScalar(2.26);
+      water.veil.g*=1.82;
+      water.veil.b*=1.45;
+      water.halo.multiplyScalar(.45);
+    }
+  };
+  return (frame,set)=>{
+    const {number}=frame;
+    wash=number===36||number===38;
+    const day=wash?counting : number===44?twilight : number>=63?abandoned : afternoon;
+    for(const part of hidden)part.visible=true;
+    scene.userData.sun=sun;
+    // Only the searching lamp moves at night.
+    const time=day===abandoned ? 33.1 : 32+.63*frame.seconds;
+    reef.update({...frame,name:'draft',time,beats:[]},{day});
+    hidden=(day===abandoned ? quiet : garden).filter(part=>part.visible);
+    for(const part of hidden)part.visible=false;
+    if(day===abandoned)sun.intensity=0;
+    if(day===abandoned||day===twilight)scene.userData.sun=set.lamps.find(l=>l.isSpotLight);
+    Object.assign(scene.userData.look,grades.get(day));
+    if(number===44)scene.userData.look.grain=1.-ease(frame.cues.stops-.22,frame.cues.stops,frame.time);
+  };
+}
+
+export function throughLeaves(calendar){
+  const gap=lightInWater(calendar.root,calendar.lights);
+  const motes=moteField({parent:calendar.root,centre:[9,-20.72,61.5],extent:[8,4.7,6],seed:108,count:1860,grain:.0023,
+    light:(x,y)=>{const f=.25+.73*Math.exp(-Math.pow(x-11.17-.36*(y+22.),2)*3);
+      return [f*.55,f*.72,f*.84];}});
+  return (frame,at)=>{
+    gap.mesh.position.x=at-2.08;
+    gap.seconds.value=19.3+.56*frame.seconds;
+    gap.power.value=frame.number===38 ? .46 : 1.16;
+    motes.position.x=.16*Math.sin(.9*frame.seconds);
+    motes.position.y=.112*Math.cos(.53*frame.seconds);
+  };
+}

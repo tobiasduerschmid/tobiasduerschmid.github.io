@@ -1,0 +1,74 @@
+// Two visits to the same garden and a look straight up at the counting star.
+import * as T from '/three/three.module.js';
+import { put } from './film-forms.mjs';
+import { guests } from './film-garden-guests.mjs';
+import { lanterns } from './film-garden-lanterns.mjs';
+import { orchard } from './film-garden-bloom.mjs';
+import { travel, ease } from './film-garden-camera.mjs';
+
+function arrival(camera,frame){
+  const {seconds:t,duration:end,cues,from}=frame;
+  // Focus follows the anthers on the near face of the two blossoms.
+  const seven=cues.seven-from, eleven=cues.eleven-from;
+  travel(camera,t,[
+    [0,[-8.72,5.51,9.42],[-1.4,2.42,-5.26],43.6,.23,-.035],
+    [5.23,[-4.56,3.92,8.55],[-.79,1.34,-2.51],42.3,.28,-.019],
+    [9.21,[-1.73,2.56,6.45],[-.25,.96,2.85],40.3,.32,-.006],
+    [seven-.26,[-.58,1.59,5.68],[-.372,.986,3.423],36.7,.47,.004,2.279],
+    [seven+1.92,[-.21,1.56,5.41],[-.421,.938,3.45],34.4,.53,.009,1.951],
+    [eleven+.29,[.29,1.55,5.38],[.297,.977,3.342],34.2,.51,.001,2.099],
+    [end,[.97,1.72,5.67],[.065,.955,3.34],37.1,.446,-.004,2.484]
+  ],[-.55,.29,.33]);
+}
+
+function heavens(camera,frame){
+  // Begin with the same bloom, tip up, and let the reef and surface cross the lens.
+  travel(camera,frame.seconds,[
+    [0,[-.44,1.07,4.77],[-.49,.956,3.41],35.21,.28,-.015,1.245],
+    [.73,[-.349,1.29,4.526],[-.48,1.053,3.25],36.6,.28,-.019,1.045],
+    [1.34,[-.162,1.89,4.16],[-.81,2.57,.61],39.4,.163,-.023],
+    [2.31,[.157,3.688,3.73],[-2.34,6.63,-2.07],40.6,.093,-.025,21.01],
+    [frame.duration,[.262,5.33,3.34],[-8.447,15.62,-15.91],41.31,.038,-.012,72.]
+  ],[.457,.19,.111]);
+}
+
+function lastMeal(camera,frame){
+  const {seconds:t,cues:c,from:a}=frame;
+  travel(camera,t,[
+    [0,[3.19,1.57,3.65],[.38,.47,-2.09],42.1,.31,-.012],
+    [4.11,[4.04,2.54,3.41],[.63,.65,-3.77],43.1,.36,-.013],
+    [c.lights-a,[4.817,3.41,3.55],[.49,1.74,-5.61],43.6,.28,-.007],
+    [11.8,[4.74,4.11,3.70],[.48,2.31,-7.04],44.4,.31,0.,10.14],
+    [c.back-a,[3.64,3.91,2.93],[.12,2.714,-5.52],43.1,.33,.007],
+    [c.up-a,[1.89,3.28,1.12],[.34,3.37,-4.29],40.5,.34,.009],
+    [27.32,[1.08,2.84,.62],[.82,4.68,-5.94],42.3,.29,.012],
+    [c.leaves-a,[.55,2.19,.24],[.78,5.14,-7.12],44.5,.21,.018],
+    [c.stops-a,[.089,2.37,-.37],[.26,3.72,-8.35],44.7,.25,.023]
+  ],[-2.57,-.719,.71]);
+}
+
+export async function crescent(set,library,live){
+  const face=await guests(set.root,live), paint=lanterns(set), beds=orchard(set.root,library,live);
+  const pair=put(set.root,new T.Group());
+  pair.name='Garden | Two plants';
+  const early=library.specimen(pair,35,'White seven');
+  const late=library.specimen(pair,35,'Copper eleven');
+  return (frame,camera)=>{
+    const {seconds:t,time,cues,number}=frame;
+    const evening=number===44;
+    pair.visible=!evening;
+    face(frame);
+    paint(frame);
+    beds(t,evening?(t-.23)/4.95:1.68);
+    if(evening){
+      lastMeal(camera,frame);
+      return;
+    }
+    const seven=number===39 ? 1:ease(cues.seven-.37,cues.seven+1.65,time);
+    const eleven=number===39 ? 1:ease(cues.eleven-.29,cues.eleven+1.88,time);
+    early.pose(t,seven,seven*.16);
+    late.pose(t,eleven,eleven*.046);
+    if(number===39)heavens(camera,frame);
+    else arrival(camera,frame);
+  };
+}

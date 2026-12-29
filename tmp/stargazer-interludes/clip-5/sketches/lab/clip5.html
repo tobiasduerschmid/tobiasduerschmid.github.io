@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, noai, noimageai">
+  <meta name="tdm-reservation" content="1">
+  <meta name="darkreader-lock">
+  <title>Stargazer · Clip 5</title>
+  <!-- The projection room is that of clip 4. -->
+  <link rel="stylesheet" href="/css/preview.css">
+  <link rel="stylesheet" href="/css/print-light.css">
+  <script type="module" src="/lab/clip5-player.mjs"></script>
+</head>
+<body>
+  <main id="player">
+    <div id="stage">
+      <div id="film" aria-hidden="true"></div>
+      <header id="cover">
+        <p>Stargazer · Clip 5</p>
+        <h1 id="title">Clip 5</h1>
+        <button type="button" id="begin" disabled>Play</button>
+      </header>
+      <p id="caption" hidden><strong id="speaker"></strong> <span id="words"></span></p>
+    </div>
+    <div id="transport" role="group" aria-label="Playback">
+      <div class="timeline">
+        <button type="button" id="play" hidden>Play</button>
+        <input id="time" type="range" min="0" step="0.1" value="0" aria-label="Time in the clip" disabled>
+        <span id="clock" role="timer"></span>
+      </div>
+      <div class="options">
+        <label><input id="captions" type="checkbox" checked> Captions</label>
+        <label><input id="motion" type="checkbox"> Reduce motion</label>
+        <button type="button" id="read" aria-controls="transcript" aria-expanded="false" disabled>Shots and words</button>
+        <button type="button" id="full" hidden>Full screen</button>
+      </div>
+    </div>
+    <p id="status" role="status">Loading the clip…</p>
+    <section id="transcript" aria-labelledby="transcript-title">
+      <div class="reader">
+        <button type="button" id="back">Back to film</button>
+        <h2 id="transcript-title">Shots and words</h2>
+        <p id="about"></p>
+        <div id="scenes"></div>
+      </div>
+    </section>
+    <audio id="sound" preload="auto"></audio>
+  </main>
+</body>
+</html>
