@@ -8,7 +8,8 @@ import { station, markFor } from './film-blocking.mjs';
 import { waterGrain } from './film-bay-grain.mjs';
 import { baySurface,waterIndex } from './film-bay-optics.mjs';
 import { lastSun } from './film-sky-sunset.mjs';
-import { flyingFish, wake, wakeMesh } from './film-night-flight.mjs';
+import { flyingFish } from './film-night-flight.mjs';
+import { nearLight, waterViews } from './film-waterline.mjs';
 import { look } from './draft-kit.mjs';
 import { swell, waveSurface } from '/js/voidbound/film-swell.mjs';
 
@@ -16,9 +17,10 @@ import { reflectCamera, waterReflection } from '/js/voidbound/film-reflection.mj
 
 // Secondary views keep the original ripples. On the open bay use
 // non-repeating patches through all three visible wave bands.
-const waterShader=moving=>`
+const waterShader=(moving,wake)=>`
   ${moving ? waterGrain : 'vec3 surfaceGrain(sampler2D field,vec2 p){return texture2D(field,p).rgb-.5;}'}
   ${waterReflection}
+  ${wake ? nearLight+ wake.field : ''}
   varying vec3 here,along;
   uniform sampler2D mirror,ripples;
   uniform vec2 scale;
@@ -37,6 +39,7 @@ const waterShader=moving=>`
     float distance_=length(here-cameraPosition);
     float loss=smoothstep(.018,.67,length(fwidth(p)));
     vec2 slope=8.*(.0118*a.xy+.0073*(.93*b.yx+.81*c.xy));
+    ${wake?.slope??''}
     vec3 n=normalize(along+vec3(slope.x,0.,slope.y));
     vec3 r=reflect(v,n);
     vec2 q=mirrorUV(r,scale);
@@ -61,9 +64,20 @@ const waterShader=moving=>`
     float band=exp(-pow(abs((p.y+.016*tideTime+1.62+.49*(p.x-.027*tideTime)+.33*sin(3.*(p.x-.027*tideTime)))/.31),2.));
     blue+=vec3(.005,.327,.45)*band*edge*edge*(.17+.26*smoothstep(-.034,.07,swell));
     blue*=1.-daylight;
-    vec3 water=deep+blue+glow*mix(1.24*(.16+.84*fresnel),.068+.932*fresnel,daylight);
+    ${wake?.scatter??''}
+    vec3 medium=deep+blue;
+    float reflectance=mix(1.24*(.16+.84*fresnel),.068+.932*fresnel,daylight);
+    ${wake ? 'contactLight(medium,glow,here,v,n,fresnel);' : ''}
+    vec3 water=medium+glow*reflectance;
     gl_FragColor=vec4(water,1.);
   }`;
+
+function surfaceMesh(wake){
+  if(!wake)return waveSurface;
+  const pivot='here=orbit(position,0.,change,swell);';
+  if(!waveSurface.includes(pivot))throw Error('Missing ocean displacement in waveSurface');
+  return wake.lift+waveSurface.replace(pivot,pivot+'\n    here.y+=localLift(here.xz,tideTime);');
+}
 
 async function load(file,as) {
   const answer=await fetch('/assets/clip5/sets/'+file);
@@ -108,7 +122,7 @@ export async function sea({renderer,fineness=2,capture},view,options={}) {
   const sky=milkyWay(meta,data,options.moving);
   const twilight=options.moving?await lastSun(sky):null;
   const subject=!view&&!new URLSearchParams(location.search).has('clear');
-  const visitor=subject?await flyingFish(meta):null;
+  const visitor=options.visitor??(subject?await flyingFish(meta):null);
   const dynamic=!!(visitor||options.moving);
   const mirror=reflection(renderer,sky,camera,capture?2784:[640,960,1632][fineness],dynamic);
   const shape=new T.BufferGeometry();
@@ -119,22 +133,42 @@ export async function sea({renderer,fineness=2,capture},view,options={}) {
   shape.computeVertexNormals();
   const ocean=swell(meta);
   const daylight={value:0};
-  const shading=waterShader(options.moving);
+  const views=visitor?waterViews({renderer,scene,camera},{ocean,visitor},capture?2272:[608,880,1472][fineness]):null;
   const material=new T.ShaderMaterial({
     defines:ocean.defines,
-    uniforms:{...ocean.uniforms,...visitor?.uniforms,daylight,mirror:{value:mirror.target.texture},scale:{value:mirror.scale},ripples:{value:map}},
+    uniforms:{...ocean.uniforms,...visitor?.uniforms,...views?.uniforms,daylight,mirror:{value:mirror.target.texture},scale:{value:mirror.scale},ripples:{value:map}},
     side:T.DoubleSide,
-    vertexShader:visitor?wakeMesh(waveSurface):waveSurface,
-    fragmentShader:visitor?wake(shading):shading
+    vertexShader:surfaceMesh(visitor?.wake),
+    fragmentShader:waterShader(options.moving,visitor?.wake)
   });
   const waves=new T.Mesh(shape,material);
   waves.name='Sea of Paradise';
   const tide=lights(meta['Blue tides'],data,ocean);
-  tide.material.depthTest=false;
+  tide.material.depthTest=!!options.visitor;
   scene.add(sky,waves,tide);
   if(visitor)scene.add(visitor.group);
-  return {scene,camera,update(frame) {
-    ocean.uniforms.tideTime.value=frame.time-193;
+  function updateWater(time){
+    ocean.uniforms.tideTime.value=time;
+    visitor?.update(time);
+    if(!dynamic)return;
+    const lit=tide.visible,seen=visitor?.root.visible;
+    const auto=renderer.shadowMap.autoUpdate;
+    try{
+      renderer.shadowMap.autoUpdate=false;
+      waves.visible=tide.visible=false;
+      if(visitor)visitor.root.visible=false;
+      mirror.draw(scene);
+      if(visitor)visitor.root.visible=seen;
+      views?.update();
+    }finally{
+      if(visitor)visitor.root.visible=seen;
+      renderer.shadowMap.autoUpdate=auto;
+      waves.visible=true;
+      tide.visible=lit;
+    }
+  }
+  const offset=options.visitor?swell({...meta,baked:false}).offsetAt:undefined;
+  return {scene,camera,offset,updateWater,update(frame) {
     look(camera,seat.eye,seat.aim,seat.lens);
     if(twilight){
       options.viewAt?.(camera,frame.lensTime??frame.time,true,seat);
@@ -145,14 +179,9 @@ export async function sea({renderer,fineness=2,capture},view,options={}) {
       tide.material.uniforms.responseGain.value=1-T.MathUtils.smoothstep(bright,.12,.84);
       tide.visible=bright<.84;
     }
-    visitor?.update(frame.time-193);
-    if(dynamic){
-      const lit=tide.visible;
-      waves.visible=tide.visible=false;
-      try{mirror.draw(scene);}
-      finally{waves.visible=true;tide.visible=lit;}
-    }
+    updateWater(frame.time-193);
   },dispose(){
+    views?.dispose();
     sky.children[0].material.uniforms.grains.value.dispose();
     mirror.target.dispose();
   }};

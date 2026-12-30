@@ -4,12 +4,6 @@ import {glider} from './film-glider.mjs';
 import {contacts,flightPath,trailAt} from './film-glide-path.mjs';
 import {crest} from './film-glider-wake.mjs';
 
-export function wakeMesh(shader){
-  return crest+'\n'+shader.replace('along=normalize(normal-',`
-    here.y+=impact(here.xz,tideTime).x;
-    along=normalize(normal-`);
-}
-
 export const disturbance=crest+`
   uniform vec4 tracer;
   vec3 incident(vec2 p,float time) {
@@ -20,18 +14,21 @@ export const disturbance=crest+`
     return vec3(-bath.yz+vec2(.0,tail*.043*sin(across*40.)),bath.w+.63*tail);
   }`;
 
-export function wake(shader){
-  return disturbance+'\n'+shader.replace('vec3 n=normalize(along',`
+const wake={
+  field:disturbance,
+  lift:crest+'float localLift(vec2 p,float time){return impact(p,time).x;}\n',
+  slope:`
     vec3 burst=incident(p+.064*a.xy+.052*c.xy,tideTime);
     // Short, confused waves break up the reflected sky under the spray.
     vec3 froth=surfaceGrain(ripples,p*vec2(1.66,2.07)+.113*c.yx+vec2(-.46,.27)*tideTime);
     slope+=burst.xy+burst.z*(.38*froth.xy+.19*c.yx);
-    vec3 n=normalize(along`).replace('vec3 water=deep+',`
+  `,
+  scatter:`
     float disturbed=burst.z*(.19+1.77*max(0.,a.r+.37*c.b)+.32*smoothstep(.035,.136,c.y));
     float foam=smoothstep(.28,.94,burst.z)*smoothstep(.021,.254,froth.y+.36*c.y+.47*b.r);
     blue+=vec3(.042,.427,.668)*disturbed+vec3(.225,.35,.46)*foam;
-    vec3 water=deep+`);
-}
+  `
+};
 
 export async function flyingFish(meta) {
   const group=new T.Group();
@@ -46,11 +43,12 @@ export async function flyingFish(meta) {
   group.add(dusk,rim);
   const uniforms={leaveSea:{value:new T.Vector3(...contacts[0])},returnSea:{value:new T.Vector3(...contacts[1])},
     tracer:{value:new T.Vector4()}};
-  return {group,uniforms,update(time){
+  function update(time){
     const pose=flightPath(time);
     swimmer.root.visible=pose.visible;
     swimmer.setPose(pose);
     splashes(time);
     uniforms.tracer.value.fromArray(trailAt(time));
-  }};
+  }
+  return {group,uniforms,root:swimmer.root,skin:()=>true,wake,update};
 }

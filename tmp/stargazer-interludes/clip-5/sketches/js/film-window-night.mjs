@@ -5,7 +5,8 @@ import {ease,look,lots,stands,way} from './draft-kit.mjs';
 import {put,vec} from './film-forms.mjs';
 import {hand} from './film-swimmers.mjs';
 import {adult,greeting} from './film-window-actors.mjs';
-import {nightWater} from './film-window-water.mjs';
+import {listeners} from './film-window-water.mjs';
+import {sea} from './film-sea.mjs';
 
 const centre=-2.1;
 const posts=[
@@ -49,9 +50,8 @@ function prime(time){
   return pulses.reduce((base,t)=>base+ease(t-.147,t,time)*(1-ease(t+.071,t+.317,time)),0);
 }
 
-async function school(tools,water){
+async function school(tools,group){
   const swimmers=[],random=lots(832);
-  const group=put(water.scene,new T.Group());
   group.name='Listening at the surface';
   for(const [i,[x,z,heading]] of posts.entries()){
     const broad=.91+.21*random();
@@ -118,9 +118,11 @@ function listen(swimmers,offset,frame,t){
 }
 
 export async function listening(tools){
-  const water=await nightWater(tools);
+  const group=new T.Group();
+  const swimmers=await school(tools,group);
+  const marks={eye:[.12,1.15,1.73],aim:[.48,1.86,-9.12],lens:{fov:57,focus:80}};
+  const water=await sea(tools,marks,{visitor:listeners(group,swimmers)});
   const {scene,camera}=water;
-  const swimmers=await school(tools,water);
   const brighten=illumination(scene);
   const alternate=new URLSearchParams(location.search).get('angle')==='B';
   Object.assign(scene.userData.look,{warmth:.21,exposure:1.076,bloom:.82,clarity:.86,vibrance:.29});
@@ -129,6 +131,6 @@ export async function listening(tools){
     const surge=listen(swimmers,water.offset,frame,t);
     travelling(camera,t,swimmers[0],alternate);
     brighten(swimmers[0].root.position,surge);
-    if(!frame.studio)water.update(t,swimmers);
+    if(!frame.studio)water.updateWater(t);
   }};
 }
