@@ -46,7 +46,9 @@ ${fingers.map(([root, knuckle, tip]) => `  d=grown(d,max(limb(q,${root},${knuckl
 vec4 builderAt(vec2 p,float beat,float arms,float tail_) {
   float a=abs(p.y), span=1.-.15*(.5+.5*cos(beat)), u=a/span, v=min(u,1.);
   float x=p.x/1.55-.17*u*u*sin(beat-1.1), lead=.46-1.02*pow(u,1.45), trail=-.46-.10*u+.27*sin(3.1416*v), chord=max(.001,lead-trail);
-  float wing=u < 1. ? min(lead-x,x-trail)*.78 : -length(vec2(x+.56,a-span)), body=oval(vec2(p.x-.03,p.y),vec2(1.02,.135));
+  float wing=u < 1. ? min(lead-x,x-trail)*.78 : -length(vec2(x+.56,a-span)), body=grown(oval(vec2(p.x-.03,p.y),vec2(1.02,.135)),oval(vec2(p.x-.795,a),vec2(.262,.122)),.07);
+  // Behind the head a fin lies on each side, at rest: a low blade that points back and outwards.
+  float fin=.38*oval(turnedTo(vec2(p.x-.668,a-.142),2.42),vec2(.130,.055));
   float t=clamp((-.806-p.x)/1.94,0.,1.), tail=p.x < -.7 ? min(mix(.049,.009,min(1.,t/max(.05,tail_)))-abs(p.y-.11*t*sin(7.*t-beat)),p.x+.80+1.94*tail_) : -1.;
   float k=(x-trail)/chord*7., near=abs(fract(k+.5)-.5)*chord*.155, ray=k > .6 && k < 6.4 ? min(.0125-near,(.88*span-a)*.4) : -1.;
   float outer=wing;
@@ -55,7 +57,7 @@ vec4 builderAt(vec2 p,float beat,float arms,float tail_) {
     float reach=.30+.10*sin(beat-.6), arm=limb(h,vec2(.24,.27),wrist,vec2(.047,.032)), palm=hand(turnedTo(h-wrist-.075*vec2(cos(reach),sin(reach)),reach));
     outer=grown(grown(wing,arm,.16),palm,.012);
   }
-  return vec4(max(max(outer,body),tail),body,ray,wing);
+  return vec4(max(grown(max(outer,fin),body,.012),tail),body,ray,wing);
 }
 // The same as it is cut into the stone: a line goes around her body, and the rays end before it.
 vec2 swimmer(vec2 p,float beat,float arms,float tail_) {

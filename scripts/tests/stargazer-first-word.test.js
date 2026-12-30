@@ -42,3 +42,29 @@ test('the heads that the clip reads from files are those that the crew has every
     }
   }
 });
+
+test('the heads of the two swimmers of light close the neck of the builder that the game loads', async () => {
+  const T = await import('../../js/vendor/three/0.185.1/three.module.min.js'), { withHeads } = await load('first-word/archive-echo-heads');
+  const assets = join(__dirname, '../../assets/voidbound'), whole = data => data.buffer.slice(data.byteOffset, data.byteOffset+data.length);
+  const model = join(assets, 'other-astronomers/models/builder'), { meshes } = JSON.parse(await readFile(model+'.json'));
+  const bytes = whole(await readFile(model+'.bin')), { attributes, index } = meshes.find(({ name }) => name === 'near1');
+  const arrays = { float32:Float32Array, int8:Int8Array, uint8:Uint8Array, uint16:Uint16Array }, body = new T.BufferGeometry();
+  for (const [name, { type, offset, count, size }] of Object.entries(attributes)) body.setAttribute(name, new T.BufferAttribute(new arrays[type](bytes, offset, count*size), size, type !== 'float32'));
+  body.setIndex(new T.BufferAttribute(new arrays[index.type](bytes, index.offset, index.count), 1));
+  // An edge with skin on one side only is the border of a hole. Corners at the same place count as one.
+  const holes = ({ attributes:{ position }, index }) => {
+    const at = i => [0, 1, 2].map(k => position.getComponent(i, k).toFixed(6)).join(' '), sides = new Map();
+    for (let i = 0; i < index.count; i++) {
+      const ends = [index.getX(i), index.getX(i%3 === 2 ? i-2 : i+1)];
+      // The fins are open where they grow out of the head. Look only where the body takes part.
+      if (Math.min(...ends) >= attributes.position.count) continue;
+      const edge = ends.map(at).sort().join(' | ');
+      sides.set(edge, (sides.get(edge) ?? 0)+1);
+    }
+    return new Set([...sides].filter(([, count]) => count === 1).map(([edge]) => edge));
+  };
+  const before = holes(body);
+  for (const [who, shape] of Object.entries(withHeads(body, whole(gunzipSync(await readFile(join(assets, 'film/first-word-swimmer-head.bin'))))))) {
+    assert.deepEqual([...holes(shape)].filter(edge => !before.has(edge)), [], who);
+  }
+});

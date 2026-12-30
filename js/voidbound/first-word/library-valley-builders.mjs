@@ -23,11 +23,11 @@ const steepest = 2.4, highest = .032, tones = .6, castBy = [.29, .51, -.86];
 const builders = {
   wall:{
     number:city.findIndex(one => isRead(one) && Math.abs(one.z-onWall(middleOf(7), 0)[2]) < .01), from:[-.256, .254171], patch:.512/14, many:[14, 34], points:[1600, 3886], sinks:.253, counts:{ long:.280, up:1.05, beat:6.2 },
-    relief:'00400040006000600060006000600060004000c000c000c000c020c130c330c318c61dee1ffe0ffc0ffc0ffc07f807f803f007f807f806d80ccc0cce1e1f3e1f1e1e0000',
+    relief:'00400040006000600060006000600060004000c000c000c000c020c130c330c318c61dee1ffe0ffc0ffc0ffc07f807f803f007f807f807f80fec0cce1e1f3e1f1e1e0000',
   },
   gate:{
     number:city.findIndex(isGate), from:[-.3072, .576], patch:.0384, many:[16, 24], points:[1920, 2880], sinks:.300,
-    relief:'03e00330060006000610c610461267377fff3fff3ff81ff01fe00fe00fc00fc00f800f801b8019803c003c003c000800',
+    relief:'03e00330060006000610c610461267377fff3fff3ff81ff01fe00fe00fc00fc00fc00f801b801b803c003c003c000800',
   },
 };
 /** Into how many cells the side of a patch is divided, from near to far. A patch on which nothing stands out is one cell. */

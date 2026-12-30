@@ -3,11 +3,12 @@
 // the veil and the loose sparks follow the original animated skeleton.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { swimming } from '../other-astronomers/builder-stroke.mjs';
+import { swimmingHeads } from './archive-echo-heads.mjs';
 
 // Put the motes uniformly on the skin by surface area. Take the weights
 // of the nearest vertex so the bone indices are never interpolated.
 export function sparkShape(body, count) {
-  const { position, normal, held, bones } = body.attributes;
+  const { position, normal, held, bones, head } = body.attributes;
   const { index } = body, areas = new Float32Array(index.count/3);
   const tri = new T.Triangle();
   function face(n) {
@@ -29,7 +30,7 @@ export function sparkShape(body, count) {
     return value;
   };
   const places = attribute('position', 3), looks = attribute('normal', 3);
-  const joints = attribute('bones', 4), weights = attribute('held', 4), sparks = attribute('spark', 4);
+  const joints = attribute('bones', 4), weights = attribute('held', 4), sparks = attribute('spark', 4), heads = attribute('head', 3);
   const point = new T.Vector3();
   let n = 0;
   for (let i = 0; i < count; i++) {
@@ -43,6 +44,7 @@ export function sparkShape(body, count) {
     looks.setXYZ(i, normal.getX(near), normal.getY(near), normal.getZ(near));
     joints.setXYZW(i, bones.getX(near), bones.getY(near), bones.getZ(near), bones.getW(near));
     weights.setXYZW(i, held.getX(near), held.getY(near), held.getZ(near), held.getW(near));
+    heads.setXYZ(i, head.getX(near), head.getY(near), head.getZ(near));
     sparks.setXYZW(i, next(), next(), next(), next());
   }
   return cloud;
@@ -60,19 +62,22 @@ const skin = `
   }`;
 const swimmerVertex = `
   ${swimming}
+  ${swimmingHeads}
   ${skin}
   varying vec3 view, surface;
+  varying float away, glow;
   void main() {
     vec3 p,n;
-    pose(position,normal,p,n);
+    swimmerPose(position,normal,p,n);
     vec4 seen=modelViewMatrix*vec4(p,1.);
-    rest=position; view=-seen.xyz; surface=normalMatrix*n;
+    rest=position; away=head.y; glow=head.z; view=-seen.xyz; surface=normalMatrix*n;
     lit=together(position);
     gl_Position=projectionMatrix*seen;
   }`;
 const swimmerFragment = `
   ${skin}
   varying vec3 view, surface;
+  varying float away, glow;
   uniform vec3 hue;
   float thread(float v) {
     float d=max(fwidth(v),.016);
@@ -86,18 +91,26 @@ const swimmerFragment = `
     float veins=thread(8.*flow+.32*sin(8.*x+10.*flow));
     float ribs=thread(14.*x+8.*z*z+sin(8.*flow));
     float lights=.03+.09*vigour+.23*veins+.12*ribs;
+    // The eye: a plain dark opening with a line of light round it. It is a mark and has no gaze.
+    float fine=fwidth(away), lids=1.-smoothstep(.035,.055+fine,abs(away-.5)), opening=1.-smoothstep(.45-fine,.5,away);
+    // The other eye shines through the head only faintly. Two rings over each other would look like spectacles.
+    lids*=mix(.2,1.,smoothstep(-.1,.2,dot(normalize(view),normalize(surface))));
+    lights=mix(lights,.05,opening)+.42*lids;
+    // A fin seen from its tip is all edge. Without this it would shine like a lamp.
+    edge*=(1.-opening)*mix(.2,1.,smoothstep(.62,.98,glow));
     vec3 pearl=mix(hue,hue.r*vec3(1.,.93,.78),.79*edge);
-    gl_FragColor=vec4(pearl*lit*lit*(lights+.45*edge)*(.51+.49*vigour),1.);
+    gl_FragColor=vec4(pearl*glow*lit*lit*(lights+.45*edge)*(.51+.49*vigour),1.);
   }`;
 const glintVertex = `
   ${swimming}
+  ${swimmingHeads}
   ${skin}
   attribute vec4 spark;
   uniform float pixels, scaleOf;
   varying float size;
   void main() {
     vec3 p,n;
-    pose(position,normal,p,n);
+    swimmerPose(position,normal,p,n);
     float bound=together(position), swirl=passage*.52+spark.z*6.283;
     rest=position;
     float loose=1.-bound+pow(spark.x,5.)*.67;
@@ -109,7 +122,8 @@ const glintVertex = `
     size=max(1.48,width);
     float play=sin(passage*(1.1+spark.x)+spark.y*18.+p.z*2.);
     float bright=(.37+2.3*pow(spark.y,4.))*(.69+.31*play);
-    lit=bright*(.33+.65*bound)*min(1.,width*width/(size*size));
+    // No spark sits in an eye.
+    lit=bright*head.z*smoothstep(.62,.8,head.y)*(.33+.65*bound)*min(1.,width*width/(size*size));
     gl_PointSize=size*3.6;
   }`;
 const glintFragment = `

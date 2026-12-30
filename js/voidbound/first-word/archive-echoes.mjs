@@ -6,6 +6,7 @@ import { model } from '../other-astronomers/assets.mjs';
 import { arms } from '../other-astronomers/builder-arms.mjs';
 import { strokeTable } from '../other-astronomers/builder-stroke.mjs';
 import { soft } from '../cold-plates-cameras.mjs';
+import { swimmerBodies } from './archive-echo-heads.mjs';
 import { echoForms, meetingLight, sparkShape } from './archive-echo-light.mjs';
 import { there } from './archive-staging.mjs';
 import { smoothly } from './glass-curves.mjs';
@@ -37,7 +38,7 @@ const follows = smoothly([
   [11.23, 17, 37, 41, .11],
 ]);
 
-function swimmer(body, cloud, { young, bones, scale }) {
+function swimmer(body, sparks, { young, bones, scale }) {
   const limbs = arms(bones), rootUp = new T.Vector3(0, 1, 0), look = new T.Matrix4();
   const path = young ? smaller : larger, at = t => there(inBay(herBay, path(t)));
   const hue = young ? new T.Color(1,.72,.34) : new T.Color(1,.52,.14);
@@ -48,7 +49,7 @@ function swimmer(body, cloud, { young, bones, scale }) {
     hue:{ value:hue.clone() }, passage:{ value:0 }, gathered:{ value:0 }, faded:{ value:0 },
     scaleOf:{ value:scale }, pixels:{ value:1 },
   };
-  const forms = echoForms(body, cloud, uniforms), { root } = forms;
+  const cloud = sparkShape(body, sparks), forms = echoForms(body, cloud, uniforms), { root } = forms;
   root.scale.setScalar(scale);
   return {
     ...forms,
@@ -77,14 +78,19 @@ function swimmer(body, cloud, { young, bones, scale }) {
       root.quaternion.setFromRotationMatrix(look);
       root.rotateZ(roll*Math.PI/180);
     },
+    dispose() {
+      forms.dispose();
+      cloud.dispose();
+      body.dispose();
+    },
   };
 }
 
 export async function createEchoes({ renderer, fineness }) {
   const { near1, about } = await model('builder');
-  const cloud = sparkShape(near1, [4800, 10500, 20000][fineness] ?? 20000);
-  const pair = [swimmer(near1, cloud, { bones:about.bones, scale:1.91, young:false }),
-    swimmer(near1, cloud, { bones:about.bones, scale:.945, young:true })];
+  const { grown, young } = await swimmerBodies(near1), sparks = [4800, 10500, 20000][fineness] ?? 20000;
+  const pair = [swimmer(grown, sparks, { bones:about.bones, scale:1.91, young:false }),
+    swimmer(young, sparks, { bones:about.bones, scale:.945, young:true })];
   const glint = meetingLight(), size = new T.Vector2();
   const root = new T.Group().add(...pair.map(one => one.root), glint.light);
   return {
@@ -103,7 +109,6 @@ export async function createEchoes({ renderer, fineness }) {
     dispose() {
       for (const one of pair) one.dispose();
       glint.dispose();
-      cloud.dispose();
     },
   };
 }
