@@ -14,7 +14,8 @@ import { ease, plankton } from './sea.mjs';
 import { view } from './set.mjs';
 import { lanternShapes } from './lantern-model.mjs';
 import { play } from './builder-acting.mjs';
-import { createSwimmer, signal } from './swimmer.mjs';
+import { signal } from './swimmer.mjs';
+import { createArchitect } from './builder-signs.mjs';
 import { reflectionOn } from './reef-reflection.mjs';
 
 const radius = 1.9, bright = new T.Vector3(-2.45, 0, -2.4), dark = new T.Vector3(2.45, 0, -2.4), astronomerAt = new T.Vector3(.10, -.62, 2.1), readsAt = new T.Vector3(-.70, -.62, .70);
@@ -68,7 +69,7 @@ export async function createModels({ renderer, rest }) {
   galaxy.scale.setScalar(.52);
   const gas = await infall(web,galaxy,epoch);
   scene.add(galaxy);
-  const astronomer = createSwimmer({ marked:true, seed:0 });
+  const astronomer = createArchitect();
   const roof = reflectionOn(astronomer.mesh.material,[.17,.65,1],1.85);
   await rest?.();
   astronomer.root.position.copy(astronomerAt);

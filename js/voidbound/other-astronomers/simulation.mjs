@@ -326,7 +326,7 @@ export async function createSimulation({ renderer, rest }) {
   places.sort((a, b) => rank(a)-rank(b) || b[2]-a[2]);
   const upTo = [1, 2, 3].map(next => { const end = places.findIndex(place => rank(place) >= next); return end < 0 ? places.length : end; });
   const others = patterns(), far = store(scene, others.sheet, places, reveal), glow = spill(scene, places, reveal);
-  const ours = createVessel({ seed:0, marked:true }), drift = within(scene);
+  const ours = createVessel(), drift = within(scene);
   const [sun, water] = lights();
   // Ours has its sun low behind the swimmer, so that its wings let the light through.
   sun.position.set(-3.4, 3.6, -3.8);
@@ -364,7 +364,7 @@ export async function createSimulation({ renderer, rest }) {
     if (shown > 0) others.paint(renderer, time);
     // In ours it is late in the afternoon.
     setHour(ourHour);
-    // Keep the marked swimmer's skin throughout the continuous pullback.
+    // Keep the Architect's skin throughout the continuous pullback.
     ours.swimmer.draw(fineness);
     ours.swim(time);
     current(seconds);

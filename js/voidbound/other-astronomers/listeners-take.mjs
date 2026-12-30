@@ -2,7 +2,8 @@
 // the night and joins hundreds of others waiting for an answer.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import {play} from './builder-acting.mjs';
-import {createSwimmer,signal} from './swimmer.mjs';
+import {signal} from './swimmer.mjs';
+import {createListener} from './builder-signs.mjs';
 import {ease} from './sea.mjs';
 import {picture} from './assets.mjs';
 import {patched} from './reef-surface.mjs';
@@ -22,7 +23,9 @@ const beats=[17.9,18.42,19.6,20.12];
 const hubHeight=track([0,-14.5],[6.9,-14.2],[12.5,1.7],[30,1.7]);
 
 // Two of the builders: one passes the closed wing and follows a ray to its tip, one comes up beside it in the night.
-const passing=track([0,14.5,-17.6,8.5],[2.2,10,-15.8,6.6],[4.6,3.6,-12.2,6.4],[7,-4.6,-7.4,5],[9.6,-13,-3.4,0]);
+// Swim past the lower-left edge before the camera breaks the surface.
+const passing=track([0,14.5,-17.6,8.5],[2.2,10,-15.8,6.6],[4.6,3.6,-12.2,6.4],
+  [7,-4.6,-7.4,5],[9.6,-13,-3.4,0],[11.9,-20,-2.7,-4.4]);
 const risen=17.74;
 const breathing=track([16,7.66,-2.74,9.34],[risen,5.66,.06,7.17],[19.18,4.65,.155,5.5],
   [20.56,3.65,.09,4.31],[21.47,3.04,-.56,3.6],[24.8,.45,-4.6,.7]);
@@ -136,8 +139,7 @@ export async function createListeners({renderer}={}){
   const [x,,z]=crossing, burst=createBurst({state,heavensBelow:sea.heavensBelow,ripples:await picture('listeners-ripples'),out:[x,z],
     fan:(i,share)=>{const angle=(i*2-1)*1.44, r=1.6+9*share;return [Math.sin(angle)*r,1.5+Math.cos(angle)*r,.9*share*share];}});
   scene.add(burst.group);
-  const guide=createSwimmer({seed:5,listener:1}), visitor=createSwimmer({seed:9,lamps:false,listener:1}), lamp=new T.PointLight(0xff9a45,90,60,2);
-  visitor.mesh.material.defines.COUNCIL=1;
+  const guide=createListener({seed:5}), visitor=createListener({seed:9,lamps:false}), lamp=new T.PointLight(0xff9a45,90,60,2);
   wetBack(visitor.mesh.material,fan,ocean);
   const reflectVisitor=swimmerMirror(visitor,below);
   lamp.userData.noHaze=true;
@@ -171,7 +173,7 @@ export async function createListeners({renderer}={}){
       watching:ease(8,9.5,s)*(1-ease(21.4,23.4,s)),call:front(beat),previousCall:front(beat-1),wet:1-ease(0,6,out)});
     field.update({clock:s,waking:[surfacing-.4,15.2],sleeping:[21.9,24.2]});
     shafts.update({visible:cy<-.3,fineness,half:Math.max(.12,84*Math.PI/180*unfolds(s,3))});
-    guide.root.visible=s<9.4;
+    guide.root.visible=s<surfacing;
     if(guide.root.visible){along(guide,passing,ocean,s,1.25);guide.swim(time,{energy:.8,glide:.45*ease(1,2.5,s),look:.6*ease(2.5,4.5,s),
       ...signal(s,2.3,2,1.08,4.1)});
       play('listen','guide',guide,s-starts.listen,{tip:rayTip.set(-4.6,hub+9.4,0),above});}

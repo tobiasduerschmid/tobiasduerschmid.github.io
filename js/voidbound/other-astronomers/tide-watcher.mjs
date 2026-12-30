@@ -3,7 +3,9 @@
 import { ease } from './sea.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { play } from './builder-acting.mjs';
-import { createSwimmer, signal } from './swimmer.mjs';
+import { signal } from './swimmer.mjs';
+import { createSkeptic } from './builder-signs.mjs';
+import { tieSeagrass } from './tide-seagrass.mjs';
 import { reflectionOn } from './reef-reflection.mjs';
 import { between } from './tide-path.mjs';
 
@@ -25,7 +27,8 @@ export const handAt = seconds => {
 };
 
 export function createWatcher(scene) {
-  const watcher = createSwimmer({ seed:5 }), { root, swim, draw, mesh, moving } = watcher;
+  const watcher = createSkeptic({ seed:5 }), { root, swim, draw, mesh, moving } = watcher;
+  tieSeagrass(watcher);
   const bounce = reflectionOn(mesh.material,[1,.66,.29],.73);
   root.scale.setScalar(1.25);
   root.rotation.order = 'YXZ';
@@ -43,7 +46,7 @@ export function createWatcher(scene) {
     root.rotation.set(pitch, yaw, roll);
     // The sunlit sand below its face throws warm light up at snout, chin and lids, and at the pads above the crest.
     bounce.set(.3,.02,.4,2*rests);
-    // Amber spreads as the watcher recognises the ridges, then ebbs as its fingers trace one.
+    // Green light spreads as the watcher recognises the ridges, then ebbs as its fingers trace one.
     const curious = signal(seconds, 17.1, 1, .85, 6.6);
     // Keep the far hand tucked clear of the tail. Finish the near arm's
     // reach as the wing lifts, then tip the pads up to skim the crest.

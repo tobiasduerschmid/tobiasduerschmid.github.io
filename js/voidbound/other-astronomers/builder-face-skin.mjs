@@ -40,6 +40,8 @@ const float LOOK_ = ${(look && Math.max(look, .65)).toFixed(4)};
 vec3 irisOf(float n) {
   #ifdef MARKED
   return vec3(1.30,.99,.018);
+  #elif defined(IRIS_TINT)
+  return IRIS_TINT;
   #else
   // Numbers of neighbours in a crowd differ by 7, 23 or 29, so this goes evenly round the six.
   float lot = mod(floor(n + .5)*7. + 3., 6.) + .5, shade = .82 + .36*fract(sin(n*17.93)*5731.7);

@@ -127,7 +127,11 @@ const display = /* glsl */`
       const float CROWN = .07;
     #endif
     float tissue = (.075+.36*trace)*wing + .18*flank + .14*tip + CROWN*smoothfall(-.62,-.42,vRest.z)*(1.-limb);
-    vec3 hue = vVoice.y<.5 ? vec3(.032,1.,.81) : vVoice.y<1.5 ? vec3(1.,.38,.033) : vec3(.59,.16,1.);
+    #ifdef SCHOOL_SIGN
+      vec3 hue = normalize(signTint);
+    #else
+      vec3 hue = vVoice.y<.5 ? vec3(.032,1.,.81) : vVoice.y<1.5 ? vec3(1.,.38,.033) : vec3(.59,.16,1.);
+    #endif
     vec3 glint = mix(hue,vec3(1.,.96,.87),.42+.27*pearl);
     float voice = signal*(.13*vVoice.x+.87*crest);
     skin.colour += hue*voice*(.055+.42*tissue);

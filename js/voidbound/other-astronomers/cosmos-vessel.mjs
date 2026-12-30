@@ -7,6 +7,7 @@ import { bronze } from './materials.mjs';
 import { copies, tau } from './set.mjs';
 import { sequence } from './sea.mjs';
 import { createSwimmer } from './swimmer.mjs';
+import { createArchitect } from './builder-signs.mjs';
 
 export const RADIUS = 3;
 
@@ -309,7 +310,7 @@ function parts() {
 }
 
 /** A vessel with its swimmer, who has fewer details if it is FAR away. `swim(seconds)` moves everything in it. */
-export function createVessel({ seed = 0, marked = false, far = false } = {}) {
+export function createVessel({ seed = 0, far = false } = {}) {
   const { ball, bed, dune, ground, farBall, farBed, farGround, soil, leaf, material, metal:near, plain, belt, knot, arch, cap, lamp, sun } = parts(), metal = far && !film.ultra ? plain : near, root = new T.Group(), random = sequence(91+seed*37);
   const water = new T.Mesh(far ? farBall : ball, sea), shell = new T.Mesh(far ? farBall : ball, glass), floor = new T.Mesh(far ? farGround : ground, soil);
   shell.renderOrder = 3;
@@ -336,7 +337,7 @@ export function createVessel({ seed = 0, marked = false, far = false } = {}) {
       pose.scale.multiplyScalar(.60+.29*growth());
     });
   }
-  const swimmer = createSwimmer({ marked, seed, schoolSize:far ? 1 : 0, ...far ? { fineness:0 } : {} });
+  const swimmer = far ? createSwimmer({ seed, schoolSize:1, fineness:0 }) : createArchitect();
   if (far) swimmer.mesh.setMatrixAt(0, new T.Matrix4());
   root.add(swimmer.root);
   return {
