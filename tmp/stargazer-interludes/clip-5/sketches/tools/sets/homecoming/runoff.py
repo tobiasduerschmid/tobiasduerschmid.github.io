@@ -62,12 +62,34 @@ def spray(shelf,title,origin,material,action):
     trajectory(shelf,title,material,origin,action['frames'],flight,faces.reshape(-1,4))
 
 
+def jets(shelf,title,origin,material,frames,deck):
+    # Older exposure caches represented the entire flow with drops.
+    if not frames or 'streams' not in frames[0]:
+        return
+    first=frames[0]['streams']
+    count,rows,sides=len(first),len(first[0]),14
+    angles=np.arange(sides)*2*np.pi/sides
+    ring=np.stack([np.cos(angles),np.zeros(sides),np.sin(angles)],axis=-1)
+    # When a jet runs out it contracts into the water near its last impact.
+    tips=np.array([next(f['streams'][i][-1][:3] for f in reversed(frames)
+                        if f['streams'][i]) for i in range(count)])
+    tips[:,1]=deck-.001
+    def shape(frame):
+        points=np.zeros((count,rows,4))
+        for index,segments in enumerate(frame['streams']):
+            if segments: points[index]=segments
+            else: points[index,:,:3]=tips[index]
+        return (points[:,:,None,:3]+ring*points[:,:,None,3:]).reshape(-1,3)
+    faces=cells(rows,sides)[None,:,:]+(rows*sides*np.arange(count))[:,None,None]
+    trajectory(shelf,title,material,origin,frames,shape,faces.reshape(-1,4))
+
+
 def pool(shelf,title,origin,material,action,deck):
     rows,sides=79,208
     v,a=np.meshgrid(np.linspace(.00001,1.,rows),np.arange(sides)*2*np.pi/sides,indexing='ij')
     r=v*(1.+.033*np.sin(13*a)+.014*np.sin(31*a+.65)+.011*np.sin(55*a))
     x,z=1.417*r*np.cos(a),.22+1.118*r*np.sin(a)
-    floor=deck+.00021*np.sin(27*a+16*v)*v
+    floor=deck+.00021*np.sin(27*a+16*v)*v+.00087*v**48
     def residue(frame):
         y=floor.copy()
         for u,w,radius,height in frame['waves']:
@@ -84,4 +106,5 @@ def build(shelf,origins):
     droplets,pan=water(True),water(False)
     for i,(origin,action) in enumerate(zip(origins,movement['washes'],strict=True)):
         spray(shelf,'Water from probe %d'%(i+1),origin,droplets,action)
+        jets(shelf,'Streams from probe %d'%(i+1),origin,droplets,action['frames'],movement['deck'])
         pool(shelf,'Reflections %d'%(i+1),origin,pan,action,movement['deck'])

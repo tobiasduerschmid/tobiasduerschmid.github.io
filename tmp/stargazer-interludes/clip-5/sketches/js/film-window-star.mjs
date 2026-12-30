@@ -23,16 +23,19 @@ function watch(rendererShell,camera,origin,radius,t,state){
 
 export async function gaps({renderer}){
   const {scene,camera}=stage({near:.1,far:4000,density:0,
-    grade:{shade:0,bloom:.57,grain:.53,warmth:.16,vignette:.4,lampHaze:0,exposure:1.07}});
+    grade:{shade:0,bloom:.69,grain:.49,warmth:.28,vignette:.41,lampHaze:0,exposure:1.09}});
   const shell=await risingShell({renderer});
   const alternate=new URLSearchParams(location.search).get('angle')==='B';
   scene.add(shell.sheet);
   const centre=vec();
   return {scene,camera,dispose:shell.dispose,update({seconds:t,studio}){
-    const from=alternate?[215-5*t,69-4*t,156+3*t]:[163-11*t,56-3.4*t,265-6.3*t];
-    look(camera,from,[-6+1.8*t,-4+.6*t,1.2],{roll:.08-.009*t,fov:45.6-.35*t});
+    // Approach on a shallow diagonal. A single opening holds the same
+    // side of the frame as the little hanging light in the next shot.
+    const from=alternate?[215-5*t,69-4*t,156+3*t]:[184-15.14*t,55-3.4*t,267-7.6*t];
+    look(camera,from,[2.63+2.82*t,-4+.65*t,1.27],{roll:.073-.018*t,fov:44.8-.52*t});
     camera.updateProjectionMatrix();
-    if(!studio)watch(shell,camera,centre,100,t,grownTo(.812+.0027*t,[-.45,-.25,-.9]));
+    if(!studio)watch(shell,camera,centre,100,t,{...grownTo(.84+.0014*t,[-.459,-.177,-.88]),
+      ribs:1.19,seams:.32,ember:.45,nights:.89,halo:.314,corona:.245});
   }};
 }
 
@@ -41,7 +44,7 @@ export async function gaps({renderer}){
 function refracted(scene,shell,evening){
   const mat=new T.ShaderMaterial({
     defines:evening?{EVENING:1}:{},
-    uniforms:{image:{value:shell.picture},toward:{value:vec()},extent:{value:.16},tide:{value:0}},
+    uniforms:{image:{value:shell.picture},toward:{value:vec()},extent:{value:.16},tide:{value:0},transmission:{value:1}},
     depthWrite:false,side:T.BackSide,transparent:true,blending:T.AdditiveBlending,
     vertexShader:`
       varying vec3 direction;
@@ -57,7 +60,7 @@ function refracted(scene,shell,evening){
       varying vec4 clip;
       uniform sampler2D image;
       uniform vec3 toward;
-      uniform float extent,tide;
+      uniform float extent,tide,transmission;
       void main(){
         vec3 d=normalize(direction);
         float r=length(d-toward)/extent;
@@ -68,9 +71,16 @@ function refracted(scene,shell,evening){
         uv+=.00075*drift+.00029*sin(247.*sea-.76*tide);
         vec3 source=undeveloped(pow(texture2D(image,uv).rgb,vec3(2.2)));
         vec3 warm=clamp(source,vec3(0.),vec3(8.5,5.9,3.25))*vec3(.69,.68,.75);
-        #ifndef EVENING
+        #ifdef EVENING
+          // The copper shell goes with its shutters. Forward scatter is
+          // broad under the surface and does not turn an unlit seam white.
+          warm*=vec3(1.43,1.047,.628);
+          float refraction=.82+.18*cos(43.*sea.y+27.*sea.x+2.86*drift.x+tide);
+          float scatter=.154*exp(-1.91*r*r)+.061*exp(-9.*abs(r-.93));
+          warm+=vec3(1.,.469,.114)*scatter*transmission*refraction;
+        #else
           // In daylight only diffuse light reaches the garden through the shell.
-          warm+=vec3(.19,.078,.023)*exp(-2.6*r*r);
+          warm+=vec3(.19,.078,.023)*exp(-2.6*r*r)*transmission;
         #endif
         gl_FragColor=vec4(warm,1.-smoothstep(1.,1.68,r));
       }`
@@ -80,16 +90,19 @@ function refracted(scene,shell,evening){
   dome.frustumCulled=false;
   dome.renderOrder=878;
   scene.add(dome);
-  return (camera,from,radius,t)=>{
+  return (camera,from,radius,t,shut)=>{
     const toward=mat.uniforms.toward.value.subVectors(from,camera.position);
     mat.uniforms.extent.value=radius/toward.length();
     toward.normalize();
     mat.uniforms.tide.value=t;
+    mat.uniforms.transmission.value=1-shut;
   };
 }
 
+// The two and the three close on the orchestral accents at 475.59,
+// 476.39, 478.39, 479.19 and 479.99 seconds of the dialogue cut.
 function count(t){
-  return [.78,1.62,3.54,4.38,5.22].reduce((n,at)=>
+  return [.79,1.59,3.59,4.39,5.19].reduce((n,at)=>
     n+ease(at-.19,at,t)*(1-ease(at+.16,at+.45,t)),0);
 }
 
@@ -103,7 +116,7 @@ export async function observeStar(scene,tools,{at=[-25.81,24,-12],radius=12.4,ev
     if(water)water.sunlight.value.multiplyScalar(attenuation);
     const daylight=evening ? {} : {hideDisc:true,glows:0};
     watch(shell,camera,origin,radius,t,{shut,starGain:.25,nights:.07,...daylight});
-    under(camera,origin,radius,t);
+    under(camera,origin,radius,t,shut);
   }};
 }
 
@@ -119,7 +132,7 @@ export async function oldStar(tools){
   if(shafts)shafts.visible=false;
   const water=scene.children.find(ob=>ob.material?.uniforms?.lowSun)?.material.uniforms;
   const moon=scene.userData.sun;
-  return {scene,camera,dispose(){sun.dispose();garden.dispose?.();},update(frame){
+  return {scene,camera,origin:sun.origin,dispose(){sun.dispose();garden.dispose?.();},update(frame){
     if(!frame.studio)garden.update(frame);
     if(water&&!frame.studio)water.lowSun.value*=.56;
     scene.userData.sun=moon;
@@ -127,8 +140,8 @@ export async function oldStar(tools){
     const from=alternate?[-1.14+.32*t,-15.1-.24*t,71-.61*t]:[20.7-.69*t,-15.2-.35*t,68.4-.42*t];
     look(camera,from,[7.44,-3.68-.874*t,36],{fov:49.9-.21*t,roll:-.032+.004*t,focus:29,aperture:.052});
     camera.updateProjectionMatrix();
-    if(!frame.studio)sun.update(camera,t,.91*count(t));
     scene.userData.dimming=.91*count(t);
+    if(!frame.studio)sun.update(camera,t,scene.userData.dimming);
     Object.assign(scene.userData.look,{exposure:1.13,lampHaze:.09,bloom:.79});
   }};
 }

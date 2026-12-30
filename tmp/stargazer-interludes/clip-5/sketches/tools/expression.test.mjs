@@ -7,6 +7,7 @@ import {performance,followLids} from '../js/crew/acting.mjs';
 import {expressive} from '../js/crew/expression.mjs';
 import {loungeActing} from '../js/film-lounge-acting.mjs';
 import {margins} from '../js/film-lounge-margins.mjs';
+import {rests} from '../js/film-lounge-rests.mjs';
 
 const score=options=>performance({...options,...expressive(options)});
 const read=name=>JSON.parse(readFileSync(new URL('../assets/clip5/'+name+'.json',import.meta.url),'utf8'));
@@ -144,8 +145,14 @@ test('Directing the lounge leaves every recording, gaze and head track intact',(
       for(let t=line.onset;t<line.end;t+=1/12){
         const p=act(t),q=before(t);
         const channels=new Set([...Object.keys(q),...Object.keys(p)]);
-        const fields=['eyeYaw','eyeNod','blink','yaw','nod','lean','body','breath',
-          ...Array.from(channels).filter(k=>k.startsWith('voice'))];
+        const fields=['eyeYaw','eyeNod','blink','yaw','nod','lean','body','breath'];
+        // The table uses a share of the recorded mouth movement, less where
+        // a phrase rests. One factor for every shape keeps their proportions.
+        const voices=Array.from(channels).filter(k=>k.startsWith('voice'));
+        const strongest=voices.reduce((a,b)=>Math.abs(q[a])>Math.abs(q[b])?a:b);
+        const share=p[strongest]/q[strongest];
+        assert.ok(share>.25&&share<=.9,`Line ${line.n} speaks with ${share} of its recording`);
+        for(const name of voices)nearly(p[name],share*q[name]);
         // Sophia briefly opens her mouth on two recorded chuckles.
         // The surrounding syllables retain the full original jaw solve.
         const laughing=key==='sophia'&&((t>569.91&&t<570.963)||(t>572.299&&t<573.248));
@@ -162,6 +169,52 @@ test('Directing the lounge leaves every recording, gaze and head track intact',(
       assert.ok(changed,`No new expression on line ${line.n}`);
     }
   }
+});
+
+test('Marks that pile up on one face bend towards its ceiling and keep small feelings whole',()=>{
+  const limits={muscles:{lift:.3},brow:.28,lids:{wide:[.15,.16],squint:[.05,.08]}};
+  const baseline={wide:.5,squint:.05};
+  const mild=score({baseline,limits,beats:[[0,1,2,3,{lift:.12,knit:.06,worry:.07}]]})(1.5);
+  nearly(mild.liftL,.12);
+  nearly(mild.knitL+mild.worryL,.13);
+  const piled=score({baseline,limits,beats:[
+    [0,1,2,3,{lift:.4,knit:.36,worry:.28,wide:.31,squint:.2}],[0,1,2,3,{lift:.3,knit:.2,wide:.2}]]})(1.5);
+  assert.ok(piled.liftL>.25&&piled.liftL<=.3);
+  assert.ok(piled.knitL+piled.worryL>.24&&piled.knitL+piled.worryL<=.28);
+  // The two brow muscles keep their proportion to each other.
+  nearly(piled.knitL/piled.worryL,.56/.28);
+  assert.ok(piled.wide>.6&&piled.wide<=.66);
+  assert.ok(piled.squint>.1&&piled.squint<=.13);
+  const narrowed=score({baseline,limits,beats:[[0,1,2,3,{wide:-.5}]]})(1.5);
+  assert.ok(narrowed.wide>=.35&&narrowed.wide<.42);
+  // A compensation of the recording still takes its full amount away.
+  nearly(score({limits,baseline:{liftL:.14,liftR:.14},beats:[[0,1,2,3,{lift:-.1}]]})(1.5).liftL,.04);
+  // More feeling never gives less of it.
+  let last=0;
+  for(let amount=0;amount<=1.2;amount+=.01){
+    const p=score({limits,beats:[[0,1,2,3,{lift:amount}]]})(1.5);
+    assert.ok(p.liftL>=last);
+    last=p.liftL;
+  }
+});
+
+test('A line is spoken with one share of its recording, and the lips come together where it rests',()=>{
+  const line=dialogue.find(t=>t.n===2);
+  const [[from,to]]=rests[2];
+  const recorded=performance({takes:[line]});
+  const act=score({takes:[line],rests,effort:{level:.8}});
+  const strongest=t=>{
+    const q=recorded(t),name=Object.keys(q).filter(k=>k.startsWith('voice')).reduce((a,b)=>Math.abs(q[a])>Math.abs(q[b])?a:b);
+    return act(t)[name]/q[name];
+  };
+  nearly(strongest(line.onset+from-.12),.8);
+  nearly(strongest(line.onset+to+.05),.8);
+  const resting=strongest(line.onset+(from+to)/2);
+  assert.ok(resting<.6&&resting>.3,`The rest keeps ${resting}`);
+  // Without a sheet of rests or a level the recording plays as it is.
+  const plain=score({takes:[line]});
+  assert.deepEqual(plain(line.onset+.3),{...recorded(line.onset+.3),chinRaise:0,...Object.fromEntries(
+    ['lift','cheek','sink','resolve'].flatMap(n=>[[n+'L',0],[n+'R',0]]))});
 });
 
 test('The production margins let a test smile yield to every rounded syllable',()=>{

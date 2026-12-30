@@ -3,6 +3,7 @@
 import * as T from '/three/three.module.js';
 import {masterTexture,picture} from '/js/assets.mjs';
 import {painted,shipLight} from '/js/ship.mjs';
+import {shipGrain,relief} from './film-ship-finish.mjs';
 import {vec} from './film-forms.mjs';
 
 function shadow(renderer,hull,sun,fine){
@@ -62,12 +63,49 @@ function exposure(archive){
     .replace('vec3 eye=normalize(cameraPosition-place);',`
       vec3 eye=normalize(cameraPosition-place);
       vec3 port=viewFromCabin*(place-portCentre);
-      vec2 corner=max(abs(port.xy)-vec2(.947,.411),0.);
+      // The cabin liner lies almost a metre behind the pane. Its return
+      // flares to clear both camera paths and the table beyond the sill.
+      vec2 reveal=port.z>.5?vec2(2.,.84):vec2(.947,.411);
+      vec2 corner=max(abs(port.xy)-reveal,0.);
       if(abs(port.z)<1.03&&dot(corner,corner)<.205*.205)discard;
+      // From the oblique approach the same line of sight reaches deeper
+      // plating. Clear the cabin behind the rounded aperture along that ray.
+      if(port.z>.5 && port.z<8.){
+        vec3 lens=viewFromCabin*(cameraPosition-portCentre);
+        if(lens.z<0.){
+          vec2 pane=mix(lens.xy,port.xy,lens.z/(lens.z-port.z));
+          vec2 rim=max(abs(pane)-vec2(.947,.411),0.);
+          if(dot(rim,rim)<.205*.205)discard;
+        }
+      }
     `)
     .replace('lamps+=vec3(.11,.071,.038)', 'lamps+=vec3(.003,.002,.001)')
     .replace('gl_FragColor=vec4(lit(s,place,eye,sun)*reflectance+glow*lampPower,1.);',`
       float stepOut=length(port*vec3(.69,1.,1.));
+      float sizeOnHull=max(length(dx),length(dy));
+      float macro=(1.-smoothstep(.045,.21,sizeOnHull))*(1.-smoothstep(16.,74.,stepOut));
+      vec3 oxide=texture2D(witness,p*.463).rgb;
+      vec3 toolingMap=texture2D(witness,p*.126+.611).rgb;
+      float track=dot(p,vec2(3.2,747.))+toolingMap.r*2.;
+      float brush=striation(track);
+      float heat=(oxide.r-.5)*.69+(toolingMap.r-.5)*.43;
+      float scratch=toolingMap.b*1.2+oxide.b;
+      float depth=.00132*(oxide.g-.5)+.002*heat-.002*scratch+.00036*brush;
+      s.normal=tooling(s.normal,place,macro*depth);
+      s.rough=clamp(s.rough+macro*(.37*heat+.18*scratch+.062*brush),.136,.96);
+      s.colour*=1.+macro*(.76*heat+.49*scratch+.19*(oxide.g-.5));
+      float broad=texture2D(witness,p*.0183).r-.5;
+      s.colour*=1.+.463*broad;
+      s.rough+=.074*broad;
+      float seal=1.-smoothstep(.0,.348,max(.0,max(abs(port.x)-3.47,abs(port.y)-1.083)));
+      float below=smoothstep(-.31,.01,port.z);
+      s.open*=1.-.63*seal*below;
+      float bare=smoothstep(.02,.29,abs(port.y))*(1.-smoothstep(1.71,3.,abs(port.y)));
+      float band=exp(-abs(port.x)*.39-abs(port.y)*.83);
+      float shutterShade=1.-.81*seal*below;
+      s.colour*=shutterShade;
+      s.colour*=1.-.54*bare*macro*(1.-band);
+
       vec3 light=lit(s,place,eye,sun)*reflectance+glow*lampPower;
       float edgeLight=pow(max(0.,dot(s.normal,normalize(vec3(-.28,.86,.18)))),3.);
       light+=edgeLight*s.open*(.49+.47*s.colour)*vec3(.096,.092,.106);
@@ -75,7 +113,7 @@ function exposure(archive){
       // lamp's core even when it falls entirely inside one sample.
       float peak=max(light.r,max(light.g,light.b));
       light*=inversesqrt(1.+peak*peak*5.);
-      light+=vec3(.61,.21,.036)*max(.16,dot(n,cabinNormal))*exp2(-stepOut*1.21);
+      light+=vec3(.61,.21,.036)*max(.16,dot(n,cabinNormal))*exp2(-stepOut*1.54)*shutterShade;
       gl_FragColor=vec4(light,1.);
     `);
   return `
@@ -83,6 +121,8 @@ function exposure(archive){
     varying vec2 flatPlace;
     centroid varying vec4 mark;
     ${shipLight}
+    ${relief}
+    uniform sampler2D witness;
     uniform float lampPower;
     uniform vec3 portCentre,cabinNormal;
     uniform mat3 viewFromCabin;
@@ -96,11 +136,11 @@ export async function hull(tools,ship,sun,lounge){
     const tile='ship-'+name+'-';
     return Promise.all([picture(tile+'colour',{color:true}),picture(tile+'form'),picture(tile+'finish')]);
   }
-  const [plates,works,brass,coating]=await Promise.all([
-    stock('plates'),stock('works'),stock('bronze'),masterTexture('hull-enamel')
+  const [plates,works,brass,coating,witness]=await Promise.all([
+    stock('plates'),stock('works'),stock('bronze'),masterTexture('hull-enamel'),shipGrain()
   ]);
   const uniforms={
-    colour:plates[0],form:plates[1],finish:plates[2],machinery:works[0],workForm:works[1],
+    witness,colour:plates[0],form:plates[1],finish:plates[2],machinery:works[0],workForm:works[1],
     workFinish:works[2],brasswork:brass[0],brassForm:brass[1],brassFinish:brass[2],coating,
     portCentre:lounge.anchor,cabinNormal:lounge.normal,
     viewFromCabin:new T.Matrix3().setFromMatrix4(lounge.frame).transpose(),

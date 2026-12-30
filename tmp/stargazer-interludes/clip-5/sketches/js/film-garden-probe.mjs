@@ -1,26 +1,14 @@
 // The probe's lamp sweeps with its own lens. It finds the table first,
 // overshoots the garden, then reverses and opens out in the silent field.
-import * as T from '/three/three.module.js';
-import { vec,moteField } from './film-forms.mjs';
+import { moteField } from './film-forms.mjs';
 import { world,travel,interpolate } from './film-garden-camera.mjs';
+import { scatterLight } from './film-garden-lanterns.mjs';
+import { gardenBed } from './film-garden-roots.mjs';
 
 function throughDust(root,lamp){
   const mote=moteField({parent:root,centre:world([-2,6.04,-13.1]),extent:[31,17,41],
     count:49200,grain:.0052,seed:871,light:()=>[.79,.89,1.03]});
-  const material=mote.material;
-  const axis=vec(),cone=new T.Vector3();
-  Object.assign(material.uniforms,{lamp:{value:lamp.position},axis:{value:axis},cone:{value:cone}});
-  material.vertexShader='uniform vec3 lamp,axis,cone;\n'+material.vertexShader.replace(
-    'gl_Position=projectionMatrix*q;',`
-      vec3 delta=position-lamp;
-      float f=smoothstep(cone.x,cone.y,dot(axis,normalize(delta)));
-      lit*=f*cone.z/(2.+dot(delta,delta));
-      gl_Position=projectionMatrix*q;
-    `);
-  return ()=>{
-    axis.subVectors(lamp.target.position,lamp.position).normalize();
-    cone.set(Math.cos(lamp.angle),Math.cos(lamp.angle*.54),lamp.intensity*.028);
-  };
+  scatterLight(mote,[lamp]);
 }
 
 // The lamp marks run in the same metre grid and clock as the camera marks.
@@ -82,8 +70,10 @@ function returnToFlowers(camera,lamp,frame){
   ]);
 }
 
-const takes={63:houses,64:table,66:returnToFlowers};
-export function probe(set){
+export function probe(set,field=returnToFlowers){
+  const ground=gardenBed(set.root);
+  for(const part of set.root.children)if(part.material?.name==='Moon silk')ground.plant(part);
+  const takes={63:houses,64:table,66:field};
   const [lamp]=set.lamps;
   lamp.shadow.radius=3.23;
   lamp.shadow.intensity=.79;
@@ -91,9 +81,9 @@ export function probe(set){
   lamp.shadow.camera.far=86;
   // The glass is cold. What remains is a trace of ochre in the tarnish.
   set.root.getObjectByName('Garden | Dark').material.color.setRGB(.17,.28,.49);
-  const scatter=throughDust(set.root,lamp);
+  throughDust(set.root,lamp);
   return (frame,camera)=>{
-    takes[frame.number](camera,lamp,frame);
-    scatter();
+    ground.show(66);
+    takes[frame.number](camera,lamp,frame,search);
   };
 }

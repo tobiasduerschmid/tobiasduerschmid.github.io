@@ -1,4 +1,4 @@
-// Plays clip 5 in the workshop. What it plays stands in one file, assets/clip5/script.json, or in another one that ?script= names.
+// Plays clip 5 in the workshop. The live Ember cut is the default. Use ?script= to review a specific edit.
 //   ?at=61.5   begins there     ?fine=0, 1 or 2   asks for a fineness     ?bare   hides everything but the picture
 // Programs that draw pictures wait for window.ready and then ask for window.live.still(seconds).
 import { createFilm } from '/js/clip5-film.mjs';
@@ -151,7 +151,6 @@ function furnish() {
   byId('title').textContent = timeline.title;
   byId('about').textContent = timeline.about ?? '';
   byId('scenes').replaceChildren(...transcriptOf(timeline).map(chapter));
-  slider.max = timeline.length;
   slider.disabled = begin.disabled = read.disabled = false;
   begin.addEventListener('click', start);
   play.addEventListener('click', () => playing ? pause() : start());
@@ -171,7 +170,9 @@ function furnish() {
 async function open() {
   player.classList.toggle('bare', bare);
   motion.checked = preferredMotion.matches;
-  timeline = await readScript(query.get('script') ?? '/assets/clip5/script.json');
+  timeline = await readScript(query.get('script') ?? '/assets/clip5/film-ember-dialogue-v3.json');
+  // Set the range before positioning a deep link beyond the HTML default of 100.
+  slider.max = timeline.length;
   const host = byId('film');
   // Only the headless recorder opts into subpixel sampling. The live player stays on adaptive quality.
   const samples = bare ? Number(query.get('master') ?? 0) : 0;
@@ -179,7 +180,7 @@ async function open() {
   if (samples) {
     const { exposure } = await import('/js/whirl-master/exposure.mjs');
     capture = exposure({ width:16*Math.round(host.clientWidth*devicePixelRatio/16), samples,
-      trace:!query.has('norays'), shutter:0, fps:24 });
+      trace:!query.has('norays'), shutter:Math.min(360,Math.max(0,Number(query.get('shutter'))||0)), fps:24 });
   }
   film = createFilm(host, timeline, capture);
   if (capture) {

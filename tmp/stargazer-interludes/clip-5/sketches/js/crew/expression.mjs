@@ -1,3 +1,4 @@
+import {hold} from './acting.mjs';
 // Score one performance in film seconds. Brow, cheek and lip marks may share
 // a dramatic beat without every muscle starting and releasing together.
 // Offsets are artistic controls in seconds, not inferred facts about an actor.
@@ -73,11 +74,77 @@ function articulation(takes,margins){
   };
 }
 
-export function expressive({beats=[],bias=0,takes=[],margins={},pace=1}={}){
+// A face has a range in which a muscle reads as a feeling. Past it the
+// same muscle reads as strain. Marks may add up freely: the sum follows
+// them up to half the ceiling and then bends smoothly towards the ceiling.
+function ceiling(value,limit){
+  const knee=.5*limit;
+  if(!(limit>0)||Math.abs(value)<=knee)return value;
+  return Math.sign(value)*(knee+knee*Math.tanh((Math.abs(value)-knee)/knee));
+}
+
+// Limits belong to one face: a ceiling for each named muscle, one shared by
+// the two that crease the brow, and how far the lids may leave their rest.
+export function temper(pose,limits,rest={}){
+  if(!limits)return pose;
+  for(const side of ['L','R']){
+    for(const [name,limit] of Object.entries(limits.muscles??{})){
+      if(pose[name+side]>0)pose[name+side]=ceiling(pose[name+side],limit);
+    }
+    // Lowered and raised inner brows share the same skin between them.
+    const knit=Math.max(0,pose['knit'+side]??0),worry=Math.max(0,pose['worry'+side]??0);
+    const tension=knit+worry;
+    if(limits.brow>0&&tension>0){
+      const gain=ceiling(tension,limits.brow)/tension;
+      pose['knit'+side]=knit*gain;
+      pose['worry'+side]=worry*gain;
+    }
+  }
+  for(const [name,[below,above]] of Object.entries(limits.lids??{})){
+    const home=rest[name]??0,change=(pose[name]??0)-home;
+    pose[name]=home+(change<0?-ceiling(-change,below):ceiling(change,above));
+  }
+  return pose;
+}
+
+// People at a table speak with less jaw than a recording booth asks for,
+// and their lips come nearly together where a phrase rests. All speech
+// coefficients share one factor, so every shape keeps its proportions
+// and a closure stays a closure.
+function delivery(takes,rests,effort){
+  const windows=[];
+  for(const {onset,end,n} of takes){
+    if(!Number.isFinite(end-onset))continue;
+    const level=effort?.lines?.[n]??effort?.level??1;
+    const pauses=(rests[n]??[]).map(([from,to,breath])=>{
+      const a=onset+from+.04,d=onset+to-.03,middle=(a+d)/2;
+      return [a,Math.min(a+.15,middle),Math.max(d-.13,middle),d,breath?.34:.58];
+    });
+    windows.push({onset,end,level,pauses});
+  }
+  return time=>{
+    let gain=1;
+    for(const {onset,end,level,pauses} of windows){
+      if(time<onset-.4||time>end+.4)continue;
+      let rest=0;
+      for(const [a,b,c,d,depth] of pauses){
+        if(time>a&&time<d)rest=Math.max(rest,depth*hold(a,b,c,d,time));
+      }
+      gain=Math.min(gain,level*(1-rest));
+    }
+    return gain;
+  };
+}
+
+export function expressive({beats=[],bias=0,takes=[],margins={},pace=1,limits,baseline,rests={},effort}={}){
   const speech=articulation(takes,margins);
+  const voiced=delivery(takes,rests,effort);
   return {
     beats:stagger(beats,bias,pace),
     expression(pose,time){
+      temper(pose,limits,baseline);
+      const level=voiced(time);
+      if(level!==1)for(const name in pose)if(name.startsWith('voice'))pose[name]*=level;
       const {round,open}=speech(time);
       // The lower lip can still move independently. A compressed chin
       // releases for an open vowel and gathers under a held smile.

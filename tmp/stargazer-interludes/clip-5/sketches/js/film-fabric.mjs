@@ -292,7 +292,8 @@ const fragmentShader=`
     // Wear lightens the tops of the threads. The underlying denim
     // and grey jersey remain darker than the pale skin at the neckline.
     pigment*=1.+washed*(.241+.123*grains.g)-.14*knit;
-    pigment*=max(.14,1.+(.86*high+.54*dyeField)*(.79*fibre+.21));
+    // A pressed dress wool is even in tone: its weave shows, not blotches of pile.
+    pigment*=max(.14,1.+(.86*high+.54*dyeField)*(.79*fibre+.21)*(1.-.5*wool));
     pigment*=1.+.28*fold;
     if(metal>0.)pigment*=1.+.69*brush;
     pigment+=wear*max(.0,dyeField-.195)*vec3(.039,.026,.018)*fibre;
@@ -433,7 +434,8 @@ export function finish(part,master,light,tile,key,skin,yarn){
       threadDye:{value:new T.Color(...(weave?.dye??[1,1,1]))},
       wear:{value:stains[part.name]??(metallic ? .19 : .26)},
       web:{value:['Webbing','Harness','Flight webbing','Jersey rib'].includes(part.name)?1:0},
-      nap:{value:part.name==='Midnight wool' ? .9 : ['Shipboard twill','Denim fold'].includes(part.name) ? .56 : 0},
+      // The Captain's tunic is a firm worsted, shorn close: little nap to catch the light.
+      nap:{value:part.name==='Midnight wool' ? .3 : ['Shipboard twill','Denim fold'].includes(part.name) ? .56 : 0},
       fibre:{value:cloth ? 1. : metallic ? .17 : .48}}
   });
 }

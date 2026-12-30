@@ -3,7 +3,9 @@ import sys
 import numpy as np
 import bpy
 from mathutils import Matrix, Vector
-from workshop import CLIP, SETS, native
+from workshop import CLIP, SETS, native, Workshop
+from ship_finish import dress_fittings
+from shutters import shutters
 from optics import Graph
 from assemble import group
 from coordinates import local
@@ -23,11 +25,13 @@ def cabin_frame(shelf,cabin):
 
 def cabin(shelf,frame,light):
     source=CLIP/'film/blender/lounge/03.blend'
-    names=['05 • Window','03 • Portable lamp']
+    names=['05 • Window','03 • Portable lamp','04 • Table','06 • Seat']
     with bpy.data.libraries.load(str(source),link=False) as (_,load):
         load.collections=list(names)
     # The recorded light sits 244 mm above the base on shot 75's shelf.
     bulb=frame.matrix_world.inverted() @ native(light['at'])
+    origin=next(obj.location.copy() for obj in load.collections[0].objects
+                if obj.type=='EMPTY' and obj.parent is None)
     for part in load.collections:
         shelf.children.link(part)
         for obj in list(part.objects):
@@ -35,15 +39,17 @@ def cabin(shelf,frame,light):
                 bpy.data.objects.remove(obj,do_unlink=True)
             elif obj.parent is None:
                 obj.parent=frame
-                obj.location=bulb-native((0,.244,0)) if part.name==names[1] else (0,0,0)
+                obj.location=bulb-native((0,.244,0)) if part.name==names[1] else obj.location-origin
+    dress_fittings(load.collections)
     glow=bpy.data.materials.get('Window glow')
     if glow:
         glow.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=0.
-    # The room's warm bounce reflects from the two reveals and rear bulkhead.
-    surface=Graph('Lounge · Return',(.124,.053,.020),.73)
-    surface.illuminate((1.,.36,.071),.78)
+    # The hull stays dark behind the real chair and table. Only the opal
+    # diffuser is bright enough to read as a source through the pressure pane.
+    surface=Graph('Lounge · Return',(.011,.021,.038),.73)
+    surface.illuminate((.057,.042,.031),.108)
     mesh=bpy.data.meshes.new('Return')
-    corners=[(x*1.2,-d,y*.64) for d in (.106,2.206) for y in (-1,1) for x in (-1,1)]
+    corners=[(x*2.2,-d,y*1.945) for d in (.106,3.112) for y in (-1,1) for x in (-1,1)]
     faces=[(0,1,5,4),(2,6,7,3),(0,4,6,2),(1,3,7,5),(4,5,7,6)]
     mesh.from_pydata(corners,[],faces)
     mesh.materials.append(surface.finish())
@@ -94,6 +100,14 @@ def build_hull(scene,take):
     frame=cabin_frame(lounge,take['cabin'])
     lamp=next(spec for spec in take['lamps'] if spec['kind']=='PointLight')
     bulb=cabin(lounge,frame,lamp)
+    fittings=Workshop(scene)
+    shutters(fittings)
+    dress_fittings(fittings.collections.values())
+    for collection in fittings.collections.values():
+        scene.collection.children.unlink(collection)
+        lounge.children.link(collection)
+        for part in collection.objects:
+            part.parent=frame
     lens_light(lounge,frame,bulb,29.,(1.,.409,.086),'Light from the window')
     exterior=group(scene,'01 · Stargazer')
     bridge=group(scene,'02 · Bridge and hall')

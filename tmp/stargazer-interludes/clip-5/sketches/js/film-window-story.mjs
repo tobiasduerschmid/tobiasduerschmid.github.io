@@ -5,9 +5,11 @@ import {ease,mix} from './draft-kit.mjs';
 import {beam} from './film-light.mjs';
 import {put,moteField,vec} from './film-forms.mjs';
 import {friends} from './film-friends.mjs';
-import {grownCompany,homecoming,youngCompany} from './film-window-actors.mjs';
+import {homecoming} from './film-window-actors.mjs';
+import {conversation} from './film-window-conversation.mjs';
 import {bearing,dolly,radial} from './film-window-dolly.mjs';
 import {lampAt,sill} from './film-window-sill.mjs';
+import {markGlass} from './film-window-age.mjs';
 
 export const gaps=async tools=>(await import('./film-window-star.mjs')).gaps(tools);
 export const oldStar=async tools=>(await import('./film-window-star.mjs')).oldStar(tools);
@@ -64,6 +66,7 @@ function weatheredPane(occupied){
       float energy=exp(-dot(dist,dist));
       totalEmissiveRadiance+=vec3(1.73,.424,.049)*energy*(.96+.13*grain+.034*vein);
       `:''}`);
+    if(!occupied)markGlass(program);
   };
   return surface;
 }
@@ -135,7 +138,6 @@ function exploration(root) {
     power:58,wide:.295,edge:.74,far:10,shadow:1024});
   torch.userData.size=.136;
   point(root,[-.86,-2,7.8],0x82a8bf,.24,2);
-  drifting(root,[.052,.076,.083]);
   return ({seconds:s})=>{
     const u=ease(.08,6.94,s);
     torch.position.set(mix(1.97,.65,u),mix(.46,-.31,u),mix(12.79,10.37,u));
@@ -148,18 +150,14 @@ function exploration(root) {
 export async function windowStory(tools) {
   const old=await friends(tools);
   const {scene,camera,reef,players}=old;
-  players.home.name='The children';
-  const young=youngCompany(players);
+  players.home.name='The three friends';
+  const friendsAtWindow=conversation(players);
   const stage=lighting(scene);
   const room=visit(scene,'Observatory windows');
   room.rotation.y=bearing;
   const fine=!!tools.capture||tools.fineness===2;
-  const company=visit(room,'The friends return');
-  const grown=await grownCompany(company,tools);
-  point(company,[-2.86,.98,10.24],0xa9e1ff,12,6);
-  point(company,[1.79,2.65,10.46],0x98deff,22,7);
-  point(company,[1.91,.26,6.67],0xffad58,4.9,4);
-  drifting(company,[.12,.11,.17]);
+  point(players.home,[-2.86,.98,10.24],0xa9e1ff,9,6);
+  point(players.home,[1.91,.26,6.67],0xffad58,4.9,4);
   await tools.rest();
   const cut=sill(room,{fine});
   point(cut,[-1.25,-.94,7.91],0xffcb78,3.25,3,.26);
@@ -169,23 +167,24 @@ export async function windowStory(tools) {
   const lit=sill(room,{fine,lamp:true,lit:true});
   const fixture=lit.getObjectByName('The crooked lamp');
   const held=visit(room,'The last one');
-  const returns=await homecoming(held,fixture,players);
+  const returns=await homecoming(held,fixture);
   point(held,[1.35,.74,9.48],0x79d2ee,6.4,5.8);
   point(held,[-1.61,-.92,10.91],0x6a9ede,3.2,7);
-  drifting(held,[.12,.087,.059]);
   const beacon=visit(room,'Single window');
   put(beacon,new T.HemisphereLight(0x79aede,0x253575,.46));
   put(beacon,new T.DirectionalLight(0x7cb8ff,1.26),[-.31,.634,-.311]);
-  point(beacon,[.47,-1.03,6.35],0xff9d41,77,6,.57);
-  point(beacon,[.26,-.15,7.75],0xff9837,37,7,1.3);
+  // Let the crooked lamp be the only bright point in the whole city.
+  // Its return is on the inside of the sill. A light on the water side
+  // would appear as another flame in the curved pane on the wide lens.
+  point(beacon,[lampAt[0]-.29,lampAt[1]+.18,lampAt[2]-1.06],0xff9d41,79,6,.63);
   await tools.rest();
   const empty=sill(room,{fine,lamp:true,worn:true});
   const probe=exploration(empty);
   const alternate=new URLSearchParams(location.search).get('angle')==='B';
   const pane=players.home;
   const cues={
-    'three children':{show:[pane],act:young,day:afternoon},
-    'grown up':{show:[company],act:grown,day:afternoon},
+    'three children':{show:[pane],act:friendsAtWindow,day:afternoon},
+    'grown up':{show:[pane],act:friendsAtWindow,day:afternoon},
     'signs':{show:[cut],day:{...afternoon,lantern:.54}},
     'lamp':{show:[lit,held],act:returns,day:late},
     'lit window':{show:[lit,beacon],day:night,blackout:true},
@@ -194,7 +193,7 @@ export async function windowStory(tools) {
   room.updateMatrixWorld();
   const parts=[pane,...room.children];
   const rest=fixture.position.clone();
-  return {scene,camera,dispose:old.dispose,update(frame){
+  return {scene,camera,players,dispose:old.dispose,update(frame){
     const cue=cues[frame.name];
     if(!cue)throw Error('Unexpected visit to the window '+frame.name);
     stage.restore();

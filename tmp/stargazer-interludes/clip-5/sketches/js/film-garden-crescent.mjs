@@ -48,7 +48,39 @@ function lastMeal(camera,frame){
   ],[-2.57,-.719,.71]);
 }
 
-export async function crescent(set,library,live){
+// Both versions of the meal lead into the same tracking shot. As he swims
+// clear of the garden, measure the eye and aim from his moving shoulders.
+function follow(approach){
+  const previous=new T.PerspectiveCamera();
+  return (camera,frame,shoulders)=>{
+    const {time,cues:{up,leaves,stops}}=frame;
+    const lock=ease(up+1.31,up+5.91,time);
+    if(!lock)return approach(camera,frame);
+    const offset=point=>point.map((x,i)=>x+shoulders.getComponent(i));
+    const marks=[
+      [up+1.31,[1.28,-.81,4.82],[.19,.13,-.21],41.3,.32,.01],
+      [up+5.91,[.26,-1.78,4.64],[.17,.13,-.12],42.6,.26,.016],
+      [leaves,[-1.17,-1.42,4.15],[.28,.324,-.23],42.8,.25,-.009],
+      [leaves+3.18,[-2.19,-.87,3.47],[.34,.438,-.33],41.3,.27,-.021],
+      [stops,[-1.94,-.65,2.71],[.278,.503,-.35],39.2,.25,-.018]
+    ].map(([at,eye,aim,fov,iris,roll])=>
+      [at,offset(eye),offset(aim),fov,iris,roll,Math.hypot(...eye)-.065]);
+    travel(camera,time,marks,[-.91,.22,-.69]);
+    if(lock===1)return;
+    approach(previous,frame);
+    camera.position.lerp(previous.position,1-lock);
+    camera.quaternion.slerp(previous.quaternion,1-lock);
+    camera.fov=T.MathUtils.lerp(previous.fov,camera.fov,lock);
+    for(const key of ['aperture','focus']){
+      camera.userData[key]=T.MathUtils.lerp(previous.userData[key],camera.userData[key],lock);
+    }
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  };
+}
+
+export async function crescent(set,library,live,meal=lastMeal){
+  const followHost=follow(meal);
   const face=await guests(set.root,live), paint=lanterns(set), beds=orchard(set.root,library,live);
   const pair=put(set.root,new T.Group());
   pair.name='Garden | Two plants';
@@ -59,11 +91,11 @@ export async function crescent(set,library,live){
     const {seconds:t,time,cues,number}=frame;
     const evening=number===44;
     pair.visible=!evening;
-    face(frame);
+    const host=face(frame);
     paint(frame);
-    beds(t,evening?(t-.23)/4.95:1.68);
+    beds(t,evening ? frame.opening ?? (t-.23)/4.95 : 1.68);
     if(evening){
-      lastMeal(camera,frame);
+      followHost(camera,frame,host);
       return;
     }
     const seven=number===39 ? 1:T.MathUtils.smoothstep(time,cues.seven-.37,cues.seven+1.65);

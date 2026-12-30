@@ -53,9 +53,10 @@ def place(ob, sequence):
         if 'power' in step and ob.type=='LIGHT':
             ob.data.energy = step['power']*ob['watts per unit']
             ob.data.keyframe_insert(data_path='energy',frame=frame)
-        if 'pulse' in step and ob.type=='MESH':
+        if ('pulse' in step or 'coat' in step) and ob.type=='MESH':
             tree=ob.data.materials[0].node_tree
-            for prop,title in [('pulse','Breath'),('grown','Growth front')]:
+            for prop,title in [('pulse','Breath'),('grown','Growth front'),('coat','Juvenile coat')]:
+                if prop not in step: continue
                 node=tree.nodes.get(title)
                 if not node: continue
                 value = node.outputs[0]

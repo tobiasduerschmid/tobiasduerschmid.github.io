@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys
 import bpy
+import bmesh
 import numpy as np
 
 HERE=Path(__file__).resolve().parent
@@ -17,8 +18,8 @@ from pack import pack
 
 
 class Workshop(Set):
-    def __init__(self):
-        self.scene=fresh()
+    def __init__(self, scene=None):
+        self.scene=fresh() if scene is None else scene
         self.materials,self.objects,self.collections={},{},{}
         self.layout=dict(finishes={},groups={},lamps=[],cameras=[])
 
@@ -38,6 +39,22 @@ class Workshop(Set):
     def skin(self,name,material,points,closed=True):
         shape=np.asarray(points)
         return self.mesh(name,material,shape,cells(*shape.shape[:2],loop=closed))
+
+    def weld_profiles(self):
+        """Close revolved centres and the seam of each rolled section."""
+        for part in self.objects.values():
+            # Keep the original cage of every editable bevel intact.
+            if part.modifiers:
+                continue
+            shape=bmesh.new()
+            try:
+                shape.from_mesh(part.data)
+                bmesh.ops.remove_doubles(shape,verts=shape.verts[:],dist=.0000005)
+                shape.normal_update()
+                shape.to_mesh(part.data)
+                part.data.update()
+            finally:
+                shape.free()
 
     def to_player(self,name):
         bpy.context.view_layer.update()

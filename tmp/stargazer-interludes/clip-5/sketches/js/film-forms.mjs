@@ -2,7 +2,8 @@
 import * as T from '/three/three.module.js';
 import { lots } from './draft-kit.mjs';
 export const tau = 2*Math.PI;
-export const vec = (...xyz) => new T.Vector3(...xyz);
+import {vec} from './film-optics.mjs';
+export {vec};
 export function put(parent, item, xyz = [0,0,0]) {
   item.position.set(...xyz);
   parent.add(item);

@@ -5,6 +5,7 @@ import numpy as np
 from workshop import MODELS, colour
 from coordinates import triangles, positions, layer, scalar
 from optics import Graph
+from ship_finish import apply_finish
 
 
 def models(name):
@@ -67,16 +68,11 @@ def survey_material(code,coat):
         paint=g.mix(paint,(.84,.77,.69) if code in (18,36) else (.006,.009,.016),ink)
     p=g.node('TexCoord').outputs['Object']
     if code in (16,17):
-        # Concentric shells behind the actual curved window.
-        x,_,z=g.separate(p)
-        dx=g.math('ADD',x,.17 if code==16 else -.17)
-        dz=g.math('ADD',z,.61)
-        d=g.math('SQRT',g.math('ADD',g.math('MULTIPLY',dx,dx),g.math('MULTIPLY',dz,dz)))
-        paint=g.mix((.003,.008,.014),base,g.math('GREATER_THAN',d,.038))
-        lip=g.math('ABSOLUTE',g.math('SUBTRACT',d,.0544))
-        paint=g.mix(paint,(.083,.143,.18),g.math('LESS_THAN',lip,.0011))
-        g.set('Thin Film IOR',1.32)
-        g.set('Thin Film Thickness',g.math('MULTIPLY',d,6370))
+        # These curved parts are the absorbing field lenses. The actual stop
+        # and coated outer element are in optical_cell, inside the old rim.
+        paint=tuple(.022*v for v in base)
+        g.set('Roughness',.282)
+        g.set('Metallic',.94)
     elif not power:
         mark=g.noise(p,36 if code==23 else 173,3,.67,'Crumpled foil' if code==23 else 'Salt')
         cells=g.node('TexVoronoi','Condensation')
@@ -84,13 +80,16 @@ def survey_material(code,coat):
         g.link(65,cells.inputs['Scale'])
         bead=g.math('MAXIMUM',g.math('SUBTRACT',.18,cells.outputs['Distance']),0)
         g.set('Normal',g.bump(mark,.0013 if code==23 else .00028,.28))
-        g.set('Coat Normal',g.bump(bead,.005,.93))
+        g.set('Coat Normal',g.bump(bead,.0028,.82))
     if power: g.illuminate(base,power[0])
     occlusion=g.node('Attribute','Joint shade',attribute_name='Openness').outputs['Fac']
     g.set('Base Color',g.mix(paint,occlusion,.71,'MULTIPLY'))
-    g.set('Coat Weight',.75 if code in (16,17) else .42)
+    g.set('Coat Weight',.028 if code in (16,17) else .42)
     g.set('Coat Roughness',min(rough,.19))
-    return g.finish()
+    material=g.finish()
+    if code not in (16,17) and not power:
+        apply_finish(material,(1.62,.55,.93,0))
+    return material
 
 
 def survey():

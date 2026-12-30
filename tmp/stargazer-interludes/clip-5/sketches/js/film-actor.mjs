@@ -10,6 +10,8 @@ import {restPose} from './crew/acting.mjs';
 import {articulate} from './crew/anatomy.mjs';
 import {contour} from './crew/subdivision.mjs';
 import {face} from './crew/surface.mjs';
+import {skinMap} from './crew/skin-map.mjs';
+import {reform} from './crew/form.mjs';
 
 export {neck,lookAtPoint,deform} from './crew/anatomy.mjs';
 
@@ -41,14 +43,20 @@ const rad=Math.PI/180;
 export { readPose } from './crew/acting.mjs';
 
 export async function performer(key,{
-  master=false,light={lamp:new T.Vector3(),power:0},withHair=true,seated=false,assets=defaultLibrary
+  master=false,light={lamp:new T.Vector3(),power:0},withHair=true,seated=false,assets=defaultLibrary,
+  // What a scene lets them wear. gear: Mara's headset and Sophia's ear piece (jewellery always stays).
+  // soot: the mark on Mara's cheek, 0 to 1. Both are layers; the clean person is the base.
+  gear=true,soot=1
 }={}){
   const [meta,buf,map,hair]=await Promise.all([
     part(key+'.json','json',assets),part(key+'.bin','arrayBuffer',assets),portrait(key,assets),
-    withHair?import('./film-groom.mjs').then(({groom})=>groom(key,{master,light},assets)):null
+    withHair?import('./film-groom.mjs').then(({groom})=>groom(key,{master,light,gear},assets)):null
   ]);
+  // The correction of depth from the side paintings (crew/form.mjs), before anything reads the head; `&form=0` leaves it out.
+  await reform(key,meta,buf,assets);
   const turn=meta.turning?await portrait(key+'-turn',assets):map;
-  const finishes=complexion(key,meta,new Float32Array(buf,...meta.position),map,turn,light);
+  // The baked skin map (crew/skin-map.mjs); null keeps the earlier projection of the two paintings.
+  const finishes=complexion(key,meta,new Float32Array(buf,...meta.position),map,turn,light,await skinMap(key,assets),{gear,soot});
   const head=face(meta,buf,finishes),body=new T.Group(),skull=new T.Group(),root=new T.Group();
   markLids(head.mesh.geometry,meta);
   const smooth=contour(head.mesh,master,!seated);

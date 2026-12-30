@@ -3,13 +3,14 @@ from coordinates import MATERIALS
 from optics import Graph
 from stagecraft import knob
 from dusk import soft, vector
+from seamotion import tide_time
 
 
 class Ocean(Graph):
     def __init__(self,frames):
         super().__init__('The tide · waves, flight and wake',(.003,.037,.066),.068,.155)
         self.frames=frames
-        self.seconds=knob(self.tree,'Time from the glide',frames,lambda f:f['f']/24.-193.)
+        self.seconds=knob(self.tree,'Time from the glide',frames,tide_time)
         self.dark=knob(self.tree,'Stars overhead',frames,lambda f:1.-f['twilight'])
         self.position=self.node('NewGeometry').outputs['Position']
         x,y,_=self.separate(self.position)
@@ -75,7 +76,7 @@ class Ocean(Graph):
         ripple=self.bump(event,.009,.73,normal.outputs[0])
         self.set('Normal',ripple)
         self.set('Coat Normal',ripple)
-        self.set('IOR',1.332)
+        self.set('IOR',1.34)
         self.set('Coat Weight',.42)
         self.set('Coat Roughness',.046)
         self.set('Transmission Weight',.58)

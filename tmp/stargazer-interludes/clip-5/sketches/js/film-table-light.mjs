@@ -102,16 +102,30 @@ export async function tableLight(scene,light,opening){
   const signs=['architects','listeners','skeptics'].map((name,i)=>badge(family,name,i));
   const page=scene.getObjectByName('Archive light');
   const blue=new T.Color(0x96c5fd),violet=new T.Color(0xb992ff);
-  const lampBlue=new T.Color(0x66c9ff);
+  const openSea=new T.Color(0x71c9ff),horizon=new T.Color(0xa3bbeb);
+  const pearl=new T.Color(0xb9dfec);
   return ({time:t,picture,number,cues})=>{
     const since=cues.signs??580.07;
     const told=fade(since,since+2,t)*(1-fade(606.82,610.15,t));
     const seen=picture==='flowers';
-    const sea=number===18?1:0;
     const awake=pulse(684.26,685.04,685.56,686.37,t);
     page.intensity=picture==='none'?.061:(seen?.33*(1-fade(684.52,687.07,t)):
-      opening?.293+.054*Math.sin(t*.93):.117+told*.16+sea*.492);
-    page.color.copy(blue).lerp(violet,told*.72).lerp(lampBlue,sea);
+      opening?.293+.054*Math.sin(t*.93):.117+told*.16);
+    page.color.copy(blue).lerp(violet,told*.72);
+    if(number===18){
+      // Keep the last light on the sea in the reader's eyes. A single
+      // broad swell passes through it before the image is put away.
+      const held=1-fade(200.52,202.08,t);
+      const crest=pulse(199.32,199.97,200.13,201.01,t);
+      page.color.copy(horizon).lerp(openSea,held);
+      page.intensity=.401+.247*held+.059*crest;
+    }else if(number===67){
+      // The same search beam leaves the pale garden and begins to move
+      // toward the unlit window. Hold the last clause in the dimmer light.
+      const garden=1-fade(640.68,643.41,t);
+      page.color.lerp(pearl,.52*garden);
+      page.intensity=.236+.149*garden;
+    }
     light.page.copy(page.color).multiplyScalar(page.intensity*1.28+.035*awake);
     family.visible=told>0&&number===58;
     if(family.visible)for(const show of signs)show(t,since);

@@ -35,6 +35,8 @@ class Take(Stage):
         self.key='window-'+str(n)
         self.folder=CACHE/self.key
         self.info=json.loads((self.folder/'stage.json').read_text())
+        self.friends=n in (8,9) and any(p.get('name')=='Light in the crooked lamp'
+                                           for p in self.info['items'])
         raw=self.folder/'surfaces.bin'
         self.raw=np.memmap(raw,mode='r',dtype='u1') if raw.stat().st_size else None
 
@@ -169,7 +171,8 @@ class Players(Workshop):
     def add(self,i,item):
         if item.get('name')=='lamps' or item['type']=='HemisphereLight':return
         if item.get('name')=='Seven years of silt':return self.silt(i,item)
-        if self.stage.number==8:
+        # Pre-conversation captures used an unlabelled one-piece fish.
+        if self.stage.number==8 and not self.stage.friends:
             label={'s.1':'Crooked lamp','s.4':'Gold fish','s.1.16':'First lamp'}.get(item['path'])
             if label:item=dict(item,name=label)
         super().add(i,item)
@@ -179,8 +182,9 @@ class Players(Workshop):
         if obj.type=='LIGHT':
             obj.visible_glossy=self.stage.number in (10,40,41,68)
             obj.visible_transmission=False
-            if self.stage.number==8:
-                focus(obj,'s.59'+path[1:])
+            if self.stage.number==8 or self.stage.friends:
+                point='s.59.1.17' if item.get('name')=='Light in the crooked lamp' else 's.59'+path[1:]
+                focus(obj,point)
             else:
                 scale={10:.46,27:.51,40:.49,41:1.07,68:.71}.get(self.stage.number,.46)
                 obj.data.energy*=scale
@@ -208,7 +212,8 @@ class Players(Workshop):
         self.objects[i]=obj
 
     def geometry(self,item,info,name):
-        if self.stage.number==8 and item['path']=='s.4':
+        if item.get('name')=='Gold fish mantle' or (
+                self.stage.number==8 and item['path']=='s.4' and 'mesh' in item):
             mesh=fins.body(self.stage,'Gold fish',23,self.data['meshes'][item['mesh']])
             mesh.materials.append(fins.scales(23))
             return mesh
@@ -221,6 +226,7 @@ class Players(Workshop):
                 title=self.data['items'][item['parent']]['name']
                 n=int(title.split(' · ')[1])
                 mat=pigment.wing(self.stage,info,n)
+            elif item.get('name')=='First lamp':mat=materials.lamp_seed(info)
             elif info['kind']=='glass':mat=materials.clear()
             elif item.get('name') in ('Fresh cuts','Weathered grooves'):
                 mat=pigment.score(self.stage.number==68)
@@ -235,18 +241,24 @@ class Players(Workshop):
         for i,item in enumerate(self.data['items']):self.add(i,item)
         action=Performance(self.stage)
         action.animate(self)
-        if self.stage.number==8:self.childs_light(action)
+        if self.stage.number==8 or self.stage.friends:self.childs_light(action)
         return action
 
     def childs_light(self,motion):
-        lamp=self.objects[4]
+        if self.stage.friends:
+            objects={item.get('name'):i for i,item in enumerate(self.data['items'])}
+            lamp=self.objects[objects['Crooked lamp']]
+            source=self.data['items'][objects['Light in the crooked lamp']]['path']
+        else:
+            lamp=self.objects[4]
+            source='s.1.17'
         room=self.container('90 · Lamps')
         reflected_light(lamp,room)
         glints=[child for child in lamp.children if child.type=='LIGHT' and 'watts per unit' not in child]
         seed=next(child for child in lamp.children if child.name.startswith('First lamp'))
         shader=next(n for n in seed.data.materials[0].node_tree.nodes if n.type=='BSDF_PRINCIPLED')
         strength=shader.inputs['Emission Strength']
-        light=next(d for d in motion.track['parts'] if d['path']=='s.1.17')
+        light=next(d for d in motion.track['parts'] if d['path']==source)
         for event in light['keys']:
             k=event['power']
             strength.default_value=k*7.76
@@ -282,7 +294,8 @@ def build(n):
     scene.cycles.use_light_tree=False
     scene.render.use_simplify=True
     scene.cycles.diffuse_bounces=2
-    scene.view_settings.exposure={7:.5,8:.10,9:.24,10:.08,27:.63,40:.115,41:.57,43:.41,68:.16}[n]
+    exposure={7:.5,8:.10,9:.24,10:.08,27:.63,40:.115,41:.57,43:.41,68:.16}
+    scene.view_settings.exposure=.10 if stage.friends else exposure[n]
     for material in bpy.data.materials:
         if material.library is None:material.cycles.emission_sampling='NONE'
     bpy.context.view_layer.update()

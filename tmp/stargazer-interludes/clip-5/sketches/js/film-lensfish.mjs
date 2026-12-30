@@ -16,20 +16,25 @@ function shell() {
     path.unshift(new T.Vector3(0,0,-.46));
     return new T.CatmullRomCurve3(path,false,'centripetal');
   });
-  return skin(104,56,(u,v)=>tracks[Math.round(56*(1-v))%56].getPoint(u).toArray());
+  const geom=skin(104,56,(u,v)=>tracks[Math.round(56*(1-v))%56].getPoint(u).toArray());
+  // Close the narrow trailing edge. At the turn the fork is seen end-on.
+  const end=j=>104*57+((56+j)%56),indices=Array.from(geom.index.array);
+  for(let j=-14;j<14;j++){
+    if(j>-14)indices.push(end(j),end(28-j),end(27-j));
+    if(j<13)indices.push(end(j),end(27-j),end(j+1));
+  }
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
 }
 
-function scales(copper,flex) {
+function scales(copper) {
   const mat=new T.MeshPhysicalMaterial({roughness:.325,metalness:.18,iridescence:.46,
     iridescenceIOR:1.55,iridescenceThicknessRange:[170,380],side:T.DoubleSide});
   mat.onBeforeCompile=shader=>{
     shader.uniforms.copper={value:copper};
-    shader.uniforms.flex={value:flex};
-    shader.vertexShader='varying vec3 flank; uniform float flex;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        flank=position;
-        transformed.x+=flex*sin(5.4*position.z)*smoothstep(.05,.46,position.z);`);
+    shader.vertexShader='varying vec3 flank;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nflank=position;');
     shader.fragmentShader='varying vec3 flank; uniform float copper;\n'+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
@@ -61,7 +66,9 @@ function scales(copper,flex) {
 export function jewel(parent,matrix,{copper=.93,flex=.086,flare=1}={}) {
   const fish=put(parent,new T.Group());
   matrix.decompose(fish.position,fish.quaternion,fish.scale);
-  form(fish,shell(),scales(copper,flex));
+  const body=shell();
+  form(fish,body,scales(copper));
+  const blades=[];
   const iris=new T.MeshPhysicalMaterial({color:0xffbd54,roughness:.26,metalness:.36});
   const pupil=new T.MeshPhysicalMaterial({color:0x030513,clearcoat:1,roughness:.19});
   const bright=new T.MeshBasicMaterial({color:new T.Color(1.5,1.8,2.9)});
@@ -75,9 +82,32 @@ export function jewel(parent,matrix,{copper=.93,flex=.086,flare=1}={}) {
     grow(fish,seam,[[s*.053,.083,-.271],[s*.073,.022,-.253],[s*.072,-.035,-.25],[s*.054,-.079,-.276]],
       t=>.0017+.003*Math.sin(Math.PI*t),{steps:24,sides:8});
     grow(fish,seam,[[0,-.004,-.459],[s*.021,-.01,-.446],[s*.037,-.009,-.41]],.002,{steps:16,sides:6});
-    const wing=(u,v)=>[s*(.076+.088*v*flare+.015*Math.sin(v*3.14)),-.026+v*(.057-.156*u)+u*.009,-.21+(.179-.071*u)*v+.021*u];
-    form(fish,skin(8,12,wing),foil);
-    for(let j=0;j<=6;j++)grow(fish,foil,[wing(j/6,0),wing(j/6,.57),wing(j/6,1)],
+    const blade=put(fish,new T.Group(),[.076*s,-.026,-.21]);
+    blades.push([s,blade]);
+    const wing=(u,v)=>[s*(.088*v*flare+.015*Math.sin(v*3.14)),v*(.057-.156*u)+u*.009,(.179-.071*u)*v+.021*u];
+    form(blade,skin(8,12,wing),foil);
+    for(let j=0;j<=6;j++)grow(blade,foil,[wing(j/6,0),wing(j/6,.57),wing(j/6,1)],
       t=>.00143-.001*t,{steps:9,sides:5});
   }
+  // Bend the actual vertices, including the fork and its cast shadow.
+  // The travelling wave slows as the chest fins open to brake at the hand.
+  const {position,normal}=body.attributes,rest=position.array.slice(),normals=normal.array.slice();
+  for(const attr of [position,normal])attr.setUsage(T.DynamicDrawUsage);
+  function swim(phase,brake){
+    const amplitude=flex*(1-.39*brake);
+    for(let i=0;i<position.count;i++){
+      const j=3*i,z=rest[j+2];
+      if(z<=-.12)continue;
+      const w=(z+.12)/.67,a=6.8*z-phase;
+      position.setX(i,rest[j]+amplitude*w*w*Math.sin(a));
+      const slope=amplitude*w*(2/.67*Math.sin(a)+6.8*w*Math.cos(a));
+      normal.setZ(i,normals[j+2]-slope*normals[j]);
+    }
+    position.needsUpdate=normal.needsUpdate=true;
+    for(const [s,blade] of blades){
+      blade.rotation.set(.19*Math.sin(.64*phase+s),s*(-.42+.49*brake),s*.23*Math.cos(.61*phase+s*.8));
+    }
+  }
+  swim(0,0);
+  return {root:fish,swim};
 }

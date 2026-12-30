@@ -1,7 +1,8 @@
 // Every fastening opens at the nape. The membranes and shoots turn with
 // the animal, independent of the camera, and are genuine two-sided surfaces.
 import * as T from '/three/three.module.js';
-import {grow,form,oval,put,skin,vec,tau} from './film-forms.mjs';
+import {grow,form,oval,put,skin,vec,tau,scatter} from './film-forms.mjs';
+import {fanLeaf,seagrass} from './film-window-fibre.mjs';
 
 function body(root,name,at){
   const group=put(root,new T.Group(),at);
@@ -11,22 +12,24 @@ function body(root,name,at){
 
 const gilt=new T.MeshStandardMaterial({color:0xf8c468,roughness:.29,metalness:.64,
   emissive:0xe69324,emissiveIntensity:.44});
-const paper=new T.MeshStandardMaterial({color:0xcd7826,roughness:.49,metalness:.28,
-  emissive:0x9e4208,emissiveIntensity:.51,side:T.DoubleSide});
+const amber=fanLeaf();
 
 function fan(root,{fold=.94,level=2}){
-  const stalk=body(root,'Signal fan',[0,-.072,-.59]);
+  const clasp=body(root,'Signal fan',[0,-.072,-.59]);
+  const stalk=body(clasp,'Pleated sail',[0,0,0]);
   const bright=new T.MeshStandardMaterial({color:0xffe6c0,roughness:.21,emissive:0xffbb42,emissiveIntensity:2.51});
   // The gold sheet is folded twice at each rib. The crown points away from
   // the dorsal surface, leaving the head silhouetted against it.
   function leaf(s,t){
-    const a=(s-.5)*2.46*fold;
+    const a=(s-.5)*2.46*fold+.022*t*Math.sin(8*s+.5);
     const waves=Math.cos(16*tau*s);
-    const w=.016+.466*t+.021*t*waves;
-    return [w*Math.sin(a),-.26*w+(.013+.009*t)*waves*t,-w*Math.cos(a)];
+    const length=.475+.009*Math.sin(23*s)+.007*Math.sin(13.71*s+.2);
+    const w=.016+length*t+.016*t*waves;
+    const bend=.048*t*(t-1)+.017*t*t*Math.cos(4.5*a);
+    return [w*Math.sin(a),bend-.26*w+(.013+.009*t)*waves*t,-w*Math.cos(a)];
   }
   const near=level===2;
-  const pleats=form(stalk,skin(near?128:64,near?17:5,leaf),paper);
+  const pleats=form(stalk,skin(near?224:64,near?22:5,leaf),amber);
   pleats.name='Golden folds';
   const ends=[];
   for(let i=0;i<=16;i++){
@@ -40,11 +43,20 @@ function fan(root,{fold=.94,level=2}){
   stalk.add(tips);
   if(near)for(const side of [-1,1]){
     const fork=[[0,0,0],[side*.063,.031,.004],[side*.097,.098,.008],[side*.078,.165,.02],[0,.196,.024]];
-    grow(stalk,gilt,fork,u=>.006+.005*u,{steps:22,sides:8}).name='Fan clasp';
+    grow(clasp,gilt,fork,u=>.006+.005*u,{steps:22,sides:8}).name='Fan clasp';
   }
-  oval(stalk,gilt,[0,0,0],[.043,.027,.031],14).name='Anchor';
-  return {fold:stalk,animate(t,surge){
-    stalk.rotation.x=.02*Math.sin(.92*t);
+  oval(clasp,gilt,[0,0,0],[.043,.027,.031],14).name='Anchor';
+  if(near){
+    oval(clasp,bright,[0,.205,.02],[.044,.012,.022],18).name='Listening pearl';
+    // A curved joining thread ties the ribs together inside the hem.
+    const seam=Array.from({length:161},(_,i)=>leaf(i/160,.93));
+    grow(stalk,gilt,seam,.00157,{steps:214,sides:6}).name='Fan edging';
+  }
+  return {mount:clasp,fold:clasp,animate(t,surge,[yaw,pitch]){
+    clasp.rotation.y=-.12*yaw;
+    clasp.rotation.x=.14*pitch;
+    stalk.rotation.x=.035*Math.sin(.92*t)+.11*surge;
+    stalk.scale.x=.949+.049*surge+.022*Math.sin(.83*t);
     bright.emissiveIntensity=2.44+5.89*surge+.21*Math.sin(1.24*t);
     stalk.rotation.z=.031*Math.sin(1.19*t);
   }};
@@ -53,6 +65,23 @@ function fan(root,{fold=.94,level=2}){
 const crystal=new T.MeshPhysicalMaterial({color:0x876abe,metalness:.29,roughness:.16,
   clearcoat:.86,clearcoatRoughness:.088,emissive:0x6e2fb1,emissiveIntensity:.54});
 const spark=new T.MeshStandardMaterial({color:0xd4d1ff,roughness:.19,metalness:.32,emissive:0x6851f2,emissiveIntensity:1.9});
+
+// Slim gilt settings on either side of each crystal join the paired struts.
+function settings(parent,frame){
+  const rings=[],up=vec(0,1,0);
+  for(let i=0;i<6;i++){
+    const corner=vec(...frame(i));
+    for(const d of [-1,1]){
+      const axis=vec(...frame(i+d)).sub(corner).normalize();
+      const q=new T.Quaternion().setFromUnitVectors(up,axis);
+      for(const [at,radius,height] of [[.021,.0124,.012],[.036,.011,.0041]]){
+        const centre=corner.clone().addScaledVector(axis,at);
+        rings.push(new T.Matrix4().compose(centre,q,vec(radius,height,radius)));
+      }
+    }
+  }
+  scatter(parent,new T.CylinderGeometry(.94,1,1,10),gilt,rings).name='Prism settings';
+}
 
 function diadem(root){
   const neck=body(root,'The six-sided frame',[0,.036,-.709]);
@@ -74,12 +103,15 @@ function diadem(root){
     grow(neck,crystal,arc,u=>.006+.0021*u,{steps:32,sides:5}).name='Yoke';
   }
   oval(neck,spark,[0,.132,.135],[.021,.012,.021],14).name='Crystal tongue';
-  return {animate(t){neck.rotation.z=.016*Math.sin(.86*t);}};
+  settings(neck,frame);
+  return {mount:neck,animate(t,surge,[yaw,pitch]){
+    neck.rotation.set(.49*pitch,-.49*yaw,.016*Math.sin(.86*t));
+  }};
 }
 
 function ribbons(root){
   const knot=body(root,'Seagrass',[0,.096,-.59]);
-  const leaves=[];
+  const leaves=[],woven=seagrass();
   for(const side of [-1,1])for(const rank of [0,1]){
     const baseAt=(u,v)=>{
       const span=(v-.5)*2;
@@ -91,8 +123,6 @@ function ribbons(root){
       const fold=.005*Math.cos(3*span)-.012*span*span;
       return [side*(x+width*span*Math.cos(twist)),y+width*span*Math.sin(twist)+fold,z];
     };
-    const woven=new T.MeshStandardMaterial({color:0x638c69,vertexColors:true,roughness:.44,
-      emissive:0x052d10,emissiveIntensity:.31,side:T.DoubleSide,metalness:.13});
     const geom=skin(82,12,baseAt);
     const pos=geom.attributes.position;
     const colour=new T.BufferAttribute(new Float32Array(pos.array.length),3);
@@ -105,8 +135,17 @@ function ribbons(root){
     form(knot,geom,woven).name=rank?'Inner blade':'Trailing blade';
     leaves.push({geom,side,rank,rest:pos.array.slice()});
   }
-  oval(knot,gilt,[0,.048,-.008],[.036,.009,.021],16).name='Seagrass knot';
-  return {animate(t){
+  for(const side of [-1,1]){
+    const loop=Array.from({length:15},(_,i)=>{
+      const a=i*tau/14;
+      return [side*(.033+.037*Math.cos(a)),.047+.008*Math.sin(2*a),.024*Math.sin(a)-.002];
+    });
+    grow(knot,gilt,loop,u=>.004+.0012*Math.cos(4*tau*u),{steps:44,sides:7}).name='Woven loop';
+  }
+  oval(knot,gilt,[0,.049,-.008],[.028,.014,.022],24).name='Seagrass knot';
+  oval(knot,new T.MeshStandardMaterial({color:0x305449,roughness:.24,metalness:.27}),
+    [0,.061,-.008],[.019,.008,.014],18).name='Stone';
+  return {mount:knot,animate(t){
     for(const {geom,side,rank,rest} of leaves){
       const pos=geom.attributes.position;
       for(let i=0;i<pos.count;i++){

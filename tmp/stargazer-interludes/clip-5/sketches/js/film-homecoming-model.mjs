@@ -54,8 +54,8 @@ export async function vessel(name){
 
 // Hundreds of separate, editable bevels and collars in Blender need only
 // one draw per coating in a bay. Keep their precise corner normals.
-export async function cradle(){
-  const {about,data}=await read('cradle',false);
+export async function cradle(asset='cradle'){
+  const {about,data}=await read(asset,false);
   const coats={},types={int8:Int8Array,float32:Float32Array,uint16:Uint16Array,uint32:Uint32Array};
   for(const section of Object.values(about.groups))Object.assign(coats,section);
   const stock=new Map();

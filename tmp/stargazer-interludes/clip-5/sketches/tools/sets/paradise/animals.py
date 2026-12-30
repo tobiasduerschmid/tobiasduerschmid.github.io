@@ -90,11 +90,12 @@ def solo(scene,take,index,name,creature):
     path(root,poses)
     body=fluke(name+' · Propulsion',poses)
     glide=fluke(name+' · Wing hinges',poses,wing=True)
+    plate=fluke(name+' · Gill plates',poses,plate=True)
     fins={'Wing':20,'Tail':23,'Keel':11,'Crest':17,'Pelvic':9}
     materials={'Nacre':skin(name,bronze,night)}
     for stock in creature.values():
         for source in stock.objects:
-            key=source.name.split(' ')[0]
+            key=source.name.split(' ')[0].split('.')[0]
             wing=key=='Wing'
             mesh=source.data
             if wing:
@@ -103,7 +104,8 @@ def solo(scene,take,index,name,creature):
                 mesh=mesh.copy()
                 mesh.shape_keys.key_blocks['Reef'].value=0.
             obj=rig(shelf,name+' · '+source.name,mesh,root)
-            attach(obj,glide if wing else body)
+            hinge=plate if key in ('Operculum','Gilded') else body
+            attach(obj,glide if wing else hinge)
             slot=source.data.materials[0].name
             if key in fins:
                 kind=(key,slot)

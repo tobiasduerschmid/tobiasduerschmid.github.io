@@ -19,7 +19,8 @@ function haveScene(set,shot){
     group.children=set.scene.children.filter(o=>o.name==='Listening at the surface'||o.isLight);
     return group;
   }
-  return set.scene.getObjectByName(shot===8?'The children':'Observatory windows');
+  if(shot===8||shot===9)return set.players.home;
+  return set.scene.getObjectByName('Observatory windows');
 }
 
 function sourceFor(ob){
@@ -42,15 +43,31 @@ function prepare(root,number){
   });
 }
 
+// Name the actual objects through the live cast. The six bindings around the
+// lamp and the fin rods change the child indices when the models are refined.
+function labelFriends({lamp,fish}){
+  const bulb=lamp.children.find(o=>o.material?.customProgramCacheKey?.()==='First pearl');
+  const light=lamp.children.find(o=>o.isPointLight);
+  const body=fish.root.children.find(o=>o.geometry?.attributes.position?.usage===T.DynamicDrawUsage);
+  if(!bulb||!light||!body)throw Error('Missing lamp or swimming fish at the window');
+  lamp.name='Crooked lamp';
+  bulb.name='First lamp';
+  light.name='Light in the crooked lamp';
+  fish.root.name='Gold fish';
+  body.name='Gold fish mantle';
+}
+
 function follower(root,item,number){
   let ob=root;
   for(const key of item.path.split('.').slice(1))ob=ob.children[Number(key)];
   const body=ob.name==='Swimmer',herb=ob.name?.endsWith('blade');
   const u=body?sourceFor(ob):null;
   const hero=body&&ob.parent.name==='listeners · 8';
-  const stride=body?(number===27?hero?6:24:number===40?6:12):herb?12:null;
+  const fish=ob.name==='Gold fish mantle';
+  const friends=number===8||number===9;
+  const stride=body?(number===27?hero?6:24:friends||number===40?6:12):fish?3:herb?12:null;
   const finger=body&&number===27&&hero;
-  const costume=ob.name==='Signal fan'||ob.name==='Seagrass'||ob.name==='The six-sided frame';
+  const costume=ob.name==='Gold fish'||ob.name==='Signal fan'||ob.name==='Seagrass'||ob.name==='The six-sided frame';
   const animated=ob.isGroup||ob.isLight||ob.isObject3D&&!ob.geometry||ob.isInstancedMesh&&ob.count===1;
   const state={keys:[],path:item.path};
   let last='';
@@ -72,6 +89,7 @@ function follower(root,item,number){
     if(body){
       if(u.pulse)values.pulse=compact(u.pulse.value);
       if(u.grown)values.grown=compact(u.grown.value);
+      if(u.juvenileCoat)values.coat=compact(u.juvenileCoat.value);
     }
     const delta=JSON.stringify(values);
     if(first||last!==delta||done){
@@ -83,14 +101,17 @@ function follower(root,item,number){
       else prev.f=frame;
     }
     if(!stride)return;
-    const close=finger&&frame>311*fps&&frame<317*fps;
+    const seconds=frame/fps;
+    const close=finger&&seconds>311&&seconds<317 ||
+      body&&number===8&&seconds>38&&seconds<51 ||
+      body&&number===9&&(seconds<58||seconds>87||seconds>68&&seconds<73);
     if(first||done||frame%(close?3:stride)===0){
       const xyz=body?swimmer(ob,u).position:ob.geometry.attributes.position.array;
       const block=write(xyz);
       (state.poses??=[]).push({f:frame,block});
     }
   }
-  return {state,sample,animated:animated||body||herb};
+  return {state,sample,animated:animated||body||herb||fish};
 }
 
 function stream(){
@@ -137,6 +158,7 @@ export async function capture(number,time){
   set.update(frameAt(time));
   const root=haveScene(set,number);
   if(!root)throw Error('Missing geometry for '+number);
+  if(number===8||number===9)labelFriends(set.players);
   prepare(root,number);
   const result=await transfer({scene:root,camera:set.camera},false);
   const tracks=result.report.items.map(item=>follower(root,item,number)).filter(track=>track.animated);
@@ -150,7 +172,7 @@ export async function capture(number,time){
     for(const track of tracks)track.sample(f,f===start,f===end,data.write);
     const camera=set.camera;
     camera.updateMatrixWorld(true);
-    view.push({f,world:matrix(camera.matrixWorld),fov:compact(camera.fov),
+    view.push({f,world:matrix(camera.matrixWorld),fov:compact(camera.getEffectiveFOV()),
       focus:compact(camera.userData.focus),aperture:compact(camera.userData.aperture),
       dim:set.scene.userData.dimming});
     if(f%48===0)await new Promise(done=>setTimeout(done,5));

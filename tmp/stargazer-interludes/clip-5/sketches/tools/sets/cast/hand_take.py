@@ -13,21 +13,26 @@ from cast_source import ARCHIVE,BODY,IDENTITIES
 from costumes import Stream,OUTPUT
 from crew import load,read
 from cut_pose import body,controls
-from hand_pose import marks,gesture
 from seat_points import PLACEMENTS
-from seat_solve import arm
+from sit_attitudes import sitting
+from sit_pose import marks
 
 
-def fingers(member):
-    key = member.key
+def figure(key):
+    """The actor's skeleton and the attitudes they take at the table."""
     actor = body.Body(BODY/(IDENTITIES[key]+'.npz'))
     place = PLACEMENTS[key]
-    for t in marks(key):
+    return actor,sitting(key,actor,place.table+place.drop)
+
+
+def fingers(member,actor,attitudes):
+    key = member.key
+    for t in marks(key,attitudes):
         plan = {}
         for side in 'lr':
-            pose = gesture(key,side,t)
+            pose = attitudes.pose(side,t)
             plan['fingers_'+side] = pose.flexion()
-            plan['arm_'+side] = arm(actor,side,pose,place.table+place.drop)
+            plan['arm_'+side] = pose.target()
         yield dict(controls(actor,member.rig,plan))
         for side in 'lr':
             if plan['arm_'+side].get('_short',0.)>.00001:
@@ -52,14 +57,15 @@ def build(key,*,directory=ARCHIVE,output=OUTPUT,direction=None,native=None):
     member = load(bpy.context.scene,key,directory=directory)
     folder = directory/'seated'
     seated(member,directory=folder)
-    rows = list(fingers(member))
+    actor,attitudes = figure(key)
+    rows = list(fingers(member,actor,attitudes))
     # A relaxed last joint may have zero rotation. Include it so its distal
     # vertices inherit the moving palm instead of the original seated pose.
     digits = {f'{digit}_0{n}_{side}' for side in 'lr'
               for digit in ('index','middle','ring','pinky','thumb') for n in (1,2,3)}
     names = sorted(digits.union(*(p.keys() for p in rows)))
     poses = continuous([[row.get(n,(1.,0.,0.,0.)) for n in names] for row in rows])
-    times = marks(key)
+    times = marks(key,attitudes)
     if direction is not None:
         from body_packet import solve,topology
         times,names,posed = solve(member,direction,times,names,poses)

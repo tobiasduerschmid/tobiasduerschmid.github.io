@@ -74,6 +74,7 @@ function finish(material) {
   const spec={name:material.name,kind:material.userData.faction||young?'organ':growth?'living':isCoating?key.split(' ')[1]:
     key==='glass'?'glass':material.type,
     faction:material.userData.faction,tint:u.organTint?.value.toArray(),young:u.child?.value,
+    membraneTransmission:u.thicknessTint?.value,
     meters:u.stuffScale?.value,wear:u.stuffWear?.value,silt:u.stuffSilt?.value,
     base:material.color?.toArray(),light:material.emissive?.clone().multiplyScalar(material.emissiveIntensity).toArray(),
     rough:material.roughness,metal:material.metalness,opacity:material.opacity,

@@ -87,7 +87,9 @@ class Palm:
             u = np.clip((x+8.)/(end+8.),0.,1.)
             line = (z-side*(.39+.61*u)+1.32*np.sin(3.14*u+i)*np.sin(3.14*u))/width
             weight = back*ease((end+5.-x)/22.)*ease((x+19.)/33.)
-            self.height += self.age*weight*(1.54*hill(line)-.55*hill(line*.53))
+            # At rest an extensor cord stands well under a millimetre proud and
+            # fades into the back of the hand without a trough beside it.
+            self.height += self.age*weight*(.62*hill(line*.8)-.12*hill(line*.45))
         # The superficial arch divides before the wrist. A faint cool undertone
         # and a lower ridge separate the short branches from the extensor cords.
         phase = self.age*8.+self.sign*1.2
@@ -105,10 +107,10 @@ class Palm:
             t = np.clip((x-start)/(end-start),0.,1.)
             path = from_z+(to_z-from_z)*t+bend*np.sin(t*np.pi)+trail
             gate = ease((x-start)/7.)*ease((end-x)/12.)
-            vessels = np.maximum(vessels,gate*hill((z-path)/1.67))
+            vessels = np.maximum(vessels,gate*hill((z-path)/2.5))
         vessels *= back*self.age**2
-        self.height += .39*vessels
-        self.tissue -= .62*vessels
+        self.height += .30*vessels
+        self.tissue -= .42*vessels
 
     def joint(self,digit,k):
         name = digit+'_0'+str(k)

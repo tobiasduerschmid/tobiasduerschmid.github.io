@@ -59,6 +59,7 @@ def front(g,kind,uv):
         y=m('ADD',z,.64 if from_neck else .05)
         radius=m('SQRT',m('ADD',m('MULTIPLY',x,x),m('MULTIPLY',y,y)))
         travel=m('MULTIPLY',radius,.60 if from_neck else .89)
+    if kind=='skeptics':travel=m('MAXIMUM',0.,travel)
     at=dimmer(g,'Growth front',1.18)
     difference=m('ADD',.075,m('SUBTRACT',at,travel))
     return m('MINIMUM',1.,m('MAXIMUM',0.,m('MULTIPLY',difference,6.667)))
@@ -67,6 +68,7 @@ def front(g,kind,uv):
 def wing(stage,info,number):
     kind=info.get('faction')
     juvenile=kind is None
+    friends=getattr(stage,'friends',False)
     palette=info.get('tint',[.06,.63,.7])
     g=Graph('Living skin · '+(kind or 'Young')+' '+str(number),(.023,.062,.153),.38,.126)
     m=g.math
@@ -87,13 +89,15 @@ def wing(stage,info,number):
     shining=m('MULTIPLY',rib,m('ADD',.067,m('MULTIPLY',margin,.86)))
     colour=g.mix((.003,.007,.036),(.012,.117,.192),fine)
     cool=g.mix((.003,.032,.054),(.013,.244,.27),bone)
-    if juvenile:
+    scatter_level=.523 if juvenile else .713
+    if juvenile or friends:
         stripes=m('SINE',m('ADD',m('MULTIPLY',18.,u),m('MULTIPLY',6.,v)))
-        cool=g.scale(cool,m('ADD',.37,m('POWER',m('ABSOLUTE',stripes),3.)))
+        young=g.scale(cool,m('ADD',.37,m('POWER',m('ABSOLUTE',stripes),3.)))
         rim=g.mix((.21,.009,.051),(.952,.36,.072),m('SUBTRACT',1.,blood))
-        warmth=m('POWER',margin,5.)
-        web=g.mix(cool,rim,warmth)
-        light=blue_spots(g,number,dorsal)
+        child_web=g.mix(young,rim,m('POWER',margin,5.))
+        spots=blue_spots(g,number,dorsal)
+    if juvenile:
+        web,light=child_web,spots
     else:
         growth=front(g,kind,uv)
         warm={'listeners':(.937,.151,.004),'architects':(.164,.027,.38),'skeptics':(.018,.126,.042)}[kind]
@@ -104,7 +108,15 @@ def wing(stage,info,number):
         brightness=m('ADD',m('MULTIPLY',center,4.6),m('MULTIPLY',scatter,1.42))
         brightness=m('MULTIPLY',m('MULTIPLY',brightness,dorsal),m('MULTIPLY',growth,dimmer(g,'Breath',1.)))
         light=g.scale(palette,brightness)
-        if number in (3,8,14):
+        if friends:
+            # Each animal changes independently, keeping the exact mantle
+            # and blue organs across the edit at the window.
+            coat=dimmer(g,'Juvenile coat',1.)
+            web=g.mix(web,child_web,coat)
+            light=g.mix(light,spots,m('ADD',.27,m('MULTIPLY',.73,coat)),'ADD')
+            scatter_level=m('SUBTRACT',.713,m('MULTIPLY',.19,coat))
+            cup=m('MULTIPLY',cup,growth)
+        elif number in (3,8,14):
             light=g.mix(light,blue_spots(g,number,dorsal),.27,'ADD')
         colour=g.scale(colour,m('SUBTRACT',1.,m('MULTIPLY',.88,cup)))
     albedo=g.mix(colour,web,shining)
@@ -115,7 +127,7 @@ def wing(stage,info,number):
     g.set('Thin Film IOR',1.31)
     g.set('Thin Film Thickness',m('MULTIPLY',bone,408.))
     g.set('Normal',g.bump(form,.0016,.26,g.bump(cells,.0024,.31)))
-    radiance=g.mix(g.scale(skin,.24),web,m('MULTIPLY',shining,.523 if juvenile else .713),'ADD')
+    radiance=g.mix(g.scale(skin,.24),web,m('MULTIPLY',shining,scatter_level),'ADD')
     g.illuminate(g.mix(radiance,light,1.,'ADD'))
     trans=g.node('BsdfTranslucent','Light through the webbing')
     g.link(g.mix((.593,.018,.004),web,mantle),trans.inputs[0])

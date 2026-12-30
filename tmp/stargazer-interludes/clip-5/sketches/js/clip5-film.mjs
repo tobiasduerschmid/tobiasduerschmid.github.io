@@ -22,6 +22,13 @@ export function createFilm(host, timeline, capture) {
   const shots = timeline.scenes, { length, fade:[comes, goes] } = timeline, lensOf = lens(host, capture, shots);
   // A set by its maker, and the work of making it. BROKEN are the scenes that failed, with the reason.
   const sets = new Map(), pending = new Map(), broken = new Map();
+  const preceding = new Map(), following = new Map();
+  for (let i = 1; i < shots.length; i++) {
+    const before = shots[i-1], after = shots[i], make = makerOf(after);
+    if (!make.continues || make.continues !== before.name || make === makerOf(before)) continue;
+    preceding.set(make, before);
+    following.set(before.from, after);
+  }
   let gone = false;
 
   function frameAt(time) {
@@ -37,7 +44,12 @@ export function createFilm(host, timeline, capture) {
 
   async function made(make, { scene }) {
     if (make === createSlate) return createSlate();
-    try { return await make({ renderer:lensOf.renderer, rest:rests(), fineness:lensOf.best, capture }); }
+    try {
+      // A direct seek into the continuation needs the same cast as playback.
+      const frame = preceding.get(make);
+      const previous = frame && { frame, set:await prepare(frame) };
+      return await make({ renderer:lensOf.renderer, rest:rests(), fineness:lensOf.best, capture, previous });
+    }
     catch (error) {
       // Whoever plays the film sees what is wrong and goes on. A recording stops.
       if (capture) throw error;
@@ -79,11 +91,14 @@ export function createFilm(host, timeline, capture) {
     asked++;
     return working(async () => {
       const frame = frameAt(time);
-      for (const at of [leaving(frame)?.frame, frame]) if (at && !gone) {
+      const continuation = !capture && following.get(frame.from);
+      const ahead = continuation && frameAt(continuation.from);
+      for (const at of [leaving(frame)?.frame, frame, ahead]) if (at && !gone) {
         const set = await prepare(at);
         if (gone || opened.has(set)) continue;
         opened.add(set);
-        await lensOf.warm(set, [at], rests(24), () => gone);
+        const moments = !capture && set.warmAt ? set.warmAt.map(t => frameAt(at.from + t)) : [at];
+        await lensOf.warm(set, moments, rests(24), () => gone);
       }
     });
   }
@@ -114,6 +129,7 @@ export function createFilm(host, timeline, capture) {
   /** Frees the sets that are not NEEDED any more. */
   function keep(needed) {
     if (work.size) return;
+    for (const make of needed) if (preceding.has(make)) needed.add(makerOf(preceding.get(make)));
     for (const [make, set] of sets) if (!needed.has(make)) {
       sets.delete(make);
       pending.delete(make);

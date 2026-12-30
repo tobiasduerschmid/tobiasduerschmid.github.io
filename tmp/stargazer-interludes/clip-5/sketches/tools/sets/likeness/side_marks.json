@@ -1,0 +1,249 @@
+{
+ "about": "Places read off the side paintings by eye on enlarged, gridded cuts (pixels of the 1254 px painting, about 0.3 mm a pixel, read to about 3 px). ear: top of the helix, lowest point of the lobe, x of the rearmost point. canthus: outer corner of the eye. mouth: corner of the mouth. span: rows between which the skin's outline against the ground is traced (hairline to collar). hair: rows where the front outline is hair on skin (beard, moustache, fringe), not skin. hair entries are [first row, last row, millimetres of hair in front of the skin].",
+ "captain": {
+  "left": {
+   "painting": "captain-facing-left.png",
+   "ear": {
+    "top": [
+     740,
+     422
+    ],
+    "lobe": [
+     660,
+     645
+    ],
+    "rear": 797
+   },
+   "canthus": [
+    380,
+    417
+   ],
+   "mouth": [
+    302,
+    655
+   ],
+   "span": [
+    215,
+    940
+   ],
+   "hair": [
+    [
+     572,
+     636,
+     2.5
+    ],
+    [
+     684,
+     905,
+     5.0
+    ]
+   ]
+  },
+  "right": {
+   "painting": "captain-facing-right.png",
+   "ear": {
+    "top": [
+     470,
+     422
+    ],
+    "lobe": [
+     555,
+     645
+    ],
+    "rear": 410
+   },
+   "canthus": [
+    831,
+    402
+   ],
+   "mouth": [
+    919,
+    652
+   ],
+   "span": [
+    215,
+    890
+   ],
+   "hair": [
+    [
+     572,
+     640,
+     2.5
+    ],
+    [
+     684,
+     890,
+     5.0
+    ]
+   ]
+  }
+ },
+ "malik": {
+  "left": {
+   "painting": "malik-facing-left.png",
+   "ear": {
+    "top": [
+     785,
+     407
+    ],
+    "lobe": [
+     710,
+     595
+    ],
+    "rear": 837
+   },
+   "canthus": [
+    452,
+    392
+   ],
+   "mouth": [
+    340,
+    625
+   ],
+   "span": [
+    185,
+    835
+   ],
+   "hair": []
+  },
+  "right": {
+   "painting": "malik-facing-right.png",
+   "ear": {
+    "top": [
+     480,
+     410
+    ],
+    "lobe": [
+     560,
+     595
+    ],
+    "rear": 437
+   },
+   "canthus": [
+    799,
+    382
+   ],
+   "mouth": [
+    924,
+    614
+   ],
+   "span": [
+    185,
+    795
+   ],
+   "hair": []
+  }
+ },
+ "mara": {
+  "left": {
+   "painting": "mara-facing-left.png",
+   "ear": {
+    "top": [
+     687,
+     477
+    ],
+    "lobe": [
+     622,
+     662
+    ],
+    "rear": 737
+   },
+   "canthus": [
+    375,
+    460
+   ],
+   "mouth": [
+    280,
+    685
+   ],
+   "span": [
+    250,
+    900
+   ],
+   "hair": []
+  },
+  "right": {
+   "painting": "mara-facing-right-clean.png",
+   "ear": {
+    "top": [
+     524,
+     472
+    ],
+    "lobe": [
+     591,
+     645
+    ],
+    "rear": 484
+   },
+   "canthus": [
+    859,
+    437
+   ],
+   "mouth": [
+    966,
+    667
+   ],
+   "span": [
+    250,
+    900
+   ],
+   "hair": []
+  }
+ },
+ "sophia": {
+  "left": {
+   "painting": "sophia-facing-left.png",
+   "ear": {
+    "top": [
+     705,
+     422
+    ],
+    "lobe": [
+     645,
+     607
+    ],
+    "rear": 747
+   },
+   "canthus": [
+    375,
+    425
+   ],
+   "mouth": [
+    340,
+    639
+   ],
+   "span": [
+    380,
+    900
+   ],
+   "hair": []
+  },
+  "right": {
+   "painting": "sophia-facing-right-clean.png",
+   "ear": {
+    "top": [
+     581,
+     427
+    ],
+    "lobe": [
+     641,
+     617
+    ],
+    "rear": 536
+   },
+   "canthus": [
+    901,
+    430
+   ],
+   "mouth": [
+    941,
+    650
+   ],
+   "span": [
+    380,
+    900
+   ],
+   "hair": []
+  }
+ }
+}

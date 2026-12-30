@@ -3,6 +3,7 @@
 import * as T from '/three/three.module.js';
 import {createPlanet} from '/js/cosmos-planet.mjs';
 import {curve} from '/js/cosmos-path.mjs';
+import {orbitalWater} from './film-orbital-water.mjs';
 import {milkyWay} from './film-sky.mjs';
 import {stage} from './film-light.mjs';
 import {look} from './draft-kit.mjs';
@@ -31,7 +32,7 @@ export async function starWaterData(){
 export function plunge(camera,t) {
   const centre=new T.Vector3(...near.centre);
   const q=dive(t);
-  const eye=centre.clone().negate().normalize().lerp(new T.Vector3(.426,.161,.896),q).normalize()
+  const eye=centre.clone().negate().normalize().lerp(new T.Vector3(.144,.018,.993),q).normalize()
     .multiplyScalar(distance(t)).add(centre);
   const subject=new T.Vector3(0,0,-3.61).lerp(centre,gaze(t));
   look(camera,eye.toArray(),subject.toArray(),{fov:49.6+4.23*q,roll:bank(t),focus:distance(t)});
@@ -43,8 +44,18 @@ async function globe(spec) {
   // The model is a true ray/sphere intersection. Adapt only its pigmentation
   // and the altitude of the cloud deck in units of this planet's radius.
   const gas=model.material;
-  gas.fragmentShader=gas.fragmentShader.replace('const vec3 jade=vec3(.0085,.072,.056);','uniform vec3 jade;')
-    .replace('smoothstep(-3.6,1.16,log','smoothstep(-4.3,-.53,log');
+  gas.fragmentShader=orbitalWater(gas.fragmentShader).replace('const vec3 jade=vec3(.0085,.072,.056);','uniform vec3 jade;')
+    .replace('smoothstep(-3.6,1.16,log','smoothstep(-4.3,-.53,log')
+    // The last few kilometres move the remaining cloud wisps out of frame.
+    // Once the bay opens, the light reaches the clear shallows below them.
+    .replace('vec3 air=vec3(d.xy*mix(.45,.18,entry),.61+.063*entry);',`
+      vec3 air=vec3(d.xy*mix(.63,.11,entry)+vec2(.06,.04)*entry,.61+.063*entry);`)
+    .replace('rgb=mix(rgb,scattered,inside*(.71+.23*cloudPath));',`
+      float breakThrough=smoothstep(.24,.85,entry);
+      vec3 shallows=mix(vec3(.015,.167,.238),vec3(.089,.387,.437),detail);
+      float veilEdge=smoothstep(.29,.78,cloudPath+.24-.45*breakThrough);
+      vec3 column=mix(shallows,scattered,.31+.65*veilEdge);
+      rgb=mix(rgb,column,inside*(.69+.29*cloudPath));`);
   gas.uniforms.jade={value:new T.Vector3(...spec.water)};
   function update(camera,time,fineness){
     model.setFineness(fineness);
@@ -64,7 +75,7 @@ export async function oceanWorlds({fineness=2,catalogue}) {
     exposure:1.17,warmth:.31,shade:0,bloom:.84,haze:0,grain:.48,vignette:.79,vibrance:.25
   }});
   const [catalog,planets]=await Promise.all([catalogue??starWaterData(),Promise.all(worlds.map(globe))]);
-  const sky=milkyWay(...catalog);
+  const sky=milkyWay(...catalog,true);
   const veil=sky.children[0].material;
   veil.fragmentShader=veil.fragmentShader.replace('float haze=exp(-abs(look.y)*22.);','float haze=0.;')
     .replace('(.51+1.31*dust)','(.23+.72*dust)');

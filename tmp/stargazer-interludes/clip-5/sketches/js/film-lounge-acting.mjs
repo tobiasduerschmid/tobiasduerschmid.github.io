@@ -2,10 +2,20 @@
 // cross shot and sentence boundaries. Each beat is an onset, a first and
 // last held instant, a release, and the muscles or head gesture involved.
 import {performance} from './crew/acting.mjs';
-import {restingExpression} from './crew/portraits.mjs';
+import {restingExpression,faceLimits} from './crew/portraits.mjs';
 import {expressive} from './crew/expression.mjs';
 import {responses} from './film-lounge-reactions.mjs';
 import {margins} from './film-lounge-margins.mjs';
+import {rests} from './film-lounge-rests.mjs';
+
+// Four people murmur at a table late at night. `level` is the share of the
+// recorded mouth movement each of them uses, `lines` the lines the script
+// asks to be quiet (49, 67, 72, 74, 76, 79).
+const quiet={49:.74,67:.76,72:.72,74:.76,76:.74,79:.7};
+const effort={
+  sophia:{level:.82,lines:quiet},mara:{level:.86,lines:quiet},
+  malik:{level:.86,lines:quiet},captain:{level:.86,lines:quiet}
+};
 
 const sophia=[
   // The question has stayed with her for a long time.
@@ -89,6 +99,10 @@ const sophia=[
   [683.51,684.22,685.19,686.2,{resolve:.39,nod:2.41,knit:.17}],
   [686.11,687.41,689.83,691.64,{knit:.16,worry:.11}],
 ];
+// "Then where are they?", to the open flowers over the table.
+// She counts back to that night with her eyes on the same picture.
+sophia.push([638.1,638.6,640.8,641.1,{sightLift:.05}],[680.9,681.3,683.6,683.9,{sightLift:.06}]);
+
 
 const mara=[
   [8.98,9.92,10.53,11.05,{lean:2.18,questionL:.41,wide:.15}],
@@ -186,6 +200,9 @@ const malik=[
   [683.71,684.59,686.35,688.12,{wide:.19,questionL:.22,lean:-1.3}],
   [688.03,689.38,690.79,692.23,{resolve:.16,worry:.19}],
 ];
+// "We just missed them", inward, to the plate. See the note on the Captain.
+malik.push([549.1,549.5,551.2,551.6,{sightLift:.11}]);
+
 
 const captain=[
   [10.42,11.38,13.18,14.48,{knit:.18,lean:1.83}],
@@ -237,29 +254,40 @@ const captain=[
   [678.58,680.34,682.25,684.41,{resolve:.23,nod:1.59}],
   [685.23,686.24,688.55,689.66,{questionR:.19,lean:2.34}],
 ];
+// Lines spoken to the plate over the table, with the lens just above his
+// eye level. He reads its upper edge (metres above its middle), so the
+// lids stay open over the irises.
+captain.push(
+  [541.9,542.3,544.5,544.9,{sightLift:.09}],
+  [606.7,607.1,610.1,610.5,{sightLift:.08}],
+  [620.3,620.6,622.8,623.2,{sightLift:.08}],
+  [671.2,671.6,675.7,676.1,{sightLift:.09}]);
 
+
+// No blink is under way at a cut into a shot that shows the person
+// (film/crew-check/acting/cuts.mjs lists them).
 const direction={
   sophia:{beats:sophia,bias:-.06,
-    blinks:[4.2,7.28,10.48,[13.425,.97,.89],14.94,18.78,21.41,198.24,528.4,531.96,535.7,542.41,
+    blinks:[4.2,7.28,10.48,[13.425,.97,.89],14.94,19.12,20.93,198.24,527.95,531.96,535.7,542.41,
       545.25,551.53,556.71,561.55,565.21,570.6,575.86,579.42,583.67,586.52,591.45,597.44,
-      602.02,606.31,613.66,618.93,623.39,627.48,632.08,[637.94,1,1.37],642.58,646.46,
+      602.02,606.31,613.66,618.93,623.39,627.48,632.08,[637.42,1,1.37],642.58,646.46,
       651.36,655.39,659.6,663.51,668.73,671.48,676.33,[680.71,1,1.43],684.07,687.61]},
   mara:{beats:mara,bias:.085,
     blinks:[2.71,5.77,9.81,12.72,16.64,19.53,23.7,198.74,527.41,530.74,534.47,539.16,
-      541.8,547.78,551.08,554.32,557.41,561.15,564.06,569.6,573.48,578.24,582.17,
-      587.14,590.36,593.74,597.36,598.91,602.9,607.33,612.69,617.25,621.07,626.18,
+      541.8,547.78,550.85,554.32,557.41,561.15,564.06,569.6,573.48,578.24,582.17,
+      587.14,590.36,593.5,597.36,598.91,602.9,607.33,612.69,617.25,621.07,626.18,
       630.21,635.24,639.75,645.7,649.01,653.27,656.53,[659.53,1,1.2],662.98,
-      665.57,668.47,672.23,675.61,681.07,684.41,688.3]},
+      665.57,668.6,672.23,675.61,681.07,684.75,688.3]},
   malik:{beats:malik,bias:-.085,
     blinks:[1.97,7.32,10.34,14.56,16.03,18.82,20.82,24.09,196.91,199.18,202.41,528.11,
-      530.99,534.34,538.89,544.48,547.64,549.16,552.87,556.87,559.37,561.92,
+      530.99,534.34,538.89,544.48,547.3,549.16,552.87,556.7,559.37,561.92,
       564.33,567.73,572.99,577.67,580.75,585.21,589.17,594.24,598.67,602.94,605.94,
       608.83,613.84,617.31,620.61,624.02,627.61,631.78,635.52,640.17,644.38,650.72,
       654.1,659.27,664.1,667.97,669.72,[671.66,1,1.24],676.17,681.64,686.76,689.83]},
   captain:{beats:captain,bias:.05,
-    blinks:[3.33,8.17,12.05,16.3,18.54,21.46,200.09,527.81,532.,536.83,541.82,545.13,
+    blinks:[3.33,8.17,12.05,16.3,18.35,21.46,200.09,527.81,532.,536.83,541.82,545.13,
       549.23,553.77,558.55,563.31,565.88,570.16,575.64,581.86,585.59,588.19,590.12,
-      594.57,598.17,601.24,604.69,606.45,610.24,615.39,620.19,621.19,627.61,
+      594.57,598.17,601.24,604.69,606.45,610.24,615.39,620.0,621.19,627.61,
       633.38,636.02,642.26,648.77,652.29,658.53,662.71,667.82,670.86,672.14,
       675.45,[679.92,1,1.3],684.76,688.23]}
 };
@@ -268,6 +296,7 @@ export function loungeActing(key,takes,{directed=true}={}){
   const script={...direction[key],takes,baseline:restingExpression(key),blinkTrack:false};
   if(!directed)return performance(script);
   const {beats,pace}=responses[key];
-  const face=expressive({beats:script.beats.concat(beats),bias:script.bias,takes,pace,margins});
+  const face=expressive({beats:script.beats.concat(beats),bias:script.bias,takes,pace,margins,
+    limits:faceLimits(key),baseline:script.baseline,rests,effort:effort[key]});
   return performance({...script,...face});
 }

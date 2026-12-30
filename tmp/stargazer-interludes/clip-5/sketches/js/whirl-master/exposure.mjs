@@ -88,10 +88,15 @@ export function exposure({width,samples,trace,shutter=0,fps=24}) {
     const autoUpdate = renderer.shadowMap.autoUpdate;
     const { angle,passes } = shutter === 'cinema'
       ? cinemaExposure(frame.from+frame.seconds) : { angle:shutter,passes:1 };
-    const span = angle ? frameSpan(angle,fps,frame) : 0;
+    // An individual shot may request a shorter or longer exposure. At one
+    // sample retain the centre pose, including in the real-time preview.
+    const degrees = samples > 1 ? frame.shutterDegrees ?? angle : angle;
+    const span = degrees ? frameSpan(degrees,fps,frame) : 0;
     const divided = span ? passes : 1;
     let plates = layers;
     let picture;
+    // Materials with their own reflection model can decline the extra ray.
+    target.texture.userData.traceReflections=!!rays&&!scene.userData.macro;
     // A set can replace geometry as it animates. Revisit its scenes once per
     // frame, reusing each refined mesh and light across all subpixel draws.
     prepared = new WeakSet();

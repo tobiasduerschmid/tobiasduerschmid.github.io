@@ -24,7 +24,7 @@ const focus=[
   [16.67,'malik','sophia'],[18.87,'captain','sophia'],[21,'sophia','captain'],[23.78,'sophia','page'],
   [196,'malik','page'],[200.51,'malik','sophia'],
   [505,'page'],[528.63,'malik','sophia'],[530.9,'sophia','malik'],[532.24,'sophia','page'],
-  [533.98,'kite'],[542.67,'captain','kite'],[544.77,'kite'],[547.97,'malik','captain'],
+  [533.98,'kite'],[542.2,'captain','page'],[544.77,'kite'],[547.45,'malik','captain'],
   [549.37,'malik','page'],[551.54,'mara','malik'],[554.03,'mara','sophia'],
   [557.29,'malik','mara'],[560.62,'malik','sophia'],[563.88,'captain','malik'],
   [566.51,'captain','mara'],[569.92,'sophia','captain'],[571.46,'sophia','malik'],
@@ -40,8 +40,12 @@ const focus=[
   [635.44,'captain','page'],[638.12,'sophia','page'],[641.04,'sophia','stars'],
   [643.1,'sophia','page'],[648.26,'page'],[657.48,'mara','page'],[662.18,'mara','captain'],
   [665.64,'mara','page'],[668.63,'malik','mara'],[669.93,'malik','page'],
-  [671.53,'captain','kite'],[675.89,'kite'],[681.72,'sophia','page'],[682.59,'sophia','lamp'],
+  [671.53,'captain','page'],[675.89,'kite'],[681.2,'sophia','page'],[683.78,'sophia','lamp'],
 ];
+// The Captain asks Kite twice (542.67, 671.53) with his eyes on the plate over
+// the table. Kite's light lies on the tabletop, 37 degrees under his eyes.
+// A whole line spoken down to it shows the lens only his lids.
+// Sophia asks where they are to the room and finds the lamp after the line.
 // After the star fades, the listeners see Sophia reach forward and then
 // track the moving light. Sophia fixes the top of the handle, leads her
 // turn with a glance at the sill and checks the light as it lands.

@@ -19,6 +19,9 @@ export function prepareCornea(finish,cabinMap,key){
   finish.uniforms.pupilRatio={value:profile.pupil};
   finish.uniforms.tissuePhase={value:profile.phase};
   finish.uniforms.tearSpread={value:profile.spread};
+  // &eyeview=1…: one term of the eye alone, for looking at causes (lab only).
+  const view=Number(new URLSearchParams(globalThis.location?.search??'').get('eyeview'));
+  if(view)finish.defines.EYE_VIEW=view;
   if(cabinMap){
     const {width,height}=cabinMap.image;
     finish.uniforms.cabinMap={value:cabinMap};
@@ -78,11 +81,15 @@ export function ocularMaterial(lighting,sources,sourceCount){
     float fabric=(.017+.016*tearSpread)*diffuser+(.012+.025*tearSpread)*stripe;
     float core=smoothstep(.128,1.18,source.energy.g);
     float glass=.009*diffuser+strength*(.794*fabric+brightness*((.948+.613*core)*point+.476*lamp2));
-    float disk=pinpoint(delta,clamp(.413*span,.041,.081),cone);
+    // A plain fixture is a luminous disk of angular radius span. A
+    // surface that mirrors 2.5 % shows it at .025/span² of a white card
+    // in its light: small lamps are far brighter than the white of the eye.
+    float disk=pinpoint(delta,clamp(.7*span,.035,.3),cone);
+    float face=min(1.7,.0137/(span*span));
     float radius2=clamp(.21*span,.018,.055);
     float hot=pinpoint(delta,radius2,cone);
     float density=clamp(.163/(.015+span*span),.4,8.);
-    return front*mix(.143*disk+strength*.884*density*hot,glass,panel);
+    return front*mix(face*disk+strength*.884*density*hot,glass,panel);
   }
   // The portable lamp has a 72 mm glowing cylinder, a filament at its
   // centre, and a brighter ribbed band under the cap. Integrate its angular
@@ -98,7 +105,10 @@ export function ocularMaterial(lighting,sources,sourceCount){
     float shade=exp(-distance*distance/(.00146+blur*blur));
     float tube=1.-smoothstep(.088-.5*blur,.103+blur,abs(offset.y));
     float crown=exp(-pow(abs(offset.y-.09)/(.021+blur),2.));
-    float strength=1.22*core*tube+.119*shade*tube+.57*shade*crown;
+    // The frosted cylinder is itself the lamp the face is lit by: its
+    // whole face has the luminance that gives that light (about ninety
+    // times a white card beside the eye), the filament shows through it.
+    float strength=1.22*core*tube+.75*shade*tube+.57*shade*crown;
     float focus=.036/sqrt(.001296+.59*blur*blur);
     float level=max(.0,warmth*practical*bulbGain);
     return strength*focus*vec3(1.,.706,.448)*min(level,sqrt(level));
@@ -172,9 +182,57 @@ export function ocularMaterial(lighting,sources,sourceCount){
     return min(2.65,density);
   }
 
-  vec3 eyeIrradiance(vec3 n,vec3 cap,vec3 v,vec2 iris,vec2 relief,out vec3 reflection){
+  // The two lid margins where they cross this meridian of the orbit:
+  // heights of the upper and lower rim, and how far each stands in front
+  // of the point on the globe. Millimetres in the head's frame, measured
+  // on the posed skin, so a blink, a squint and a turned eye all shade.
+  void lidRims(vec3 orbital,out vec2 height,out vec2 proud){
+    vec4 edge=vec4(upperEdge[0].yz,lowerEdge[0].yz);
+    for(int i=0;i<${lidSegments};i++){
+      vec2 left=vec2(upperEdge[i].x,lowerEdge[i].x);
+      vec2 right=vec2(upperEdge[i+1].x,lowerEdge[i+1].x);
+      vec2 amount=clamp((orbital.x-left)/max(vec2(.07),right-left),0.,1.);
+      edge.xy=mix(edge.xy,upperEdge[i+1].yz,amount.x);
+      edge.zw=mix(edge.zw,lowerEdge[i+1].yz,amount.y);
+    }
+    height=edge.xz;
+    proud=max(vec2(.6),edge.yw-orbital.z);
+  }
+  // Share of a fixture that passes both lids and their lashes on its way
+  // to this point (or, read backwards, of a reflection on its way out).
+  // A rim that stands t in front of the globe throws its shadow t·tan
+  // of the light's elevation down the white. The lashes reach about
+  // five millimetres farther and stop a third of the light.
+  float pastLids(vec2 height,vec2 proud,vec3 orbital,vec3 towards,float span){
+    float h=height.x-orbital.y,b=orbital.y-height.y;
+    float slope=towards.y/max(.18,towards.z);
+    float soft=.3+1.9*span;
+    float upper=smoothstep(-soft,soft,h-proud.x*slope);
+    float lower=smoothstep(-soft,soft,b+proud.y*slope);
+    float fringe=smoothstep(-1.4,1.4,h-(proud.x+5.)*slope);
+    float lowerFringe=smoothstep(-1.2,1.2,b+(proud.y+3.)*slope);
+    return upper*lower*mix(.64,1.,fringe)*mix(.84,1.,lowerFringe);
+  }
+  // Share of the room's even light that reaches the point between the
+  // two rims: each is a wall that hides (1-cos e)/2 of the hemisphere,
+  // e its elevation seen from the point. Brow and lashes add to the upper wall.
+  float betweenLids(vec2 height,vec2 proud,vec3 orbital){
+    float h=max(.02,height.x-orbital.y),b=max(.02,orbital.y-height.y);
+    vec2 wall=proud+vec2(2.4,.5);
+    return .5*(h*inversesqrt(h*h+wall.x*wall.x)+b*inversesqrt(b*b+wall.y*wall.y));
+  }
+  // The practical's orange is brought to the skin's calibrated white
+  // point there (film-crew-light, cabinIrradiance). Tissue of the eye
+  // stands in the same light.
+  const vec3 practicalBalance=vec3(.941,1.374,1.563);
+
+  vec3 eyeIrradiance(vec3 n,vec3 cap,vec3 v,vec2 iris,vec2 relief,vec3 orbital,out float mirror,out vec3 reflection){
     vec3 reflected=reflect(-v,cap);
-    vec3 incident=ambient*vec3(.38,.36,.332);
+    vec2 height,proud;
+    lidRims(orbital,height,proud);
+    mat3 worldToHead=eyeToHead*transpose(eyeWorld);
+    vec3 incident=ambient*vec3(.38,.36,.332)*betweenLids(height,proud,orbital);
+    mirror=pastLids(height,proud,orbital,worldToHead*reflected,.02);
     float footprint=.43*max(length(dFdx(reflected)),length(dFdy(reflected)));
     float sclera=smoothstep(4.12,6.43,length(iris));
     footprint=sqrt(footprint*footprint+.0091*sclera*sclera);
@@ -189,7 +247,11 @@ export function ocularMaterial(lighting,sources,sourceCount){
       vec3 lampEnergy=ray.energy;
       if(i==${sourceCount})reflection+=bulb*access;
       ray.energy*=access;
-      float facing=max(0.,dot(n,ray.direction));
+      // The white is a dense scattering tissue: it carries light round
+      // its terminator as skin does. The lids shade it per fixture.
+      vec3 facing=throughSkin(dot(n,ray.direction),ray.span);
+      if(i==${sourceCount})facing*=practicalBalance;
+      float open=pastLids(height,proud,orbital,worldToHead*ray.direction,ray.span);
       // Smoothly replace opaque sclera irradiance with refracted iris
       // radiance. A thin arc opposite a side light receives scatter through
       // the clear corneal rim, including when the viewer is off-axis.
@@ -203,8 +265,12 @@ export function ocularMaterial(lighting,sources,sourceCount){
         lightIn+=.49*edge*side*side*side*smoothstep(-.16,.31,localLight.z);
       }
       float zone=(1.-smoothstep(5.67,6.43,r))*smoothstep(1.54,2.44,r);
-      float illumination=mix(facing,lightIn,zone*0.84);
-      incident+=.51*ray.energy*illumination;
+      vec3 illumination=mix(facing,vec3(lightIn),zone*0.84);
+      incident+=.548*ray.energy*illumination*open;
+      // What the lids keep off the white they return in part themselves:
+      // lit skin beside the shadow, and light that travelled on under the
+      // surface. Both carry the colour of blood.
+      incident+=.548*ray.energy*facing*(1.-open)*vec3(.17,.085,.062)*(1.-zone);
       float panel=i==${sourceCount}?0.:smoothstep(.115,.374,ray.span);
       float glint=inCornea(reflected,ray,panel,footprint,filament[i]);
       float focus=smoothstep(.027,.23,ray.energy.r);
@@ -231,6 +297,10 @@ export function ocularMaterial(lighting,sources,sourceCount){
         reflection+=(.021+.021*filament[i])*gold*focus*rail*catchlight*vec3(1.,.723,.467);
       }
     }
+    // Close to a rim the white sees lit skin where it would see the
+    // room: what the lids hide of the sky comes back warm from them.
+    float hidden=1.-betweenLids(height,proud,orbital);
+    incident+=hidden*dot(incident,vec3(.27,.59,.14))*vec3(.30,.15,.11)*smoothstep(4.6,6.2,length(iris));
     return incident;
   }
   #ifdef ENVMAP_TYPE_CUBE_UV
@@ -350,14 +420,15 @@ export function ocularMaterial(lighting,sources,sourceCount){
     float trunk=vesselFork(xy,.48+.74*cos(phase),phase);
     float lowerTwig=vesselFork(xy,-1.86+.47*sin(phase),phase+1.839);
     float vein=smoothstep(5.84,9.16,r)*(trunk+.76*lowerTwig);
-    vec3 sclera=vec3(.333,.295,.284)-vec3(.069,.161,.142)*(corner+.34*blood);
-    sclera-=vec3(.056,.145,.163)*vein;
-    // A sub-millimetre ledge of mucosa breaks the bright tear crescent
-    // as the bulb turns towards either canthus.
-    sclera=mix(sclera,sclera*vec3(1.071,.719,.752),corner*.672);
-    sclera*=.831+.204*grain(p*1.33)+.146*grain(p*3.74);
-    sclera*=.625+.375*smoothstep(5.83,8.93,r);
-    sclera*=.631+.369*smoothstep(.02,.47,p.z*.046);
+    // Collagen of the white, a little warm; the conjunctiva over it
+    // thickens and carries more blood towards the two corners.
+    vec3 sclera=vec3(.352,.312,.284);
+    sclera=mix(sclera,vec3(.33,.222,.196),.5*corner+.22*blood);
+    sclera-=vec3(.02,.075,.08)*min(1.,vein);
+    sclera*=.93+.05*grain(p*1.33)+.04*grain(p*3.74);
+    // Under the clear rim of the cornea the white runs out into the
+    // dark of the chamber: a soft grey-blue ring, no drawn line.
+    sclera*=mix(vec3(.80,.84,.90),vec3(1.),smoothstep(5.9,7.6,r));
     return sclera;
   }
   void main(){
@@ -368,27 +439,30 @@ export function ocularMaterial(lighting,sources,sourceCount){
     vec3 sclera=scleraInk(p,length(q));
     vec2 relief;
     vec3 tissue=irisInk(q,relief);
-    vec3 pigment=mix(sclera,tissue,(1.-smoothstep(5.23,6.56,length(q)))*step(5.,p.z));
-    float off=length(p.xy*vec2(.071,.136));
-    float shade=(.951-.362*smoothstep(.34,1.19,off))*(1.-.54*smoothstep(-.18,3.13,p.y));
+    vec3 pigment=mix(sclera,tissue,(1.-smoothstep(5.5,6.5,length(q)))*step(5.,p.z));
+    // The white's edge lies over the root of the iris and the clear rim
+    // of the cornea shows the dark chamber behind it at a slant: the
+    // limbal ring. It is what outlines the iris from across a room.
+    float limbal=(length(q)-5.86)/.46;
+    pigment*=1.-.5*exp(-limbal*limbal)*step(5.,p.z);
     float meniscus,nasal;
-    float clear=lidShadow(p,meniscus,nasal);
+    lidShadow(p,meniscus,nasal);
     vec3 glint;
-    vec3 incoming=eyeIrradiance(n,cap,V,q,relief,glint);
+    float mirror;
+    vec3 incoming=eyeIrradiance(n,cap,V,q,relief,eyeToHead*p,mirror,glint);
     float o=dot(incoming,vec3(.27,.59,.14));
-    incoming=mix(incoming,vec3(o),.47*smoothstep(5.4,7.,length(q)));
     // Soft return in the iris, brightest in the exposed annulus and
     // extinguished over the pupil. The limbal boundary keeps its density.
     float ring=smoothstep(2.03,3.81,length(q))*(1.-smoothstep(5.,6.27,length(q)));
     float penumbra=smoothstep(.028,.17,o)*(1.-smoothstep(.21,.57,o));
-    vec3 radiance=pigment*shade*incoming*(1.+ring*(.075+.493*penumbra));
+    vec3 radiance=pigment*incoming*(1.+ring*(.075+.493*penumbra));
     // A little indirect return passes through the clear lens and
     // illuminates the lower, upward-facing fibres opposite the key.
     float lowerArc=ring*smoothstep(-1.71,3.82,-q.y);
     float returnLight=.183*ambient+.086*min(o,.547);
     radiance+=tissue*returnLight*(.24+.96*lowerArc)*vec3(1.31,1.158,1.04);
     vec3 plate=normalize(pagePosition-P);
-    radiance+=page*pigment*shade*.51*max(0.,dot(n,plate));
+    radiance+=page*pigment*.51*max(0.,dot(n,plate));
     glint+=page*.331*lobe(cap,plate,V,671.);
     #ifdef ENVMAP_TYPE_CUBE_UV
       glint+=tearFilm(reflect(-V,cap));
@@ -407,14 +481,37 @@ export function ocularMaterial(lighting,sources,sourceCount){
     float rimBreak=grain(6.2*local*vec3(107.,45.,41.));
     float line=meniscus*(.004+.641*smoothstep(.647,.831,rimBreak));
     wet+=line*vec3(.905,.906,1.)*(ambient+min(incoming.g,.81));
-    glint*=min(2.22,1.092+19.*fresnel)*smoothstep(.135,.44,clear);
+    glint*=min(2.22,1.092+19.*fresnel)*mirror;
     // The tiny conjunctival fold beside the nose is stationary in the
     // orbital frame. Its warm tissue and irregular wet reflection remain
     // distinct from the moving limbus and the white of the globe.
-    vec3 bulb=radiance*clear;
+    vec3 bulb=radiance;
     float glimmer=smoothstep(.574,.824,rimBreak);
     vec3 lacrimal=vec3(.164,.052,.047)*(.49*incoming+.27*ambient);
     lacrimal+=glimmer*vec3(.42,.367,.316)*min(1.,o+.53*ambient);
     gl_FragColor=vec4(mix(bulb,lacrimal,.925*nasal)+wet+glint,reflectionMask);
+    #ifdef EYE_VIEW
+      #if EYE_VIEW==1
+        gl_FragColor.rgb=.5*incoming;
+      #elif EYE_VIEW==2
+        gl_FragColor.rgb=vec3(.5*mirror);
+      #elif EYE_VIEW==3
+        vec2 height_,proud_;
+        vec3 orbital_=eyeToHead*p;
+        lidRims(orbital_,height_,proud_);
+        gl_FragColor.rgb=vec3((height_.x-orbital_.y)/10.,(orbital_.y-height_.y)/10.,proud_.x/5.);
+      #elif EYE_VIEW==6
+        gl_FragColor.rgb=.25*radiance;
+      #elif EYE_VIEW==7
+        gl_FragColor.rgb=.25*incoming;
+      #elif EYE_VIEW==5
+        vec2 height_,proud_;
+        vec3 orbital_=eyeToHead*p;
+        lidRims(orbital_,height_,proud_);
+        gl_FragColor.rgb=vec3(betweenLids(height_,proud_,orbital_));
+      #elif EYE_VIEW==4
+        gl_FragColor.rgb=.5*pigment;
+      #endif
+    #endif
   }`;
 }

@@ -1,10 +1,16 @@
 // The lenses, blankets, adhesive lettering and folded leaves are the
 // actual survey model. Moisture changes their roughness and their glints.
 import * as T from '/three/three.module.js';
+import {relief} from './film-ship-finish.mjs';
+import {organic} from '/js/surface-detail.mjs';
 import {base} from './film-homecoming-model.mjs';
 import {form} from './film-forms.mjs';
+import {objectives} from './film-probe-glass.mjs';
 
 const wet=`
+  ${organic}
+  ${relief}
+  uniform sampler2D wearStock;
   float salt(vec2 p){
     vec3 cell=fract(p.xyx*vec3(.1031,.11369,.13787));
     cell+=dot(cell,cell.yzx+19.19);
@@ -14,11 +20,12 @@ const wet=`
     vec2 grid=floor(at);
     float rand=salt(grid),delay=salt(grid.yx+817.);
     vec2 q=fract(at)-.5-.45*vec2(rand-.5,delay-.5);
-    q.y*=.836;
+    q.y*=.704+.185*delay;
+    q.x+=.027*sin(7.*q.y+rand*8.)*q.y;
     float r=.052+.139*delay;
     float d=length(q)/r;
-    float drop=smoothstep(.19,.72,rand)*(1.-smoothstep(.71,1.,d));
-    return vec3(q/r,1.)*drop;
+    float cap=smoothstep(.19,.72,rand)*(1.-smoothstep(.63,1.,d));
+    return vec3(q/r,.39+.61*sqrt(max(0.,1.-d*d)))*cap;
   }
 `;
 
@@ -29,35 +36,45 @@ const detail=`
   vec2 line=stock.x>max(stock.y,stock.z)?panel.zy:stock.z>stock.y?panel.xy:panel.xz;
   float foot=max(.0001,length(fwidth(line)));
   float edge=1.-smoothstep(.1,1.3,foot);
-  float variation=salt(floor(line*9.));
+  vec3 marks=grownOn(wearStock,localPoint*1.62).rgb;
+  vec3 wash=grownOn(wearStock,localPoint*vec3(2.91,.39,2.91)+.21).rgb;
+  float vertical=1.-stock.y;
+  float rivulet=vertical*smoothstep(.53,.812,wash.r+.31*wash.b);
+  float tooth=marks.g-.5;
+  float scrape=marks.b;
   vec3 rain=bead(line*.41)+.79*bead(line*1.072);
-  rain*=1.-smoothstep(.54,1.53,foot);
-  float brush=sin(line.x*4.9+sin(line.y*.91)*1.69);
+  rain*=1.-smoothstep(.48,1.27,foot);
+  // The collector's hydrophobic top coat sheds water in patches.
+  rain*=mix(.13,1.,smoothstep(.26,.61,wash.r+.34*marks.r-.125));
+  float brush=striation(line.x*4.9+sin(line.y*.91)*1.69);
   vec3 paint=facingPigment;
-  paint*=.95+.074*variation*edge;
+  float stain=.61*marks.r+.39*wash.r-.5;
+  paint*=.964+.55*stain+.138*tooth-.109*rivulet;
+  paint=mix(paint,vec3(.371,.36,.35),scrape*.36);
+  float foil=0.;
   if(kind==16||kind==17){
-    vec2 optic=panel.xy-vec2(kind==16?-17.:17.,-61.);
-    float d=length(optic)/10.4;
-    paint*=.18+.72*smoothstep(.64,.92,d);
-    // Light trap, electrode ring and curved surfaces behind each window.
-    vec2 glass=optic/10.4;
-    float chamber=length(glass+viewMatrix[2].xy*.176);
-    paint*=.28+.75*smoothstep(.398,.465,chamber);
-    float lip=exp(-99.*abs(chamber-.523))+exp(-70.*abs(chamber-.73));
-    paint+=lip*vec3(.067,.125,.149);
-    paint+=.094*pow(max(0.,.5+.5*cos(48.*d)),8.)*vec3(.22,.25,.52);
-    paint+=vec3(.014,.038,.065)*max(0.,1.-d);
+    // Dark field lens behind the actual aperture stop.
+    paint=.022*facingPigment;
     rain=vec3(0.);
+    stain=0.;tooth=0.;scrape=0.;rivulet=0.;brush=0.;
   } else if(kind==23){
     // Folded gold vacuum blanket with narrow cool seams.
     float fold=.5+.5*sin(2.2*line.x+.7*sin(line.y*2.51)+.8*brush);
-    paint*=.75+.45*fold;
+    foil=.08*fold+.79*marks.r+.31*wash.r;
+    paint*=.661+.43*foil+.055*fold;
   } else if(kind==30||kind==41){
     vec2 grid=fract(line*(kind==41?.31:.077));
     float joint=min(min(grid.x,grid.y),min(1.-grid.x,1.-grid.y));
     paint=mix(paint,kind==41?vec3(.11,.12,.147):vec3(.41,.32,.18),
       edge*.79*(1.-smoothstep(.012,.038,joint)));
-    if(kind==30)paint+=.03*sin(vec3(5.,9.,11.)*grid.y+line.x*.25);
+    if(kind==30){
+      vec3 direction=normalize(lensEye);
+      vec3 rainbow=.5+.5*cos(vec3(.6,2.,4.)+21.*dot(direction,localNormal)+.93*grid.y);
+      paint+=.028*rainbow*(1.-smoothstep(.28,.71,foot));
+      float bus=1.-smoothstep(.013,.043,abs(grid.x-.5));
+      paint=mix(paint,vec3(.13,.14,.194),.64*bus*edge);
+      paint*=1.+.092*striation(39.*line.y);
+    }
   } else if(kind==21){
     vec2 uv=(panelUV-vec2(-3.,-7.))/vec2(56.,-11.2)+.5;
     paint*=1.-.92*texture2D(letters,vec2(.80078125*uv.x,.439453+.32*uv.y)).r;
@@ -82,47 +99,50 @@ const detail=`
   diffuseColor.rgb=paint*(.29+.71*clamp(facingWork.x,0.,1.));
 `;
 
-function surface(letters){
+function surface(letters,grain){
   const shell=new T.MeshPhysicalMaterial({metalness:1.,roughness:1.,side:T.DoubleSide,
     clearcoat:.42,clearcoatRoughness:.19});
+  shell.machineStock=grain;
   shell.customProgramCacheKey=()=>'soaked survey';
   shell.onBeforeCompile=shader=>{
+    shader.uniforms.wearStock={value:grain};
     shader.uniforms.letters={value:letters};
     const declarations=`
-      varying vec3 localPoint,localNormal,facingPigment,touch;
+      varying vec3 localPoint,localNormal,facingPigment,touch,lensEye;
       varying vec2 facingWork,panelUV;
     `;
     shader.vertexShader='attribute vec2 work;attribute vec3 pigment,finish;'+declarations+
       shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       localPoint=position;localNormal=normal;panelUV=uv;
+      lensEye=transpose(mat3(modelMatrix))*(cameraPosition-(modelMatrix*vec4(position,1.)).xyz);
       facingWork=work;facingPigment=pigment;touch=finish;`);
     shader.fragmentShader='uniform sampler2D letters;'+declarations+wet+shader.fragmentShader
       .replace('#include <color_fragment>',detail)
       .replace('#include <roughnessmap_fragment>',`
-        float roughnessFactor=max(.048,touch.x-.14*rain.z+.032*brush*edge);
+        float filmWet=clamp(.89*rain.z+.51*rivulet,0.,1.);
+        float roughnessFactor=clamp(touch.x-.139*filmWet+.028*brush*edge+.179*stain+
+          .097*tooth+.092*scrape,.046,.88);
+        if(kind==16||kind==17)roughnessFactor=.282;
       `)
-      .replace('#include <metalnessmap_fragment>','float metalnessFactor=touch.y;')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=kind==16||kind==17?.94:touch.y;')
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
-        normal=normalize(normal+vec3(rain.xy,.02*rain.z));
+        float metalDepth=.00026*(tooth-scrape)+.00028*stain+.0036*foil;
+        float height=metalDepth+.00029*rivulet+.00127*rain.z;
+        normal=tooling(normal,-vViewPosition,height);
       `)
       .replace('#include <clearcoat_normal_fragment_maps>',`
         #include <clearcoat_normal_fragment_maps>
-        clearcoatNormal=normal;
+        clearcoatNormal=tooling(normal,-vViewPosition,.00063*rain.z);
+      `)
+      .replace('#include <lights_physical_fragment>',`
+        #include <lights_physical_fragment>
+        if(kind==16||kind==17)material.clearcoat=.028;
       `)
       .replace('#include <emissivemap_fragment>',`
         totalEmissiveRadiance=touch.z*paint;
-        if(kind==16||kind==17){
-          vec2 disk=(panel.xy-vec2(kind==16?-17.:17.,-61.))/10.4;
-          vec2 d=disk+vec2(.112*viewMatrix[2].x,-.17);
-          float rim=pow(clamp(length(disk),0.,1.),4.);
-          vec3 tone=kind==16?vec3(.062,.24,.42):vec3(.27,.091,.017);
-          totalEmissiveRadiance+=tone*(.37*rim+.126*max(0.,1.-length(disk)));
-          float strip=exp(-34.*abs(d.y-.42+.31*d.x*d.x))*exp(-5.*d.x*d.x);
-          float spot=exp(-41.*dot(d-vec2(.33,.19),d-vec2(.33,.19)));
-          totalEmissiveRadiance+=(tone+.42)*(strip*.96+spot*.59);
-        } else if(kind==18){
+        if(kind==18){
           totalEmissiveRadiance+=.176*paint;
         }
       `);
@@ -145,10 +165,10 @@ function coatings(geometry,table){
   geometry.setAttribute('finish',new T.BufferAttribute(parameters,3));
 }
 
-export async function surveys({about,meshes},full){
-  const labels=await new T.TextureLoader().loadAsync(base+'labels.png');
+export async function surveys({about,meshes},full,grain){
+  const [labels,mount]=await Promise.all([new T.TextureLoader().loadAsync(base+'labels.png'),objectives()]);
   labels.anisotropy=4;
-  const material=surface(labels);
+  const material=surface(labels,grain);
   const rows=Object.fromEntries(Object.entries(about.coats).map(([id,[rgb,...values]])=>
     [id,[new T.Color(rgb).toArray(),...values]]));
   for(const part of meshes)coatings(part.geometry,rows);
@@ -157,6 +177,7 @@ export async function surveys({about,meshes},full){
     group.rotation.y=Math.PI;
     group.name='Survey assembly';
     parent.add(group);
+    mount(group);
     for(const {name,geometry,fine} of meshes){
       let chosen=geometry;
       if(!full){

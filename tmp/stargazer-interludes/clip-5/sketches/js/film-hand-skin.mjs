@@ -4,8 +4,13 @@ import * as T from '/three/three.module.js';
 import {vertexNormals} from './crew/normals.mjs';
 import {defaultLibrary} from './crew/library.mjs';
 
+// A staged take can be looked at before it replaces the installed one:
+// &takes=/assets/clip5/costumes/trial/ reads <name>.json and .bin from that folder.
+const staged=new URLSearchParams(globalThis.location?.search??'').get('takes');
+
 export async function motion(name,assets=defaultLibrary){
-  const path=assets.motion(name);
+  const trial=staged&&name.endsWith('-hands')&&staged.replace(/\/?$/,'/')+name;
+  const path=trial||assets.motion(name);
   return Promise.all([read(path,'.json','json'),read(path,'.bin','arrayBuffer')]);
 }
 

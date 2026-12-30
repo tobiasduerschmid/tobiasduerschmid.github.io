@@ -2,9 +2,10 @@
 // of the lounge in the hull. The particle trajectories evaluate at 24 fps.
 import {chromium} from 'playwright';
 import {mkdir,writeFile} from 'node:fs/promises';
-import {runoff,deck,fall,kick,echo} from '../../../js/film-homecoming-water.mjs';
+import {runoff,deck,fall,kick,echo,streams} from '../../../js/film-homecoming-water.mjs';
 
 const output=new URL('../../../../study/keylight/homecoming/',import.meta.url);
+const script=process.env.CLIP5_SCRIPT??'/assets/clip5/film-ember-dialogue-v3.json';
 const browser=await chromium.launch({headless:true,
   args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']});
 try{
@@ -14,7 +15,7 @@ try{
     const t=no===69?657.38:693.51;
     let take;
     for(const angle of ['A','B']){
-      const params=new URLSearchParams({script:'/assets/clip5/film-2.json',bare:'',fine:2,at:t,angle,master:1});
+      const params=new URLSearchParams({script,bare:'',fine:2,at:t,angle,master:1});
       const page=await browser.newPage({viewport:{width:640,height:360}});
       const issues=[];
       page.on('pageerror',error=>issues.push(error.message));
@@ -65,7 +66,7 @@ try{
 }finally{await browser.close()}
 
 function water(i,{start,end,from}){
-  const events=runoff(i),frames=[];
+  const events=runoff(i),frames=[],jets=streams(events);
   let count=0;
   const slots=new Map();
   for(let f=start;f<=end;f++){
@@ -91,7 +92,7 @@ function water(i,{start,end,from}){
       if(front&&waves.length<28)waves.push([front.center[0],front.center[2],front.size[0],front.size[1]]);
     }
     for(const key of slots.keys())if(!retained.has(key))slots.delete(key);
-    frames.push({f,drops,waves});
+    frames.push({f,drops,waves,streams:jets(age)});
   }
   return {count,frames};
 }

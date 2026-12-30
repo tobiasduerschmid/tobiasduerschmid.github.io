@@ -1,7 +1,7 @@
 // Gravity in the pressure bay. Every bead owns its birth, momentum and
 // impact. The same event list drives the edit in Blender.
 export const deck=-1.553;
-const g=9.81;
+const g=9.81,interval=.016;
 const clamp=x=>Math.max(0,Math.min(1,x));
 
 function random(seed){
@@ -34,8 +34,8 @@ export function runoff(index){
       const u=stream?1.58+.117*Math.sin(26*t):.041+rand()*.28;
       const v=[vx+.026*rand(),-u,vz+.03*rand()];
       const path=(Math.sqrt(u*u+2*g*(at[1]-deck))-u)/g;
-      events.push({at,v,t,path,radius,stream});
-      t+=stream?.016:.116+(.09*Math.max(t,0)+.31)*rand();
+      events.push({at,v,t,path,radius,stream,source:j});
+      t+=stream?interval:.116+(.09*Math.max(t,0)+.31)*rand();
     }
   }
   return events;
@@ -48,11 +48,63 @@ export function flight(event,age){
 
 export function fall(event,time){
   const age=time-event.t;
-  if(age<0||age>event.path)return;
+  if(event.stream||age<0||age>event.path)return;
   const speed=Math.abs(event.v[1]-g*age);
-  const aspect=event.stream?.0185*speed:Math.min(.043,(1+speed*1.09)*event.radius);
+  const aspect=Math.min(.043,(1+speed*1.09)*event.radius);
   const width=event.radius/Math.sqrt(1+.334*speed);
   return {center:flight(event,age),size:[width,aspect,width]};
+}
+
+// Each jet is a single continuous skin. The same emitted parcels still own
+// all the impacts, secondary drops and rings. Resolve the skin at fixed ages
+// so a slow shutter and a backward seek see exactly the same shape.
+function section(rows,time,age){
+  const t=time-age;
+  const k=Math.max(0,Math.min(rows.length-1,(t-rows[0].t)/interval));
+  const i=Math.floor(k),a=rows[i],b=rows[Math.min(i+1,rows.length-1)];
+  const u=k-i;
+  const lerp=(x,y)=>x+u*(y-x);
+  const [x,y,z]=flight(a,age),[p,q,r]=flight(b,age);
+  const origin=-lerp(a.v[1],b.v[1]);
+  const speed=origin+g*age;
+  // As the column accelerates, area times speed stays constant.
+  const radius=.76*lerp(a.radius,b.radius)*Math.sqrt(origin/speed);
+  const wave=1.+.086*Math.sin(51*t+31*age)+.045*Math.sin(165*age-33*time);
+  return [lerp(x,p),lerp(y,q),lerp(z,r),radius*wave];
+}
+
+function column(rows,time,count){
+  const last=rows.at(-1);
+  const age=Math.max(0,time-last.t);
+  if(age>=last.path)return null;
+  // The head has reached the pan before this shot starts. Intersect the
+  // row of moving points with the deck rather than truncating to a parcel.
+  let a=age,b=Math.min(.5,time-rows[0].t);
+  for(let i=0;i<12;i++){
+    const trial=(a+b)*.5;
+    if(section(rows,time,trial)[1]>deck)a=trial;else b=trial;
+  }
+  const profile=[];
+  for(let i=0;i<count;i++){
+    const drift=(b-age)*i/(count-1);
+    const ring=section(rows,time,age+drift);
+    if(i===count-1)ring[1]=deck-.0005;
+    const tail=clamp((time-last.t)/.035);
+    ring[3]*=1.-tail*(1.-Math.sqrt(clamp(drift/.022)));
+    profile.push(ring);
+  }
+  return profile;
+}
+
+export function streams(events,count=35){
+  const lanes=new Map();
+  for(const drop of events){
+    if(!drop.stream)continue;
+    if(!lanes.has(drop.source))lanes.set(drop.source,[]);
+    lanes.get(drop.source).push(drop);
+  }
+  const release=[...lanes.values()];
+  return time=>release.map(rows=>column(rows,time,count));
 }
 
 export function echo(event,time){

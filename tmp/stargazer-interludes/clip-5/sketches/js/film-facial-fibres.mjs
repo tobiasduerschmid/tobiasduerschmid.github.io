@@ -116,5 +116,6 @@ export function coatFor(lock,materials,uniforms){
   if(lock.name==='Lower beard'||lock.name==='Fine stubble'){
     return materials.clipped??=fineCoat(uniforms,false);
   }
-  return lock.surface===undefined?materials.hair:materials.beard;
+  if(lock.surface===undefined)return lock.thin&&materials.wisp?materials.wisp:materials.hair;
+  return materials.beard;
 }

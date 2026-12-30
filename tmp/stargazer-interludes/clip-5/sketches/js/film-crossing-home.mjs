@@ -35,16 +35,18 @@ function waitingForThem(scene){
   }
   lanes.forEach((places,i)=>company(group,'architects',places,{
     seed:333+33*i,phase:i*1.37,level:i%3===1?1:0,look:.7,spread:.68+.06*i,energy:.43+.054*i,
-    strength:1.64+.09*i,left:.52-.04*i,right:.07+.062*i
+    strength:1.64+.09*i,left:.52-.04*i,right:.271+.034*i
   }));
-  const move=arranged(group);
+  const move=arranged(group,{start:-.5,end:18.5,swim({pos,phase,radius},elapsed,at){
+    const dist=(elapsed-5)*(.82+.21*Math.cos(phase));
+    const side=pos.x/(.01+radius);
+    at.x+=dist*side+.16*Math.sin(phase+elapsed*.73);
+    at.z+=dist*pos.z/(.01+radius);
+    at.y+=.46*Math.sin(.66*elapsed+phase)+.21*Math.cos(.47*elapsed+side);
+    return 1;
+  }});
   return elapsed=>{
-    move(elapsed,1.12,({pos,phase,radius},at,q,dims,motion,j)=>{
-      const dist=(elapsed-5)*(.82+.21*Math.cos(phase));
-      const side=pos.x/(.01+radius);
-      at.x+=dist*side+.16*Math.sin(phase+elapsed*.73);
-      at.z+=dist*pos.z/(.01+radius);
-      at.y+=.46*Math.sin(.66*elapsed+phase)+.21*Math.cos(.47*elapsed+side);
+    move(elapsed,1.12,({phase},at,q,dims,motion,j)=>{
       motion[j+2]+=.18*Math.sin(.44*elapsed+phase);
       motion[j+3]+=.18*Math.cos(.61*elapsed+phase);
     });
@@ -100,6 +102,7 @@ export async function crossingHome(tools,empty){
     stands(actor,place,heading(t),[.19*Math.cos(.66*t)-1.35*stop,1,.09-.76*stop],1.26);
     actor.root.rotateZ(.074*Math.sin(1.08*t)-.076*stop);
     actor.swim(3.79+.77*(t-240),{look:.57+.36*stop,spread:.82,bank:.18*Math.sin(t),energy:.69-.39*stop,
+      gaze:[-.24*stop,.164*stop],cradle:{left:-.17*stop,right:.07*stop},
       left:.12+.46*stop,right:.32+.22*stop});
     rim.position.copy(actor.root.position).add(vec(4.63,2.9,2.12));
     rim.target.position.copy(actor.root.position);

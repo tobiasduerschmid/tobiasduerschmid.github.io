@@ -33,7 +33,8 @@ const anatomy=`
     vec3 rx=cross(ty,n),ry=cross(n,tx);
     float area=dot(tx,rx);
     vec2 ink=texture2D(handRelief,at).rg;
-    float weight=handTone.w;
+    // Up to one half the finish covers a bare forearm; the joint relief belongs to the hand.
+    float weight=smoothstep(.5,1.,handTone.w);
     // Height varies over four millimetres from the edge of a fold to
     // the crest of a knuckle. Keep colour separate from surface relief.
     float rise=.004*(ink.r-.30)*weight;
@@ -111,6 +112,34 @@ const glints=`
   }
 `;
 
+// Fine hair on the back of the hand and of the first finger bones, drawn in
+// the hand's rest frame (flat on the table, back up) so it moves with the skin.
+// Each cell of 7 mm by 1.1 mm holds at most one hair that lies outward and
+// towards the fingertips. Three neighbours are written out: no loop.
+const coat=`
+  uniform vec4 handHair;
+  float strand(vec2 cell,vec2 at,float footprint){
+    vec3 h=fract(sin(vec3(dot(cell,vec2(127.1,311.7)),dot(cell,vec2(269.5,183.3)),
+                          dot(cell,vec2(419.2,371.9))))*43758.5453);
+    float start=.42*h.y,reach=.38+.5*h.z;
+    float t=(at.x-start)/reach;
+    if(h.x<.42||t<0.||t>1.)return 0.;
+    float line=cell.y+.5+.8*(h.z-.5)+.3*(h.y-.5)*sin(2.6*t);
+    float distance=abs(at.y-line)*.0011;
+    float width=.00006*(1.-smoothstep(.55,1.,t));
+    return clamp(2.*width/footprint,0.,1.)*(1.-smoothstep(.4*footprint,1.3*footprint+width,distance));
+  }
+  float hairCoat(vec3 rest,float footprint){
+    float side=sign(rest.x);
+    vec2 along=normalize(vec2(.75*side,.66));
+    vec2 at=vec2(dot(rest.xz,along)/.007,dot(rest.xz,vec2(-along.y,along.x))/.0011);
+    vec2 cell=floor(at);
+    at.x-=cell.x;
+    return max(strand(cell,at,footprint),
+           max(strand(cell+vec2(0.,1.),at,footprint),strand(cell-vec2(0.,1.),at,footprint)));
+  }
+`;
+
 // Soft contact between the digits is baked in the relaxed and closed
 // hands. Leave a narrow pale edge and a half-moon on each natural nail.
 const surface=original=>`
@@ -121,6 +150,7 @@ const surface=original=>`
   ${original}
   #undef main
   ${glints}
+  ${coat}
   void main(){
     castSkin();
     if(handTone.w<=.001)return;
@@ -134,8 +164,9 @@ const surface=original=>`
     float bed=pow(abs(p.x),3.86)+pow(abs(p.y),2.91);
     float edge=max(.062,min(.33,fwidth(bed)*.96));
     float cap=(1.-smoothstep(1.-edge,1.+edge,bed))*smoothstep(.30,.62,manicure.z);
-    float crescent=1.-smoothstep(-.826,-.758,p.x+.328*p.y*p.y);
-    float free=smoothstep(.764,.878,p.x-.118*p.y*p.y);
+    // The half-moon reaches a fifth of the way up the plate, widest in the middle.
+    float crescent=1.-smoothstep(-.60,-.46,p.x+.42*p.y*p.y);
+    float free=smoothstep(.72,.80,p.x-.118*p.y*p.y);
     float ridge=smoothstep(.78,.99,bed)*(1.-smoothstep(1.04,1.58,bed));
     ridge*=smoothstep(.35,.66,manicure.z);
     float melanin=grain(local*89.)-.5;
@@ -148,7 +179,8 @@ const surface=original=>`
     float crease=smoothstep(.08,.86,vascular);
     float relief=anatomySample.r-.30;
     vec3 skin=baseLight+projectedLight(n,eye,cap);
-    skin*=1.+.146*melanin+.115*fleck+.082*pore-.17*crease+.31*relief;
+    // A raised cord or knuckle is lit by its slope alone: height adds no light.
+    skin*=1.+.146*melanin+.115*fleck+.082*pore-.17*crease+.06*relief;
     skin*=mix(vec3(1.),vec3(.73,.86,.99),veins);
     skin*=mix(vec3(1.),vec3(1.046,.818,.82),.62*padTone+.53*fold);
     float rim=pow(max(0.,1.-abs(dot(n,eye))),2.);
@@ -157,15 +189,25 @@ const surface=original=>`
     // the blue return. Limit the effect to soft tissue close to the lamp.
     float halo=throughSkin(dot(n,bulb.direction),.83).r;
     skin+=bulb.energy*vec3(.054,.011,.006)*(thin*rim+.74*halo);
-    vec3 nail=skin*vec3(1.065,.926,.98)+ambient*vec3(.032,.016,.018);
-    nail*=1.+.192*crescent+.024*sin(96.*p.y);
-    nail=mix(nail,skin*vec3(1.16,1.25,1.51)+ambient*vec3(.052,.051,.036),free);
+    // Back of the hand: the rest surface looks up. Hair stops at the last
+    // finger bone, on the nail, in the knuckle folds and on the palm.
+    vec3 lie=cross(dFdx(local),dFdy(local));
+    vec3 faced=cross(dFdx(P),dFdy(P));
+    float dorsal=smoothstep(.2,.75,normalize(lie).y*sign(dot(faced,n)));
+    float growth=dorsal*(1.-padTone)*(1.-.85*fold)*(.45+.9*grain(local*61.));
+    float hair=handHair.a*growth*hairCoat(local,footprint);
+    skin=mix(skin,baseLight*handHair.rgb/max(dermal.rgb,vec3(.01)),min(.85,hair));
+    // Blood shows through the plate; the half-moon and the free edge do not have it.
+    vec3 nail=skin*vec3(1.085,.905,.95)+ambient*vec3(.032,.016,.018);
+    nail=mix(nail,skin*vec3(1.12,1.07,1.06)+ambient*vec3(.04,.036,.034),.7*crescent);
+    nail*=1.+.024*sin(96.*p.y);
+    nail=mix(nail,skin*vec3(1.24,1.22,1.2)+ambient*vec3(.052,.05,.046),free);
     skin=mix(skin,nail,cap)*(1.-.18*ridge);
     float contact=mix(.23,1.03,pow(occlusion,2.26));
     float crown=smoothstep(.38,.84,manicure.z)*(1.-smoothstep(.8,1.62,abs(p.y)));
     skin*=mix(contact,.44+.59*occlusion,.74*crown);
-    skin+=(.32+.56*cap)*shine*surfaceLight(n,eye,cap);
-    gl_FragColor.rgb=mix(baseLight,skin,handTone.w);
+    skin+=(.2+.68*cap)*shine*smoothstep(.5,1.,handTone.w)*surfaceLight(n,eye,cap);
+    gl_FragColor.rgb=mix(baseLight,skin,min(1.,2.*handTone.w));
   }`;
 
 export function palm(clothes,meta,bytes){
@@ -190,6 +232,7 @@ export function palm(clothes,meta,bytes){
     vertexShader:vertices(original.vertexShader),
     fragmentShader:surface(original.fragmentShader),
     uniforms:{...original.uniforms,grasp,handRelief:{value:relief},
+      handHair:{value:new T.Vector4(...(meta.hair?.colour??[0,0,0]),meta.hair?.amount??0)},
       nearPosition:{value:new T.Vector3()},nearFlux:{value:new T.Vector4(0,0,0,0)}}
   });
   Object.assign(finish.defaultAttributeValues,original.defaultAttributeValues);

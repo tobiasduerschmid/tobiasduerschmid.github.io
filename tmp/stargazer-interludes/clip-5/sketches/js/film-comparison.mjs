@@ -11,7 +11,8 @@ import { portraitGaze,portraitStance,restingExpression } from './crew/portraits.
 import { followLids,ease,restPose,fixation } from './crew/acting.mjs';
 
 export async function comparison({renderer,capture},params){
-  const key=params.get('actor')||'sophia',view=params.get('compare');
+  // compare=left|right: the cameras of the painted side views (crew/form.mjs); they borrow the front portrait's look.
+  const key=params.get('actor')||'sophia',view=params.get('compare'),side=view==='left'||view==='right';
   const lamp=params.get('lit')==='lamp',perform=params.has('acting');
   const light=lamp?portraitLamp():portraitStudio(view);
   light.renderer=renderer;
@@ -22,7 +23,8 @@ export async function comparison({renderer,capture},params){
   }});
   light.camera=camera;
   const [actor,lines]=await Promise.all([
-    performer(key,{master:!!capture,light,withHair:!params.has('bald')}),
+    performer(key,{master:!!capture,light,withHair:!params.has('bald'),
+      gear:!(params.has('clean')||params.get('gear')==='0'),soot:params.has('clean')||params.get('soot')==='0'?0:1}),
     perform?part('dialogue.json'):[]]);
   const play=loungeActing(key,lines.filter(l=>l.speaker.toLowerCase()===key));
   const frame=actor.samples[view];
@@ -37,7 +39,7 @@ export async function comparison({renderer,capture},params){
   camera.userData.focus=-frame.shift[2];
   camera.userData.aperture=0;
   camera.updateProjectionMatrix();
-  const gaze=portraitGaze(key,view);
+  const gaze=portraitGaze(key,side?'front':view);
   const seed={sophia:17,mara:31,malik:47,captain:53}[key];
   const home=restPose({...restingExpression(key,view),...gaze,blink:params.has('shut')?1:0});
   const directed=perform||['arc','yaw','nod','lean','body'].some(name=>params.has(name));

@@ -5,7 +5,28 @@ import bpy
 from stagecraft import capture, fresh, scene_for, frame_scene, linked, HOME, FILE, SCRATCH
 
 
-def crossed(master,scenes):
+def flight_marks(motion):
+    from seamotion import tide_time
+    frames=motion['sea']['view']
+    def crossing(event):
+        return min(frames,key=lambda row:abs(tide_time(row)-event[2]))['f']
+    crest=max(frames,key=lambda row:row['swimmers'][0]['m'][13])['f']
+    takeoff,landing=map(crossing,motion['contacts'])
+    return [(takeoff,'First splash'),(crest,'Flight'),(landing,'Return')]
+
+
+def sunset_marks(motion):
+    # Key editorial marks to the limb, not a frame number. Clock changes
+    # in the player therefore carry over to the Blender timeline.
+    frames=motion['sea']['view']
+    def contact(side):
+        def distance(row):
+            return abs(row['sun'][1]+row.get('dip',.00049)+side*row.get('limb',(.0134,.0134))[1])
+        return min(frames,key=distance)['f']
+    return [(contact(-1),'First contact'),(contact(1),'Last light')]
+
+
+def crossed(master,scenes,marks):
     strips=master.sequence_editor_create().strips
     shots=[]
     for number,scene in enumerate(scenes,1):
@@ -24,7 +45,7 @@ def crossed(master,scenes):
             # Rise through the meniscus. The sky appears over the reef first.
             effect.direction='OUT'
             effect.angle=.027
-            effect.blur_width=.23
+            effect.blur_width=.068
         effect.use_default_fade=True
     master.render.use_sequencer=True
     master.render.use_compositing=False
@@ -32,7 +53,7 @@ def crossed(master,scenes):
     master.view_settings.look='AgX - Medium High Contrast'
     master.view_settings.exposure=0.
     for f,mark in [(4128,'Three worlds'),(4278,'Dive'),(4356,'Gliders'),(4391,'Out of the water'),
-                   (4496,'Last light'),(4587,'First splash'),(4632,'Flight'),(4687,'Return')]:
+                   *marks]:
         master.timeline_markers.new(mark,frame=f)
     # The linked reef makes the 3D viewport useful even before the editor
     # switches from the combined timeline into any one of the three shots.
@@ -65,10 +86,11 @@ def build(part=None):
     if 'sea' in scenes:
         from shoreline import surface
         surface(scenes['sea'],motion,creature,reservoir)
+    marks=flight_marks(motion)
     for key,scene in scenes.items():
-        scene.frame_set({'orbit':4128,'reef':4356,'sea':4632}[key])
+        scene.frame_set({'orbit':4128,'reef':4356,'sea':marks[1][0]}[key])
         print(scene.name,len(scene.objects),'objects, frames',scene.frame_start,scene.frame_end,flush=True)
-    if master: crossed(master,list(scenes.values()))
+    if master: crossed(master,list(scenes.values()),sunset_marks(motion)+marks)
     else:
         scene=scenes[part]
         scene.use_fake_user=True
@@ -76,7 +98,8 @@ def build(part=None):
     destination.parent.mkdir(parents=True,exist_ok=True)
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(destination),compress=True,relative_remap=True)
-    if not part and any(not lib.filepath.startswith('//') for lib in bpy.data.libraries):
+    if not part and any(item.filepath and not item.filepath.startswith('//')
+                        for item in [*bpy.data.libraries,*bpy.data.volumes]):
         bpy.ops.file.make_paths_relative()
         bpy.ops.wm.save_as_mainfile(filepath=str(destination),compress=True,relative_remap=True)
     print(destination,destination.stat().st_size//1024,'KiB')

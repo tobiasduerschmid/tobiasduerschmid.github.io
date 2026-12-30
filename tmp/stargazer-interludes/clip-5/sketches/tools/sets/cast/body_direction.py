@@ -82,12 +82,15 @@ def phrasing(line):
 
 
 class Performance:
-    def __init__(self,person,windows,cues,clearance=(0.,0.),breaths=()):
+    def __init__(self,person,windows,cues,clearance=(0.,0.),breaths=(),stance=None):
         self.person = person
         self.windows = windows
         self.cues = tuple(cues)
         self.clearance = clearance
         self.breaths = tuple(breaths)
+        # The lasting attitude of the trunk: seconds -> the six shifts. It
+        # holds between the windows, so nobody sits up as a shot begins.
+        self.stance = stance
 
     def air(self,t):
         p = self.person
@@ -104,8 +107,12 @@ class Performance:
             if start<=t<=end:
                 scale = fade((t-start)/.96)*fade((end-t)/.85)
                 break
+        held = np.zeros(6) if self.stance is None else np.asarray(self.stance(t),float)
         if scale==0.:
-            return np.zeros(6)
+            return held
+        return held+self.living(t,scale)
+
+    def living(self,t,scale):
         p = self.person
         # The ribcage opens first. The shoulders settle a little later.
         chest = self.air(t)

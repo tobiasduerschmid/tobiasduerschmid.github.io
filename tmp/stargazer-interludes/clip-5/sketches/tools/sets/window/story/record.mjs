@@ -38,7 +38,7 @@ async function record(number){
     return route.fulfill({path:resolve(desk,asset==='capture.mjs'||asset==='nursery.mjs'?asset:'../../'+asset),contentType:'text/javascript'});
   });
   try{
-    await page.goto('http://127.0.0.1:4795/lab/clip5.html?bare&fine=2&script=/assets/clip5/film-2.json&master=1&at='+time);
+    await page.goto('http://127.0.0.1:4795/lab/clip5.html?bare&fine=2&master=1&at='+time);
     await page.waitForFunction(()=>window.ready,undefined,{timeout:120000});
     const result=await page.evaluate(async ({number,time})=>{
       if(number===0){

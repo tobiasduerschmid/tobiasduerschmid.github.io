@@ -84,6 +84,7 @@ def table_speaker(s):
 
 def shell(s):
     s.group('10 • Pressure cabin')
+    s.material('Shaded diffuser',0x89bfff,rough=.41,light=.164)
     for side,wall in [(1,-1.524),(-1,2.901)]:
         s.bar('Insulation','Rubber',[wall-.087*side,1.49,.52],(.17,3.04,4.8))
         for j in range(7):
@@ -106,7 +107,8 @@ def shell(s):
         for z in [-1.12,-.44,.915,2.26]:
             p = [wall+side*.18,2.15,z]
             s.bar('Sconce','Night alloy',p,(.137,.162,.54),radius=.041)
-            s.bar('Lamp','Cold white',np.array(p)+[.021*side,-.08,0],(.078,.012,.42))
+            shade='Shaded diffuser' if side<0 else 'Cold white'
+            s.bar('Lamp',shade,np.array(p)+[.021*side,-.08,0],(.078,.012,.42))
         for z in [-1.12,2.26]:
             s.bar('Rib','Blue alloy',[wall+side*.046,1.48,z],(.178,2.96,.132),radius=.054)
             path=[[wall+side*x,y,z] for x,y in [(.09,1.2),(.16,1.217),(.19,1.24),(.19,1.81),(.16,1.84),(.09,1.85)]]

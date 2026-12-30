@@ -3,7 +3,39 @@
 import * as T from '/three/three.module.js';
 import { put, skin, scatter, vec } from './film-forms.mjs';
 import { lots } from './draft-kit.mjs';
-import { ease, mix, world } from './film-garden-camera.mjs';
+import { bed, ease, mix, world } from './film-garden-camera.mjs';
+
+// The paired pectoral membranes in shoals.py have their own growth UVs.
+// Cup each membrane over the rays and taper its trailing corner. Record
+// the foil in this school's local tissue buffer so the flank keeps its scales.
+function fins(geo){
+  const {uv}=geo.attributes;
+  const position=geo.attributes.position.clone(), tissue=geo.attributes.tissue.clone();
+  const selected=new Uint8Array(position.count);
+  for(let i=0;i<position.count;i++){
+    if(Math.abs(tissue.getZ(i)-.58)>.003)continue;
+    const t=uv.getX(i),v=uv.getY(i),z=position.getZ(i);
+    if(Math.abs(Math.abs(z)-(.056+.112*t))>.0001)continue;
+    const arc=Math.sin(Math.PI*v);
+    const reach=t*(1.-.315*v*v+.041*arc);
+    const ripple=.0042*Math.sin(11*Math.PI*v)*reach**3;
+    position.setXYZ(i,.19-.214*reach+.033*v-.012*arc*t,
+      .028-.058*reach-.086*v*reach+.023*Math.sin(Math.PI*t)+ripple,
+      Math.sign(z)*(.056+.114*reach+.015*arc*t));
+    tissue.setX(i,1);
+    selected[i]=1;
+  }
+  geo.setAttribute('position',position);
+  geo.setAttribute('tissue',tissue);
+  // Recompute only the fin normals. Keep the authored body normals intact.
+  const normal=geo.attributes.normal;
+  geo.deleteAttribute('normal');
+  geo.computeVertexNormals();
+  const bent=geo.attributes.normal;
+  for(let i=0;i<position.count;i++){
+    if(!selected[i])bent.setXYZ(i,normal.getX(i),normal.getY(i),normal.getZ(i));
+  }
+}
 
 function sweep(shape){
   // Oscillating curvature grows from zero at the gill. The morph targets deform
@@ -11,6 +43,7 @@ function sweep(shape){
   const geo=new T.BufferGeometry();
   for(const [name,attr] of Object.entries(shape.attributes))geo.setAttribute(name,attr);
   geo.setIndex(shape.index);
+  fins(geo);
   const p=geo.attributes.position, n=geo.attributes.normal;
   const point=vec(),normal=vec();
   geo.morphAttributes.position=[];
@@ -47,7 +80,8 @@ export function shoal(root,name,period){
     swimmers.push(fish);
   }
   const sign=period===2 ? 1 : -1;
-  return function pass({time,sites}){
+  const jaw=vec(),contact=vec();
+  return function pass({time,sites,crowded=false}){
     for(let i=0;i<swimmers.length;i++){
       const fish=swimmers[i], site=sites[Math.floor(i/3)];
       if(!site){fish.visible=false;continue;}
@@ -66,13 +100,33 @@ export function shoal(root,name,period){
       const dy=wait+lift+.115*j+away*.61+(1.-enter)*.21;
       const dz=(follower ? -.19*j : .024)+sign*.048+.17*Math.cos(phase+time*1.73)*(1.-peck);
       fish.position.set(...world([x+dx,y+mix(dy,.167+.084*j,peck),z+dz]));
+      // Only the lead fish takes a petal. Its two companions clear the
+      // tail on different planes, keeping both schools legible in profile.
+      if(follower&&peck){
+        const rise=j===1?.261:(sign>0?.087:.236);
+        const room=crowded?.38:1;
+        fish.position.x-=sign*peck*(j===1?.186:.308)*room;
+        fish.position.y+=peck*(room*rise+.035*Math.sin(phase));
+        fish.position.z-=peck*(.078+.047*j);
+      }
       fish.scale.set(size,size*(sign>0 ? 1.18 : 1),size);
       const bank=.09*Math.cos(phase+time*3.17)+.22*away;
       const dive=-.58*peck+.27*away+.063*Math.sin(phase+time*2.71);
       fish.rotation.set(bank, (sign>0?0:Math.PI)+.203*Math.sin(phase+time*1.27),dive,'YZX');
-      const tail=phase+time*14.2;
-      fish.morphTargetInfluences[0]=.72*Math.cos(tail);
-      fish.morphTargetInfluences[1]=.72*Math.sin(tail);
+      if(peck&&!follower&&site.lips){
+        // The mouth is the first axial station in shoals.py. The two
+        // leaders take opposite sides while their trailing fins settle.
+        jaw.set(.459,0,-.0004).multiply(fish.scale).applyQuaternion(fish.quaternion);
+        const edge=site.lips[period===2?0:1].point;
+        const bite=ease(at+.015,at+.21,time);
+        contact.set(bed[0]+x-sign*.037,bed[1]+y+.077,bed[2]+z+sign*.037);
+        contact.lerp(edge,1-bite).sub(jaw);
+        fish.position.lerp(contact,peck);
+      }
+      const tail=phase+time*(14.2+.86*Math.sin(phase))+.48*Math.sin(3.3*time+phase);
+      const stroke=.67+.23*(1-enter+away)-.32*peck;
+      fish.morphTargetInfluences[0]=stroke*Math.cos(tail);
+      fish.morphTargetInfluences[1]=stroke*Math.sin(tail);
     }
   };
 }

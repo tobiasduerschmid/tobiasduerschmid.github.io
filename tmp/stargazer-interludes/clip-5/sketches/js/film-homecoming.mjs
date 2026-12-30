@@ -4,5 +4,5 @@ export async function docks(tools){
   return (await import('./film-homecoming-bay.mjs')).pressureBay(tools);
 }
 export async function exterior(tools){
-  return (await import('./film-homecoming-ship.mjs')).flight(tools);
+  return (await import('./ember/exterior.mjs')).exterior(tools);
 }

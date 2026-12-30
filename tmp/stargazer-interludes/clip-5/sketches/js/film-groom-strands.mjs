@@ -1,12 +1,19 @@
 // Tapered, opaque geometry in the rest frame. A lock keeps its cross section
 // through a camera move and shares the scene depth buffer with the face and ears.
 import * as T from '/three/three.module.js';
+import {RADIUS_SCALE} from './film-groom-light.mjs';
 
 const fine=new Set(['Wisps','Crown wisps','Flyaways','Feather','Halo','Brows','Fringe','Tendrils','Face tendrils','Stubble']);
 const facial=new Set(['Vellus','Lower beard','Fine stubble','Beard','Under lip','Brows','Stubble','Jaw','Chin','Sideburns','Moustache']);
 const seated=new Set(['Forelock','Behind ears','Ringlets','Ear curls','Ear sweep','Nape','Hairline','Waves','Crest','Sweep','Parting','Fine hair','Temples']);
 const silver={'Lower beard':.273,Beard:.254,Moustache:.178,'Under lip':.194,Jaw:.127,Sideburns:.16,Brows:.065,
               Feather:.174,Crest:.196,'Ear sweep':.163,Nape:.17};
+
+// Share of a person's scalp hairs that have lost their pigment. The packets'
+// grey maps leave the Captain's main waves black (mean .02); his silver used
+// to be added by the old light model instead. Until the packets carry it
+// (see notes/requests.md), a strand is at least this grey, give or take.
+const greying={captain:0};  // hair shape, 29 Dec: the new packets carry his real grey mix (notes/requests.md)
 
 function ink(live,name){
   // The wisps use the same count at both densities.
@@ -82,7 +89,11 @@ const shine = {
 
 export function strands(meta,lock,buffer,material){
   const n=Math.max(1,Math.round(lock.n*lock.share)),m=lock.m;
-  const sides=fine.has(lock.name)?3:2;
+  // Free hair is drawn as a ribbon that turns to the lens, so two edges
+  // are enough. Hairs carried by the skin keep their baked cross section.
+  const ribbon=!!material.userData.ribbon;
+  const facing=ribbon&&lock.surface===undefined;
+  const sides=fine.has(lock.name)&&!facing?3:2;
   const xyz=new Uint16Array(buffer,lock.xyz,n*m*3);
   const grey=lock.grey!==undefined?new Uint8Array(buffer,lock.grey,n*m):null;
   const exposure=lock.exposure!==undefined?new Uint8Array(buffer,lock.exposure,n):null;
@@ -91,6 +102,7 @@ export function strands(meta,lock,buffer,material){
   const tint=lock.tint!==undefined?new Uint8Array(buffer,lock.tint,n*2):null;
   const windows=lock.window!==undefined?new Uint16Array(buffer,lock.window,n*m):null;
   const thickness=ink(meta.live,lock.name);
+  const greyed=lock.surface===undefined&&!facial.has(lock.name)?greying[meta.key]??0:0;
   // A reduced sampling represents several hairs with a single ribbon.
   // Bring that ribbon down to a fine root where it enters the skin.
   const behind=lock.name==='Behind ears'||lock.name==='Ringlets';
@@ -98,6 +110,7 @@ export function strands(meta,lock,buffer,material){
   const vertexCount=n*m*sides;
   const positions=new Float32Array(vertexCount*3);
   const cuticle=material.userData.filament?new Float32Array(vertexCount):null;
+  const halfWidth=ribbon?new Int16Array(vertexCount):null;
   const normals=new Int16Array(vertexCount*3);
   const flow=new Int16Array(vertexCount*3);
   const dye=new Uint16Array(vertexCount*3);
@@ -107,8 +120,12 @@ export function strands(meta,lock,buffer,material){
   const [x0,y0,z0]=meta.origin,step=meta.step;
   const center=new T.Vector3(x0+.25,z0+.274,-y0-.25);
   const base=new T.Color(...meta.keyColor);
-  const white=silver[lock.name]??.21;
-  const pewter=new T.Color(white,white*.917,white*.862);
+  // What a mass of unpigmented hair returns. Scalp hair without an entry in
+  // the table: .15 and nearly neutral (it was .21 and warm, set when the
+  // old light model lit the hair less from the front; with every lamp
+  // counted it read as blond in the lounge).
+  const white=silver[lock.name]??.15;
+  const pewter=silver[lock.name]?new T.Color(white,white*.917,white*.862):new T.Color(white,white*.97,white*.95);
   const pigment=new T.Color();
   const point=new T.Vector3(),last=new T.Vector3(),next=new T.Vector3();
   const tangent=new T.Vector3(),side=new T.Vector3(),normal=new T.Vector3();
@@ -125,6 +142,7 @@ export function strands(meta,lock,buffer,material){
 
   for(let i=0;i<n;i++){
     const style=strandState(i);
+    const faded=greyed?Math.min(1,Math.max(0,greyed+(meta.live?.5:.8)*(style.angle-.5))):0;
     const incident=exposure?exposure[i]/127:1;
     const cheekCurl=lock.name==='Loose curls'&&x0+step*xyz[i*m*3]>0;
     if(width)style.width*=width[i]/128;
@@ -151,7 +169,7 @@ export function strands(meta,lock,buffer,material){
       normal.crossVectors(tangent,side).normalize();
       const spread=j<rootSpan ? .13+.87*j/rootSpan : 1;
       const radius=thickness*style.width*lock.radius[j]*spread;
-      const salt=grey?grey[sample]/255:0;
+      const salt=Math.max(faded,grey?grey[sample]/255:0);
       const relief=tone?2**((tone[sample]-128)/122):1;
       const value=incident*style.colour*relief*(.72+.28*Math.min(1,j*4/m));
       pigment.copy(base).lerp(pewter,salt).multiplyScalar(value);
@@ -198,7 +216,13 @@ export function strands(meta,lock,buffer,material){
           cuticle[at/3]=a?radius:-radius;
           point.toArray(positions,at);
         }else vertex.copy(point).addScaledVector(q,radius).toArray(positions,at);
-        write(N,normals,at);
+        // The shader of free hair finds the strand's axis again from the
+        // side it was baked along. Light no longer needs a ribbon normal.
+        write(facing?side:N,normals,at);
+        if(halfWidth){
+          const sign=sides===2?(a?1:-1):(a?-1:1);
+          halfWidth[at/3]=sign*Math.max(1,Math.min(32767,Math.round(32767*radius/RADIUS_SCALE)));
+        }
         write(tangent,flow,at);
         dye[at]=Math.min(1,pigment.r*red)*65535;
         dye[at+1]=Math.min(1,pigment.g)*65535;
@@ -220,8 +244,10 @@ export function strands(meta,lock,buffer,material){
   geometry.setAttribute('lustre',new T.BufferAttribute(lustre,4,true));
   if(aperture)geometry.setAttribute('aperture',new T.BufferAttribute(aperture,1));
   if(cuticle)geometry.setAttribute('signedRadius',new T.BufferAttribute(cuticle,1));
+  if(halfWidth)geometry.setAttribute('signedRadius',new T.BufferAttribute(halfWidth,1,true));
   geometry.setIndex(connections(n,m,sides));
   const obj=new T.Mesh(geometry,material);
   obj.name=lock.name;
+  obj.userData.samples=m;
   return obj;
 }

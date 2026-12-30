@@ -114,18 +114,44 @@ def occlusion(obj,data,active,props=()):
     return value
 
 
+SETTLED = {'sophia':676.,'mara':12.5,'malik':530.,'captain':530.}
+# Fine hair on the backs of hands and fingers: how strongly it shows against
+# each person's skin, and its colour in linear light.
+HAIR = {'sophia':(.10,(.20,.13,.09)),'mara':(.16,(.07,.045,.03)),
+        'malik':(.5,(.012,.009,.008)),'captain':(.6,(.085,.066,.055))}
+
+
+# How far above the wrist bare skin is seen, in metres along the arm.
+FOREARM = {'mara':.36}
+
+
+def keep(path):
+    """Before a file is replaced, a copy goes beside it under before/ with the minute."""
+    import shutil,time
+    if path.is_file():
+        folder = path.parent/'before'
+        folder.mkdir(exist_ok=True)
+        shutil.copy2(path,folder/(path.stem+'.'+time.strftime('%Y-%m-%d-%H%M')+path.suffix))
+
+
 def finish(key,*,directory=ARCHIVE,output=OUTPUT,archive=None):
     folder = directory/'seated'
     archive = archive or folder
     bpy.ops.wm.read_factory_settings(use_empty=True)
     member = load(bpy.context.scene,key,directory=directory)
     marks = seated(member,directory=folder)
-    contact(member,12.5,directory=folder)
+    # The fingers shade one another as they lie in the attitude each person
+    # holds longest (sit_attitudes.py).
+    contact(member,SETTLED[key],directory=folder)
     data = read(key)
     digits,pads = fingertips(data)
     x = np.abs(data['body_v'][:,0])
     wrist = abs(data['rest'][list(data['bones']).index('hand_r'),0,3])
-    falloff = smooth((x-(wrist-.076))/.052)
+    # One half from just above the wrist, one at the hand. A bare forearm takes
+    # the skin's flecks, pores and fine hair at one half, up to the rolled sleeve.
+    falloff = .5*smooth((x-(wrist-.076))/.026)+.5*smooth((x-(wrist-.05))/.026)
+    if key in FOREARM:
+        falloff = np.maximum(falloff,.5*smooth((x-(wrist-FOREARM[key]))/.05))
     live = x>wrist-.089
     props = [mug(marks)] if key=='mara' else []
     table = occlusion(member.body,data,live,props)
@@ -149,9 +175,12 @@ def finish(key,*,directory=ARCHIVE,output=OUTPUT,archive=None):
     packet = dict(indices=stream.pack(mobile,'<u2'),
                   nail=stream.pack(np.rint(digits[original]*16380.),'<i2'),
                   tone=stream.pack(np.rint(colour[original]),'u1'),
-                  relief=pack(tile,stream))
+                  relief=pack(tile,stream),hair=dict(zip(('amount','colour'),HAIR[key])))
+    for name in (key+'-palms.bin',key+'-palms.json'):
+        keep(output/'seated'/name)
     stream.write(key+'-palms',packet,output/'seated')
     archive.mkdir(exist_ok=True,parents=True)
+    keep(archive/(key+'-palms.npz'))
     np.savez_compressed(archive/(key+'-palms.npz'),nail=digits.astype('f4'),
                         tone=np.rint(colour).astype('u1'),relief=tile)
     print(key,len(mobile),'hand points',len(stream.data),'bytes',flush=True)

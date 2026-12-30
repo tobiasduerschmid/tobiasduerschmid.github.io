@@ -18,6 +18,7 @@ import { foldControls, expressionFolds } from './film-crew-folds.mjs';
 import { neckControls, throatSurface } from './film-crew-neck.mjs';
 import { castContact, contactUniforms } from './film-crew-contact.mjs';
 import { pigmentProfile, crewLights, calibration, reflectance, sourceCount, sources } from './film-crew-light.mjs';
+import { chartVertex, chartFragment } from './crew/skin-map.mjs';
 
 const vertexShader=`
   attribute vec4 features;
@@ -46,6 +47,7 @@ const vertexShader=`
   varying vec3 P,N,local,quarter;
   varying vec4 masks;
   varying vec2 st;
+  ${chartVertex}
   ${skinDisplacement}
   #ifdef LID_CONTACT
     ${wetlineVertex}
@@ -82,6 +84,9 @@ const vertexShader=`
     rim=vec4(lidRegion.xyz,dot(normal,headBasis[1]));
     lidInset=lidRegion.w;
     st=uv;
+    #ifdef SKIN_MAP
+      chartPlace=chart;
+    #endif
     gl_Position=projectionMatrix*viewMatrix*p;
   }`;
 
@@ -114,7 +119,7 @@ const lighting=`
 const skin=`
   ${lighting}
   ${filmCurve}
-  uniform sampler2D pigment,second;
+  uniform sampler2D pigment,second,bodyTone;
   uniform float piercing,lipMoisture,earShade,cheekBloom,cheekPad;
   uniform vec3 orbit,jaw,nose,bite,ala;
   ${sources}
@@ -130,6 +135,7 @@ const skin=`
   ${throatSurface}
   uniform float studioHair,lidClosure;
   ${captureConfidence}
+  ${chartFragment}
   ${dermis}
   ${sampledDermis}
   ${microstructure}
@@ -201,7 +207,17 @@ const skin=`
     float bump=.000021*height-.000093*compression+throat.relief+layer.height+.000061*relief;
     measured=0.;
     #ifndef HAND_FINISH
-    measured=poreScan(footprint);
+    #ifdef SKIN_MAP
+      // Fine height baked from the paintings' own pores and lines; fades before it would alias.
+      Chart place=chartAt();
+      float texel=max(length(place.dx),length(place.dy))*float(textureSize(skinFine,0).x);
+      measured=st.x<1.?(textureGrad(skinFine,place.at,place.dx,place.dy).r-.5)*.62*(1.-smoothstep(.7,2.2,texel)):0.;
+      // Pores finer than any painting resolves: MetaHuman's scanned micro relief, repeated 44 times across the chart as Epic
+      // does (one tile is about 6 mm of cheek). Its mip levels flatten it by themselves as the camera backs away.
+      if(st.x<1.)bump+=.000016*(textureGrad(skinMicro,44.*place.at,44.*place.dx,44.*place.dy).r-.5)*(1.-masks.b);
+    #else
+      measured=poreScan(footprint);
+    #endif
     bump+=.000127*measured;
     #endif
     float sx=dFdx(bump)+dot(layer.slope,dFdx(local));
@@ -369,7 +385,35 @@ const skin=`
     // Hands use the same shader without the head's projection attributes.
     bool head=st.x<1.;
     vec3 ground=head&&dot(undercoat,undercoat)>.0001?undercoat:dermal.rgb;
-    vec4 sampled=head?portrait(ground,lateral):vec4(ground,0.);
+    #ifdef SKIN_MAP
+      Chart place=chartAt();
+      vec4 sampled=vec4(ground,0.);
+      if(head){
+        // Read the map a little finer than the default filter would: that filter is safe against shimmer but soft, and
+        // sixteen samples along the slope already guard the grazing angles.
+        vec3 tone=textureGrad(skinColour,place.at,.62*place.dx,.62*place.dy).rgb;
+        // From a group shot's distance a face covers a few hundred pixels and its pores fall between them. What must
+        // stay readable there are the features a camera still resolves: lines, lips, lids, moles. Keep their contrast
+        // against the skin around them (the same texel read two levels wider), growing with distance.
+        float texels=max(length(place.dx),length(place.dy))*float(textureSize(skinColour,0).x);
+        float distant=smoothstep(1.5,6.,texels);
+        if(distant>0.){
+          vec3 around=textureGrad(skinColour,place.at,4.*place.dx,4.*place.dy).rgb;
+          tone*=pow((tone+.01)/(around+.01),vec3(.55*distant));
+        }
+        sampled=vec4(tone,1.);
+      }
+      vec3 baked=head?textureGrad(skinFine,place.at,place.dx,place.dy).rgb:vec3(.5,0.,0.);
+      float sooty=0.;
+      #ifdef SKIN_SOOT
+        // Soot is a thin matte film: it takes colour away and, further down, the sheen with it.
+        vec3 film=mix(vec3(1.),textureGrad(skinSoot,place.at,place.dx,place.dy).rgb,head?sootAmount:0.);
+        sampled.rgb*=film;
+        sooty=1.-dot(film,vec3(.3,.5,.2));
+      #endif
+    #else
+      vec4 sampled=head?portrait(ground,lateral):vec4(ground,0.);
+    #endif
     float fleck,fineHeight,compression;
     Throat throat;
     float footprint=1000.*max(length(dFdx(local)),length(dFdy(local)));
@@ -389,14 +433,20 @@ const skin=`
       outside*=coverage;
     }
     float extend=coverage*mix(outside,1.,1.-sampled.a);
-    float bare=head?intrinsicStrength*clearSkin(local,orbitOffset,coverage):0.;
+    #ifdef SKIN_MAP
+      float bare=0.;
+    #else
+      float bare=head?intrinsicStrength*clearSkin(local,orbitOffset,coverage):0.;
+    #endif
     extend=mix(extend,1.,bare);
     vec3 donor=tissueGrain(local-jaw,restNormal,footprint);
     float measured;
     vec3 micro=skinNormal(n,layer,extend*dot(donor,vec3(.26,.58,.16)),throat,fleck,fineHeight,compression,measured);
     vec3 light=sampled.rgb*(1.+.031*fineHeight+.033*(fleck-.5));
     if(!head){
-      light=dermal.rgb*layer.tint*(1.+.031*fineHeight+.033*(fleck-.5));
+      // Torso, arms and hands: the person's tone times MetaHuman's scanned variation over the body (redder knuckles and palms,
+      // veins, paler inner arms), in the body's own chart, which is the second tile.
+      light=dermal.rgb*layer.tint*(1.+.031*fineHeight+.033*(fleck-.5))*2.*texture2D(bodyTone,vec2(st.x-1.,st.y)).rgb;
     }
     Ala wing=Ala(0.,0.,0.);
     if(head)wing=nostrils();
@@ -404,7 +454,11 @@ const skin=`
     float tarsalOil=1.;
     float padArea=head?mandibularPad(local)*(.08+.92*cheekBloom):0.;
     if(head){
-      light=alarSkin(wing,softenCrease(light,ground),ground);
+      #ifdef SKIN_MAP
+        light=alarSkin(wing,light,ground);
+      #else
+        light=alarSkin(wing,softenCrease(light,ground),ground);
+      #endif
       light=upperLid(light,ground,midTone,local,rim,lidClosure);
     }
     float visibility=visibilityAt(sampled.a,below,reach,nostril);
@@ -414,12 +468,19 @@ const skin=`
     float throatArea=head?throat.mask:0.;
     float contact=mix(chinShade(posed),1.,.81*throatArea)*collarShade(posed);
     if(head){
+      #ifdef SKIN_MAP
+        // The map is already the skin's own colour: no painted shade to take back, no white point to apply.
+        light*=layer.tint*clamp(1.-.16*compression,.78,1.08);
+      #else
       light=mix(light,ground,max(.24*jawShelter(),throat.original));
       light*=exp2(depthBias*(1.-.572*padArea))*layer.tint*skinBalance*clamp(1.-.16*compression,.78,1.08);
+      #endif
       // Keep the fold pigment and the small mark on the same moving skin.
       float pad=exp(-dot(orbitOffset.xy/vec2(15.1,5.34)+vec2(0.,1.62),orbitOffset.xy/vec2(15.1,5.34)+vec2(0.,1.62)));
       pad*=smoothstep(1.7,10.,orbitOffset.z);
+      #ifndef SKIN_MAP
       light=mix(light,midTone*vec3(1.174,1.038,.915),(.103+.077*cheekPad)*pad);
+      #endif
       float lateralLid=(sign(local.x)*orbitOffset.x+.5)/13.6;
       float belowLid=-3.72+1.09*lateralLid+2.27*lateralLid*lateralLid-orbitOffset.y;
       float orbitalScale=(1.-smoothstep(.76,1.42,abs(lateralLid)))*smoothstep(3.,10.2,orbitOffset.z);
@@ -433,8 +494,10 @@ const skin=`
       light*=1.+vec3(.093,.105,.116)*orbitalScale*rimFlesh;
       float ink=smoothstep(.42,1.,studioHair)*(1.-smoothstep(.167,.46,luminance(light)));
       vec3 detailTint=layer.tint*(1.+.044*fineHeight+.042*(fleck-.5));
+      #ifndef SKIN_MAP
       light=nativeTissue(light,outside,detailTint,ink);
       light=mix(light,bareTone(local,orbitOffset,detailTint,compression),bare);
+      #endif
       light*=throat.pigment*mix(vec3(1.),vec3(.067,.032,.025),throat.mark);
       contact*=1.-(.058-.021*throat.mask)*jawShelter();
       contact*=hairShade()*jawReturn(n);
@@ -470,6 +533,10 @@ const skin=`
     wet+=ear*(.043+.092*convexFold)*ridge;
     wet+=.51*smoothstep(.791,.955,rim.x);
     wet=clamp(tarsalOil*wet+layer.wet,0.,.96);
+    #ifdef SKIN_MAP
+      // Soot is matte; so is skin under cropped hair.
+      wet*=(1.-.85*sooty)*(1.-.7*baked.g);
+    #endif
     vec3 spec;
     float detailGain=.34;
     vec3 shaped=normalize(mix(n,micro,detailGain*(1.-.78*padArea)));
@@ -494,8 +561,10 @@ const skin=`
       // eyelid and nasal bridge still occlude each actual lamp in the set.
       vec3 substrate=mix(ground,midTone,.74);
       float stain=1.-smoothstep(.315,.963,luminance(light)/max(.01,luminance(substrate)));
+      #ifndef SKIN_MAP
       light=mix(light,substrate,cheekPad*.411*wrap*stain*(1.-.78*bridge));
       light=mix(light,mix(ground,midTone,.664),.492*alar*(1.-nostril));
+      #endif
       // The rounded nose casts a soft occlusion over both wings. Keep
       // relief shading on the lower side and a narrow return on top.
       float arch=smoothstep(-1.,6.8,-offset.y)*(1.-smoothstep(7.,12.8,-offset.y));
@@ -516,8 +585,13 @@ const skin=`
     float fineScale=mix(.226+.633*cheekBloom+.39*outside,.246,bare);
     float strength=mix(mix(.31,.476,extend)*coverage,(.951-.082*neck)*sqrt(1.-.486*mark.y*mark.y),bare);
     light*=1.+bare*mark.x*vec3(.946,1.113,1.168);
+    #ifdef SKIN_MAP
+      // The map carries its own pores. The grown grain only adds what is finer than its texels.
+      light*=1.+.35*strength*donor;
+    #else
     light*=1.+strength*donor;
     light*=clamp(1.+fineScale*detail,.835,1.148);
+    #endif
     wet=clamp(wet-.42*detail,.0,.96);
     wet=clamp(wet-.19*luminance(donor),.0,.96);
     float fibre=head?vellus(reach,neck):.045;
@@ -675,6 +749,13 @@ const skin=`
     gl_FragColor=vec4(clamp(vestibule(wing,radiance),vec3(.0001),vec3(2.)),reflectionMask);
   }`;
 
+// Without a skin map the body keeps one even tone: a single texel that says "factor 1".
+function evenTone(){
+  const map=new T.DataTexture(new Uint8Array([128,128,128,255]),1,1);
+  map.needsUpdate=true;
+  return map;
+}
+
 const eye=ocularMaterial(lighting,sources,sourceCount);
 
 const teeth=oralMaterial(lighting,sources,sourceCount);
@@ -689,7 +770,7 @@ const tone={
   malik:  {iris:0x372619,irisRadius:5.888,curvature:15.9,moisture:.107,earShade:.327,bloom:.075,pad:.186}
 };
 
-export function complexion(key,meta,rest,texture,turn,light){
+export function complexion(key,meta,rest,texture,turn,light,skinMap=null,{gear=true,soot=1}={}){
   const {iris,irisRadius,curvature}=tone[key];
   if(!(irisRadius>0&&curvature>0))throw new Error('Invalid cornea for '+key);
   const colour=new T.Color(iris);
@@ -709,6 +790,7 @@ export function complexion(key,meta,rest,texture,turn,light){
     finish.defaultAttributeValues.pinna=[0];
     finish.defaultAttributeValues.cartilage=[0,0];
     finish.defaultAttributeValues.lidRegion=[-1,0,0,0];
+    finish.defaultAttributeValues.chart=[0,0,0,0];
     for(const name of ['turning','reverse','complexionBase','bindNormal','skinSpan','albedoStops'])finish.defaultAttributeValues[name]=[0,0,0];
     return finish;
   }
@@ -716,14 +798,20 @@ export function complexion(key,meta,rest,texture,turn,light){
   const throat=neckControls(key,meta);
   const seal=tearContact(meta,rest);
   const base=make(skin,{...seal.fields,headBasis:new T.Matrix3(),...folds.fields,...throat.fields,...tissue,dermal:dermalSample(key),skinWindow:grainWindow(key),...calibration(key),...pigmentProfile(key),...captureFields(meta.samples),
-    pigment:texture,second:turn,intrinsicStrength:Number(key==='sophia'),piercing:Number(key==='mara'),
-    lipMoisture:tone[key].moisture,earShade:tone[key].earShade,
+    pigment:texture,second:turn,intrinsicStrength:Number(key==='sophia'&&!skinMap),piercing:Number(key==='mara'),
+    ...(skinMap?{skinColour:skinMap.colour,skinFine:skinMap.fine,skinMicro:skinMap.micro}:{}),
+    ...(skinMap?.soot?{skinSoot:skinMap.soot,sootAmount:soot}:{}),
+    bodyTone:skinMap?.body??evenTone(),
+    // With the clean map every mouth has blood and a soft wet sheen as painted; the old table left three of the four dry.
+    lipMoisture:skinMap?Math.max(tone[key].moisture,.6):tone[key].moisture,earShade:tone[key].earShade,
     cheekBloom:tone[key].bloom,cheekPad:tone[key].pad,
     studioHair:Number(key==='malik'),lidClosure:0,
     orbit:new T.Vector3(...meta.eyes[1]),jaw:new T.Vector3().fromArray(rest,16958*3),
     ala:new T.Vector3().fromArray(rest,11424*3).sub(new T.Vector3().fromArray(rest,17088*3)).multiplyScalar(1000),
     nose:new T.Vector3().fromArray(rest,17088*3),bite:new T.Vector3().fromArray(rest,2883*3)});
   base.defines.LID_CONTACT=1;
+  if(skinMap)base.defines.SKIN_MAP=1;
+  if(skinMap?.soot&&soot>0)base.defines.SKIN_SOOT=1;
   if(light.master)base.defines.DERMAL_SURFACE=1;
   Object.assign(base.uniforms,contactUniforms(key));
   const aperture=lipOpening(meta.aperture);
@@ -734,12 +822,12 @@ export function complexion(key,meta,rest,texture,turn,light){
     curvature,
     center:new T.Vector3(...p),colour,irisRadius,eyeFrame:new T.Matrix3(),...margins[i].fields
   }));
-  return {0:base,1:enamel,3:eyes[1],4:eyes[0],
+  return {0:base,1:enamel,3:eyes[1],4:eyes[0],chart:skinMap?.chart,
     express(pose){
       folds.express(pose);
       base.uniforms.lidClosure.value=T.MathUtils.clamp(pose.blink??0,0,1);
     },
-    shade:shadow.shade,dispose(){seal.dispose();tissue.pores.dispose();shadow.dispose?.();},
+    shade:shadow.shade,dispose(){seal.dispose();tissue.pores.dispose();shadow.dispose?.();skinMap?.dispose();},
     contact(position){
       base.uniforms.chinTip.value.fromBufferAttribute(position,16958);
       aperture.follow(position);

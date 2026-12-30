@@ -1,9 +1,30 @@
 // The row of seven and the sieve of thirteen are two camera positions on the same sand.
 import * as T from '/three/three.module.js';
 import { put } from './film-forms.mjs';
-import { ease, mix, travel, world, local } from './film-garden-camera.mjs';
+import { bed, ease, mix, travel, world, local } from './film-garden-camera.mjs';
 import { shoal, scraps } from './film-garden-shoals.mjs';
+import { openFlower, understory } from './film-garden-bloom.mjs';
+import { gardenBed } from './film-garden-roots.mjs';
 import { yearMarks } from './film-garden-count.mjs';
+
+// Pick a folded lip on each near side once, in the bitten pose. Keeping the
+// same vertex as the flower closes avoids a jaw jumping to the next petal.
+function bittenPetals({mesh,tip},opened){
+  const {uv,tissue}=mesh.geometry.attributes;
+  const probe=new T.Vector3();
+  const lips=[-1,1].map(()=>({index:-1,score:-Infinity,point:new T.Vector3()}));
+  openFlower(mesh.morphTargetInfluences,opened);
+  for(let i=0;i<uv.count;i++){
+    if(tissue.getX(i)<.95||uv.getX(i)<.63||Math.abs(uv.getY(i)-.5)>.45)continue;
+    mesh.getVertexPosition(i,probe).applyMatrix4(mesh.matrixWorld).sub(tip);
+    const {x,y,z}=probe;
+    const edge=lips[x<0?0:1];
+    const score=.91*Math.abs(x)+.71*y+.74*z;
+    if(score>edge.score){edge.score=score;edge.index=i;}
+  }
+  openFlower(mesh.morphTargetInfluences,1);
+  return lips;
+}
 
 function fixedRows(root,library){
   const seven=put(root,new T.Group()), thirteen=put(root,new T.Group());
@@ -14,18 +35,32 @@ function fixedRows(root,library){
   root.getObjectByName('Garden | Year 7 • safe').visible=false;
   const stalks=root.children.filter(m=>m.name.startsWith('Garden | Year ')&&!m.name.endsWith('safe'));
   const eaten=root.getObjectByName('Garden | Year 6 • eaten');
-  const early={x:1.39,y:.68,z:-.088,at:0};
+  const early={at:0,lips:bittenPetals(sixth,.5)};
   const broken=scraps(seven,[early]);
   const sites=[];
   for(let n=1;n<=13;n++){
     const flower=library.specimen(thirteen,38,n===1?'First year':'Sieve '+n);
     const empty=[4,6,8,9,10,12].includes(n) ? library.specimen(thirteen,38,'Empty '+n) : null;
     const [x,y,z]=local(flower.start.position.toArray());
-    sites.push({n,x,y:y+.49,z,flower,empty});
+    sites.push({n,x,y:y+.49,z,flower,empty,lips:empty?bittenPetals(flower,.43):null});
   }
   const meals=sites.filter(p=>p.empty);
   const fallen=scraps(thirteen,meals);
   return {stalks,eaten,seven,thirteen,sixth,preserved,early,broken,sites,meals,fallen};
+}
+
+// The stem end is a Blender landmark. Use its bent position both for the
+// approaching jaws and the detached petals as they enter the current.
+function followCrown(meal,flower){
+  const {mesh,tip}=flower;
+  const {x,y,z}=tip;
+  meal.x=x-bed[0];
+  meal.y=y-bed[1];
+  meal.z=z-bed[2];
+  for(const {index,point} of meal.lips){
+    if(index<0)point.copy(tip);
+    else mesh.getVertexPosition(index,point).applyMatrix4(mesh.matrixWorld);
+  }
 }
 
 function calendar(rows,passes,camera,frame){
@@ -37,6 +72,7 @@ function calendar(rows,passes,camera,frame){
   const seventh=T.MathUtils.smoothstep(time,cues.seventh-.17,cues.seventh+1.81);
   rows.preserved.pose(t,seventh,seventh*.22);
   rows.early.at=cues.eat;
+  followCrown(rows.early,rows.sixth);
   rows.broken(time);
   for(const [period,pass] of passes){
     const start=period===2 ? cues.two : cues.three;
@@ -44,7 +80,8 @@ function calendar(rows,passes,camera,frame){
     for(let n=period;n<=6;n+=period){
       const x=(n-4)*.695;
       const isMeal=n===6;
-      sites.push({x,y:.64,z:isMeal?-.078:-.08-.28*(n%3),
+      sites.push({x:isMeal?rows.early.x:x,y:isMeal?rows.early.y:.64,z:isMeal?rows.early.z:-.08-.28*(n%3),
+        lips:isMeal?rows.early.lips:null,
         at:isMeal?cues.eat:-100,comes:start-.22+.126*(n/period-1),leaves:cues.eat+(isMeal?.16:-.56-.037*n)});
     }
     pass({time,sites});
@@ -77,11 +114,12 @@ function sieve(rows,passes,camera,frame){
     const opening=T.MathUtils.smoothstep(t-delay,-.48,1.39);
     flower.pose(t,opening*(empty ? 1.-.63*ease(at-.19,at+.06,time) : 1),light);
     if(!empty)continue;
+    followCrown(site,flower);
     empty.pose(t);
     empty.mesh.visible=time>=at+.019;
     flower.mesh.visible=!empty.mesh.visible;
   }
-  for(const [period,pass] of passes)pass({time,sites:rows.meals.filter(p=>p.n%period===0)});
+  for(const [period,pass] of passes)pass({time,crowded:true,sites:rows.meals.filter(p=>p.n%period===0)});
   rows.fallen(time);
   travel(camera,t,[
     [0,[-1.02,1.93,7.86],[-.093,.74,.13],37.3,.63,.005],
@@ -95,14 +133,19 @@ function sieve(rows,passes,camera,frame){
 export function years(set,library){
   const rows=fixedRows(set.root,library);
   const marks=yearMarks(set.root,rows);
+  const ground=gardenBed(set.root);
+  for(const stalk of rows.stalks)ground.plant(stalk,{moving:true});
+  const tide=understory(set.root,rows.stalks);
   const passes=[[2,shoal(set.root,'Cold flank',2)],[3,shoal(set.root,'Honey flank',3)]];
   const slit=set.lamps.find(l=>l.name.includes('Gap in the canopy'));
   return (frame,camera)=>{
+    tide(frame.seconds);
     const long=frame.number===38;
     rows.seven.visible=!long;
     rows.thirteen.visible=long;
     const {x,power,width}=(long?sieve:calendar)(rows,passes,camera,frame);
     marks(frame,camera);
+    ground.show(frame.number);
     slit.position.fromArray(world([x+1.92,5.56,-2.75]));
     slit.target.position.fromArray(world([x,.34,.03]));
     slit.intensity=power;

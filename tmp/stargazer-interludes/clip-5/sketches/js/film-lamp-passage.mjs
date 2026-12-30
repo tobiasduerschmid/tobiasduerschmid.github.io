@@ -2,24 +2,10 @@
 // over the hoop, then let the joints close in sequence. Angle is measured in
 // hall space so the weighted foot of the lamp continues to hang down.
 import * as T from '/three/three.module.js';
-import {hand} from './film-swimmers.mjs';
-import {reaching} from './film-leaving.mjs';
+import {lampGrip} from './film-lamp.mjs';
 import {fade,pulse,track} from './film-architect-camera.mjs';
 import {facing} from './draft-kit.mjs';
 import {vec} from './film-forms.mjs';
-
-export function grasp(fold,withdraw,turn=0) {
-  const pose=reaching();
-  pose.fingers=pose.fingers.map((values,digit)=>{
-    const thumb=digit===0||digit===5;
-    const weight=fade(.055*digit,.73+.05*digit,fold);
-    if(thumb)return [.56+.47*weight,values[1],values[2],.2+.67*weight,.08+.65*weight];
-    return [values[0]*(1-.59*weight),.064+.72*weight,.11+1.1*weight,.16+.85*weight];
-  });
-  pose.wrist.add(vec(.21*withdraw,-.32*withdraw,.65*withdraw));
-  pose.turn.multiply(new T.Quaternion().setFromEuler(new T.Euler(withdraw*.52,turn-.59*withdraw,.19*withdraw)));
-  return pose;
-}
 
 const fromTheRail=track([
   [229.25,1.23,1.49,1.44],[231.62,.53,1.08,.74],[234.39,.16,.25,.12],
@@ -51,15 +37,17 @@ const keep=track([
   [295.24,.89,-.32,-.44],[297.62,1,.02,-.17]
 ]);
 
-/** The centre of the handle is fixed relative to the crooked cap. */
-export function bearer({lamp,cast:{figure,side},glow},empty) {
+/** The lamp leads each carry. The elbow stays bent through the transfer
+ * of weight so that the wing can finish a stroke without moving the grip. */
+export function bearer({lamp,cast:{figure},glow},empty) {
   const seat=lamp.position.clone(),offset=glow.position.clone().sub(seat),power=glow.intensity;
   const home=lamp.quaternion.clone(), root=figure.root;
-  const rig=new T.Matrix4(), target=vec();
+  offset.applyQuaternion(home.clone().invert());
+  const rig=new T.Matrix4(),target=vec(),rest=new T.Quaternion().setFromEuler(new T.Euler(1.22,.53,-.62,'YXZ'));
   const idleLight=lamp.children.find(o=>o.isPointLight);
   const intensity=idleLight.intensity;
   return t=>{
-    const pick=empty?fade(287.41,289.66,t):1-fade(236.46,238.42,t);
+    const pick=empty?fade(287.21,289.05,t):1-fade(236.88,238.66,t);
     const grip=empty?fade(289.05,289.9,t):1-fade(236.12,236.88,t);
     const drift=empty?fade(290.42,292,t):1-fade(232.81,236.05,t);
     const swim=empty?1-pulse(281.73,284.94,293.07,295.4,t):fade(242.91,245.57,t);
@@ -71,9 +59,10 @@ export function bearer({lamp,cast:{figure,side},glow},empty) {
     lamp.quaternion.copy(home);
     lamp.rotateZ(drift*(.079*Math.sin(3.07*clock)-.086*swim));
     lamp.rotateX(drift*.052*Math.cos(2.06*clock));
-    lamp.rotateY(drift*(.23*Math.sin(1.23*clock)+.31*swim));
+    // Let the loop swivel in the new keeper's hand as the body banks.
+    lamp.rotateY(drift*(.16*Math.sin(1.23*clock)-1.48*fade(293.37,295.42,t)));
     lamp.updateMatrixWorld();
-    glow.position.copy(lamp.position).add(offset);
+    glow.position.copy(offset).applyQuaternion(lamp.quaternion).add(lamp.position);
     const flutter=1+.052*Math.sin(3.61*t)+.027*Math.sin(7.6*t+.31);
     glow.intensity=power*flutter;
     idleLight.intensity=intensity*flutter;
@@ -84,14 +73,20 @@ export function bearer({lamp,cast:{figure,side},glow},empty) {
     facing(position,direction,up,1.26,rig).decompose(root.position,root.quaternion,root.scale);
     root.position.y+=.086*Math.sin(1.37*clock);
     root.rotateZ(.072*Math.sin(.93*clock)+.19*swim*Math.cos(clock));
-    const fingers=grasp(grip,(1-pick)*(.69+.29*swim));
+    const hold=lampGrip(lamp,root,'rail',1-grip);
+    const away=1-pick;
+    hold.wrist=vec(.611+.109*away,-.227-.154*away,-.83+away*(.225+.34*swim));
+    hold.out=[1,-1,-.14];
+    hold.turn.slerp(rest,away);
     const glance=empty?pulse(291.14,292.87,293.56,294.81,t):pulse(239.41,240.66,242.31,243.81,t);
+    const hesitate=empty?pulse(285.17,287.36,289.32,290.32,t):pulse(235.68,236.9,238.1,239.2,t);
     figure.swim(clock,{look:.65+.26*glance,energy:.27+.51*swim,spread:.71,right:.87,
-      left:.26+.27*glance,bank:.14*Math.cos(clock),held:{[side>0?'right':'left']:fingers}});
-    root.updateMatrix();
-    target.set(.052,.258,.011).applyMatrix4(lamp.matrixWorld);
-    const delta=target.sub(hand(figure,side));
-    root.position.addScaledVector(delta,pick);
+      gaze:[.177*hesitate-.214*glance,.135*glance-.123*hesitate],
+      cradle:{left:-.19*hesitate-.083*glance,right:.077*hesitate+.137*glance},
+      left:.26+.204*glance,bank:.14*Math.cos(clock),held:{right:hold}});
+    target.copy(hold.wrist).multiply(root.scale).applyQuaternion(root.quaternion);
+    target.negate().add(hold.offset).add(lamp.position);
+    root.position.lerp(target,pick);
     root.updateMatrixWorld(true);
     root.visible=empty?t>=278:t<254.36;
   };

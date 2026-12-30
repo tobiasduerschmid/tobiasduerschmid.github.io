@@ -60,6 +60,10 @@ const rays = `
   }
   void main(){
     result=textureLod(radiance,at,0.);
+    // The skin, teeth and eyes integrate the actual light sources in their
+    // own materials. Don't mirror shirt buttons across a grazing cheek.
+    // The signed marker belongs only to this floating-point intermediate.
+    if(result.a<0.){result.a=1.;return;}
     vec3 p=pointAt(at);
     if (-p.z>=farPlane*.985 || p.z>=0.) return;
     vec3 dx=slope(p,vec2(texel.x,0.)), dy=slope(p,vec2(0.,texel.y));

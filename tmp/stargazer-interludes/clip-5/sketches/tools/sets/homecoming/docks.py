@@ -5,12 +5,15 @@ from workshop import native
 from assemble import group
 from hardware import build, ORIGINS, PITCH, DOCK
 from plates import survey
+from optical_cell import build as optical_cell
+from ship_finish import dress_fittings
 from runoff import build as flowing_water
 
 
 def build_docks():
     w=build(export=False)
     scene=w.scene
+    dress_fittings(w.collections.values())
     # Keep one full editable set of modifiers and common finishes. Copies
     # of its mesh objects share data so an edit propagates to all four.
     bays=group(scene,'01 · Returned equipment')
@@ -19,6 +22,9 @@ def build_docks():
         tools.children.link(collection)
         scene.collection.children.unlink(collection)
     machines=list(survey())
+    cells=optical_cell(scene)
+    objectives=cells.current
+    scene.collection.children.unlink(objectives)
     for i,at in enumerate([*ORIGINS,[2*PITCH,DOCK,-.09]]):
         number=i+1
         cradle=bpy.data.objects.new('Pressure lock %d'%number,None)
@@ -32,6 +38,11 @@ def build_docks():
         rack.objects.link(pivot)
         pivot.location=native(at)
         pivot.rotation_euler.z=math.pi
+        glass=bpy.data.objects.new('Objectives %d'%number,None)
+        glass.instance_type='COLLECTION'
+        glass.instance_collection=objectives
+        glass.parent=pivot
+        rack.objects.link(glass)
         for mesh in machines:
             part=bpy.data.objects.new('Survey %d · '%number+mesh.name,mesh)
             part.parent=pivot

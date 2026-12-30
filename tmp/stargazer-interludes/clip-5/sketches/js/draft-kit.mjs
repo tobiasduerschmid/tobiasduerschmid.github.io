@@ -217,12 +217,7 @@ export function way(...stops) {
     return a.slice(1).map((v, j) => v*(2*w - 3*u + 1) + slope[i - 1][j + 1]*long*(w - 2*u + t) + b[j + 1]*(3*u - 2*w) + slope[i][j + 1]*long*(w - u));
   };
 }
-/** Puts a camera at AT, looking TO, with a lens of FOV degrees. APERTURE as in lens.mjs. */
-export function look(camera, at, to, { fov = 40, roll = 0, aperture = 0, focus } = {}) {
-  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  camera.position.set(...at); camera.up.set(0, 1, 0); camera.lookAt(...to); camera.rotateZ(roll); camera.updateMatrixWorld();
-  camera.userData.aperture = aperture; camera.userData.focus = focus ?? camera.position.distanceTo(v3(...to));
-}
+export {look} from './film-optics.mjs';
 /** The matrix of somebody at AT whose nose points along NOSE and whose back looks to BACK. */
 export function facing(at, nose, back, size = 1, out = new T.Matrix4()) {
   const z = v3(...nose).normalize().negate(), x = v3(...back).cross(z).normalize(), y = z.clone().cross(x);

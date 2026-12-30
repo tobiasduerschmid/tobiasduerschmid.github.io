@@ -3,6 +3,7 @@ import * as T from '/three/three.module.js';
 import { model } from '/js/assets.mjs';
 import { form, put } from './film-forms.mjs';
 import { gardenMaterial } from './film-garden-skin.mjs';
+import { gardenBed } from './film-garden-roots.mjs';
 import { steady } from './film-garden-camera.mjs';
 
 function unfold(shape,index){
@@ -36,6 +37,53 @@ export function openFlower(influences,opened){
   influences[1]=2*bud*(1.-bud);
 }
 
+// The same swell passes through plants of different sizes and orientations.
+// Bend around the real root along world axes. Neighbours share the pressure
+// wave, then trail it by different amounts as their stems spring back.
+function sway(){
+  const angles=new T.Euler(),turn=new T.Quaternion();
+  const root=new T.Vector3(),drift=new T.Matrix4();
+  function lean({x,z},t,opened=0){
+    const phase=.93*x-.56*z+.76*t;
+    const spring=1.78*t+2.81*x+3.3*z;
+    const reach=.026+.01*opened;
+    angles.set(.012*Math.cos(.79*phase)+.005*Math.sin(spring),
+      .012*opened*Math.sin(phase-.43),
+      reach*Math.sin(phase)+.007*Math.cos(spring));
+    return turn.setFromEuler(angles);
+  }
+  function bend(pose,time,opened=0){
+    root.setFromMatrixPosition(pose);
+    drift.makeRotationFromQuaternion(lean(root,time,opened));
+    pose.premultiply(drift).setPosition(root);
+  }
+  return {lean,bend};
+}
+
+// Keep the calendar buds, blades and unripe coral in the same current
+// as the opening seven-year flowers. The probe set never enters this path.
+export function understory(parent,stalks=[]){
+  const plants=parent.children.filter(mesh=>mesh.material?.name==='Ribbon wrack'||
+    mesh.name.startsWith('Garden | Coral ')||stalks.includes(mesh));
+  const rest=plants.map(mesh=>mesh.isInstancedMesh
+    ? mesh.instanceMatrix.array.slice():steady(mesh).orientation);
+  const current=sway(),pose=new T.Matrix4();
+  return time=>{
+    for(const [i,mesh] of plants.entries()){
+      if(!mesh.isInstancedMesh){
+        mesh.quaternion.multiplyQuaternions(current.lean(mesh.position,time),rest[i]);
+        continue;
+      }
+      for(let j=0;j<mesh.count;j++){
+        pose.fromArray(rest[i],16*j);
+        current.bend(pose,time);
+        mesh.setMatrixAt(j,pose);
+      }
+      mesh.instanceMatrix.needsUpdate=true;
+    }
+  };
+}
+
 export async function flowerLibrary(){
   const flora=await model('film-garden-bloom');
   const {anatomy,material,layouts}=flora.about;
@@ -47,14 +95,16 @@ export async function flowerLibrary(){
     const mesh=form(parent,shapes[name]??flora[name],dye);
     mesh.name='Garden | '+name;
     new T.Matrix4().fromArray(matrix).decompose(mesh.position,mesh.quaternion,mesh.scale);
+    gardenBed(parent).plant(mesh,{moving:true});
     const start=steady(mesh);
+    const current=sway();
     const glow=dye.emissive;
-    return {mesh,start,pose(time,bloom=1,light=0){
+    const crown=anatomy[name]?.tip;
+    const tip=crown?mesh.localToWorld(new T.Vector3(...crown)):null;
+    return {mesh,start,tip,pose(time,bloom=1,light=0){
       if(mesh.morphTargetInfluences)openFlower(mesh.morphTargetInfluences,bloom);
-      const phase=time*.72+start.position.x*1.62+start.position.z*.75;
-      mesh.quaternion.copy(start.orientation);
-      mesh.rotateZ(.035*Math.sin(phase)+.009*Math.sin(phase*2.4));
-      mesh.rotateX(.019*Math.cos(phase*.69));
+      mesh.quaternion.multiplyQuaternions(current.lean(start.position,time,bloom),start.orientation);
+      if(crown)mesh.localToWorld(tip.fromArray(crown));
       glow.setRGB(.019*light,.137*light,.182*light);
     }};
   }
@@ -63,6 +113,7 @@ export async function flowerLibrary(){
 
 /** Exchange each planted patch for its articulated duplicate. All roots stay put. */
 export function orchard(parent,library,live){
+  const bed=gardenBed(parent);
   const flowers=[];
   const carrier=put(parent,new T.Group());
   const weights={morphTargetInfluences:[0,0]};
@@ -71,7 +122,10 @@ export function orchard(parent,library,live){
     const name=old.name.slice('Garden | '.length);
     const grade=live ? name.replace(/^First ripple /,'Field ').replace(/^Portrait /,'First ripple ') : name;
     const shape=library.shapes[grade];
-    if(!shape)return;
+    if(!shape){
+      if(old.material?.name==='Moon silk')bed.plant(old,{moving:true});
+      return;
+    }
     old.visible=false;
     const count=old.isInstancedMesh?old.count:1;
     const mesh=new T.InstancedMesh(shape,old.material,count);
@@ -81,30 +135,35 @@ export function orchard(parent,library,live){
     const root=new T.Matrix4();
     old.updateMatrix();
     const saved=old.isInstancedMesh ? old.instanceMatrix.array.slice() : old.matrix.toArray();
-    const phase=[],delay=[];
+    const delay=[];
     for(let i=0;i<count;i++){
       root.fromArray(saved,16*i);
+      bed.settle(shape,root,{moving:true});
+      root.toArray(saved,16*i);
       const [x,,z]=root.elements.slice(12,15);
-      phase.push(x*1.7+z*.34);
       delay.push(.026*(z-56)+.058*Math.sin(x*2.+z*.75));
       mesh.setMatrixAt(i,root);
       mesh.setMorphAt(i,weights);
     }
-    flowers.push({mesh,saved,phase,delay});
+    flowers.push({mesh,saved,delay});
   });
-  const drift=new T.Matrix4(),root=new T.Matrix4();
+  const current=sway(),root=new T.Matrix4(),tide=understory(parent);
+  let pair;
   return (time,amount)=>{
-    for(const {mesh,saved,phase,delay} of flowers){
+    tide(time);
+    for(const {mesh,saved,delay} of flowers){
       for(let i=0;i<mesh.count;i++){
         const q=T.MathUtils.smootherstep(amount-delay[i],0,1);
         openFlower(weights.morphTargetInfluences,q);
         mesh.setMorphAt(i,weights);
-        const tilt=.033*Math.sin(phase[i]+time*.81)+.013*Math.cos(time*1.92+phase[i]);
-        root.fromArray(saved,16*i).multiply(drift.makeRotationZ(tilt));
+        root.fromArray(saved,16*i);
+        current.bend(root,time,q);
         mesh.setMatrixAt(i,root);
       }
       mesh.morphTexture.needsUpdate=true;
       mesh.instanceMatrix.needsUpdate=true;
     }
+    pair??=parent.children.find(group=>group.name==='Garden | Two plants');
+    bed.show(pair?.visible?35:44);
   };
 }

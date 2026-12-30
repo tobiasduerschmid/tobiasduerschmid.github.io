@@ -1,37 +1,25 @@
 import * as T from '/three/three.module.js';
+import {season,shipGrain} from './film-ship-finish.mjs';
+import {reflectedBay} from './film-pan-reflection.mjs';
 import {look} from './draft-kit.mjs';
 import {put,form,skin,tau} from './film-forms.mjs';
 import {beam,stage,still} from './film-light.mjs';
 import {cradle,vessel} from './film-homecoming-model.mjs';
 import {surveys} from './film-homecoming-probe.mjs';
-import {deck,runoff,echo,fall,kick} from './film-homecoming-water.mjs';
+import {deck,runoff,echo,fall,kick,streams} from './film-homecoming-water.mjs';
 
-function filings({color,metal,rough,light,grain}){
-  const coat=new T.MeshStandardMaterial({color,metalness:metal,roughness:rough});
+function filings({name,color,metal,rough,light},grain){
+  const coat=new T.MeshStandardMaterial({name,color,metalness:metal,roughness:rough});
   if(light){
     coat.emissive.copy(coat.color);
     coat.emissiveIntensity=light;
     return coat;
   }
-  if(grain){
-    coat.customProgramCacheKey=()=>'brushed fixture';
-    coat.onBeforeCompile=program=>{
-      program.vertexShader='varying vec3 fitting;\n'+program.vertexShader.replace(
-        '#include <begin_vertex>','#include <begin_vertex>\n fitting=position;');
-      program.fragmentShader='varying vec3 fitting;\n'+program.fragmentShader.replace(
-        '#include <roughnessmap_fragment>',`
-          vec3 cell=fract(floor(fitting*vec3(227.,141.,196.))*.1737);
-          cell+=dot(cell,cell.zyx+32.92);
-          float salt=fract((cell.x+cell.y)*cell.z)-.5;
-          diffuseColor.rgb*=1.+.248*salt;
-          float roughnessFactor=roughness+.127*salt;
-        `);
-    };
-  }
+  season(coat,grain);
   return coat;
 }
 
-function pool(){
+function pool(mirror){
   // All impacts perturb one continuous water surface. Superpose short
   // capillary waves at the receiver so overlapping fronts share reflections.
   const ripples=Array.from({length:28},()=>new T.Vector4());
@@ -40,14 +28,17 @@ function pool(){
   coat.customProgramCacheKey=()=>'drain waves';
   coat.onBeforeCompile=shader=>{
     shader.uniforms.impacts={value:ripples};
-    shader.vertexShader='varying vec2 pan;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    mirror.shade(shader);
+    shader.vertexShader='varying vec2 pan;varying float margin;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      pan=position.xz;
+      pan=position.xz; margin=uv.y;
     `);
-    shader.fragmentShader='varying vec2 pan;uniform vec4 impacts[28];\n'+
+    shader.fragmentShader='varying vec2 pan;varying float margin;uniform vec4 impacts[28];\n'+
       shader.fragmentShader.replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
-        vec2 slope=vec2(0.);
+        vec2 direction=vec2(.509,.861);
+        vec2 slope=.0043*direction*cos(dot(pan,direction)*104.+sin(pan.x*41.))
+                   +.0027*vec2(direction.y,-direction.x)*sin(81.*pan.x-52.*pan.y);
         for(int i=0;i<28;i++){
           vec4 hit=impacts[i];
           if(hit.w<.0001)continue;
@@ -56,6 +47,9 @@ function pool(){
           float visible=1.-smoothstep(.012,.046,length(fwidth(pan)));
           slope+=visible*d/r*sin(185.*span)*hit.w*53.*exp(-41.*abs(span));
         }
+        vec2 boundary=pan-vec2(0.,.22);
+        float rim=smoothstep(.982,1.,margin);
+        slope+=boundary*.059*rim/max(.001,length(boundary));
         normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y));
       `).replace('#include <clearcoat_normal_fragment_maps>',`
         #include <clearcoat_normal_fragment_maps>
@@ -65,8 +59,47 @@ function pool(){
   return {ripples,coat};
 }
 
+// Share a draw across the four contiguous streams. The mesh stays attached
+// to the returned probe and closes at the trailing end of each flow.
+function curtains(parent,material,events){
+  const sample=streams(events),first=sample(0);
+  const rows=first[0].length,sides=14;
+  const positions=new T.BufferAttribute(new Float32Array(first.length*sides*rows*3),3);
+  positions.setUsage(T.DynamicDrawUsage);
+  const vertices=[],circle=Array.from({length:sides},(_,i)=>[Math.cos(tau*i/sides),Math.sin(tau*i/sides)]);
+  for(let jet=0;jet<first.length;jet++)for(let row=0;row<rows-1;row++){
+    const start=(jet*rows+row)*sides;
+    for(let i=0;i<sides;i++){
+      const a=start+i,b=start+(i+1)%sides;
+      vertices.push(a,b,b+sides,a,b+sides,a+sides);
+    }
+  }
+  const shape=new T.BufferGeometry();
+  shape.setAttribute('position',positions);
+  shape.setIndex(vertices);
+  const water=put(parent,new T.Mesh(shape,material));
+  water.name='Water from the folding leaves';
+  water.frustumCulled=false;
+  return time=>{
+    let offset=0;
+    for(const path of sample(time)){
+      if(!path)continue;
+      for(const [x,y,z,r] of path){
+        for(const [c,s] of circle)positions.setXYZ(offset++,x+c*r,y,z+s*r);
+      }
+    }
+    water.visible=offset>0;
+    if(!offset)return;
+    positions.needsUpdate=true;
+    const size=(offset/sides/rows)*(rows-1)*sides*6;
+    shape.setDrawRange(0,size);
+    shape.computeVertexNormals();
+  };
+}
+
 function wash(parent,index,water,clear){
   const rows=runoff(index);
+  const pour=curtains(parent,clear,rows);
   const beads=put(parent,new T.InstancedMesh(new T.SphereGeometry(1,9,7),clear,rows.length));
   beads.frustumCulled=false;
   beads.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -79,6 +112,7 @@ function wash(parent,index,water,clear){
     set.setMatrixAt(set.count++,pose);
   }
   return t=>{
+    pour(t);
     beads.count=0;
     let used=0;
     for(const d of water.ripples)d.w=0;
@@ -109,12 +143,15 @@ function runnels(){
 }
 
 function puddle(bay,water){
-  const mesh=skin(156,19,(u,v)=>{
+  const mesh=skin(241,28,(u,v)=>{
     const a=tau*u;
     const r=v*(1.+.033*Math.sin(13*a)+.014*Math.sin(31*a+.65)+.011*Math.sin(55*a));
-    return [1.417*r*Math.cos(a),deck+.00021*Math.sin(27*a+16*v)*v,.22+1.118*r*Math.sin(a)];
+    return [1.417*r*Math.cos(a),deck+.00021*Math.sin(27*a+16*v)*v+.00087*v**48,.22+1.118*r*Math.sin(a)];
   });
-  form(bay,mesh,water).name='Standing water';
+  const lake=form(bay,mesh,water);
+  lake.castShadow=false;
+  lake.name='Standing water';
+  return lake;
 }
 
 function lights(scene){
@@ -148,18 +185,19 @@ export async function pressureBay(tools){
     grade:{exposure:1.08,haze:.021,lampHaze:.014,shade:.69,reach:.355,bloom:.87,
       warmth:.71,vibrance:.27,clarity:.88,grain:.61,vignette:.85}});
   const {scene,camera}=setup;
-  const [room,probe]=await Promise.all([cradle(),vessel('survey')]);
+  const [room,probe,grain]=await Promise.all([cradle(),vessel('survey'),shipGrain()]);
   await tools.rest();
-  const mount=await surveys(probe,tools.capture||tools.fineness>0);
-  const hardware=room.parts.map(part=>({...part,material:filings(part)}));
+  const mount=await surveys(probe,tools.capture||tools.fineness>0,grain);
+  const mirror=reflectedBay(tools,setup,room.about.origins[0][1]+deck);
+  const hardware=room.parts.map(part=>({...part,material:filings(part,grain)}));
   const flows=[],clear=runnels();
   for(const [i,origin] of room.about.origins.entries()){
     const bay=put(scene,new T.Group(),origin);
     bay.name='Pressure lock '+(i+1);
     for(const {name,geometry,material} of hardware)form(bay,geometry,material).name=name;
     mount(bay);
-    const water=pool();
-    puddle(bay,water.coat);
+    const water=pool(mirror);
+    mirror.receivers.push(puddle(bay,water.coat));
     flows.push(wash(bay,i,water,clear));
     await tools.rest();
   }
@@ -173,6 +211,8 @@ export async function pressureBay(tools){
   const lens=still(setup,tools.renderer,{probe:[-.68,1.14,1.47],reflections:.72});
   return {...lens,update({seconds,studio}){
     dolly(camera,seconds,alt);
-    if(!studio)for(const flow of flows)flow(seconds);
-  }};
+    if(studio)return;
+    for(const flow of flows)flow(seconds);
+    mirror.draw();
+  },dispose(){mirror.dispose();lens.dispose();}};
 }

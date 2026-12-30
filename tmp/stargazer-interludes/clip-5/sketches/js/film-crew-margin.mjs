@@ -48,7 +48,11 @@ export function markLids(geo,meta){
   geo.setAttribute('lidRegion',new T.BufferAttribute(field,4));
 }
 
+// &marginview=1…: lab only, shows where the terms of this file act.
+const marginView=Number(new URLSearchParams(globalThis.location?.search??'').get('marginview'))||0;
+
 export const tearMargin=`
+  #define MARGIN_VIEW ${marginView}
   // The two sides of the folded eyelid can face in opposite directions.
   // Light diffusing through that thin sheet follows the curve of the
   // globe, while the lash line and the fine furrow still occlude light.
@@ -100,19 +104,21 @@ export const tearMargin=`
     // The crease folds into shadow as the eye opens. The convex part
     // of the lid reflects a little of the key between root and fold.
     float fold=exp(-pow(abs(d-(3.68+.64*stria))*.64,2.))*tail;
-    float follicles=1.-smoothstep(.639+.094*colour,1.861+.167*stria,d);
+    // The lashes are drawn as fibres. What is left for the skin is the
+    // strip they grow from: about a millimetre, a shade more pigmented.
+    float follicles=1.-smoothstep(.34+.08*colour,1.08+.14*stria,d);
     float line=follicles*(1.-.692*end);
     // The temporal lashes are longer and form a darker, narrow taper
     // towards the temple. This narrows as the upper lid closes.
     float outer=1.-smoothstep(.035,.271,edge.z);
-    line=max(line,.826*outer*(1.-smoothstep(.58,2.07,d))*(1.-plate));
+    line=max(line,.826*outer*(1.-smoothstep(.4,1.3,d))*(1.-plate));
     float lashShade=1.-smoothstep(1.12,3.21,d);
     float lift=mix(.676,.8,plate)*(1.-(.091-.058*plate)*fold);
     lift*=1.-(.347-.215*plate)*lashShade;
     float granularity=.178*colour+.118*stria+.073*cells;
     vec3 tissue=mix(complexion,foundation,.65)*vec3(.928,.942,1.066);
     tissue*=lift*(1.+granularity);
-    vec3 roots=tissue*vec3(.058,.045,.047);
+    vec3 roots=tissue*vec3(.46,.38,.37);
     vec3 bare=mix(tissue,roots,line);
     // Keep the artist's actual socket shading outside the lash strip.
     float shade=1.-smoothstep(.015,.27,luminance(pigment)/max(.01,luminance(foundation)));
@@ -120,6 +126,9 @@ export const tearMargin=`
     // In an open eye the occluded shadow belongs to the overhang.
     // During closure keep skin colour and the shadow of the actual fibres.
     contact*=mix(1.-.136*shade,1.,plate);
+    #if MARGIN_VIEW==1
+      return mix(pigment,vec3(0.,line,1.-line),arc);
+    #endif
     return mix(pigment,bare,contact*arc);
   }
 
@@ -134,7 +143,7 @@ export const tearMargin=`
     float zone=(1.-smoothstep(2.74,4.3,d))*(1.-smoothstep(.094,.71,rim.y));
     float depth=max(0.,lidInset-.034);
     float openCorner=smoothstep(.674,.888,rim.z);
-    float shade=zone*(1.-.966*openCorner)*(1.-exp(-1.72*depth));
+    float shade=zone*(1.-.966*openCorner)*(1.-exp(-.5*depth));
     // The back of the lower shelf faces the cornea. It does not
     // receive the full rim source visible to the outer skin. Keep its
     // exposed edge reflective where liquid pools between the lashes.
@@ -142,6 +151,11 @@ export const tearMargin=`
     float recessed=ledge*smoothstep(.033,.976,depth);
     float shield=.37*recessed*(1.-.794*openCorner);
     value*=(1.-.965*shade)*(1.-shield);
+    #if MARGIN_VIEW==2
+      value=vec3(shade,d/4.,depth/3.);return;
+    #elif MARGIN_VIEW==3
+      value=vec3(rim.y,rim.z,d/4.);return;
+    #endif
     if(d>2.67)return;
     float strength=1.-smoothstep(.42,1.18+width*.41,d);
     float reach=clamp(rim.z,0.,1.);

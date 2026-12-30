@@ -145,4 +145,5 @@ def lounge(key,score=SCORE):
     # As the right elbow turns, allow for cloth thickness at the bevelled
     # table edge and the forearm rolled around Mara's mug.
     clear = {'mara':.0032,'malik':.0026,'sophia':.0017}
-    return Performance(PEOPLE[key],windows,cues,(0.,clear.get(key,0.)),breaths=breaths)
+    from sit_attitudes import stance
+    return Performance(PEOPLE[key],windows,cues,(0.,clear.get(key,0.)),breaths=breaths,stance=stance(key))

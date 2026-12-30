@@ -18,8 +18,8 @@ from lighting import look
 from performance import lens, move
 
 HOME=FILES/'paradise'
-FILE=HOME/'17 - Into Paradise.blend'
-TEMP=SCRATCH/'performance.json.gz'
+FILE=HOME/'17 - Paradise at sunset.blend'
+TEMP=SCRATCH/'sunset-performance.json.gz'
 WORLD=ASSETS/'clip5/sets/starwater.json'
 
 

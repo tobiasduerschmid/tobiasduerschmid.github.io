@@ -24,8 +24,9 @@ export function daylight(reef,live){
   scene.traverse(part=>{
     if(part.geometry?.attributes.roundIn||part.material?.uniforms?.extent)visitors.push(part);
     // The four practical lights at the old window sit ~70 m from this bed.
-    // Their tiny contribution is kept for the offline capture only.
-    if(live&&part.isPointLight)distant.push(part);
+    // Cull them in both lenses. Keeping the remote window lamps in the
+    // party shader pushes the unrolled shadow pass past Metal's limits.
+    if(part.isPointLight)distant.push(part);
     if(part.isPoints||part.material?.uniforms?.daylight||part.isSpotLight||part.isPointLight
       ||live&&part.isLight)lights.push(part);
   });
@@ -40,7 +41,7 @@ export function daylight(reef,live){
       water.halo.multiplyScalar(.45);
     }
   };
-  return (frame,set)=>{
+  return (frame,set,ride)=>{
     const {number}=frame;
     wash=number===36||number===38;
     const day=wash?counting : number===44?twilight : number>=63?abandoned : afternoon;
@@ -48,7 +49,7 @@ export function daylight(reef,live){
     scene.userData.sun=sun;
     // Only the searching lamp moves at night.
     const time=day===abandoned ? 33.1 : 32+.63*frame.seconds;
-    reef.update({...frame,name:'draft',time,beats:[]},{day});
+    reef.update({...frame,name:'draft',time,beats:[]},{day,ride});
     hidden=(day===abandoned ? quiet : garden).filter(part=>part.visible);
     for(const part of hidden)part.visible=false;
     if(day===abandoned)sun.intensity=0;

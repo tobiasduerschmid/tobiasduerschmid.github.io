@@ -2,17 +2,19 @@
 import numpy as np
 from coordinates import MATERIALS, scalar, layer
 from optics import Graph
+from ship_finish import apply_finish
 from plates import models, assign
 
 
-def opening(g,port):
-    # Subtract one physical pressurised opening from both layers of a
-    # hundred-metre row of windows. Moving the frame also moves this hole.
+def opening(g,port,*,liner):
+    # Match the film's splayed reveal. The glass sets the true aperture.
+    # Without a wider inner return the liner cuts across the table at an angle.
+    half_width,half_height=(2.,.84) if liner else (.947,.411)
     x,y,z=g.separate(g.node('TexCoord','Starboard sill',object=port).outputs['Object'])
     def square(axis,limit):
         d=g.math('MAXIMUM',g.math('SUBTRACT',g.math('ABSOLUTE',axis),limit),0.)
         return g.math('MULTIPLY',d,d)
-    radius=g.math('ADD',square(x,.947),square(z,.411))
+    radius=g.math('ADD',square(x,half_width),square(z,half_height))
     aperture=g.math('LESS_THAN',radius,.205**2)
     front=g.math('LESS_THAN',g.math('ABSOLUTE',y),1.03)
     g.thin(g.math('MULTIPLY',aperture,front))
@@ -59,10 +61,13 @@ def stock(code,port):
         stock=g.mix((.34,.34,.34),g.scale(grain,2.25),1.,'ADD','Pigment and coating')
         paint=g.mix(paint,stock,1.,'MULTIPLY')
         paint=g.mix(paint,opacity,.39,'MULTIPLY','Rivet shadows')
-    if code in (5,15): opening(g,port)
+    if code in (5,15): opening(g,port,liner=code==15)
     if code==15: paint=g.scale(paint,.44)
     g.set('Base Color',paint)
-    return g.finish()
+    material=g.finish()
+    if texture in ('plates','works','bronze'):
+        apply_finish(material,(.463,.54,1.0,0))
+    return material
 
 
 def panel_map(p,kinds):

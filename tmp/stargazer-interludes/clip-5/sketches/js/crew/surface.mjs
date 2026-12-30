@@ -16,6 +16,8 @@ export function face(meta,buf,materials){
   if(meta.pinna)geo.setAttribute('pinna',new T.BufferAttribute(f32(meta.pinna),1));
   if(meta.cartilage)geo.setAttribute('cartilage',new T.BufferAttribute(f32(meta.cartilage),2));
   if(meta.turning)geo.setAttribute('turning',new T.BufferAttribute(f32(meta.turning),3));
+  // The baked skin map's chart places, one vec4 per point (see skin-map.mjs).
+  if(materials.chart)geo.setAttribute('chart',new T.BufferAttribute(materials.chart,4));
   for(const name of ['reverse','complexionBase','albedoStops']){
     if(meta[name])geo.setAttribute(name,new T.BufferAttribute(f32(meta[name]),3));
   }

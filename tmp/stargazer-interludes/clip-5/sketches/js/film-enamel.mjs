@@ -57,6 +57,23 @@ export function oralMaterial(lighting,sources,sourceCount){
       float width=smoothstep(.0,.79,.5*(top.x-top.y+bottom.x-bottom.y));
       return width*max(.0,extent.x-extent.y)*smoothstep(.03,.38,direction.z);
     }
+    // Saliva on enamel is a smooth film on a hard, smooth body (n = 1.62
+    // under water: 4.4 % at normal incidence). A lamp shows in it as a
+    // small clear highlight on the crown of each tooth; the film on the
+    // tongue and gums lies on a rougher ground. GGX, widened by the lamp.
+    float wetFilm(vec3 n,vec3 v,Ray ray,float rough){
+      vec3 h=normalize(ray.direction+v);
+      float nl=clamp(dot(n,ray.direction),0.,1.),nv=clamp(dot(n,v),.02,1.);
+      float nh=clamp(dot(n,h),0.,1.),hv=clamp(dot(h,v),0.,1.);
+      float alpha=rough*rough+.5*ray.span*ray.span;
+      float a2=alpha*alpha;
+      float d=nh*nh*(a2-1.)+1.;
+      float distribution=a2/(3.14159*d*d);
+      float visible=.5/max(.02,nl*sqrt(a2+(1.-a2)*nv*nv)+nv*sqrt(a2+(1.-a2)*nl*nl));
+      float fresnel=.044+.956*pow(1.-hv,5.);
+      // On the scale where a white diffuse body returns .548 of a fixture.
+      return 1.72*distribution*visible*fresnel*nl;
+    }
     vec3 oralLight(vec3 n,vec3 view,float tongue,vec3 q,vec2 depth,out vec3 spec){
       vec3 reflected=ambient*vec3(.391,.351,.304);
       spec=vec3(0.);
@@ -68,7 +85,7 @@ export function oralMaterial(lighting,sources,sourceCount){
         vec3 tissue=mix(vec3(.241,.146,.105),vec3(.027,.009,.006),path.y);
         vec3 body=mix(tissue,vec3(1.),exposure);
         reflected+=.55*ray.energy*body*throughSkin(dot(n,ray.direction),ray.span);
-        spec+=ray.energy*surfaceLobe(n,view,ray,mix(.714,.93,tongue))*exposure;
+        spec+=ray.energy*wetFilm(n,view,ray,mix(.3,.46,tongue))*exposure;
       }
       return reflected;
     }
@@ -128,11 +145,25 @@ export function oralMaterial(lighting,sources,sourceCount){
       vec3 spec;
       vec3 incident=oralLight(n,V,tongue,q,depth,spec);
       MouthLight energy=recessLight(r,h,tongue,upper,masks.w,room);
+      // A groove between two teeth, the gum line and the folds of the
+      // tongue see less of the mouth's opening than a crown does. Take
+      // the bend of the surface from the mesh itself: where neighbouring
+      // normals lean towards each other the place is hollow.
+      vec3 across=dFdx(posed),down=dFdy(posed);
+      float bend=(dot(dFdx(n),across)+dot(dFdy(n),down))/max(1.e-10,dot(across,across)+dot(down,down));
+      float footprint=1000.*sqrt(max(dot(across,across),dot(down,down)));
+      float resolved=1.-smoothstep(1.,3.,footprint);
+      // The rounded rim of a crown turns into the groove beside it.
+      float hollow=max(clamp(-bend*.002,0.,1.),.55*smoothstep(.3,1.,bend*.002)*(1.-tongue))*resolved;
       vec3 albedo=mix(enamel,tissue,tongue);
       float intensity=dot(incident,vec3(.26,.57,.17));
-      vec3 scattered=mix(incident,vec3(intensity),.379*(1.-tongue));
-      float moisture=mix(.353,.24,tongue);
-      vec3 color=albedo*(scattered*energy.gain+energy.bounce)+spec*energy.gain*moisture;
+      vec3 scattered=mix(incident,vec3(intensity),.2*(1.-tongue));
+      // The film also mirrors the room in front of the mouth, faintly.
+      float glance=.044+.956*pow(1.-clamp(dot(n,V),0.,1.),5.);
+      vec3 mirrored=reflect(-V,n);
+      spec+=glance*ambient*mix(vec3(.19,.17,.15),vec3(.42,.45,.5),smoothstep(-.3,.6,mirrored.y))*smoothstep(0.,2.,room.x+room.y);
+      float seen=1.-.62*hollow;
+      vec3 color=albedo*(scattered*energy.gain*seen+energy.bounce*(1.-.3*hollow))+spec*energy.gain*seen;
       gl_FragColor=vec4(color,reflectionMask);
     }`;
 }

@@ -83,6 +83,22 @@ Object.assign(scenes, {
   'film-exterior':async tools => (await import('./film-homecoming.mjs')).exterior(tools),
 });
 
+// Keep each maker stable for the set cache. The separate grading pass
+// is loaded only when its own timeline requests a particular set.
+for (const [name, build] of Object.entries(scenes)) {
+  if (!name.startsWith('film-')) continue;
+  scenes['ember-' + name] = async tools => {
+    const { takes } = await import('./ember/cut.mjs');
+    return takes[name] ? takes[name](build, tools) : build(tools);
+  };
+}
+
+// Two editorial cues share a camera move. Load the outer window and hull
+// before playing the lamp cue, including when playback starts on a deep link.
+for (const name of ['film-exterior','ember-film-exterior']) {
+  scenes[name].continues = 'lamp';
+}
+
 // In the screening copy only, interleave the developing sets with the animatic.
 for(const name of ['film-burst','film-first','film-trials','film-paradise','film-farewell','film-after','film-crossing']){
   scenes['review-'+name]=async tools=>(await import('./film-screening.mjs')).rehearse(name,tools,scenes);

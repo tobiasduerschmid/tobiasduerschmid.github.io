@@ -32,7 +32,7 @@ async function seated(scene,light,master){
     return station;
   }
   for(const key of Object.values(casting)){
-    const actor=await performer(key,{master,light,seated:true});
+    const actor=await performer(key,{master,light,seated:true,gear:false,soot:0});
     actor.station=chair(key,actor.seating.seat[1]);
     actor.root.position.fromArray(actor.seating.origin);
     actor.station.add(actor.root);

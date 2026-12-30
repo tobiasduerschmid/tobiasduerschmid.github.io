@@ -1,4 +1,6 @@
 import * as T from '/three/three.module.js';
+import {shipGrain,finishCabin} from './film-ship-finish.mjs';
+import {turning} from './film-opal.mjs';
 import {model} from '/js/assets.mjs';
 import {look} from './draft-kit.mjs';
 import {stage} from './film-light.mjs';
@@ -27,8 +29,29 @@ function locationOnSkin(){
   return {anchor,normal,frame};
 }
 
+function ledge(material,origin){
+  // From outside, shade the actual painted shelf before the two glass
+  // surfaces are blended. The flat foot is 65 mm wide from axis to bevel.
+  const surface=material.clone();
+  const base=vec(...origin).add(lampBase);
+  surface.onBeforeCompile=shader=>{
+    const varying='varying vec3 fromBattery;\n';
+    shader.uniforms.batteryFoot={value:base};
+    shader.vertexShader=varying+'uniform vec3 batteryFoot;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nfromBattery=position-batteryFoot;');
+    shader.fragmentShader=varying+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float footRadius=length(fromBattery.xz);
+      float penumbra=max(.001,fwidth(footRadius));
+      float contact=1.-smoothstep(.065-penumbra,.077+penumbra,footRadius);
+      float occlusion=1.-smoothstep(.064-penumbra,.144+penumbra,footRadius);
+      outgoingLight*=1.-(.69*contact+.155*occlusion)*smoothstep(-.007,-.002,fromBattery.y);
+      #include <opaque_fragment>`);
+  };
+  return surface;
+}
+
 async function lastRoom(scene,port){
-  const room=await model('film-lounge');
+  const [room,texture]=await Promise.all([model('film-lounge'),shipGrain()]);
   const skin=new T.Group();
   skin.name='Lounge in the pressure hull';
   skin.position.copy(port.anchor);
@@ -40,7 +63,7 @@ async function lastRoom(scene,port){
     if(!materials.has(key)){
       const {color,rough,metal,light,alpha}=finishes[key];
       const transparent=alpha<1;
-      const surface=new T.MeshStandardMaterial({color,roughness:rough,metalness:metal,
+      const surface=new T.MeshStandardMaterial({name:key,userData:{shipFitting:true},color,roughness:rough,metalness:metal,
         transparent,opacity:alpha,depthWrite:!transparent,side:T.DoubleSide});
       if(light&&key!=='Window glow'){
         surface.emissive.copy(surface.color);
@@ -54,10 +77,12 @@ async function lastRoom(scene,port){
     const position=vec(...origins[key]).negate();
     if(key.includes('lamp'))position.add(lampBase);
     for(const [name,finish] of Object.entries(groups[key])){
-      const part=put(skin,new T.Mesh(room[name],coat(finish)),position.toArray());
+      const surface=name==='Lamp shelf'?ledge(coat(finish),origins[key]):turning(name,coat(finish));
+      const part=put(skin,new T.Mesh(room[name],surface),position.toArray());
       part.name=name;
     }
   }
+  finishCabin(skin,texture);
   const returns=new T.MeshStandardMaterial({color:0x633e27,roughness:.73,side:T.BackSide,
     emissive:0xffa645,emissiveIntensity:.68});
   put(skin,new T.Mesh(new T.BoxGeometry(2.4,1.28,2.1),returns),[0,0,1.157]);
@@ -72,7 +97,7 @@ async function lastRoom(scene,port){
 // function attached to the real lamp. Diffraction spills over the sill.
 function glint(room,renderer){
   const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.Float32BufferAttribute([lampCore.x,lampCore.y,-.436],3));
+  geometry.setAttribute('position',new T.Float32BufferAttribute(lampCore.toArray(),3));
   const size={value:0};
   const film=new T.ShaderMaterial({
     uniforms:{wide:size},transparent:true,depthWrite:false,depthTest:false,blending:T.AdditiveBlending,
@@ -117,7 +142,7 @@ function course(camera,s,alt,port){
   camera.updateMatrixWorld();
 }
 
-export async function flight(tools){
+export async function flight(tools,trajectory=course){
   const {scene,camera}=stage({near:.9,far:7100,density:0,
     grade:{shade:.72,reach:64.,exposure:1.16,lampHaze:0,haze:0,bloom:.86,
       warmth:.26,grain:.61,clarity:.78,vibrance:.31,vignette:.53}});
@@ -137,7 +162,7 @@ export async function flight(tools){
   const middle=sun.clone().multiplyScalar(stellarDistance);
   const radius=stellarDistance*Math.sin(.18*Math.PI/180);
   return {scene,camera,port,dispose(){ship.dispose();star.dispose();},update({seconds,studio}){
-    course(camera,seconds,alt,port);
+    trajectory(camera,seconds,alt,port);
     if(studio)return;
     flicker();
     camera.matrixWorld.extractBasis(...basis);

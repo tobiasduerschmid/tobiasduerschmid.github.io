@@ -82,7 +82,9 @@ function body(meta,bytes,skin){
 
 export async function costume(key,{master=false,light,skin,seated=false,assets=defaultLibrary}={}){
   if(!cast.has(key))throw new Error('Unknown costume for '+key);
-  const path=assets.costume(key,seated);
+  // &wardrobe=/assets/clip5/costumes/trial/ shows staged costume packets before they are installed.
+  const staged=new URLSearchParams(globalThis.location?.search??'').get('wardrobe');
+  const path=staged?staged.replace(/\/?$/,'/')+(seated?'seated/':'')+key:assets.costume(key,seated);
   const textile=light?fabric(assets):null;
   let yarn,pattern;
   const dispose=()=>{
