@@ -13,6 +13,7 @@ import { bronze, nacre } from './materials.mjs';
 import { ease, plankton } from './sea.mjs';
 import { view } from './set.mjs';
 import { lanternShapes } from './lantern-model.mjs';
+import { play } from './builder-acting.mjs';
 import { createSwimmer, signal } from './swimmer.mjs';
 import { reflectionOn } from './reef-reflection.mjs';
 
@@ -140,6 +141,7 @@ export async function createModels({ renderer, rest }) {
     const [bank] = comparison(time);
     const heading = .04+.13*bank+.22*ease(-2, 3, time)-1.05*ease(5, 13, time);
     astronomer.root.rotation.set(.12, heading, .05*Math.sin(time*.5)+.037*bank, 'YXZ');
+    play(name, 'architect', astronomer, seconds, { bright, dark });
     const focus = T.MathUtils.lerp(camera.position.distanceTo(bright), camera.position.distanceTo(dark), ease(9, 12, time));
     camera.userData.focus = Math.max(.25, focus-radius*.8);
     // Inside the glass everything is sharp, for its matter hangs at all distances.

@@ -6,6 +6,7 @@ import { model } from './assets.mjs';
 import { createHuman, rail } from './building-human.mjs';
 import { broadSun } from './building-light.mjs';
 import { farPicture, turningMirror } from './building-things.mjs';
+import { play } from './builder-acting.mjs';
 import { alongPath } from './cosmos-path.mjs';
 import { bronze } from './materials.mjs';
 import { ease } from './sea.mjs';
@@ -20,12 +21,20 @@ import { createVessel } from './vessel.mjs';
 const { touch, humanScale } = rail;
 const fingertip = vector(-.030, touch + .1125, .04228);
 const thumb = vector(.030, touch - .0255, .06628);
+const visor = vector(0,0,0), noseTo = vector(0,0,0), atWork = vector(-.50,0,.80), atHer = vector(-.57,.03,.77);
+/** Up the girder, where the work goes on. */
+const further = vector(0, touch + .62, .04);
 const pivot = thumb.clone().sub(fingertip).normalize();
+// Its hand as it lies there: across it, its back, and towards the fingers, and where the wrist is.
+const size = .78, wristAt = vector(.144, touch - .174, .0934).add(vector(.075,-.007,.045).multiplyScalar(size/.664)), handTurn = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(
+  vector(.2108,.6191,-.1149).normalize(), vector(.309,-.2073,-.5499).normalize(), vector(-.5486,.1211,-.354).normalize()));
 const grip = vector(.144, touch - .174, .0934);
+/** How the swimmer floats: where its nose points and its back looks, and where the middle of its body is. It comes up to the girder from behind and looks across it, so one sees its face beside hers. */
+const floats = { nose:vector(-.38,.26,.82), back:vector(-.2,1,.1), at:vector(.90,1.56,-.16) };
 // Keep the dolly level so the swimmer's coiled tail clears the lower edge.
 const course = [
-  [0, [0,1.03,5.67], [0,1.03,0], 0],
-  [1, [0,1.03,4.97], [0,1.03,0], 0],
+  [0, [0,1.07,5.45], [0,1.07,0], 0],
+  [1, [0,1.07,4.75], [0,1.07,0], 0],
 ];
 
 export async function createTogether({ scene, renderer, light, shell }) {
@@ -43,7 +52,7 @@ export async function createTogether({ scene, renderer, light, shell }) {
   girder.name = 'girder';
   builder.ownSun.value = 1;
   // Both are as large in the picture as the other, so that nothing but the suits differs.
-  builder.root.scale.setScalar(.664);
+  builder.root.scale.setScalar(size);
   human.root.scale.setScalar(humanScale);
   // A warm bounce from the mirrored rail reaches the gloves ahead of the direct sunlight.
   const bounce = new T.PointLight(0xffbe72, .16, 1.32, 2);
@@ -55,7 +64,7 @@ export async function createTogether({ scene, renderer, light, shell }) {
   const eye = vector(0,1.33,3.9), sun = way => { const lamp = new T.DirectionalLight(new T.Color(1,.80,.56), 8.5); lamp.position.copy(way); return [lamp, lamp.target]; };
   const around = { eye, environment:scene.environment, turn:new T.Euler() };
   ship.root.position.set(-3480, 1160, -8630);
-  vessel.root.position.set(275, 109, -835);
+  vessel.root.position.set(300, -92, -835);
   vessel.root.rotation.set(.25,.3,-.62);
   const [shine] = sun(theirStar.way);
   vessel.update({ seconds:0, fineness:2, lamp:1, air:0, open:1, sun:shine });
@@ -63,12 +72,12 @@ export async function createTogether({ scene, renderer, light, shell }) {
   ship.dispose();
   root.add(human.root, builder.root, mirror.mesh, ourShip, theirs);
 
-  const drift = new T.Vector3(), upright = new T.Matrix4(), axes = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
-  /** Lets a builder hang with its head up, its breast towards BREAST. */
-  function hang({ root:body }, breast, rear) {
+  const drift = new T.Vector3(), upright = new T.Matrix4(), axes = [new T.Vector3(), new T.Vector3(), new T.Vector3()], wrist = new T.Vector3(), turn = new T.Quaternion();
+  /** Lets a builder float with its nose towards NOSE and its back towards BACK, as far as that goes together. */
+  function float({ root:body }, nose, back) {
     const [x, y, z] = axes;
-    z.copy(rear).normalize();
-    y.copy(breast).negate().addScaledVector(z, breast.dot(z)).normalize();
+    z.copy(nose).negate().normalize();
+    y.copy(back).addScaledVector(z, -back.dot(z)).normalize();
     x.crossVectors(y, z);
     body.quaternion.setFromRotationMatrix(upright.makeBasis(x, y, z));
   }
@@ -93,15 +102,26 @@ export async function createTogether({ scene, renderer, light, shell }) {
     // As the body floats, the loaded shoulder turns back by the same
     // amount. This keeps every finger still through the change of light.
     const sway = .02*calm(.41, 2);
-    hang(builder, vector(-.55,.05,.83), vector(.10,-1,-.10));
+    float(builder, floats.nose, floats.back);
     builder.root.rotateY(sway);
+    builder.root.position.copy(floats.at);
+    // The hand stays on the bronze while the body floats behind it.
+    turn.copy(builder.root.quaternion).invert();
+    wrist.copy(wristAt).sub(builder.root.position).applyQuaternion(turn).divide(builder.root.scale);
+    turn.multiply(handTurn);
     // One pulse crosses the wings as the mirror turns.
     builder.move(seconds, {
       ...signal(seconds, crosses - .32, 0, .88, 4.5),
-      look:.13*goes, left:.036 + .012*calm(.5, 1), right:.93, rolled:1, spread:.70, energy:.07,
-      aside:{ right:1.22 + sway, left:-.34 + .03*calm(.36, 1) },
+      hand:{ wrist, turn, out:[1,-.45,0] },
+      look:.10*goes, left:.05 + .012*calm(.5, 1), right:.93, rolled:1, spread:.70, energy:.07,
+      aside:{ left:-.30 + .03*calm(.36, 1) },
     });
-    builder.holdOn('right', grip);
+    root.updateWorldMatrix(true, true);
+    visor.copy(human.head).applyMatrix4(human.root.matrixWorld);
+    // The nose points past the girder, between Sophia and us. The head follows the eyes from the hands up to her a part of the way, slowly, as in water.
+    const up = ease(5.2, 6.8, seconds)*(1 - .5*ease(7.9, 8.6, seconds) + .5*ease(8.7, 9.5, seconds));
+    noseTo.copy(atWork).lerp(atHer, up);
+    play('building', 'builder', builder, seconds, { hand:grip, girder:further, herHand:fingertip, visor }, { noseTo });
     theirStar.colour.copy(full).multiplyScalar(sunlight);
     theirs.position.copy(vesselAt).add(drift.set(14 - 2.5*seconds, 2 - .6*seconds, 0));
     light.follow(shell, camera, seconds, {

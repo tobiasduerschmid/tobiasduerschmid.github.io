@@ -66,6 +66,8 @@ export async function masterTexture(name) {
 }
 export const masterModel = name => archive && readModel(archive+name);
 export const model = name => masterModel(name) ?? readModel((fileRoot + 'models/') + name,name);
+/** A model that the recorder draws from the same file as the film. Its fine relief is in the mesh already, so no sculpt is asked for. */
+export const webModel = name => readModel((fileRoot + 'models/') + name);
 
 /** Request only the compact sculpt for a player able to use it. Decompression
  * overlaps the control mesh fetch. The mesh remains playable on its own if
@@ -105,7 +107,7 @@ function readModel(path,name) {
       answer(path + '.bin').then(r => r.arrayBuffer()),
     ]);
     // One shape after the other, with room for a picture of the film between them.
-    const shapes = { about:archive ? about.source : about }, rest = rests();
+    const shapes = { about:about.source ?? about }, rest = rests();
     for (const mesh of about.meshes) { shapes[mesh.name] = geometry(mesh, bytes); await rest(); }
     return sculpt(shapes,rest);
   });

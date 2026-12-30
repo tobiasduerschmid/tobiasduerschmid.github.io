@@ -37,7 +37,7 @@ const opening = way([108, 39], [124.6, 40], [138.4, 40], [147, 42], [151.6, 42])
 // the curved front, above the raised metal around its edge.
 const swimmerAt = way(
   [107.6, .45, .35, 4.9], [109.6, -.45, .05, 3.3], [111.0, -1.05, -.15, 1.9], [113.0, -2.35, -.8, -.5], [115.4, -3.13, -1.15, -1.6622], [122.6, -3.13, -1.15, -1.6622],
-  [125.4, -3.5, -3.7, -.6], [138.5, -.6, -4.6, -.4], [145.5, 0, -2.66, .0], [151.6, 0, -2.60, -.05]);
+  [125.4, -3.5, -3.7, -.6], [138.5, -.6, -4.6, -.4], [145.5, 0, -2.74, .0], [151.6, 0, -2.82, -.05]);
 const swimmerTurn = way(
   [107.6, .05, .30, -.75], [109.6, .10, .36, -.92], [111.0, .06, .34, -.70], [113.0, -.02, .26, -.10], [115.4, .08, .101, .04], [122.6, .08, .101, .04],
   [125.4, -.5, .6, .2], [138.5, .35, -.1, 0], [145.5, .98, 0, 0], [151.6, 1.02, 0, 0]);
@@ -45,7 +45,7 @@ const swimmerTurn = way(
 /** Height of the picture in points for something one metre high at one metre's distance. */
 const pixels = (renderer, camera) => renderer.getDrawingBufferSize(new T.Vector2()).y*camera.projectionMatrix.elements[5]*.5;
 
-export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer, glassLight, renderer }) {
+export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer, glassLight, plateLight:onSwimmer, renderer }) {
   const amber = new T.Color(1.31, .59, .129), water = new T.Color(.013, .235, .71), light = new T.Color(), lamp = new T.Color(), sea = new T.Color();
   // The blue window high on the far side skims the wing ridges as the
   // astronomer crosses the room. Its reflection fades with the open sea.
@@ -57,6 +57,7 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
   function lit(lamps, state, near, night = 1, aside = 0) {
     const { mean, share } = glass.show(state);
     light.copy(mean).multiplyScalar(state.light*mix(1.68, 1.62, share));
+    onSwimmer(light);
     skylight.intensity = 31*night;
     room.illuminate(lamp.copy(amber).multiplyScalar(lamps), light, sea.copy(water).multiplyScalar(night), near, aside); room.shafts(clock, lamps*state.haze);
   }
@@ -118,9 +119,11 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     sky.show(.35);
   }
 
+  // It goes down before it comes to the middle, and then its head stays just under the feet of the eleven peaks while the camera draws back: in the middle .91 metres lower than BELOW.
+  const below = -2.06;
   /** The stars of the dome go out, then the lamps. */
   function question({ seconds:s }) {
-    const down = ease(0, 5.5, s), out = ease(2.8, 9.4, s), come = ease(0, 5.6, s);
+    const down = ease(0, 5.5, s), out = ease(2.8, 9.4, s), come = ease(0, 5.6, s), sinks = ease(0, 1.9, s);
     scene.environmentIntensity = mix(.30, .22, down);
     const palm = 1 - ease(.2, 2.4, s);
     plateLight(0, 0, 0, .74*palm);
@@ -129,7 +132,7 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     other.group.visible = true; other.move(0, 0, 0); other.brightness(.55*(1 - .8*out));
     lookThrough([0, mix(eyeLevel, -1.6, down), mix(5.6, 6.6, down)], [0, mix(.66, .95, down), mix(glassAt, -2.6, down)], mix(40, 60, down), mix(.25, .30, down));
     const push = .043*ease(.12, .9, s)*(1 - ease(1.3, 2.5, s));
-    swimmer(clock, [mix(-4.1, 0, come), mix(-1.25, -2.68, come), mix(atPlate, -.5, come) + push], [mix(.06, .98, come), -.10*(1 - come), .05*(1 - come)], { energy:mix(.25, .35, come), left:mix(.3, .2, come), right:mix(.9, .2, ease(.2, 3, s)), palm, look:.72*ease(3, 6, s), ...signal(s, 3.5, 2, 1.18, 5.8) });
+    swimmer(clock, [mix(-4.1, 0, come), mix(-1.25, below - .91*come, sinks), mix(atPlate, -.5, come) + push], [mix(.06, .98, come), -.10*(1 - come), .05*(1 - come)], { energy:mix(.25, .35, come), left:mix(.3, .2, come), right:mix(.9, .2, ease(.2, 3, s)), palm, look:.72*ease(3, 6, s), ...signal(s, 3.5, 2, 1.18, 5.8) });
     room.beam(.16*(1 - come), [-4.1, -1.2, -1.7]); sky.show(mix(.35, 3.25, down), out);
   }
 

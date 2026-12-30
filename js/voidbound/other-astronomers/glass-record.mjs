@@ -11,6 +11,8 @@ import { ease } from './sea.mjs';
 
 /** Where the rack stands, how far apart its places are (glass_grown.py), and the lamp that lights it. */
 const at = [-1.2, -.35, 1.6], step = .345, lamp = [-3.0, -.80, 2.2], pale = [.36, .66, 1];
+/** One sees only a hand. Its head stays below the picture, with the ears laid back. */
+const aside = { turn:.8, ears:-1, still:true };
 /** Seconds of the shot at which each plate has come to rest, while she says "put all three accounts in the archive". Before that one sees the three alone. */
 const home = [3.35, 4.45, 5.55], drawn = .085;
 /** How far a plate still stands out. It goes down with the hand, and the right one is the first. */
@@ -140,6 +142,7 @@ export async function record({ renderer, room, world, panes, sparks, camera, len
       for (const page of written) page.material.uniforms.flood.value.setScalar(.40+.38*seat);
     }
     hand(time,wrist,tips);
+    astronomer.face(aside);
   }
   const parts = [rack, light, glow, shine, from, ...plates.flatMap(({ plate }) => [plate.pane, plate.sparks])];
   return { update, show(on) { shown = on; for (const part of parts) part.visible = on; }, dispose() { around.dispose(); shadow.dispose(); } };

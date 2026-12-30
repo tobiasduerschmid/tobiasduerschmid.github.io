@@ -11,6 +11,8 @@ import { peakGroups as groups } from './peak-groups.mjs';
 
 /** Where the rows stand on the glass, in metres. */
 export const pitch = .57, height = .80, foot = k => 2.62 - 1.08*k, width = .056;
+/** Half way up the peaks of each row, from the top. */
+export const rowsAt = groups.map((_, k) => foot(k) + height/2);
 /** Height of the eye from which both plates are compared. The second plate lies nearer to it, so its peaks stand a little closer together to cover the others exactly. */
 export const eyeLevel = .74, nearer = .9978;
 const places = groups.flatMap((many, k) => Array.from({ length:many }, (_, i) => ({ k, x:pitch*(i - (many - 1)/2) })));

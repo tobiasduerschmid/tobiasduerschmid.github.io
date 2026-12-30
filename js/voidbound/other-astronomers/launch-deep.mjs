@@ -10,6 +10,8 @@ import { metropolis } from './launch-metropolis.mjs';
 import { launchYard } from './launch-yard.mjs';
 import { bronze, rock } from './materials.mjs';
 import { distantLantern } from './reef-lantern.mjs';
+import { play } from './builder-acting.mjs';
+import { headOf } from './builder-face.mjs';
 import { createSwimmer, signal } from './swimmer.mjs';
 import { grownBronze } from './vessel-metal.mjs';
 
@@ -45,7 +47,9 @@ function crowd(root, fineness) {
     root.add(place);
     return { one, place, home:place.position.clone(), i };
   });
-  return t => {
+  const ship = new T.Vector3(), [first, second] = people;
+  /** T: the clock of the flight. SECONDS since the shot began. HULL: where the middle of the ship is. */
+  return (t, seconds, hull) => {
     for (const { one, place, home, i } of people) {
       // Wonder spreads through the spectators in the last moments before release.
       const wave = signal(t, .3 + .31*i, 2, .95, 3.8);
@@ -53,6 +57,9 @@ function crowd(root, fineness) {
       one.swim(t, { reach:.2 + .15*Math.sin(i*2.1), energy:.25, look:.85, ...wave });
       place.position.set(home.x + .44*Math.sin(t*.39+i), home.y + .25*Math.sin(t*.6+i*1.7), home.z);
     }
+    ship.copy(hull);
+    play('launch', 'first', first.one, seconds, { ship, other:headOf(second.one) });
+    play('launch', 'second', second.one, seconds, { ship });
   };
 }
 
@@ -178,7 +185,7 @@ export async function createDeep({ axis, lampLight, lampEnds, tanks, sun, finene
   const rays = dawn(sun, yard.port), illuminate = cradleLights(standing, shapes.about.ribs);
   root.add(bubbles.root, rays.mesh);
   const window = lantern.localToWorld(new T.Vector3(0,0,6.6));
-  return { root, window, update(t, fineness) {
+  return { root, window, update(t, fineness, seconds, hull) {
     rays.update(t, fineness);
     charged.emissiveIntensity = 1.45 + 1.03*T.MathUtils.smoothstep(t,1.2,moments.free);
     illuminate(t);
@@ -186,7 +193,7 @@ export async function createDeep({ axis, lampLight, lampEnds, tanks, sun, finene
     traffic(t);
     fine.visible = fineness > 1;
     light.visible = !fine.visible;
-    live(t);
+    live(t, seconds, hull);
     bubbles.update(t, fineness);
   } };
 }

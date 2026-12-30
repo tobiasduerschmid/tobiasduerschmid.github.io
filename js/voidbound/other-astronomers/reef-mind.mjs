@@ -10,6 +10,7 @@ import { newRoad, queue, relief, shine, slab, stream } from './reef-mind-road.mj
 import { askingStone } from './reef-mind-stone.mjs';
 import { threads } from './reef-mind-threads.mjs';
 import { reflectionOn } from './reef-reflection.mjs';
+import { play } from './builder-acting.mjs';
 import { createSwimmer } from './swimmer.mjs';
 
 const lists = { float32:Float32Array, uint16:Uint16Array, uint32:Uint32Array, uint8:Uint8Array };
@@ -48,7 +49,7 @@ function sameRhythm(material) {
 
 /** The one who asks banks into reach, the other arm folded against its belly. */
 function asking(scene, { touch, out }) {
-  const { root, mesh, swim } = createSwimmer({ seed:9 }), size = 1.25, away = new T.Vector3(...out), forward = new T.Vector3(), side = new T.Vector3(), back = new T.Vector3(), turned = new T.Matrix4();
+  const one = createSwimmer({ seed:9 }), { root, mesh, swim } = one, size = 1.25, away = new T.Vector3(...out), forward = new T.Vector3(), side = new T.Vector3(), back = new T.Vector3(), turned = new T.Matrix4();
   const up = new T.Vector3(0,1,0), along = new T.Vector3().crossVectors(up, away), reverse = new T.Vector3();
   const guide = away.clone().addScaledVector(up, .35);
   root.name = 'mind asking';
@@ -59,6 +60,7 @@ function asking(scene, { touch, out }) {
   // offset along the stone. Light passes back through the thin finger pads.
   const offset = -.44, glint = reflectionOn(mesh.material, [1,.53,.14], .46);
   const junction = new T.Vector3(...touch).addScaledVector(along, offset).addScaledVector(away, -.23).addScaledVector(up, .16);
+  const city = new T.Vector3(12, -9, 42);
   glint.set(...junction, 0);
   const ask = (seconds, time, seen) => {
     root.visible = seen && seconds < 30;
@@ -79,6 +81,7 @@ function asking(scene, { touch, out }) {
       .addScaledVector(away, -.093+.86*(1-near)).addScaledVector(along, offset).addScaledVector(up, -.45*(1-near));
     const speaks = 1.5*ease(.7, 1.3, seconds)*(1-.8*ease(3.4, 4.6, seconds));
     swim(time, { energy:.025+.44*(1-near), left:.05, right:.12+.88*stretch, spread:.8, look:.08, speak:speaks, tone:1 });
+    play('mind', 'asking', one, seconds, { junction, city });
   };
   const contact = new T.Vector3(...touch), point = new T.Vector3();
   function focus(camera, seconds) {

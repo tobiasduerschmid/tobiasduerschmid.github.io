@@ -17,44 +17,18 @@ const thumbExtent = new T.Vector3(1.30,1.26,.735);
 const digitOf = i => Math.floor((i-3)/3);
 const sideOf = digit => digit === 0 ? -1 : 1;
 
-// Give the skin a coordinate along each finger. Integer values follow
-// the three hinges and the tip. The other two axes cross the pad and
-// run through it. Compute these once on the relaxed mesh, even on the
-// mirrored hand, so the creases stay on their knuckles during a pinch.
-export function mapFingers(geometry, bones) {
-  if (geometry.hasAttribute('finger')) return;
-  const { position,bones:slots,held } = geometry.attributes;
-  const map = new T.BufferAttribute(new Float32Array(position.count*4),4);
-  const delta = new T.Vector3();
-  for (let i=0; i<position.count; ++i) {
-    delta.fromBufferAttribute(position,i);
-    delta.x = Math.abs(delta.x);
-    let along=0, across=0, back=0, total=0;
-    for (let j=4*i; j<4*i+4; ++j) {
-      const slot = slots.array[j]%SIDE;
-      if (slot<7 || !held.array[j]) continue;
-      const { at,axes,long } = bones[slot-4], weight = held.array[j]/255;
-      const x=delta.x-at[0], y=delta.y-at[1], z=delta.z-at[2];
-      const project = ([u,v,w]) => x*u+y*v+z*w;
-      along += weight*((slot-7)%3+project(axes[2])/long);
-      across += weight*project(axes[0]);
-      back += weight*project(axes[1]);
-      total += weight;
-    }
-    if (total) map.setXYZW(i,along/total,across/total,back/total,total);
-  }
-  geometry.setAttribute('finger',map);
-}
+/** How the bones are stretched across, in depth and along: ARM, FORE, PALM and FINGER, for a grown one and for a child with its short arms and round hands. */
+export const grownForm = { arm:[1,1,1], fore:[1,1,1], palm:[1,1,1], finger:[1,1,1] };
+export const childForm = { arm:[1.16,1.16,.92], fore:[1.18,1.18,1], palm:[1.05,1.20,.92], finger:[1.12,1.12,.78] };
 
-
-function shortenThumbs(local) {
-  for (const digit of [0,5]) {
-    const base = 3+3*digit;
-    for (const joint of [base+1,base+2]) {
-      const step = new T.Vector3().setFromMatrixPosition(local[joint]);
-      local[joint].setPosition(step.multiplyScalar(thumbExtent.z));
-    }
-  }
+/** Every joint moves with the bone that carries it. The thumbs are shorter than the model has them. */
+function stretch(local, form) {
+  local.forEach((matrix, i) => {
+    if (!i) return;
+    const step = new T.Vector3().setFromMatrixPosition(matrix);
+    const by = i === 1 ? form.arm : i === 2 ? form.fore : (i-3)%3 === 0 ? form.palm : [1,1,1].fill((thumb(digitOf(i)) ? thumbExtent.z : 1)*form.finger[2]);
+    matrix.setPosition(step.multiply(new T.Vector3(...by)));
+  });
 }
 
 /** The turn that lays a bone ALONG a direction, with its back side towards BACK. */
@@ -75,11 +49,17 @@ function past(out, [from, by, to], t) {
   return out.copy(first).slerp(second, t);
 }
 
-export function arms(bones, brace) {
+/** BRACE: { side, roll } of a hand that is planted on a support. FORM: grownForm or childForm. */
+export function arms(bones, brace, form = grownForm) {
+  const shapes = bones.map((_, i) => {
+    const by = new T.Vector3(...[form.arm, form.fore, form.palm][i] ?? form.finger);
+    return i > 2 && thumb(digitOf(i)) ? by.multiply(thumbExtent) : by;
+  });
+  const [upperLong, foreLong] = [bones[0].long*form.arm[2], bones[1].long*form.fore[2]];
   const inModel = bones.map(({ at, axes }) => new T.Matrix4().makeBasis(...axes.map(a => new T.Vector3(...a))).setPosition(...at));
   const away = inModel.map(m => m.clone().invert());
   const local = bones.map(({ parent }, i) => parent < 0 ? inModel[i].clone() : away[parent].clone().multiply(inModel[i]));
-  shortenThumbs(local);
+  stretch(local, form);
   const home = local.map(m => new T.Quaternion().setFromRotationMatrix(m));
   // The angle at which each finger leaves the hand, seen from its back.
   const fanned = Array.from({ length:FINGERS }, (_, i) => {
@@ -94,13 +74,12 @@ export function arms(bones, brace) {
   function set(i, by, slot, halved) {
     const { parent } = bones[i];
     if (parent < 0) world[i].copy(local[i]); else world[i].multiplyMatrices(world[parent], local[i]);
-    if (halved) matrices[slot - 1].copy(world[i]).multiply(spin.makeRotationFromQuaternion(half.copy(none).slerp(by, .5))).multiply(away[i]);
+    if (halved) matrices[slot - 1].copy(world[i]).multiply(spin.makeRotationFromQuaternion(half.copy(none).slerp(by, .5))).scale(shapes[i]).multiply(away[i]);
     world[i].multiply(spin.makeRotationFromQuaternion(by));
     // Keep joint frames orthogonal. Apply shape once in the bind frame,
     // so a child's bend never inherits shear from a shortened parent.
     matrices[slot].copy(world[i]);
-    if (thumb(digitOf(i))) matrices[slot].scale(thumbExtent);
-    matrices[slot].multiply(away[i]);
+    matrices[slot].scale(shapes[i]).multiply(away[i]);
   }
 
   // Sweep out of the plane of the palm. Turn the sensitive surface
@@ -121,33 +100,36 @@ export function arms(bones, brace) {
     set(base+2,q.setFromAxisAngle(X,.58*flex-.22),slot+2,false);
   }
 
-  function arm(first, seconds, { reach, spread, point, palm, look = 0 }) {
+  function arm(first, seconds, { reach, spread, point, palm, look = 0, at:at_ }) {
     // Shoulder, elbow, wrist and the fingers one by one: each starts when the one before is on its way.
     const stage = (from, to) => soft((reach - from)/(to - from)), at = seconds + first*.21;
     // The hand supporting the body takes the roll of its grip. Leave the
     // idle motion of the other wrist and its six fingers alone.
     const planted = brace?.side === (first ? 'left' : 'right');
     const free = planted ? 0 : 1 - soft((palm - .8)/.2)*stage(.42, .73);
-    past(q, upperArm, stage(0, .80)).multiply(r.setFromAxisAngle(X, free*(.025*sin(.47*at) + .015*sin(.83*at))));
-    // Roll the elbow out from under the belly. Tip the whole chain
-    // down and away from the crown until the fingers are past the nose.
-    const out = stage(0, .20)*(1 - stage(.28, .61)), clear = stage(.22, .47)*(1 - stage(.50, .78));
-    q.premultiply(r.setFromAxisAngle(Z, .82*out)).premultiply(r.setFromAxisAngle(sweep, -.55*clear));
-    // As the fins cup forward to look, slip both elbows below the
-    // trailing edges. A fully extended hand still reaches the same mark.
-    q.premultiply(r.setFromAxisAngle(X, .48*look*(1 - stage(.23, .47))));
-    set(0, q.premultiply(r.copy(home[0]).invert()), first + 2, true);
-    const elbow = stage(0, .92), bend = mix(.46, .16, elbow) + 1.80*sin(Math.PI*elbow**.8) + .03*free*sin(.39*at + 1);
-    // The elbow is a hinge across the upper arm.
-    set(1, q.setFromAxisAngle(X, 1.28 - bend).multiply(home[1]).premultiply(r.copy(home[1]).invert()), first + 4, true);
-    // At rest the palms lie under the belly. On the way a loose hand goes where the forearm points, and a stretched arm turns its palm down.
-    q.setFromRotationMatrix(world[1]).multiply(r.setFromAxisAngle(X, .22));
-    // Turn toward the glass after the elbow has swung forward. Earlier,
-    // the pressed pose can lie on the other side of a half turn.
-    q.slerp(atRest, 1 - stage(.02, .42)).slerp(palmDown, stage(.40, .96)).slerp(pressed, palm*stage(.31, .73));
-    const roll = planted ? brace.roll : .05*free*sin(.31*at);
-    q.multiply(r.setFromAxisAngle(X, .06*free*sin(.53*at + 2))).multiply(r.setFromAxisAngle(Z, roll));
-    set(2, q.premultiply(r.setFromRotationMatrix(world[1]).multiply(home[2]).invert()), first + 6, true);
+    if (at_) holdAt(first, at_);
+    else {
+      past(q, upperArm, stage(0, .80)).multiply(r.setFromAxisAngle(X, free*(.025*sin(.47*at) + .015*sin(.83*at))));
+      // Roll the elbow out from under the belly. Tip the whole chain
+      // down and away from the crown until the fingers are past the nose.
+      const out = stage(0, .20)*(1 - stage(.28, .61)), clear = stage(.22, .47)*(1 - stage(.50, .78));
+      q.premultiply(r.setFromAxisAngle(Z, .82*out)).premultiply(r.setFromAxisAngle(sweep, -.55*clear));
+      // As the fins cup forward to look, slip both elbows below the
+      // trailing edges. A fully extended hand still reaches the same mark.
+      q.premultiply(r.setFromAxisAngle(X, .48*look*(1 - stage(.23, .47))));
+      set(0, q.premultiply(r.copy(home[0]).invert()), first + 2, true);
+      const elbow = stage(0, .92), bend = mix(.46, .16, elbow) + 1.80*sin(Math.PI*elbow**.8) + .03*free*sin(.39*at + 1);
+      // The elbow is a hinge across the upper arm.
+      set(1, q.setFromAxisAngle(X, 1.28 - bend).multiply(home[1]).premultiply(r.copy(home[1]).invert()), first + 4, true);
+      // At rest the palms lie under the belly. On the way a loose hand goes where the forearm points, and a stretched arm turns its palm down.
+      q.setFromRotationMatrix(world[1]).multiply(r.setFromAxisAngle(X, .22));
+      // Turn toward the glass after the elbow has swung forward. Earlier,
+      // the pressed pose can lie on the other side of a half turn.
+      q.slerp(atRest, 1 - stage(.02, .42)).slerp(palmDown, stage(.40, .96)).slerp(pressed, palm*stage(.31, .73));
+      const roll = planted ? brace.roll : .05*free*sin(.31*at);
+      q.multiply(r.setFromAxisAngle(X, .06*free*sin(.53*at + 2))).multiply(r.setFromAxisAngle(Z, roll));
+      set(2, q.premultiply(r.setFromRotationMatrix(world[1]).multiply(home[2]).invert()), first + 6, true);
+    }
     for (let i = 0; i < FINGERS; i++) {
       const turn = (i*5) % FINGERS, open = stage(.36 + .05*turn, .80 + .04*turn);
       const idle = free*(.5*sin(at*(.37 + .031*i) + 2.1*i) + .5*sin(at*(.61 - .027*i) + 4.7*i));
@@ -173,17 +155,33 @@ export function arms(bones, brace) {
     set(i, lying(direction, back).premultiply(r.invert()), slot, i < 3);
   }
 
+  /** The hand at a WRIST and in a TURN (its x across, y the back of the hand, z towards the fingers), both in the axes of the body. OUT: where the elbow points. The forearm turns along its
+   *  whole length: the elbow takes one half of what the hand is turned about it, the wrist the other. For a left arm all is given as for its mirror picture. */
+  function holdAt(first, { wrist, turn, out }) {
+    plant(first, wrist, out, turn);
+    q.copy(turn).premultiply(r.setFromRotationMatrix(world[1]).multiply(home[2]).invert());
+    set(2, q, first + 6, true);
+  }
+
   /** Solve the elbow with the wrist planted. */
-  function plant(first, wrist) {
+  function plant(first, wrist, side = [1,-.45,0], turn) {
     const reach = wrist.clone().sub(new T.Vector3(...bones[0].at));
-    const length = reach.length(), axis = reach.clone().normalize();
-    const along = (length*length + bones[0].long**2 - bones[1].long**2)/(2*length);
-    const out = new T.Vector3(1,-.45,0);
+    // A place that the arm cannot reach is as near as it gets.
+    const length = Math.min(reach.length(), .995*(upperLong + foreLong)), axis = reach.clone().normalize();
+    reach.copy(axis).multiplyScalar(length);
+    const along = (length*length + upperLong**2 - foreLong**2)/(2*length);
+    const out = new T.Vector3(...side);
     out.addScaledVector(axis,-out.dot(axis)).normalize();
-    const upper = axis.multiplyScalar(along).addScaledVector(out, Math.sqrt(bones[0].long**2 - along**2));
+    const upper = axis.multiplyScalar(along).addScaledVector(out, Math.sqrt(upperLong**2 - along**2));
     const fore = reach.sub(upper);
     aim(0, first+2, upper, fore);
-    aim(1, first+4, fore, [1,.45,0]);
+    const back = new T.Vector3(1,.45,0);
+    if (turn) {
+      const way = fore.clone().normalize(), bent = upper.clone().negate(), wanted = Y.clone().applyQuaternion(turn);
+      for (const one of [bent, wanted]) one.addScaledVector(way, -one.dot(way)).normalize();
+      back.copy(bent).applyAxisAngle(way, .5*Math.atan2(bent.clone().cross(wanted).dot(way), bent.dot(wanted)));
+    }
+    aim(1, first+4, fore, back);
   }
 
   /** The pad is a rounded cap centred 7 mm short of the last bone's end

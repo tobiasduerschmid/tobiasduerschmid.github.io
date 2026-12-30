@@ -37,7 +37,7 @@ async function play({from,fps,frames}) {
       const suited = mesh.parent.children.some(child => child.geometry?.hasAttribute('armAt'));
       const pose = rigs.get(mesh);
       const name = mesh.parent.name || mesh.geometry.name;
-      check.test(mesh,pose,suited,stamp+' '+name+' seed '+pose.individual.value.y);
+      check.test(mesh,pose,suited,stamp+' '+name+' seed '+pose.body.value.w);
       coverage.add(suited ? 'suited' : mesh.material.defines?.BRACED_WRISTS ? 'braced' :
         mesh.isInstancedMesh ? 'school' : pose.build.value.x>1.1 ? 'child' : 'adult');
     });

@@ -1,5 +1,6 @@
 // What the water in a suit does to the light: it bends what one sees through it, throws moving nets of light on the body, and glows softly
 // where the star shines through. Used by suit.mjs.
+import { smoothfall } from './builder-stroke.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { picture } from './assets.mjs';
 import { worn } from './suit.mjs';
@@ -43,27 +44,50 @@ float lightNet(vec3 p, float t) {
   return .30 + 3.4*min(a, b) + .9*a*b;
 }`;
 
+const skinRead = 'diffuseColor.rgb = skin.colour;';
 /** The body in its water: the star's light reaches it as a moving net. */
 export function inWater(material, light, now) {
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     shader.uniforms.waterClock = now.seconds;
+    shader.uniforms.starWay = { value:light.way };
+    shader.uniforms.starFrom_ = { value:light.seen ?? light.way };      // SEEN: where the star stands in the picture, if a scene shows it elsewhere than its light comes from
+    shader.uniforms.starColour = { value:light.colour };
     shader.uniforms.netTile = netOfLight();
+    if (!shader.fragmentShader.includes(skinRead)) throw Error('The skin of the builders is read in another way now.');
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform float waterClock;\n' + net + '\nvoid main() {')
-      // In clear water, without the brown of their sea, one sees how blue their skin is.
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(.3,.5,.2))*vec3(.40,.85,1.75), .85);')
+      .replace('void main() {', 'uniform float waterClock; uniform vec3 starWay, starColour, starFrom_;\n' + net + '\nvoid main() {')
+      // In clear water, without the brown of their sea, one sees how blue their skin is. Eyes and ears keep their own colours.
+      .replace(skinRead, skinRead + `
+        // It is bright in there. One sees the whole ring of the iris, not only the side that a lamp shines on.
+        if (skin.eye > .5) { diffuseColor.rgb *= 1.9; skin.glow += .10*diffuseColor.rgb; }
+        if (vFace.x < .5) { float pale = dot(diffuseColor.rgb, vec3(.3,.5,.2)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(.60, 1., smoothfall(-.80, -.62, vRest.z))*pale/(1. + 1.6*pale)*vec3(.30,.85,1.85), .85); }`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         float netHere = lightNet(vRest, waterClock);
-        reflectedLight.directDiffuse *= netHere*vec3(.80, .92, 1.10); reflectedLight.directSpecular *= netHere;`);
+        reflectedLight.directDiffuse *= netHere*vec3(.80, .92, 1.10); reflectedLight.directSpecular *= netHere;
+        // The water in the suit shines, too: it scatters the star to all sides, and the blue of the sky in the shade. So nobody in it has a black side.
+        vec3 toStar = (viewMatrix*vec4(starWay, 0.)).xyz;
+        vec3 scattered = starColour*vec3(.20, .15, .105)*(.60 + .40*dot(normal, toStar)) + vec3(.26, .48, .64);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb*scattered*(.8 + .2*netHere);
+        #ifndef SIMPLE
+          reflectedLight.indirectSpecular += skin.above*scattered*.34;
+        #endif
+        // The star itself stands behind and to one side. Its light comes round lip, chin and cheek as a golden edge that softens into the blue, puts a spark on the eyes and shines through the ears.
+        vec3 low = normalize(vec3((viewMatrix*vec4(starFrom_, 0.)).xy, -.05)), toLens = normalize(vViewPosition);
+        // Close to the star it cannot get brighter than the skin can show.
+        vec3 star_ = starColour*min(1., 4.2/max(max(starColour.r, starColour.g), .001));
+        float edge = 1. - saturate(dot(normal, toLens)), side_ = dot(normal, low), onFace = mix(.30, 1., smoothfall(-.72, -.52, vRest.z));
+        if (skin.eye > .5) reflectedLight.indirectSpecular += star_*vec3(1., .72, .36)*.55*smoothstep(.955, .985, dot(reflect(-toLens, normal), normalize(vec3(.8*low.x, .35*low.y, .77))));
+        else if (vFace.x > 1.5) reflectedLight.indirectDiffuse += star_*skin.through*vec3(1.1, .85, .55)*.85;
+        else reflectedLight.indirectDiffuse += star_*vec3(1., .50, .14)*.34*onFace*smoothstep(.22, .85, side_)*(.03 + edge*edge)*(.75 + .25*netHere);`);
   };
   material.customProgramCacheKey = () => 'a builder in a suit';
 }
 inWater.pictures = async () => ({ veins:await picture('suit-veins'), touched:await picture('suit-touched') });
 
 const surface = /* glsl */`
-${surfaceGradient}
+${smoothfall}${surfaceGradient}
 uniform vec3 starWay, starColour;
 uniform float starWide, waterClock, lampLight, detail;
 uniform sampler2D veins, touched;
@@ -131,18 +155,25 @@ const through = /* glsl */`
   material.transmissionAlpha = 1.;
   vec3 pos = vWorldPosition, ray = normalize(pos - cameraPosition), n = transformNormalByInverseViewMatrix(normal, viewMatrix), smooth_ = transformNormalByInverseViewMatrix(normalize(vNormal), viewMatrix);
   float unit_ = length(vec3(modelMatrix[0]));
+  // The head lies free in the wide front of the suit. Water between it and us hardly bends its picture, so one sees it where it is; the change to the shoulders, which the skin touches, is slow.
+  float window_ = vDeep.g > .5 ? 0. : smoothfall(-.30, .16, vRest.z)*(1. - smoothstep(.26, .52, abs(vRest.x)));
   // Into the water. What lies in it is met after GAP; where nothing is met, the light leaves on the far side, bent once more by as much.
   vec3 normal_ = normalize(mix(smooth_, n, .10));
-  vec3 inside = refract(ray, normal_, 1./1.12), straight_ = refract(ray, smooth_, 1./1.12);
-  float gap = vDeep.r*.3*unit_/max(.12, -dot(straight_, smooth_));
+  float bends = 1./mix(1.12, 1.04, window_);
+  vec3 inside = refract(ray, normal_, bends), straight_ = refract(ray, smooth_, bends);
+  float gap = vDeep.r*.3*unit_/max(.12, -dot(straight_, smooth_))*(1. - window_);
   // A tiny ridge should not pull the far star back and forth across a wing.
-  vec3 leaves = normalize(2.*refract(ray, smooth_, 1./1.33) - ray);
+  vec3 leaves = normalize(mix(2.*refract(ray, smooth_, 1./1.33) - ray, ray, .92*window_));
   vec4 d = seenAt(pos + leaves*400., pos + leaves*400., 1.);
   vec2 on = abs(waterUV(pos + leaves*400.)*2.-1.);
   float inPicture = (1.-smoothstep(.94, 1.02, max(on.x, on.y)))*step(0., dot(leaves, ray));
   // Past the edge of the picture nobody has drawn anything: the star is where it is, and the night is taken from the nearest edge.
   vec3 night_ = min(textureLod(transmissionSamplerMap, clamp(waterUV(pos + leaves*400.), .06, .94), 6.).rgb, vec3(.012, .018, .030));
   vec3 beyond = starFrom(leaves, .30)*vec3(.16, .085, .028) + mix(night_, d.rgb*min(1., .22/max(.001, max(d.r, d.g)))*(1. - smoothstep(.4, .95, d.a)), inPicture);
+  // Through the front one sees the night behind it, stars and all. They swim a little, for the water is never still.
+  vec2 swims = .0016*vec2(sin(9.*vRest.y + 1.3*waterClock) + sin(17.*vRest.x - .9*waterClock), sin(11.*vRest.x + 1.1*waterClock));
+  vec4 straightOn = textureLod(transmissionSamplerMap, waterUV(pos), 0.);
+  beyond = mix(beyond, textureLod(transmissionSamplerMap, waterUV(pos) + swims, 0.).rgb, window_*inPicture);
   // Trace front to back, adding only the new coverage of each depth. A
   // partial hit cannot switch a whole sample on or off on the next frame.
   vec3 body_ = vec3(0.);
@@ -172,8 +203,22 @@ const through = /* glsl */`
     shaded += weight*(1.-.095*max(0., probe-1.));
     occupied += weight;
   }
+  // Where a ray just misses the thin wing, the water still carries the light of the skin on both sides of the gap. Else a dark slit would stand in the wing.
+  // Along the front edge clear water stands before the wing, and that is right.
+  if (occupied < .95 && window_ < .5 && vRest.z + .713 - 1.581*pow(abs(vRest.x), 1.45) > .15) {
+    vec4 both = vec4(0.); vec2 deep_ = waterUV(pos + straight_*gap), near_ = waterUV(pos), tall = vec2(.030*unit_)*vec2(projectionMatrix[0][0], projectionMatrix[1][1])/max(.1, distance(pos, cameraPosition));
+    for (int i = 0; i < 12; ++i) {
+      float a = .7854*float(i); vec2 middle = i < 8 ? near_ : deep_; vec4 hit = textureLod(transmissionSamplerMap, middle + tall*(i % 2 == 0 ? 1.4 : 3.6)*vec2(cos(a), sin(a)), 2.);
+      float there = smoothstep(.45, .9, hit.a); both += vec4(hit.rgb*there, there);
+    }
+    float carries = (1. - occupied)*smoothstep(.0, .5, both.a);
+    body_ += both.rgb/max(both.a, .01)*carries; depth_ += 1.5*carries; shaded += carries; occupied += carries;
+  }
   body_ += beyond*(1.-occupied);
   float long_ = gap*(depth_ + 4.*(1.-occupied))/unit_;
+  // In the front the way through the water is that through a ball of it, or as far as the head that swims in it.
+  float headThere = smoothstep(.5, .95, straightOn.a), round_ = textureLod(transmissionSamplerMap, waterUV(pos), 5.).a, chord = .56*max(mix(.06, .55, smoothstep(.25, .6, round_)), -dot(ray, smooth_));
+  long_ = mix(long_, mix(chord, .30*chord, headThere), window_);
   #ifdef SUIT_OPTICS
     // Water refracts blue slightly more than red. Restrict the split to
     // the transmitted colour of a surface that the green ray actually met.
@@ -192,7 +237,7 @@ const through = /* glsl */`
   mat3 turn_ = mat3(modelMatrix)/unit_; vec3 own = normalize(inside*turn_);
   vec4 air = vec4(0.); if (detail > .5) air = bubble(bubbles[0], vRest, own, inside, turn_, 1.); if (air.a == 0.) air = bubble(bubbles[1], vRest, own, inside, turn_, 2.);
   if (air.a == 0.) air = bubble(bubbles[2], vRest, own, inside, turn_, 3.); if (air.a == 0.) air = bubble(bubbles[3], vRest, own, inside, turn_, 4.);
-  body_ = mix(body_, air.rgb, air.a*(1. - vDeep.g));
+  body_ = mix(body_, air.rgb, air.a*(1. - vDeep.g)*(1. - headThere*window_));
   // The star shines through the water and lights it from within, like honey-coloured glass: the water beside the body, that is, for what
   // lies before the body is in its shade and keeps only a trace of the cold night. On the side of the star it is brightest.
   float towards = max(0., dot(ray, starWay)), nets = lightNet(vRest + .10*smooth_, waterClock), strong_ = dot(starColour, vec3(.33));
@@ -206,14 +251,24 @@ const through = /* glsl */`
   glow += lampLight*vec3(.30, .135, .045)*full*exp(-3.2*length(vRest - vec3(0., .05, -.35)))*(.6 + .4*nets)*(1. - .6*shaded);
   // Where the water ends it gathers the star to a bright line, and past that there is only the thin skin.
   float width_ = fwidth(flat_);
-  glow += strong_*vec3(1., .66, .26)*(.55*causticLine(flat_-.74,.045,width_) + .07*causticLine(flat_-.55,.12,width_))*lit*lit*behind*(.4 + .6*nets)*(1. - .7*vDeep.g);
+  glow += strong_*vec3(1., .66, .26)*(.55*causticLine(flat_-.74,.045,width_) + .07*causticLine(flat_-.55,.12,width_))*lit*lit*behind*(.4 + .6*nets)*(1. - .7*vDeep.g)*(1. - (1. - vDeep.g)*smoothstep(.45, .8, round_));
+  // Directly before the head it is clear.
+  float clear_ = smoothfall(-.98, -.72, vRest.z)*window_*headThere*(1. - smoothstep(.55, .95, flat_));
+  // Where the wide front laps over the breast it is the same skin that goes on: no bright edge there, else it would look like a bowl put over the head.
+  float laps = window_*max(headThere, smoothstep(.3, .65, round_));
+  glow *= 1. - max(.75*max(clear_, laps), laps*smoothstep(.35, .75, flat_));
+  // The folds under the throat are filled with blue light, as everything in water is.
+  glow += laps*smoothfall(-.14, -.03, vRest.y)*vec3(.007,.030,.058);
+  // Only the outline of the whole suit has a bright rim, never a fold that lies before the body.
+  float fold = (1. - vDeep.g)*smoothstep(.45, .80, round_)*smoothstep(.35, .75, flat_);
+  glow *= 1. - fold;
   vec3 shine_ = normalize(mix(smooth_, n, .55));
-  vec3 mirror_ = reflect(ray, shine_); float bright_ = .02 + .98*pow(1. - clamp(dot(-ray, shine_), 0., 1.), 5.);
+  vec3 mirror_ = reflect(ray, shine_); float bright_ = (.02 + .98*pow(1. - clamp(dot(-ray, shine_), 0., 1.), 5.))*(1. - max(laps, fold));
   vec3 thrown = starFrom(mirror_, clamp(length(fwidth(smooth_))/starWide,.035,.5));
   totalDiffuse = body_*(1. - bright_) + glow;
   totalSpecular = thrown*bright_;
   // The ribs of the skin are clear, too, but thicker: they catch the light along one flank.
-  float edge_ = pow(flat_, 2.5);
+  float edge_ = pow(flat_, 2.5)*(1. - fold);
   totalDiffuse *= 1. - .22*suit.vein;
   totalDiffuse += starColour*suit.vein*(.0015 + .010*lit*lit*lit + .12*edge_*lit)*vec3(1., .93, .78);
   #ifdef REFLECT_SKY
@@ -221,8 +276,8 @@ const through = /* glsl */`
     float rim = smoothstep(.07, .94, flat_);
     vec3 sea = vec3(.008,.23,.36);
     float caustic = min(1.5, nets*nets);
-    totalDiffuse += sea*(.05 + .21*rim + .51*full*caustic + .125*suit.vein + .13*vDeep.g)*(1. - .58*lit);
-    totalSpecular += vec3(.12,.52,.9)*smoothstep(.68,.96,flat_)*(.12+.36*(1.-lit))*(.23+.77*caustic);
+    totalDiffuse += (1. - max(.80*max(clear_, laps), laps*smoothstep(.35, .75, flat_)))*(1. - fold)*sea*(.05 + .21*rim + .51*full*caustic + .125*suit.vein + .13*vDeep.g)*(1. - .58*lit);
+    totalSpecular += (1. - fold)*vec3(.12,.52,.9)*smoothstep(.68,.96,flat_)*(.12+.36*(1.-lit))*(.23+.77*caustic);
   #endif
   // What works in the skin glows by itself, and its metal has the colour of old gold.
   totalDiffuse = mix(totalDiffuse, starColour*vec3(.050, .030, .011)*(.25 + lit) + vec3(.012, .013, .020), .85*suit.metal) + lampLight*suit.light*vec3(1.05, .66, .20);
@@ -241,6 +296,9 @@ const relief = /* glsl */`
   vec3 grown = arm ? vec3(0.) : texture2D(veins, at).rgb*step(at.y, 1.);
   if (!arm) { float t = vRest.z - 1.2; grown.r = max(grown.r, step(0., t)*pow(clamp(.5 + .5*cos(t*70.), 0., 1.), 24.)*.8); }
   suit.vein = grown.r; suit.mesh_ = grown.g; suit.frost = grown.b*(1. - smoothstep(.45, .75, vRest.z));
+  // Towards the face the skin gets clear and smooth.
+  float front = arm ? 0. : smoothfall(-.86, -.42, vRest.z);
+  suit.vein *= 1. - .85*front; suit.mesh_ *= 1. - front; suit.frost *= 1. - front;
   suit.light = suit.metal = 0.;
   // It has been worn for long: fine scratches, and on one wing a patch where it was mended.
   vec4 used = texture2D(touched, vRest.xz*2.6 + vRest.y); float mended = arm ? 9. : length((vRest.xz - vec2(-.44,.06))*vec2(1.,1.35) + .012*(used.b - .5))/.062;
