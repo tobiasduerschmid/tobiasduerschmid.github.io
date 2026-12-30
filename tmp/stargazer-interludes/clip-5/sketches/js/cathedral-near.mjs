@@ -444,12 +444,15 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     gl.enable(gl.CULL_FACE);
     gl.frontFace(dot(cross(right, up), ahead) > 0 ? gl.CW : gl.CCW);
     if (!alone) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    allBones(begin('bone', false), { eye, look, focal, middle, high, detail, hides:outside && shut > .995 ? .985 : starSize*.99 });
+    const occultedRadius = l.hideDisc ? 0 : starSize*.99;
+    allBones(begin('bone', false), { eye, look, focal, middle, high, detail, hides:outside && shut > .995 ? .985 : occultedRadius });
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     // PATCHES keep a mirrored star calm while its image runs over the mirrors. The star itself is always sharp.
-    const star = begin('star', false); cubes(star); set(star, { patches:0, alive:l.face });
-    gl.bindVertexArray(starBall.vao);
-    gl.drawArrays(gl.TRIANGLES, 0, starBall.count);
+    if (!l.hideDisc) {
+      const star = begin('star', false); cubes(star); set(star, { patches:0, alive:l.face });
+      gl.bindVertexArray(starBall.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, starBall.count);
+    }
     gl.disable(gl.CULL_FACE);
     gl.frontFace(gl.CCW);
 

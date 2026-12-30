@@ -38,8 +38,9 @@ export async function gaps({renderer}){
 
 // In the city the shell is seen above the rippling surface, through many
 // metres of blue. Re-project from the exact eye so the tower occludes it.
-function refracted(scene,shell){
+function refracted(scene,shell,evening){
   const mat=new T.ShaderMaterial({
+    defines:evening?{EVENING:1}:{},
     uniforms:{image:{value:shell.picture},toward:{value:vec()},extent:{value:.16},tide:{value:0}},
     depthWrite:false,side:T.BackSide,transparent:true,blending:T.AdditiveBlending,
     vertexShader:`
@@ -67,6 +68,10 @@ function refracted(scene,shell){
         uv+=.00075*drift+.00029*sin(247.*sea-.76*tide);
         vec3 source=undeveloped(pow(texture2D(image,uv).rgb,vec3(2.2)));
         vec3 warm=clamp(source,vec3(0.),vec3(8.5,5.9,3.25))*vec3(.69,.68,.75);
+        #ifndef EVENING
+          // In daylight only diffuse light reaches the garden through the shell.
+          warm+=vec3(.19,.078,.023)*exp(-2.6*r*r);
+        #endif
         gl_FragColor=vec4(warm,1.-smoothstep(1.,1.68,r));
       }`
   });
@@ -90,13 +95,14 @@ function count(t){
 
 /** Stage the actual shell over the reef. Call update after the water clock
  * and lens. The optional fourth argument changes submerged attenuation. */
-export async function observeStar(scene,tools,{at=[-25.81,24,-12],radius=12.4}={}){
+export async function observeStar(scene,tools,{at=[-25.81,24,-12],radius=12.4,evening=false}={}){
   const shell=await risingShell(tools);
-  const under=refracted(scene,shell),origin=vec(...at);
+  const under=refracted(scene,shell,evening),origin=vec(...at);
   const water=scene.children.find(ob=>ob.material?.uniforms?.lowSun)?.material.uniforms;
   return {origin,radius,shell,dispose:shell.dispose,update(camera,t,shut=0,attenuation=.06){
     if(water)water.sunlight.value.multiplyScalar(attenuation);
-    watch(shell,camera,origin,radius,t,{shut,starGain:.25,nights:.07});
+    const daylight=evening ? {} : {hideDisc:true,glows:0};
+    watch(shell,camera,origin,radius,t,{shut,starGain:.25,nights:.07,...daylight});
     under(camera,origin,radius,t);
   }};
 }
@@ -105,7 +111,7 @@ export async function oldStar(tools){
   const {banquet}=await import('./film-garden.mjs');
   const garden=await banquet(tools);
   const {scene,camera}=garden;
-  const sun=await observeStar(scene,tools);
+  const sun=await observeStar(scene,tools,{evening:true});
   const alternate=new URLSearchParams(location.search).get('angle')==='B';
   const shafts=scene.getObjectByName('Garden | Water shafts');
   // The pale beams pass behind us. The broad twilight is retained, while
