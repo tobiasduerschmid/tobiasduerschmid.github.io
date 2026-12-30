@@ -9,8 +9,8 @@ const cuts = [
   ['library',4,-.55,'The archive','A sea of writing gives way to photographs. At a wedding, matching waves of gold and turquoise meet across two swimmers’ wings. Two artists shape a flower from glowing plankton as the current carries it away. In a moving picture a suited swimmer cuts lunar rock with a glowing wire.'],
   ['reef',5,-2+extraOnMoon,'Their home','Winged swimmers glide through shafts of sunlight toward a golden observatory. Blue towers stretch away into the depths.'],
   ['mind',6,-.4,'The city thinks','A builder reaches out and touches the stone. Light branches through the whole city. Swimmers follow a tunnel of hoops as it bends around a rock.'],
-  ['spots',7,-.7,'Three spots','The small swimmer banks. Three white spots catch the sun on its left wing.'],
-  ['window',9,-1,'The last window','Dusk settles over the reef. The window reflects another swimmer holding a camera. As the child peers in, the planets and engraved glass behind it come into focus. The camera sinks below the window.'],
+  ['spots',7,-.7,'Three spots','The small swimmer banks. Focus shifts from its bright yellow eyes to three white spots on its left wing.'],
+  ['window',9,-1,'The last window','Dusk settles over the reef. The window reflects another swimmer holding a camera. The child tilts its head to look inside. The planets and engraved glass come into focus. The camera sinks below the window.'],
   ['descent',13,tiltLead+tiltDuration,'Below the reef','Cables lead down through a trench. Tiny lights drift like stars beyond the last of the daylight.'],
   ['detector',14,-.79,'The array','Rows of illuminated sensors hang in the deep ocean. The camera operator appears again in the curved glass.'],
   ['origin',16,-.65,'An early sky','In a film from the archive, a luminous sea thins and streams of tiny particles travel freely. A single capture registers on an instrument.'],
@@ -45,7 +45,7 @@ const cuts = [
 ];
 // How far into a shot its best picture lies, for those who see one held picture of each. Without a number it is a little after the middle.
 // Hold the second pinch while the other thumb is still planted on the rail.
-const bestMoment = { glass:.86, library:.82, reef:.28, window:.64, detector:.98, watch:.34, count:.974, other:.83, silent:.50, check:.395, gravity:.36, record:.83, launch:.225, building:.014, star:.17 };
+const bestMoment = { glass:.86, library:.82, reef:.28, spots:.33, window:.63, detector:.98, watch:.34, count:.974, other:.83, silent:.50, check:.395, gravity:.36, record:.83, launch:.225, building:.014, star:.17 };
 // The transcript and the camera still refer to whole recording takes.
 // On longer takes with measured pauses, reveal one clause at a time.
 // Offsets are local to the recording so recutting earlier scenes is safe.

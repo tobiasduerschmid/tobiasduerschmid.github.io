@@ -147,7 +147,8 @@ export function childAt(s, time) {
   // While she looks at the spots the left wing is raised towards us.
   const shown = ease(6.8, 9.2, s)*(1-ease(14, 17, s));
   free.multiply(tilt.setFromAxisAngle(new T.Vector3(0,0,1), 1.0*shown+.07*Math.sin(time*.8)*(1-ease(28,30,s))));
-  against(.12, .62+.05*Math.sin(time*.4), .05*Math.sin(time*.5), bound);
+  // Lean in with the last stroke so the neck needn't fold all the way to the pane.
+  against(.12+.24*ease(29.75,31.45,s), .62+.05*Math.sin(time*.4), .05*Math.sin(time*.5), bound);
   const place = child(s);
   return { at:[place[0], place[1]+.03*Math.sin(time*.7)*ease(29,31,s), place[2]], turn:free.clone().slerp(bound, ease(28.4, 30.6, s)), still:ease(28.6, 30.8, s), glide:shown };
 }
@@ -183,6 +184,11 @@ export function elderAt(s, time, withChild = false) {
   return { at:elder(s), turn:free.clone(), visible:s < 23 };
 }
 
+// Pull in dioptres so the blur changes evenly as the lens moves between planes.
+function pullFocus(lens, distance, share) {
+  lens.focus = 1/T.MathUtils.lerp(1/lens.focus, 1/distance, share);
+}
+
 /** OPENING: the shot 'reef', which has a way of its own. SUBJECT: whose eyes the lens is set to, once the camera is with it. */
 export function cameraAt(camera, s, opening = false, windowFrame, subject) {
   const inwards = windowFrame ? peek(s) : 0;
@@ -209,11 +215,21 @@ export function cameraAt(camera, s, opening = false, windowFrame, subject) {
   if (camera.fov !== wide) { camera.fov = wide; camera.updateProjectionMatrix(); }
   camera.userData.focus = T.MathUtils.lerp(opening ? T.MathUtils.lerp(16, 7.6, ease(5.5, 7.6, s)) : 14, near, pull);
   camera.userData.aperture = T.MathUtils.lerp(.18, .9, opening ? 0 : 1-ease(15, 19, s))+.35*ease(29,31,s)*(1-ease(32,34,s));
+  // Start on “See”, hold through “left wing”, then catch the next look up at the elder.
+  const seconds = s - starts.spots;
+  const marks = ease(2.41, 3.22, seconds)*(1-ease(5.1, 6.32, seconds));
+  if (subject && marks > 0) {
+    // Centre of the ivory patches on the child's raised wing, in body space.
+    // Stop down a little to keep all three in focus as the wing banks.
+    const wing = subject.root.localToWorld(here.set(-.40, .10, .055));
+    pullFocus(camera.userData, -wing.applyMatrix4(camera.matrixWorldInverse).z, marks);
+    camera.userData.aperture *= 1-.28*marks;
+  }
   if (windowFrame) {
-    // Pull the lens in dioptres from the child to the engraved dials, once the child has looked at the chart and back.
+    // Pull from the child to the engraved dials, once the child has looked at the chart and back.
     const inside = ease(17.2,18.2,windowFrame.seconds)*(1-ease(32.65,34.38,s));
     const distance = camera.position.distanceTo(here.set(-4.25,-.48,-1.45));
-    camera.userData.focus = 1/T.MathUtils.lerp(1/camera.userData.focus,1/distance,inside);
+    pullFocus(camera.userData, distance, inside);
     camera.userData.aperture += .49*inside;
   }
 }

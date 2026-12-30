@@ -14,7 +14,7 @@ import { braceWrists, ROUND } from './builder-stroke.mjs';
 const bands = await model('builder-band');
 for (const band of [bands.arm, bands.armLens, bands.tail, bands.tailLens]) band.boundingSphere = nearby[2].boundingSphere;
 const both = value => typeof value === 'object' ? { left:0, right:0, ...value } : { left:value, right:value };
-/** By its number a skin has its lamps and the colour of its eyes. This one gives the astronomer teal eyes. */
+/** Keep the astronomer's pattern of lights at every age. The three spots and yellow eyes follow MARKED. */
 const ASTRONOMER = 9;
 
 /** The size of a head against the form it was drawn in. Seen from the back, as in this film, a head is the nearest thing to the lens and the wings are seen narrow; so it is a little smaller here. */

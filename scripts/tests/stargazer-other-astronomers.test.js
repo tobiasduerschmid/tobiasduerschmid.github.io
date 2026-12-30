@@ -22,6 +22,65 @@ test('The moving archive holds until half a second before Sophia introduces the 
   assert.equal(introduction.at - shot('reef').from, .5);
 });
 
+async function youngSwimmer() {
+  const T = await import('../../js/vendor/three/0.185.1/three.module.min.js');
+  const { createFace, faceUniforms } = await import('../../js/voidbound/other-astronomers/builder-face.mjs');
+  const { childAt } = await import('../../js/voidbound/other-astronomers/reef-journey.mjs');
+  const root = new T.Group();
+  root.scale.setScalar(.46);
+  const moving = {
+    ...faceUniforms(), child: { value: 1 }, cradle: { value: new T.Vector4(0, 0, 0, 0) },
+    swim: { value: new T.Vector4() }, laid: { value: new T.Vector2() },
+  };
+  const swimmer = { root, moving, face: createFace(root, moving), coarser() {} };
+  return (take, time) => {
+    const { at, turn } = childAt(take, time);
+    root.position.fromArray(at);
+    root.quaternion.copy(turn);
+    moving.swim.value.x = time;
+    return swimmer;
+  };
+}
+
+test('Focus leaves the eyes for the three spots and returns by the next line', async () => {
+  const { lines, shot } = await film();
+  const { PerspectiveCamera } = await import('../../js/vendor/three/0.185.1/three.module.min.js');
+  const { cameraAt, starts } = await import('../../js/voidbound/other-astronomers/reef-journey.mjs');
+  const { eyeDistance } = await import('../../js/voidbound/other-astronomers/builder-face.mjs');
+  const child = await youngSwimmer(), camera = new PerspectiveCamera(39, 16 / 9, .12, 320);
+  const spots = shot('spots'), line = lines.find(l => l.words.includes('three white spots'));
+  function focusAt(time) {
+    const take = starts.spots + time - spots.from;
+    const swimmer = child(take, time);
+    cameraAt(camera, take, false, undefined, swimmer);
+    return { focus: camera.userData.focus, eyes: eyeDistance(camera, swimmer) };
+  }
+  for (const at of [line.at + 1, lines[lines.indexOf(line) + 1].at]) {
+    const { focus, eyes } = focusAt(at);
+    assert.ok(Math.abs(focus - eyes) < .01, 'Face in focus at ' + at);
+  }
+  // Median depths in metres sampled from the three ivory patches in the rendered shot.
+  for (const [offset, wing] of [[2.54, 1.668], [2.99, 1.683], [4.29, 1.618]]) {
+    assert.ok(Math.abs(focusAt(line.at + offset).focus - wing) < .035, 'Wing in focus at +' + offset);
+  }
+});
+
+test('The child bows into the window, turns to the chart, then faces the planet again', async () => {
+  const { shot } = await film(), window = shot('window'), child = await youngSwimmer();
+  const { Euler, Vector3 } = await import('../../js/vendor/three/0.185.1/three.module.min.js');
+  const { play } = await import('../../js/voidbound/other-astronomers/builder-acting.mjs');
+  const { windowTime } = await import('../../js/voidbound/other-astronomers/reef-journey.mjs');
+  const places = { planet: new Vector3(-4.4, -.76, -1.27), chart: new Vector3(-5.67, .1, -4.63) };
+  for (const [seconds, target] of [[15.4, 'planet'], [16.5, 'chart'], [17.8, 'planet']]) {
+    const swimmer = child(windowTime({ ...window, seconds }), window.from + seconds);
+    play('window', 'child', swimmer, seconds, places);
+    const { x, y, z } = swimmer.moving.faceHead.value;
+    const nose = new Vector3(0, 0, -1).applyEuler(new Euler(y, -x, z, 'ZXY')).applyQuaternion(swimmer.root.quaternion);
+    const toward = places[target].clone().sub(swimmer.root.position).normalize();
+    assert.ok(nose.dot(toward) > .75, 'The head follows the eyes toward the ' + target);
+  }
+});
+
 test('At the window we see the instruments, sink on “then” and tilt on “deep down”', async () => {
   const { lines, shot } = await film();
   const { PerspectiveCamera, Vector3 } = await import('../../js/vendor/three/0.185.1/three.module.min.js');

@@ -36,12 +36,16 @@ const float LOOK_ = ${(look && Math.max(look, .65)).toFixed(4)};
   const float BROW_LIGHT = 1., IRIS_LIGHT = 1.;
   #define BROW_COLOUR vec3(.20,1.,.86)
 #endif
-/** The colour of the eyes of number N: teal, sea green, blue, violet, grey-blue or dark brown, no two quite alike. Never gold: only the three friends have that. */
+/** The astronomer's yellow irises go with the three spots, even in reflections and archive photographs. */
 vec3 irisOf(float n) {
+  #ifdef MARKED
+  return vec3(1.30,.99,.018);
+  #else
   // Numbers of neighbours in a crowd differ by 7, 23 or 29, so this goes evenly round the six.
   float lot = mod(floor(n + .5)*7. + 3., 6.) + .5, shade = .82 + .36*fract(sin(n*17.93)*5731.7);
   vec3 tint = lot < 1. ? vec3(.010,.520,.430) : lot < 2. ? vec3(.045,.500,.060) : lot < 3. ? vec3(.012,.105,.360) : lot < 4. ? vec3(.230,.060,.480) : lot < 5. ? vec3(.130,.260,.400) : vec3(.150,.052,.030);
   return mix(tint*shade, vec3(1.,.37,.016), irisGold);
+  #endif
 }
 /** A direction, or nothing at all where there is none: only the skin of the head knows its nose and its crown. */
 vec3 safely(vec3 v) { return v*inversesqrt(max(dot(v, v), 1e-10)); }
@@ -98,9 +102,14 @@ vec3 readEye(vec3 eye, vec3 n) {
   skin.mirror = reflect(-v, n);
   // A glint is small, however small the eye: it never fills the iris.
   skin.sharp = max(.980 - .9*length(fwidth(n)), .972);
-  // Animals of the deep have a mirror behind the retina. It sends back a breath of teal, never a glow.
+  // The mirror behind the retina returns some light even in the dark.
   float small_ = clamp(px*5., 0., 1.);
-  skin.glow = iris*mix(.02, .05*IRIS_LIGHT, small_*small_)*inside*mix(shade, 1., .5*small_)*mix(aslant, 1., small_)*(1. - hole)*toUs;
+  #ifdef MARKED
+  float returned = mix(.28, .42, small_*small_);
+  #else
+  float returned = mix(.02, .05*IRIS_LIGHT, small_*small_);
+  #endif
+  skin.glow = iris*returned*inside*mix(shade, 1., .5*small_)*mix(aslant, 1., small_)*(1. - hole)*toUs;
   // The pale water above is mirrored on every wet eye, a little higher than where one looks from.
   vec3 above = normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz + .80*v);
   // How bright that water is, the light of the scene says (eyeGlints).

@@ -5,7 +5,7 @@
 // A row holds, in seconds of the film as it was cut when the row was written (BEGAN is the start of its shot then, so a shot may move as a whole):
 //   feels   a feeling of builder-face.mjs: [[from, how much], …]; between two moments it goes softly from one to the other
 //   looks   [[from, name of a place, seconds the glance takes], …]; null: ahead
-//   neck    how much of a look the head takes over from the eyes, 1 if nothing is said
+//   neck    how much of a look the head takes over from the eyes, 1 if nothing is said. Bows limits the downward bend in radians.
 //   blinks  [from, …]: a slow blink by hand.   still, moves   between these two nothing moves by itself: no blinks, no glances.   posture   how much of a feeling the head shows
 //
 // These people are at work and do not know that anybody will ever watch them. Whoever has no row is calm (CALM). Nobody laughs, waves an ear, opens its mouth, is afraid, or looks into the lens.
@@ -26,11 +26,15 @@ const direction = {
     },
   } },
   // The child comes every evening for this: the planets going round their lamp.
-  // Seen from behind an ear is an open fan as long as it stands low. So here and in 'child' the wonder raises them from a lower rest, and the crown comes a little towards us.
+  // Bow into the glass as the swimmer settles. Leave time for the head to follow the eyes to the chart and back.
   window:{ began:60.02, parts:{
     child:{
-      feels:{ wonder:[[70, 0], [71.2, .45], [73.6, .45], [74.6, .35], [78.8, .35], [80, .2]], ears:always(-.6), lift:[[69, 0], [71, .35]] },
-      looks:[[69.8, 'planet'], [76, 'chart', .3], [76.7, 'planet', .3]],
+      feels:{
+        wonder:[[70, 0], [71.2, .45], [73.6, .45], [74.6, .35], [78.8, .35], [80, .2]],
+        ears:always(-.24), lift:[[71, 0], [75.4, -.33], [76.3, -.58], [77.5, -.45]],
+        tilt:[[75.5, 0], [76.25, -.34], [76.55, -.34], [77.4, 0]],
+      },
+      looks:[[69.8, 'planet', 1.4], [75.5, 'chart', .3], [76.68, 'planet', .3]], neck:1.5, bows:1.30,
     },
   } },
   // Years later. The one tender moment of the film: it notices a small one beside it, and makes room.
@@ -186,11 +190,12 @@ function gaze(one, looks, neck, t, places) {
 const closed = ({ mouthFeels, ...feels }) => ({ ...feels, mouthFeels, gape:(feels.gape ?? 0) - drives.gape.wonder*(mouthFeels.wonder ?? 0) });
 /** HELD: what the scene itself says about the face, for example noseTo. Lets ONE play its PART in SHOT. PLACES: for every name in its looks a THREE.Vector3 in the world. */
 export function play(shot, part, one, seconds, places, held = {}) {
-  const { began, parts } = direction[shot], { feels, looks, blinks = [], still = Infinity, moves = Infinity, posture = 1, neck = 1 } = parts[part], t = began + seconds;
+  const { began, parts } = direction[shot], t = began + seconds;
+  const { feels, looks, blinks = [], still = Infinity, moves = Infinity, posture = 1, neck = 1, bows } = parts[part];
   one.coarser(smaller[shot]?.[part] ?? 0);
   const all = Object.entries({ joy:always(calm.joy), ...feels });
   one.face({
-    posture,
+    posture, bows,
     // Nobody in this film opens its mouth: the "oh" that belongs to wonder stays closed.
     ...closed(arriving(at => Object.fromEntries(all.map(([name, keys]) => [name, felt(keys, at)])), t)),
     ...gaze(one, looks, neck, t, places), still:t >= still && t < moves, ...held,
