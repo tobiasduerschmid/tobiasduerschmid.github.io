@@ -34,16 +34,7 @@ for (const part of ['sleeve','other']) shape[part].setAttribute('armAt', shape[p
 for (const part of ['hull','sleeve','other','gear','cuffs']) shape[part].boundingSphere = new T.Sphere(new T.Vector3(0,0,.75), 2.5);
 
 /** The suit has room for a head with open ears (roomForHead() in builder-face-form.mjs): so much wider and higher is it there than round a bare snout, and so much it draws in before the eyes. */
-export const roomy = '#define SUITED\nconst vec2 HEAD_ROOM = vec2(.29, .20), HEAD_TAPER = vec2(.34, .34);\n';
-
-// No ring lies round the neck, and nothing before the face: the two long straps run in one line from the shoulders and the breast to the tail, and no valve stands beside the head. The only ring is the one at the hips.
-{
-  const { index, attributes:{ position } } = shape.gear, ofRing = i => position.getZ(i) > -.50 && position.getZ(i) < -.45, inLine = i => Math.abs(Math.abs(position.getX(i)) - .168) < .032;
-  const kept = [];
-  for (let i = 0; i < index.count; i += 3) { const [a, b, c] = [0, 1, 2].map(k => index.getX(i + k)); const front = [a, b, c].some(k => position.getZ(k) < (position.getY(k) > 0 ? -.30 : -.445)), besideHead = [a, b, c].every(k => Math.abs(position.getX(k)) > .22 && position.getZ(k) < -.60);
-    if (!front && !besideHead && (![a, b, c].every(ofRing) || [a, b, c].every(inLine))) kept.push(a, b, c); }
-  shape.gear.setIndex(kept);
-}
+export const roomy = '#define SUITED\nconst vec2 HEAD_ROOM = vec2(.30, .52), HEAD_TAPER = vec2(.0, .0);\n';
 
 /** The petals of a valve turn outwards round their foot, one valve after the other, as the water is changed. */
 const valves = /* glsl */`
@@ -126,12 +117,16 @@ function gearOf(moving, light) {
   return broadSun(metal);
 }
 
-export async function createSuited({ marked = false, seed = 1, star, brace } = {}) {
+export async function createSuited({ marked = false, seed = 1, star, brace, facesUs = false } = {}) {
   const light = star ?? { way:new T.Vector3(-.8,.3,.5).normalize(), wide:.5, colour:new T.Color(9,6.2,3.4) };
   // Through the water one sees no difference to the finest body, and this one is drawn twice as quickly.
   const wearer = createSwimmer({ marked, seed, brace, lamps:false, coarser:1 }), root = wearer.root, moving = { ...wearer.moving, nicks:{ value:new T.Vector4() }, rolled:{ value:0 } };
+  // The suit stands straight, as wide as the head needs. Only the head turns, in the water inside it.
+  const outside = { ...moving, faceHead:{ value:new T.Vector3() } };
   const now = { seconds:{ value:0 }, lamps:{ value:1 }, detail:{ value:2 } }, pictures = await inWater.pictures();
   wearer.mesh.material.defines.IN_WATER_SUIT = 1;
+  // Upright, and with the face turned to whoever looks on: see NECK_REAR in builder-face-form.mjs.
+  if (facesUs) wearer.mesh.material.defines.FACES_US = 1;
   inWater(wearer.mesh.material, light, now);
   const bare = wearer.mesh.material.onBeforeCompile;
   wearer.mesh.material.onBeforeCompile = (shader, renderer) => {
@@ -147,7 +142,8 @@ export async function createSuited({ marked = false, seed = 1, star, brace } = {
   function waterLayer(mesh, inside) {
     let count;
     mesh.onBeforeRender = (renderer, scene, camera, geometry) => {
-      const transmission = !!renderer.getRenderTarget()?.texture.generateMipmaps;
+      // The pass for the water draws into a picture with mipmaps. A scene that draws into such a picture of its own says so (OWNPICTURE), as the film from the moon does.
+      const into = renderer.getRenderTarget()?.texture, transmission = !!into?.generateMipmaps && !into.userData.ownPicture;
       if (now.detail.value && transmission !== inside) {
         count = geometry.drawRange.count;
         geometry.drawRange.count = 0;
@@ -161,8 +157,8 @@ export async function createSuited({ marked = false, seed = 1, star, brace } = {
   waterLayer(wearer.mesh, true);
   root.name = 'builder';
 
-  const [skin, simple] = [false, true].map(simple => waterSkin({ moving, light, now, pictures, bubbles:air, simple })), skins = [];
-  const shadow = shadowOf(moving), add = (geometry, material, casts) => {
+  const [skin, simple] = [false, true].map(simple => waterSkin({ moving:outside, light, now, pictures, bubbles:air, simple })), skins = [];
+  const shadow = shadowOf(outside), add = (geometry, material, casts) => {
     const mesh = new T.Mesh(geometry, material);
     mesh.castShadow = casts;
     mesh.receiveShadow = casts;
@@ -172,7 +168,7 @@ export async function createSuited({ marked = false, seed = 1, star, brace } = {
   };
   for (const part of ['hull','sleeve','other']) skins.push(add(shape[part], skin, false));
   for (const part of skins) part.name = 'skin';
-  const metal = gearOf(moving, now);
+  const metal = gearOf(outside, now);
   if (brace) {
     braceWrists([skin, simple, metal, shadow], brace.side);
     // Cast from the body inside the transparent sleeve. Use the suited

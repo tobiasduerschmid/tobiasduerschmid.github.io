@@ -19,6 +19,7 @@
 //   lookAt  a THREE.Vector3 (or [x, y, z]) in the world, or an Object3D. The eyes go there first; what they cannot reach, the head adds (HEAD:false keeps it still)
 //   headAt, headWeight: where the head turns, if it is still behind the eyes on the way there
 //   weight  0 to 1: how much of the way to lookAt. Ease it for a soft glance, .25 to .4 seconds from one place to the next
+//   bows    how far the head may go down, in radians, if a scene needs more than a neck usually does
 //   noseTo  a direction in the world: the nose points there and the crown up, whatever the body does, as far as a neck goes. All else is added to it
 //   toward  the camera, or a place: the head rolls and turns as far as a neck goes so that from there one sees the face, with its crown up. SHOW, 0 to 1, how much of it (.8).
 //           The camera mostly follows them from behind, so without it a feeling is seen in ears, brows and lights only. Ease SHOW over .5 seconds and more
@@ -144,7 +145,7 @@ export function createFace(root, { faceGaze, faceLids, faceMore, faceMood, faceH
     return neckFor(nose, upHere());
   }
 
-  return ({ lookAt, weight = 1, head = true, headAt, headWeight = weight, noseTo, toward, show = .8, open = 0, wonder = 0, joy = 0, love = 0, sorrow = 0, worry = 0, doubt = 0, fear = 0, excite = 0, smile = 0, gape = 0,
+  return ({ lookAt, weight = 1, head = true, headAt, headWeight = weight, noseTo, bows = LIMITS.down, toward, show = .8, open = 0, wonder = 0, joy = 0, love = 0, sorrow = 0, worry = 0, doubt = 0, fear = 0, excite = 0, smile = 0, gape = 0,
     ears = 0, wings = 0, blink = 0, tilt = 0, turn = 0, lift = 0, posture = 1, still = false, mouthFeels, earsFeel } = {}) => {
     // What swim() has already asked of the neck (its GAZE), and the height at which a head with eyes is carried.
     const own = { x:limit(cradle.value.z, .29), y:limit(cradle.value.w, .29) + .20*look };
@@ -190,6 +191,6 @@ export function createFace(root, { faceGaze, faceLids, faceMore, faceMood, faceH
     faceMore.value.set(doubt, ears, blink, still ? 1 : 0);
     faceMood.value.set(love, felt.fear, excite, wings);
     // Together with the bend of swim() it is never more than a neck can do.
-    faceHead.value.set(limit(turn + own.x, LIMITS.turn) - own.x, T.MathUtils.clamp(lift + own.y, -LIMITS.down, LIMITS.up) - own.y, limit(tilt, LIMITS.tilt));
+    faceHead.value.set(limit(turn + own.x, LIMITS.turn) - own.x, T.MathUtils.clamp(lift + own.y, -bows, LIMITS.up) - own.y, limit(tilt, LIMITS.tilt));
   };
 }

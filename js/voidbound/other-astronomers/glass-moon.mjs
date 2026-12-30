@@ -133,7 +133,8 @@ function wireSaw(works) {
 
 export async function createMoon({ renderer, rest = rests() }) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(36, 16/9, .05, 300), target = new T.WebGLRenderTarget(16, 9, { type:T.HalfFloatType, samples:4, generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter });
-  const [suited, grain] = await Promise.all([createSuited({ seed:5, star:{ way:toStar.clone(), wide:.4, colour:new T.Color(3.4, 2.5, 1.5) } }), picture('glass-metal')]);
+  target.texture.userData.ownPicture = true;      // see waterLayer() in suit.mjs
+  const [suited, grain] = await Promise.all([createSuited({ seed:5, star:{ way:toStar.clone(), wide:.4, skyReflection:true, solidBehind:true, colour:new T.Color(3.4, 2.5, 1.5) } }), picture('glass-metal')]);
   scene.background = new T.Color(.0003, .0004, .0006);
   const floor = await lunarFloor(toStar,rest);
   const wire = { value:.55 };
