@@ -4,6 +4,7 @@ import { phrases } from './cold-plates-clock.mjs';
 import { clipEffects, mixedFor } from './foley.mjs';
 import { deadAir, deadAirReel } from './dead-air-film.mjs';
 import { recordings as english } from './film-recordings.mjs';
+import { firstWord } from './first-word/first-word-film.mjs';
 import { opening, openingLevel, openingReel, themeBegins } from './opening-film.mjs';
 import { otherAstronomers } from './other-astronomers-film.mjs';
 import { passageFilms } from './passage-films.mjs';
@@ -174,6 +175,12 @@ export const storyFilms = {
       { at: 250.07, until: 254.85, speaker: captain, words: 'Malik needs it to fly, and Sophia needs it to read.' },
       { at: 254.85, until: 257.44, speaker: captain, words: 'Make it work for both of them.' },
     ],
+  },
+  'keep-watching': {
+    ...firstWord,
+    sound: dialogue('first-word'),
+    music: file('first-word-music.m4a'),
+    effects: file('first-word-effects.m4a'),
   },
   'last-light': {
     ...otherAstronomers,

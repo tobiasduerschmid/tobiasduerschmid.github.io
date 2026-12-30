@@ -305,6 +305,7 @@ export function storyFilm() {
     if (line !== said) {
       said = line;
       caption.replaceChildren(...line ? [paragraph(line.words, { speaker: line.speaker })] : []);
+      caption.classList.toggle('is-above', Boolean(line?.above));
     }
     const [from, until] = cardStays, shown = time-scene.at;
     if (scene.card && card.textContent !== scene.card) card.textContent = scene.card;

@@ -211,6 +211,7 @@ const readers = {
   'exercises/dead-air-ledger.mjs': 'interview turns through listenScenario',
   'exercises/keep-watching-ledger.mjs': 'interview turns through keepWatchingScenario',
   'bridge-view.mjs': 'bridge lines, endings and station recordings',
+  'first-word/first-word-film.mjs': 'the captions of the film The First Word, which has a recording of its own',
   'guide-view.mjs': 'Kite’s guide lines, through the exercises’ guide',
   'board-kite.mjs': 'Kite’s lines on a board, through the exercises’ board',
   'board-crew-face.mjs': 'lends a face from another exercise’s cast; the crew’s lines on a board are read through crew-clips.mjs',

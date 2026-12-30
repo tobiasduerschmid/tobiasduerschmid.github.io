@@ -1,0 +1,96 @@
+{
+ "what": "The pod of clip 3 for the live painter, made by live/tools/hangar/live_pod.py",
+ "frame": "metres; x to the right of the pod, y ahead to its nose, z up from the ground it stands on; triangles run against the clock seen from outside",
+ "triangles": 34187,
+ "vertices": 44784,
+ "parts": {
+  "position": {
+   "offset": 0,
+   "type": "float32",
+   "size": 3,
+   "count": 44784
+  },
+  "normal": {
+   "offset": 537408,
+   "type": "int8 normalized",
+   "size": 4,
+   "count": 44784
+  },
+  "uv": {
+   "offset": 716544,
+   "type": "uint16 normalized",
+   "size": 2,
+   "count": 44784
+  },
+  "index": {
+   "offset": 895680,
+   "type": "uint32",
+   "size": 1,
+   "count": 102561
+  }
+ },
+ "bounds": [
+  [
+   -2.186199903488159,
+   -3.6898000240325928,
+   0.0
+  ],
+  [
+   1.9951000213623047,
+   3.4212000370025635,
+   3.232100009918213
+  ]
+ ],
+ "uv": "0, 0 is the lower left corner of each picture; the first row of the file is the upper one, so flip while uploading (UNPACK_FLIP_Y_WEBGL)",
+ "pictures": {
+  "colour": "first-word-pod-colour.webp, sRGB, 4096: the paint itself, without any light",
+  "roughness": "first-word-pod-roughness.webp, linear, 2048: 0 mirror, 1 matt",
+  "metal": "first-word-pod-metal.webp, linear, 1024: 1 bare metal",
+  "height": "first-word-pod-height.webp, linear, 2048: -0.02 to 0.012 metres over the mesh",
+  "shine": "first-word-pod-shine.webp, linear, 2048: red windows, green amber lamps, blue white lamps"
+ },
+ "places": {
+  "engines": [
+   [
+    -0.85,
+    -4.0,
+    1.176
+   ],
+   [
+    0.85,
+    -4.0,
+    1.176
+   ]
+  ],
+  "engine_radius": 0.57,
+  "beacon": [
+   -0.34,
+   0.816,
+   3.16
+  ],
+  "tail_lamps": [
+   [
+    -0.93,
+    -3.16,
+    2.108
+   ],
+   [
+    0.93,
+    -3.16,
+    2.108
+   ]
+  ],
+  "nose_lamps": [
+   [
+    -0.98,
+    3.24,
+    0.967
+   ],
+   [
+    0.98,
+    3.24,
+    0.967
+   ]
+  ]
+ }
+}

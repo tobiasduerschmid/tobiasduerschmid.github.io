@@ -1,0 +1,37 @@
+import { record } from './glass-measures.mjs';
+import { cross, plus, scaled, through, unit } from './glass-vectors.mjs';
+
+// How a glove holds a plate at its side: the hand points through beside it, the knuckles lie outside the edge, the finger pads press on the front of the glass and the thumb on its back.
+// tools/gloves/grip.mjs has bent the glove until its pads touch and nothing goes into the glass.
+
+/**
+ * All of it from the edge on the front of the glass, for a hand on the side to which the plate's right goes: outwards, up, and out of the front. The ways of the fingers and of the back of the hand,
+ * and where the wrist is, in metres for somebody of her size; and how far over the middle of the edge the left and the right hand hold it.
+ */
+const hold = { ahead:unit([-.17, .42, .89]), back:[.98, .07, .16], wrist:[.054, -.031, -.095], high:[-.045, -.020] };
+/** The bends of the fingers, as glass-fingers.mjs has them. No two hands hold alike. */
+const forms = [[[17, 2, 1, -4], [-9, 49, 26, -1], [-6, 67, 37, 0], [-8, 66, 36, 1], [6, 40, 23, 1]], [[19, 0, 0, -5], [-10, 50, 27, 0], [-6, 68, 37, 0], [-9, 67, 37, 0], [5, 39, 22, 0]]];
+/** From the middle of a plate to the edge on its front at which hand N holds it: outwards, up, and out of the front. */
+const toEdge = n => [record.tall/2, hold.high[n], record.thick/2];
+
+/** The hand on one SIDE of a plate, 1 where its way to the right goes, as `pinch` of glass-swim.mjs takes it. The plate has the ways RIGHT, UP and FRONT and its MIDDLE. */
+export function atItsRim(side, { right, up, front, middle }) {
+  const n = side > 0 ? 1 : 0, way = ([outwards, over, before]) => plus(plus(scaled(right, side*outwards), up, over), front, before);
+    return { at:plus(middle, way(plus(toEdge(n), hold.wrist))), ahead:unit(way(hold.ahead)), back:unit(way(hold.back)), form:forms[n] };
+}
+/** Where the middle of a plate is that somebody presses to the chest like a book, as the chest has it: to the right, up and ahead, for somebody 1.75 m tall. */
+const likeABook = [-.035, .215, .205];
+/** The plate of somebody of that SIZE who carries it like a book, for the frame of the CHEST and the place where it begins. */
+export const bookAt = (chest, from, size) => ({ right:chest[0], up:chest[1], front:chest[2], middle:plus(from, through(chest, likeABook), size) });
+/** And the right hand that holds it, as `clasp` of glass-swim.mjs takes it. */
+export function asABook(chest, from, size) {
+  const { at, ahead, back, form } = atItsRim(1, bookAt(chest, from, size));
+  return { at, ahead, back, share:1, closes:1, around:form };
+}
+/** The other way round: the plate that somebody in this POSE has in the right hand, as a frame: its ways to the right, up and out of its front, and its middle. */
+export function plateInRightHand({ bones }) {
+  const [aside, over, along, wrist] = [16, 17, 18, 19].map(i => bones.slice(3*i, 3*i+3)), hall = [aside, over, along].map(unit), beside = unit(cross(hold.back, hold.ahead)), own = [beside, cross(hold.ahead, beside), hold.ahead];
+  const [right, up, front] = [0, 1, 2].map(k => own.reduce((sum, way, i) => plus(sum, hall[i], way[k]), [0, 0, 0])), [outwards, high, before] = plus(toEdge(1), hold.wrist);
+  return [right, up, front, plus(plus(plus(wrist, right, -outwards), up, -high), front, -before)];
+}
+

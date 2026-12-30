@@ -23,8 +23,7 @@ test('Sophia narrates The Other Astronomers over the current English recording',
 });
 
 test('every on-camera speaking take follows its English recording and includes all facial controls', async () => {
-  const { lines } = await load('other-astronomers/library/first-word-lines');
-  const { recordings } = await load('film-recordings');
+  const { lines } = await load('first-word/first-word-lines');
   const { passageFilms } = await load('passage-films');
   const { openingAudio } = await load('opening-cues');
   const { filmControls } = await load('film-performance');
@@ -32,8 +31,6 @@ test('every on-camera speaking take follows its English recording and includes a
     const bank = await json(join(directory,film+'-faces.json'));
     assert.deepEqual([...bank.channels].sort(),[...filmControls].sort(),film);
     for (const [name,signature] of Object.entries(bank.sources)) {
-      // The shared library includes the complete edit before the standalone film ships.
-      if (name === 'first-word-voices' && !recordings['first-word']) continue;
       const audio = await readFile(join(directory,name+'.m4a'));
       assert.equal(createHash('sha256').update(audio).digest('hex'),signature,name);
     }
@@ -53,7 +50,11 @@ test('every on-camera speaking take follows its English recording and includes a
     // Ren is the voice of Kite, the ship's coding agent.
     await check(film,turns.filter(turn => turn.voice !== 'drama3-ren'));
   }
-  await check('first-word',lines.filter(line => line.who !== 'kite').map(line => ({
+  // The lines in the glass library were recorded after the last solve. There
+  // the mouths follow the measured sounds, as they do without a download.
+  const unsolved = lines.filter(line => line.n >= 62 && line.n <= 74);
+  for (const { words,cue } of unsolved) assert.match(cue[2],/\d[AEIOU]/,words+' has measured sounds');
+  await check('first-word',lines.filter(line => line.who !== 'kite' && !unsolved.includes(line)).map(line => ({
     clip:'first-word-'+line.n, seconds:line.lasts,
   })));
   await check('passages',Object.values(passageFilms).flatMap(({ reel }) => {
