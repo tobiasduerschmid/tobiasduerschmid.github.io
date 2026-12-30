@@ -5,8 +5,8 @@ import { renderForecast } from '../render-forecast.mjs';
 import { shotWork } from './shot-work.mjs';
 import { canvas, pass } from './light-pass.mjs';
 
-/** The fineness of the whole film now, for whatever is not told by its scene. The lens keeps it up to date. */
-export const film = { fineness:2, ultra:false, moved:-1000, worked:-1000, quiet:false, spare:null };
+/** The fineness of the whole film now, for whatever is not told by its scene. The lens keeps it up to date. BEST: how fine it can become on this computer at all. */
+export const film = { fineness:2, best:2, ultra:false, moved:-1000, worked:-1000, quiet:false, spare:null };
 /** Offscreen targets shared by all shots using the same optical instrument. */
 export const opticsSize = (screen, master) => film.ultra ? master : screen;
 /** Says that something is being prepared beside the film. While film.quiet is set, preparation waits, because the drawing is being measured. */
@@ -64,6 +64,7 @@ export function fineness(renderer, capture, shots = []) {
   const took = forced ? 0 : measured(renderer);
   // A busy GPU at startup is a reason to begin gently, not a permanent limit.
   const best = capture ? 2 : forced ? +asked : ceiling(renderer);
+  film.best = best;
   film.sculpt = best>0 && !capture?.ultra && !navigator.connection?.saveData;
   // An optional sculpt gets two frame intervals after the control mesh.
   // A fixed preview or recording can wait for the same detail on every take.

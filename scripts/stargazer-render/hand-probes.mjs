@@ -3,7 +3,7 @@
 // are all evaluated AFTER an actor has finished posing for a frame.
 import * as T from '../../js/vendor/three/0.185.1/three.module.min.js';
 import { swimming } from '../../js/voidbound/other-astronomers/builder-stroke.mjs';
-import { rolling } from '../../js/voidbound/other-astronomers/suit.mjs';
+import { rolling,roomy } from '../../js/voidbound/other-astronomers/suit.mjs';
 
 const capacity = 512;
 
@@ -41,12 +41,13 @@ function radiusOf(i,suited) {
 
 // Overlapping balls cover the snout, both palms and each of the 36 links.
 // Distances are in half wing spans. The radii include room between samples.
-// The helmet flares below the neck and extends past the soft nose.
+// The suit is a little wider round the open ears and ends a hand's breadth before the nose.
 function probes(bones,suited,shapes) {
   const points = [];
+  // Half the width of the round head between eyes and throat, and of the clear skin of a suit round head and ears.
   const crown = suited
-    ? [[.67,.260],[.76,.242],[.86,.236],[.95,.226],[1.04,.209],[1.09,.163]]
-    : [[.64,.148],[.70,.108],[.77,.098],[.84,.092],[.91,.086],[.97,.073],[1.016,.055]];
+    ? [[.67,.310],[.76,.310],[.86,.300],[.95,.260],[1.02,.200]]
+    : [[.64,.148],[.70,.125],[.77,.125],[.84,.128],[.91,.125],[.97,.105],[1.016,.075]];
   for (const [depth,radius] of crown) {
     points.push({ at:[0,-.01,-depth], radius, joint:0 });
   }
@@ -79,7 +80,7 @@ function markers({ geometry,points,suited }, brace, school) {
   const material = new T.ShaderMaterial({
     defines:{ ...brace, ...school && { USE_INSTANCING:1 } },
     uniforms:{ row:{ value:0 } },
-    vertexShader:swimming+(suited ? rolling : '')+`
+    vertexShader:(suited ? roomy : '')+swimming+(suited ? rolling : '')+`
       uniform float row;
       varying vec3 here;
       void main(){
@@ -194,8 +195,14 @@ export function gauge(builder,suit) {
     const cloud = clouds.get(key);
     const { material,geometry } = cloud;
     const size = uniforms.build.value.x;
-    for (const name of ['build','bonesOf','laid','swim','nicks','strokes']) {
+    for (const name of ['build','bonesOf','laid','swim','nicks','strokes','cradle','child',
+      'faceGaze','faceLids','faceMore','faceMood','faceHead','faceMouth','faceEars','armsNow']) {
       material.uniforms[name] = uniforms[name];
+    }
+    // Everybody in a school has a build and a stroke of its own.
+    if (mesh.isInstancedMesh) {
+      for (const name of ['swimOf','buildOf','nicksOf']) geometry.setAttribute(name,mesh.geometry.attributes[name]);
+      geometry.setAttribute('instanceMatrix',mesh.instanceMatrix);
     }
     if (suited) material.uniforms.rolled = uniforms.rolled;
     material.uniforms.row.value = queue.length;

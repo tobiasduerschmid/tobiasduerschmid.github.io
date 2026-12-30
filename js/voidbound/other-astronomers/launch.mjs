@@ -185,7 +185,7 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     const fire = thrustAt(t, vessel.about.low);
     uniforms.engineLight.value = fire;
     engine.intensity = (960+1340*(1-ease(moments.foot+.18,moments.foot+.53,t)))*fire;
-    if (under) deep.update(t, fineness);
+    if (under) deep.update(t, fineness, seconds, vessel.root.position);
     else { spray.update(t, fineness); steam.update(renderer, camera, { seconds:t, high, power:fire, fineness }); }
     // Once even the bottom of the frame looks beyond the 170 m wake,
     // the planet shader alone owns the ocean and the weather over it.

@@ -135,7 +135,7 @@ export async function createListeners({renderer}={}){
   const [x,,z]=crossing, burst=createBurst({state,heavensBelow:sea.heavensBelow,ripples:await picture('listeners-ripples'),out:[x,z],
     fan:(i,share)=>{const angle=(i*2-1)*1.44, r=1.6+9*share;return [Math.sin(angle)*r,1.5+Math.cos(angle)*r,.9*share*share];}});
   scene.add(burst.group);
-  const guide=createSwimmer({seed:5}), visitor=createSwimmer({seed:9}), lamp=new T.PointLight(0xff9a45,90,60,2);
+  const guide=createSwimmer({seed:5,listener:1}), visitor=createSwimmer({seed:9,lamps:false,listener:1}), lamp=new T.PointLight(0xff9a45,90,60,2);
   visitor.mesh.material.defines.COUNCIL=1;
   wetBack(visitor.mesh.material,fan,ocean);
   const reflectVisitor=swimmerMirror(visitor,below);

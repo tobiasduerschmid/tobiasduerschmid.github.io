@@ -376,7 +376,20 @@ function drawing(scene) {
   holder.position.set(-radius*Math.cos(angle), .1, -radius*Math.sin(angle));
   holder.rotation.y = Math.PI*1.5-angle;
   scene.add(holder);
-  return old => { growth.visible = old; };
+  return Object.assign(old => { growth.visible = old; }, { at:holder.position });
+}
+
+/** Where the ocean planet sits on the hoop that carries it: the middle of all that is enamelled like a sea (inlay.y in the shader of the orrery). */
+function planetOn(holders) {
+  const at = new T.Vector3(), corner = new T.Vector3();
+  for (const holder of holders) {
+    const { position, mask } = holder.children[0].geometry.attributes;
+    let many = 0;
+    at.set(0, 0, 0);
+    for (let i = 0; i < mask.count; i++) if (Math.abs(mask.getW(i) - .66) < .06) { at.add(corner.fromBufferAttribute(position, i)); many++; }
+    if (many) return { holder, at:at.divideScalar(many) };
+  }
+  throw Error('The orrery has lost its ocean planet.');
 }
 
 /** Light that leaves the room between the ribs and stands in the water outside, in long soft shapes that widen and fade. */
@@ -656,7 +669,16 @@ export async function reefLantern(scene, rest, mirror, format) {
   const spill = { value:1 }, shine = beams(scene, spill);
   const choose = await reduced;
   let grade;
+  // What one looks at from the pane: the star of the orrery, its ocean planet, and the child's chart.
+  const lampAt = instrument.position.clone(), chartAt = years.at, planetNow = new T.Vector3();
+  const planet = planetOn(hoops);
+  function planetAt(time) {
+    turn(time);
+    planet.holder.updateMatrix();
+    return planetNow.copy(planet.at).applyMatrix4(planet.holder.matrix).add(lampAt);
+  }
   return {
+    things:time => ({ lamp:lampAt, chart:chartAt, planet:planetAt(time) }),
     /** GLOW: how brightly the lamps burn, 1 in the evening. */
     update({ time, glow = 1, atPane = 0, approach = 0, old = false, crowd = false, fineness = 2, camera, way, dive = 0 }) {
       council.value = Number(crowd);

@@ -1,6 +1,7 @@
 // The take of 'reef', 'spots' and 'window', and its echo 'child': where the camera, the child and the grown ones are, and how the day ends.
 // Everything is a function of the seconds since the take began. tools/models/reef_plan.py keeps the city out of this way.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { eyeDistance } from './builder-face.mjs';
 import { ease } from './sea.mjs';
 import { travel } from './dive-timing.mjs';
 
@@ -47,7 +48,7 @@ const aim = track([
 const swim = track([
   [0, 8,3.4,90], [2, 6.9,.7,80.2], [4, 5.2,-3.2,70.5], [6, 3.9,-7.4,63], [7.5, 3.2,-9.9,59], [9, 3,-10.65,56.7], [11, 2.95,-11,54.6], [13, 2.7,-11.4,52.2], [15.5, 1.5,-12.1,47.2], [18.5, -.6,-12.3,39.4],
   [21.5, -3.3,-10.2,29.6], [24.5, -7.6,-6.2,19], [27, -12.3,-1.4,8], [28.6, -11.2,-.1,.2], [30.1, -7.5,.6,-3.85], [31.4, -6.5,.85,-3.75], [40, -6.5,.85,-3.75]], undefined, [0,0,0]);
-const elder = track([[0, 4.6,3.9,90.5], [1.8, 4.9,1.3,81.5], [3.6, 5.2,-1.8,72], [6, 6.8,-5.8,61.5], [9, 8.8,-9.2,50.4], [12, 12.2,-9.7,43.6], [14, 13.4,-9.95,38], [18, 8.6,-9.2,31.5], [24, 6,-6.4,19]], undefined, [1,.6,-4]);
+const apart = track([[0, 4.6,3.9,90.5], [1.8, 4.9,1.3,81.5], [3.6, 5.2,-1.8,72], [6, 6.8,-5.8,61.5], [9, 8.8,-9.2,50.4], [12, 12.2,-9.7,43.6], [14, 13.4,-9.95,38], [18, 8.6,-9.2,31.5], [24, 6,-6.4,19]], undefined, [1,.6,-4]);
 
 // Ease the last stroke to rest without letting the spline carry the child
 // through the curved glass. Integrating a smoothstep keeps velocity and
@@ -152,27 +153,33 @@ export function childAt(s, time) {
 }
 // Years later, at the same pane. ALONG is to the left as we see it, towards the sea.
 const along = new T.Vector3(.5,0,-.866), onPane = (radius, side, y) => [-.866*radius+along.x*side, y, -.5*radius+along.z*side];
-const grown = track([[0, ...onPane(7.72,-.05,.6)], [2.4, ...onPane(7.74,-.05,.6)], [5, ...onPane(7.9,.6,.6)], [7.2, ...onPane(7.82,.86,.62)], [12, ...onPane(7.8,.86,.62)]], [0,0,0]);
-const little = track([[0, ...onPane(12.2,-4.6,-3.6)], [2.4, ...onPane(10.4,-2.9,-2)], [4.8, ...onPane(8.7,-1.2,-.5)], [6.8, ...onPane(7.55,-.8,-.5)], [8.4, ...onPane(7.42,-.7,-.34)], [12, ...onPane(7.42,-.7,-.34)]], undefined, [0,0,0]);
+// The grown one's head stays before the quiet golden wall, inside the arch. The end of its wing lies beside the small one, a little behind it, and never before its face.
+const grown = track([[0, ...onPane(7.72,-.05,.6)], [2.4, ...onPane(7.74,-.05,.6)], [5, ...onPane(7.83,.26,.39)], [7.2, ...onPane(7.72,.41,.32)], [12, ...onPane(7.7,.41,.32)]], [0,0,0]);
+const little = track([[0, ...onPane(12.2,-4.6,-3.6)], [2.4, ...onPane(10.4,-2.9,-2)], [4.8, ...onPane(9.2,-1.36,-.43)], [6.8, ...onPane(8.45,-1.06,-.38)], [8.4, ...onPane(8.29,-.95,-.22)], [12, ...onPane(8.29,-.95,-.22)]], undefined, [0,0,0]);
 
 /** The grown one makes room and holds a wing over the small one for a moment. PART goes from 0 to 1 through the shot, which was planned for eleven seconds. */
 export function yearsLater(part, time) {
   const s = part*11, settled = ease(6, 8, s), over = ease(3, 5.6, s)*(1-.55*ease(7.6, 10, s));
   heading(little, Math.min(s, 7.2), free, .8);
+  // It comes in on its side, so that one sees its face over the near wing, and straightens up at the pane.
+  free.multiply(tilt.setFromAxisAngle(new T.Vector3(0,0,1), .65));
   against(.10, .75+.05*Math.sin(time*.5), .04*Math.sin(time*.6), bound);
   return {
-    grown:{ at:grown(s), turn:against(.10, .55-.38*ease(2.4, 6, s)+.03*Math.sin(time*.35), .05+.30*over, new T.Quaternion()), moving:ease(2.2, 3.6, s)*(1-ease(6, 7.6, s)) },
+    grown:{ at:grown(s), turn:against(.10, .55-.50*ease(2.4, 6, s)+.03*Math.sin(time*.35), .05+.30*over, new T.Quaternion()), moving:ease(2.2, 3.6, s)*(1-ease(6, 7.6, s)) },
     little:{ at:little(s), turn:free.clone().slerp(bound, settled), still:settled },
   };
 }
 
-export function elderAt(s, time) {
+// In 'spots' the elder swims in front of the child and above it, just outside the picture on the side of the camera, so the child shows us its face when it looks up.
+const beside = [-2.2, 1.8, -2.2], ahead = s => child(s).map((v, i) => v + beside[i]);
+export function elderAt(s, time, withChild = false) {
+  const elder = withChild && s < 14.2 ? ahead : apart;
   heading(elder, s, free, .8).multiply(tilt.setFromAxisAngle(new T.Vector3(0,0,1), .06*Math.sin(time*.6)));
   return { at:elder(s), turn:free.clone(), visible:s < 23 };
 }
 
-/** OPENING: the shot 'reef', which has a way of its own. */
-export function cameraAt(camera, s, opening = false, windowFrame) {
+/** OPENING: the shot 'reef', which has a way of its own. SUBJECT: whose eyes the lens is set to, once the camera is with it. */
+export function cameraAt(camera, s, opening = false, windowFrame, subject) {
   const inwards = windowFrame ? peek(s) : 0;
   camera.position.set(...(opening ? firstEye : windowFrame ? windowEye : eye)(s));
   camera.up.set(0,1,0);
@@ -191,15 +198,15 @@ export function cameraAt(camera, s, opening = false, windowFrame) {
   camera.lookAt(here);
   camera.rotateZ(.018*Math.sin(s*.45)*(1-(opening ? ease(5, 7.8, s) : ease(33, 36, s))));
   camera.updateMatrixWorld();
-  const near = here.set(...child(s)).distanceTo(camera.position), pull = opening ? 0 : 1-ease(33, 34.5, s);
+  const near = opening || !subject ? here.set(...child(s)).distanceTo(camera.position) : eyeDistance(camera, subject), pull = opening ? 0 : 1-ease(33, 34.5, s);
   // It begins with a wide look up into the sun. The nearer the child, the longer the lens.
   const wide = opening ? T.MathUtils.lerp(38, 50, 1-ease(1.5, 7.4, s)) : 39-6.4*inwards;
   if (camera.fov !== wide) { camera.fov = wide; camera.updateProjectionMatrix(); }
   camera.userData.focus = T.MathUtils.lerp(opening ? T.MathUtils.lerp(16, 7.6, ease(5.5, 7.6, s)) : 14, near, pull);
   camera.userData.aperture = T.MathUtils.lerp(.18, .9, opening ? 0 : 1-ease(15, 19, s))+.35*ease(29,31,s)*(1-ease(32,34,s));
   if (windowFrame) {
-    // Pull the lens in dioptres from the child to the engraved dials.
-    const inside = ease(31.16,31.9,s)*(1-ease(32.65,34.38,s));
+    // Pull the lens in dioptres from the child to the engraved dials, once the child has looked at the chart and back.
+    const inside = ease(17.2,18.2,windowFrame.seconds)*(1-ease(32.65,34.38,s));
     const distance = camera.position.distanceTo(here.set(-4.25,-.48,-1.45));
     camera.userData.focus = 1/T.MathUtils.lerp(1/camera.userData.focus,1/distance,inside);
     camera.userData.aperture += .49*inside;

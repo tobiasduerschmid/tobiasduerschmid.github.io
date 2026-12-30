@@ -1,0 +1,46 @@
+{
+ "meshes": [
+  {
+   "name": "near2",
+   "triangles": 104530,
+   "vertices": 56357,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 0,
+     "count": 56357,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 676284,
+     "count": 56357,
+     "size": 4
+    },
+    "uv": {
+     "type": "uint16",
+     "offset": 901712,
+     "count": 56357,
+     "size": 2
+    },
+    "bones": {
+     "type": "uint8",
+     "offset": 1127140,
+     "count": 56357,
+     "size": 4
+    },
+    "held": {
+     "type": "uint8",
+     "offset": 1352568,
+     "count": 56357,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 1577996,
+    "count": 313590
+   }
+  }
+ ]
+}

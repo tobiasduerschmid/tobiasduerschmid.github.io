@@ -45,7 +45,7 @@ const swimmerTurn = way(
 /** Height of the picture in points for something one metre high at one metre's distance. */
 const pixels = (renderer, camera) => renderer.getDrawingBufferSize(new T.Vector2()).y*camera.projectionMatrix.elements[5]*.5;
 
-export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer, glassLight, renderer }) {
+export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer, glassLight, plateLight:onSwimmer, renderer }) {
   const amber = new T.Color(1.31, .59, .129), water = new T.Color(.013, .235, .71), light = new T.Color(), lamp = new T.Color(), sea = new T.Color();
   // The blue window high on the far side skims the wing ridges as the
   // astronomer crosses the room. Its reflection fades with the open sea.
@@ -57,6 +57,7 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
   function lit(lamps, state, near, night = 1, aside = 0) {
     const { mean, share } = glass.show(state);
     light.copy(mean).multiplyScalar(state.light*mix(1.68, 1.62, share));
+    onSwimmer(light);
     skylight.intensity = 31*night;
     room.illuminate(lamp.copy(amber).multiplyScalar(lamps), light, sea.copy(water).multiplyScalar(night), near, aside); room.shafts(clock, lamps*state.haze);
   }

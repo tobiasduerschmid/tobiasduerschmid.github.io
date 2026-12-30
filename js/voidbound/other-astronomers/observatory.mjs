@@ -7,7 +7,8 @@ import { planetarium } from './planetarium.mjs';
 import { reflectionOn } from './reef-reflection.mjs';
 import { glassAt, rotunda } from './rotunda.mjs';
 import { inGroup } from './set.mjs';
-import { greatGlass, ice, otherGlass, polished } from './spectrum.mjs';
+import { greatGlass, ice, otherGlass, polished, rowsAt } from './spectrum.mjs';
+import { play } from './builder-acting.mjs';
 import { createSwimmer } from './swimmer.mjs';
 import { underWater } from './water.mjs';
 
@@ -21,8 +22,15 @@ function astronomer(scene) {
     // The second image is seen through the illuminated layer of the glass.
     image.set(x, y, behind.position.z-z, .28*power);
   }
-  return { glassLight, fineness(level) { behind.visible = level > 0; }, pose(time, at, turn, pose) {
+  // The plate is as wide as a room. Its peaks light the whole side of whoever hangs before it, and shine round the edge of it.
+  const broad = [self, mirrored].map(one => reflectionOn(one.mesh.material, [1, 1, 1], 2.6, 'plate'));
+  function plateLight({ r, g, b }) {
+    for (const [i, one] of broad.entries()) { one.set(0, .5, i ? behind.position.z - glassAt : glassAt, i ? .28 : 1); one.tint.set(r, g, b, one.tint.w); }
+  }
+  return { glassLight, plateLight, fineness(level) { behind.visible = level > 0; }, pose(time, at, turn, pose) {
     for (const { root, swim } of [self, mirrored]) { root.position.set(...at); root.rotation.set(...turn, 'YXZ'); root.scale.setScalar(1.25); swim(time, pose); }
+  }, acts(shot, seconds, places) {
+    for (const one of [self, mirrored]) play(shot, 'astronomer', one, seconds, places);
   } };
 }
 
@@ -38,13 +46,16 @@ export async function createObservatory({ renderer, rest = async () => {} }) {
   await rest();
   const sky = planetarium(scene), far = outside(scene), heads = writers(scene, room.heads, room.moving), keep = keeper(room.meshes.server, room.meshes['server-plate']);
   await rest();
-  const watcher = astronomer(scene), watch = nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer:watcher.pose, glassLight:watcher.glassLight, renderer });
+  const watcher = astronomer(scene), watch = nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer:watcher.pose, glassLight:watcher.glassLight, plateLight:watcher.plateLight, renderer });
+  // The five rows of peaks, from the pair at the top down to the eleven.
+  const rows = Object.fromEntries(rowsAt.map((y, i) => ['row' + i, new T.Vector3(0, y, glassAt)]));
   let fine;
   function update(frame) {
     if (fine !== (fine = frame.fineness ?? 2)) for (const part of [room, glass, sky, watcher]) part.fineness(fine);
     sea(frame.time);
     room.turn(frame.time);
     watch(frame);
+    if (frame.name === 'recognition') watcher.acts('recognition', frame.seconds, rows);
   }
   return { scene, camera, update, dispose() { room.dispose(); } };
 }

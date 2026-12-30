@@ -4,6 +4,8 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { buildCity } from './city.mjs';
 import { shafts } from './detector-water.mjs';
 import { createShaft, diveLights, trenchLook } from './detector-dive.mjs';
+import { play } from './builder-acting.mjs';
+import { headOf } from './builder-face.mjs';
 import { audience, gathering } from './gathering.mjs';
 import { fixedInstances } from './field-of-view.mjs';
 import { lightWater } from './lighting.mjs';
@@ -23,7 +25,7 @@ import { underWater, water } from './water.mjs';
 
 // One scale at both visits keeps the new youngster a measure of how much
 // the three-spotted astronomer has grown against the same brass window.
-const child = .46, adult = 1.25;
+const child = .46, adult = 1.25, HEARTH = 3.2;
 /** Everybody who has a part of his own. The child and the astronomer are the same being, years apart. */
 function family(scene) {
   const cast = {
@@ -84,8 +86,8 @@ function followedBySun(sun, extent) {
   };
 }
 
-function journey({ camera, move, time, take, name, frame }) {
-  const small = childAt(take, time), elder = elderAt(take, time);
+function journey({ camera, move, time, take, name, frame, cast, things }) {
+  const small = childAt(take, time), elder = elderAt(take, time, name === 'spots');
   // The elder sends a wave, the child tries it one stroke later. At the window a
   // different pattern runs back from the tips as the child studies the instrument.
   const reply = take < 8 ? signal(take, 4.05, 0, 1.25, 2.55)
@@ -93,10 +95,12 @@ function journey({ camera, move, time, take, name, frame }) {
   move('child', small.at, small.turn, child, { energy:T.MathUtils.lerp(.9, .14, Math.max(small.still, .7*small.glide)), reach:.12*small.still, ...reply });
   if (elder.visible) move('elder', elder.at, elder.turn, adult, { energy:.8, ...signal(take, 2.95, 0, 1.15, 2.6) });
   if (take > 20) onDuty(move, time);
-  cameraAt(camera, take, name === 'reef', name === 'window' ? frame : undefined);
+  if (name === 'spots') play('spots', 'child', cast.child, frame.seconds, { elder:headOf(cast.elder) });
+  if (name === 'window') play('window', 'child', cast.child, frame.seconds, things);
+  cameraAt(camera, take, name === 'reef', name === 'window' ? frame : undefined, cast.child);
 }
 
-function secondWindow({ camera, move, time, progress }) {
+function secondWindow({ camera, move, time, progress, seconds, cast, things }) {
   const { grown, little } = yearsLater(progress, time);
   // Years later the astronomer gives that first greeting to another child.
   const s = progress*11;
@@ -106,7 +110,10 @@ function secondWindow({ camera, move, time, progress }) {
   move('astronomer', grown.at, grown.turn, adult, { energy:.12+.35*grown.moving, reach:.1, ...signal(s, 4.9, 0, .92, 4.4) });
   move('little', little.at, little.turn, child, { energy:T.MathUtils.lerp(.9, .14, little.still), reach:.12*little.still, ...answer });
   onDuty(move, time);
-  cameraAt(camera, T.MathUtils.lerp(30.3, 30.75, progress));
+  const { astronomer, little:small } = cast, wing = astronomer.root.localToWorld(new T.Vector3(.62,0,.1)), places = { ...things, wing, astronomer:headOf(astronomer), little:headOf(small) };
+  play('child', 'astronomer', astronomer, seconds, places);
+  play('child', 'little', small, seconds, places);
+  cameraAt(camera, T.MathUtils.lerp(30.3, 30.75, progress), false, undefined, astronomer);
 }
 
 // Across the trench, the little shell houses stand in three banks. Only
@@ -215,6 +222,9 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
   // reaches the brighter pool just outside the observatory window.
   const dusk = reflectionOn(cast.child.mesh.material, [.31,.58,1], 6.4);
   dusk.set(-10, 5, 8, 0);
+  // The lantern is a room of glowing walls, far larger than the lamps in it. Whoever hangs before a pane has that broad warm light on the whole side towards the room.
+  const hearth = [cast.child, cast.astronomer, cast.little].map(({ mesh }) => reflectionOn(mesh.material, [1,.55,.21], 3.6, 'hearth'));
+  for (const room of hearth) room.set(-1.2, .3, -1.2, 0);
   scene.add(town);
   const format = formatOf(renderer);
   const city = await buildCity(town, rest), beams = afternoon(town,format), sparks = plankton(town);
@@ -271,8 +281,9 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
     shared.seconds.value = time;
     shared.day.value = day.sun;
     shared.relief_.value = [0,.35,1][fineness];
-    if (name in starts) journey({ camera, move, time, take, name, frame });
-    if (name === 'child') secondWindow({ camera, move, time, progress });
+    const things = lantern.things(time);
+    if (name in starts) journey({ camera, move, time, take, name, frame, cast, things });
+    if (name === 'child') secondWindow({ camera, move, time, progress, seconds, cast, things });
     crowd(frame);
     if (name === 'crowd') gathering({ ...frame, camera, move });
     place?.(camera);
@@ -316,6 +327,7 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
     }
     const approach = name === 'window' ? T.MathUtils.smoothstep(take,24.9,26.5)*(1-T.MathUtils.smoothstep(take,28.8,30.1)) : 0;
     dusk.w = name === 'window' ? 1.58*T.MathUtils.smoothstep(take,20.8,23.85)*(1-T.MathUtils.smoothstep(take,25,26.55)) : 0;
+    for (const room of hearth) room.w = HEARTH*day.lantern*atPane;
     lantern.update({ time, glow:day.lantern, atPane, approach, old:name === 'child', crowd:name === 'crowd', fineness, camera, way, dive });
     // Focus a little deeper as the operator crosses the lacquered window.
     const crossing = name === 'window' ? T.MathUtils.smoothstep(seconds,7.2,8.4)*(1-T.MathUtils.smoothstep(seconds,9.68,10.6)) : 0;
