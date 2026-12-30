@@ -26,8 +26,12 @@ export const stand = {
   glass:{ at:[1.13, .00125, -.36], fingers:[.22, 0, .97] },
 };
 
+/** The way of the small forearm, from its elbow to its wrist, in the frame of the big hand, when the grip was fitted. */
+const forearm = [0, .52, -.85];
 const upright = new T.Matrix4().makeBasis(v3(-1, 0, 0), v3(0, 1, 0), v3(0, 0, -1));
 const placed = ({ at, size, lean, forward }) => new T.Matrix4().makeTranslation(...at).multiply(new T.Matrix4().makeRotationX(forward)).multiply(new T.Matrix4().makeRotationY(lean)).multiply(upright).scale(v3(size, size, size));
+/** Where the body of 'big' or 'little' is and how it lies, with a GESTURE as pose() takes it. */
+export const bodyOf = (who, gesture) => placed({ ...stand[who], ...gesture });
 /** A frame with z along FINGERS and y, the back of the hand, away from where the palm looks. */
 function handFrame({ at, fingers, palm }) {
   const z = v3(...fingers).normalize(), y = v3(...palm).negate();
@@ -46,12 +50,21 @@ function heldAt(frame, body, fingers, { left = false, out } = {}) {
 
 export async function createPair({ renderer, where = stand, atPane = true } = {}) {
   const root = new T.Group(), best = await finest(), shapes = [shape.near1, shape.near2, best, best];
-  const big = createBuilder({ number:3, shapes, braced:true }), little = createBuilder({ number:5, young:1, shapes, braced:true });
+  const big = createBuilder({ number:3, iris:'gold', shapes, braced:true }), little = createBuilder({ number:5, young:1, shapes, braced:true });
   const bodies = [placed(where.big), placed(where.little)];
   [big, little].forEach((one, i) => { one.root.matrixAutoUpdate = false; one.root.matrix.copy(bodies[i]); root.add(one.root); });
   const small = new T.Matrix4().set(...hold.place.flat()), onGlass = new T.Matrix4().set(...hold.glass.frame.flat());
   /** The frame of a hand flat on the window: y away from the glass, z the way its fingers point. */
   const pane = ({ at, fingers }) => { const z = v3(fingers[0], 0, fingers[2]).normalize(), y = v3(0, 1, 0); return new T.Matrix4().makeBasis(y.clone().cross(z), y, z).setPosition(at[0], at[1], at[2]).multiply(onGlass); };
+  /** Turns HANDS, the frame of both joined hands, about the small wrist until the small forearm leaves them as it does in the fitted grip.
+   *  So it lies between the same fingers however the little one moves, and the big wrist does the bending. */
+  const elbowAt = v3(...shape.about.bones[1].at), wristAt = v3(...shape.about.bones[2].at), turned = new T.Quaternion();
+  function goWithForearm(hands) {
+    const [elbow, wrist] = [[elbowAt, 4], [wristAt, 6]].map(([at, slot]) => at.clone().applyMatrix4(little.limbs.matrices[slot]).applyMatrix4(bodies[1]));
+    const now = wrist.clone().sub(elbow).normalize(), fitted = v3(...forearm).transformDirection(hands);
+    turned.setFromUnitVectors(fitted, now);
+    hands.premultiply(new T.Matrix4().makeTranslation(...wrist).multiply(new T.Matrix4().makeRotationFromQuaternion(turned)).multiply(new T.Matrix4().makeTranslation(...wrist.negate())));
+  }
   let follows = true, drawn;
 
   const size = new T.Vector2();
@@ -68,17 +81,34 @@ export async function createPair({ renderer, where = stand, atPane = true } = {}
       one.root.matrix.copy(bodies[i]);
       one.root.matrixWorldNeedsUpdate=true;
     });
+    // A hand holds tighter with the outer joints of its fingers and thumbs, each by its own angle.
+    const tighter = (fingers, by) => by ? fingers.map((joints, digit) => joints.map((bend, i) => i < joints.length - 2 ? bend : bend + by[digit])) : fingers, squeeze = gesture?.squeeze;
+    // The four long fingers of the big hand can straighten, away from what comes under them.
+    const straighter = (fingers, by = 0) => fingers.map((joints, digit) => digit % 5 ? joints.map((bend, i) => bend - [0, 1, .5, 0][i]*by) : joints), opens = gesture?.opens;
     const hands = handFrame(gesture?.hands ? {...where.hands,...gesture.hands} : where.hands), palmInPalm = hands.clone().multiply(small);
+    // On the way into the pool there is no pane to press against.
+    const glassHand=atPane?heldAt(pane({ ...where.glass, at:where.glass.at.map((x, i) => x + (gesture?.glass?.[i] ?? 0)) }), bodies[1], hold.glass.fingers, { left:true, out:where.little.elbow }):null;
+    const small_ = () => little.swim(seconds, { energy:gesture?.little.energy??.14, look:gesture?.little.look??0,
+      gaze:gesture?.little.gaze, cradle:gesture?.little.cradle??{ left:-.08, right:-.08 },
+      left:.19+.042*Math.sin(1.44*seconds), spread:.81,
+      held:{ left:glassHand, right:heldAt(palmInPalm, bodies[1], tighter(hold.small, squeeze?.little), { out:where.little.claspElbow ?? stand.little.claspElbow }) } });
+    // The small arm is short. What it cannot reach comes to it, or its hand would slip out of the grip: the big arm has room to spare.
+    if (gesture) {
+      const shoulder = little.limbs.shoulder.clone().applyMatrix4(bodies[1]), way = shoulder.sub(v3().setFromMatrixPosition(palmInPalm)), most = .955*little.limbs.reach*bodies[1].getMaxScaleOnAxis(), over = way.length() - most;
+      const comes = .5*(over + Math.sqrt(over*over + .0004));
+      hands.premultiply(new T.Matrix4().makeTranslation(...way.setLength(comes)));
+      palmInPalm.copy(hands).multiply(small);
+    }
+    small_();
+    if (gesture) {
+      goWithForearm(hands);
+      palmInPalm.copy(hands).multiply(small);
+      small_();
+    }
     big.swim(seconds, { energy:gesture?.big.energy??.10, look:gesture?.big.look??0,
       gaze:gesture?.big.gaze, cradle:gesture?.big.cradle??{ left:-.30, right:-.12 },
       right:.128+.012*Math.sin(.92*seconds), spread:.75,
-      held:{ left:heldAt(hands, bodies[0], hold.big, { left:true, out:where.big.elbow }) } });
-    // On the way into the pool there is no pane to press against.
-    const glassHand=atPane?heldAt(pane(where.glass), bodies[1], hold.glass.fingers, { left:true, out:where.little.elbow }):null;
-    little.swim(seconds, { energy:gesture?.little.energy??.14, look:gesture?.little.look??0,
-      gaze:gesture?.little.gaze, cradle:gesture?.little.cradle??{ left:-.08, right:-.08 },
-      left:.19+.042*Math.sin(1.44*seconds), spread:.81,
-      held:{ left:glassHand, right:heldAt(palmInPalm, bodies[1], hold.small, { out:where.little.claspElbow ?? stand.little.claspElbow }) } });
+      held:{ left:heldAt(hands, bodies[0], straighter(tighter(hold.big, squeeze?.big), opens), { left:true, out:gesture?.big.elbow ?? where.big.elbow }) } });
   }
   function take(level) { drawn = level; big.draw(level); little.draw(level); }
   pose(0);

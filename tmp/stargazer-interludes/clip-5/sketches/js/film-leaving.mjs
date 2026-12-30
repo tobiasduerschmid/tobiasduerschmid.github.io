@@ -13,6 +13,8 @@ import { crookedLamp } from './film-lamp.mjs';
 import { hallGlow } from './film-sconces.mjs';
 import { sea } from './film-sea.mjs';
 import { station, place } from './film-blocking.mjs';
+import { gladness, goodbyes } from './film-goodbyes.mjs';
+import { watchers } from './film-gallery-watchers.mjs';
 
 const frame={eye:[1.44,6.35,16.48],aim:[-.46,3.27,5.7],lens:{fov:43,aperture:.085,focus:7.41}};
 const at=-Math.PI/2-.179;
@@ -63,6 +65,8 @@ async function nearFamily(scene,renderer) {
   group.name='A hand in a hand';
   group.rotateY(-.4).rotateX(1.7).rotateY(Math.PI);
   const pair=await createPair({renderer,atPane:false});
+  // Golden eyes belong to the three friends alone.
+  pair.big.skin.look.irisGold.value=0;
   group.add(pair.root);
   pair.draw(1);
   pair.pose(2.75,{lamps:.48});
@@ -191,7 +195,8 @@ function practicals(scene,empty){
   put(scene,new T.HemisphereLight(0x8d94ff,0x33163f,empty?.29:.63));
   const blue=empty?.34:1.38;
   const points=[
-    [[-2.27,6.73,8.3],0x6684ff,34*blue,11],[[.33,4.5,11.9],0x6c8aff,11*blue,8],
+    [[-2.27,6.73,8.3],0x6684ff,34*blue,11],// In the full hall they swim where this one hangs in the empty one, so it hangs above them.
+    empty?[[.33,4.5,11.9],0x6c8aff,11*blue,8]:[[.5,7.1,12.6],0x6c8aff,24*blue,11],
     [[6.,2.94,3.1],0x3c55ff,114*blue,18],[[-6.,2.6,-3.6],0x4359ff,74*blue,14],
     [[1.27,1.92,-1.04],0x6ea7ff,131*blue,26],
     [[-5,2.1,-6.98],0x8596ff,148*blue,29],[[6,2.44,-5.54],0x6276e9,107*blue,24],
@@ -220,13 +225,22 @@ function practicals(scene,empty){
   return glow;
 }
 
+// The lens, our Architect with the lamp, and the four at the right need their water for themselves.
+const onTheLanding=[[1.4,6.3,16.4,3.4],[1.7,6.3,13,3],[1,5.3,9,2.8],[-.5,4.2,5.2,2.8],[-1.6,3,2.4,2.4],[-1.3,4.1,10.5,2.8],[-.4,4.3,8,2.6],
+  [-1.2,4,5.5,2.4],[3.9,3.3,4.7,3.4],[10.3,2.6,5,2.4],[9.6,2.6,3,2],[8.4,3,6.8,3],[6.2,3.2,9,3],[3,3.6,9.4,3]].map(([x,y,z,radius])=>({at:vec(x,y,z),radius}));
+
 export async function leaving(tools,empty) {
   const {renderer,marks,capture}=tools;
   const set=stage({density:.033,fog:0x060625,grade:{exposure:1.21,haze:.00032,lampHaze:.14,bloom:.96,clarity:.73}});
   const {scene}=set, seat=marks?station(marks.view):frame;
-  galleries(scene,{pool:true,low:true,spectators:empty?0:.38,illumination:empty?.067:.132});
+  // The film has people who act. The held study keeps its still crowd.
+  galleries(scene,{pool:true,low:true,spectators:empty||tools.motion?0:.38,illumination:empty?.067:.132});
   const glow=practicals(scene,empty);
-  const company=empty?{}:{crowd:families(scene),family:await nearFamily(scene,renderer)};
+  const company=empty?{}:{family:await nearFamily(scene,renderer)};
+  if(!empty&&tools.motion){
+    company.people=goodbyes(scene,{keep:onTheLanding,seen:tools.seenFrom?.(seat)});
+    company.above=watchers(scene,{strength:.95,feel:gladness,keepClear:a=>Math.cos(a)>.55});
+  }else if(!empty)families(scene);
   const lamp=landing(scene);
   const cast=await lastLook(scene,empty,tools.motion);
   const sconces=hallGlow(scene,{strength:empty?.014:.92});

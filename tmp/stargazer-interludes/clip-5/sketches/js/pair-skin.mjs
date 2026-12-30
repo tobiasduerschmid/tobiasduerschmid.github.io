@@ -7,6 +7,8 @@
 import * as T from '/three/three.module.js';
 import { picture } from '/js/assets.mjs';
 import { film } from '/js/light-fineness.mjs';
+import { faceUniforms } from './pair-face.mjs';
+import { eyeGlints, eyeLight, facePlaces, faceSkin } from './pair-face-skin.mjs';
 import { halo, wonder } from './pair-lamps.mjs';
 import { swimming, strokeTable } from './pair-stroke.mjs';
 
@@ -22,11 +24,12 @@ varying float vUp;        // 1 on the back, -1 on the belly
 varying vec2 vSkin;
 varying vec2 vLeaf;       // on a wing: way outwards, and from the rear edge to the front
 varying vec2 vWake;       // seconds, and seconds since the ripple reached this one
-`;
+${facePlaces}`;
 
 const surface = /* glsl */`
 uniform sampler2D relief, flesh, pigment, fine, wingInside, wingForm;
-#ifdef USE_INSTANCING
+// three.js tells only the vertex shader of instances. Without the name that a school gives itself everybody in it had the skin and the eyes of one.
+#ifdef USE_INSTANCING_SCHOOL
   varying vec4 vOwn, vScar, vBody;
   #define own vOwn
   #define scar vScar
@@ -41,13 +44,28 @@ uniform sampler2D lampLight;  // what the lamps throw on the back, see halo() in
 uniform float lampStrength;
 ${wonder}
 
-struct Skin { vec3 colour, glow, through, reflection; float rough, open, deep; } skin;      // deep: metres of flesh behind this point
+struct Skin { vec3 colour, glow, through, reflection; float rough, open, deep, eye, sharp; vec3 bowl, iris, mirror; } skin;      // deep: metres of flesh behind this point; eye: 1 on an eyeball, and what its iris and its cornea do with a lamp, see readEye()
+vec3 glints = vec3(0.); float brightest = 0.;
 
 // What a millimetre of flesh, a full vessel, a full ray and a cell of pigment take of red, green and blue.
 const vec3 FLESH = vec3(.058,.168,.520), BLOOD = vec3(.38,1.75,2.4), GRISTLE = vec3(.95,1.55,2.1), INK = vec3(.60,1.15,1.6);
 
+${faceSkin}
+/** Grain for the head, laid on from the sides, from above and from the front, by the place on the resting body. The square of the skin is drawn out long where back and belly meet, and grain laid on by it would be hairs. */
+vec3 headGrain(float often) {
+  vec3 at = often*vRest, w = vec3(vRest.x*vRest.x, 1.6*(vRest.y + .012)*(vRest.y + .012), 0.);
+  w = w/max(w.x + w.y, 1e-6)*(1. - smoothstep(-.97, -1.04, vRest.z)); w.z = 1. - w.x - w.y;
+  return texture2D(fine, at.zy).xyz*w.x + texture2D(fine, at.zx + .37).xyz*w.y + texture2D(fine, at.xy + .71).xyz*w.z;
+}
 // Reads everything about one point of the skin and gives back which way it faces. EYE is its place before the camera, N the smooth normal.
 vec3 readSkin(vec3 eye, vec3 n) {
+  skin.eye = 0.;
+  skin.bowl = skin.iris = vec3(0.);
+  skin.mirror = vec3(0.);
+  skin.sharp = .98;
+  if (vFace.x > .5) return vFace.x < 1.5 ? readEye(eye, n) : readEar(eye, n);
+  // The skin of the round head is stretched over more room, so its grain is laid on once more, finer; its old rows of pits fade.
+  float head = min(1., 1.5*LOOK_)*smoothstep(-.60, -.76, vRest.z)*step(vSkin.x, .634);
   vec3 dx = dFdx(eye), dy = dFdy(eye);
   vec2 sx = dFdx(vSkin), sy = dFdy(vSkin);
   // One way across the square, one up, both lying in the skin.
@@ -63,11 +81,20 @@ vec3 readSkin(vec3 eye, vec3 n) {
     vec3 cells = vec3(.5,.5,.35), wide = cells;
   #else
     vec3 cells = texture2D(fine, vSkin*19.2).xyz, wide = texture2D(fine, vSkin.yx*7.3).xyz;
+    if (head > 0.) { cells = mix(cells, headGrain(21.), head); wide = mix(wide, headGrain(8.), head); }
   #endif
 
+  folds = mix(folds, vec3(.5,.5,0.), .97*head);
+  // Back and belly lie on two sheets of the map that do not match in tone where they meet. On a face that would be a line, so its tones come from the fine grain alone.
+  layers = mix(layers, vec3(.60 + .10*(wide.x - .5), .45 + .5*(cells.z - .4), .5 + .4*(wide.y - .5)), .90*head);
   float u = abs(vRest.x), limb = step(.634, vSkin.x), wing = (1. - limb)*smoothstep(.10, .24, u)*step(vRest.z, .95), outer = (1. - limb)*smoothstep(.16, .36, u);
   float drift = sin(7.1*vRest.x + 3.7*vRest.z + body.w*1.7)*sin(4.3*vRest.z - 5.9*vRest.x + body.w*2.9);
   float belly = smoothstep(.22, -.42, vUp + .22*(layers.g - .5) + .10*drift);
+  // On a face the light skin of the throat comes up softly. A sharp border would read as a mouth.
+  // On the head it goes by the height on the round skull, not by the way the old flat snout faced: that turned from back to belly along one edge.
+  vec2 skull = vec2(vRest.x/.0855, (vRest.y + .012)/(vRest.y < -.012 ? .052 : .0645));
+  float high = skull.y/max(length(skull), .85);
+  belly = mix(belly, .52*smoothstep(.62, -.92, high + .08*(layers.g - .5)), head);
 
   // ---- what the light meets inside
   // No two wings are alike: a slow bend of the map moves its vessels by a finger's width, and each side has its own.
@@ -102,6 +129,21 @@ vec3 readSkin(vec3 eye, vec3 n) {
   skin.through *= mix(vec3(1.),vec3(.43,.78,.94),pad);
   skin.colour += limb*vec3(.009,.019,.029)*(.47+.53*layers.g);
 
+  // Hands are soft and smooth, in the blue of the head, with paler pads.
+  float hand = LOOK_*limb*(1. - smoothstep(.26, .40, length(vec3(u, vRest.yz) - palmAt)));
+  folds = mix(folds, vec3(.5,.5,0.), .75*hand);
+  skin.colour = mix(skin.colour, mix(vec3(.024,.066,.092), vec3(.120,.135,.140), smoothstep(.25, -.7, vUp))*(.8 + .4*cells.z), .62*hand);
+
+  // Velvet: a very fine nap that is pale where one looks along it, and specks as small as dust.
+  if (head > 0.) {
+    vec3 nap = headGrain(52.);
+    float along_ = 1. - towards;
+    skin.colour *= 1. + head*near*(.34*(nap.z - .5) + .22*(cells.z - .5));
+    skin.colour += head*vec3(.020,.050,.062)*along_*along_*(.55 + .9*nap.z);
+    skin.colour += head*near*vec3(.030,.075,.080)*smoothstep(.70, .92, nap.x*cells.y*1.7)*smoothstep(-.5, .3, vUp);
+    cells = mix(cells, nap, .40*head);
+  }
+
   // An old scar: smooth, paler, without pigment cells, and thinner than the flesh round it.
   vec2 s = mat2(scar.z, -scar.w, scar.w, scar.z)*(vRest.xz - scar.xy);
   float acrossScar = s.y/(.0045 + .003*sin(60.*s.x)), healed = exp(-acrossScar*acrossScar)*(1. - smoothstep(.04, .11, abs(s.x)))*(1. - limb);
@@ -111,12 +153,13 @@ vec3 readSkin(vec3 eye, vec3 n) {
   float hollow = folds.z*(1. - .5*healed)*(1. - .7*outer);
   skin.colour *= (1. - .82*hollow)*(1. - .5*outer*smoothstep(.55, .95, form.z));
   skin.rough = mix(.55, .46, wide.z*near) + .10*belly - .20*hollow*near + .06*(1. - near) - .13*limb - .06*outer;
+  skin.rough += .09*head;
   skin.open = inner.b;
   // The light of the lamps on the skin round them. It shows the grain of the skin and nothing else of the back.
   vec3 shine = texture2D(lampLight, vec2(vRest.x*.5 + .5, (vRest.z + 1.1)/2.6)).rgb;
   float crest = wonderAt(vRest, vWake.y);
   shine = vec3(shine.r*.10, shine.g, shine.b)*(1. + 1.5*crest) + shine.r*crest*vec3(.25, 1.5, 1.7);
-  skin.glow = lampStrength*shine*shine*step(0., vUp)*(1. - limb)*(.35 + 1.1*layers.g)*(.55 + .9*cells.z)*(1. - .7*hollow)*mix(1., .35, wing);
+  skin.glow = moodGlow(vWake.x)*lampStrength*shine*shine*mix(step(0., vUp), smoothstep(-.05, .55, vUp), head)*(1. - limb)*(1. - .55*head)*(.35 + 1.1*layers.g)*(.55 + .9*cells.z)*(1. - .7*hollow)*mix(1., .35, wing);
   vec2 slope = (folds.xy - .5)*1.45*(1. - .75*outer) + ((cells.xy - .5)*(.75 - .5*limb) + (wide.xy - .5)*.55*(1. - limb))*near*(1. - .6*healed)*(1. - .55*outer);
 
   // Structural colour in thin layers of the skin: it changes with the angle of the wing.
@@ -130,11 +173,17 @@ vec3 readSkin(vec3 eye, vec3 n) {
   skin.rough-=ridge*(.064+.047*wing);
   skin.reflection+=ridge*mix(vec3(.004,.008,.012),sheen*.084,wing);
   // The cups of the lamps are dark, their lenses clear. What shines in them is drawn by pair-lamps.mjs.
-  float profile = dyes.a > .99 ? 0. : (255.*dyes.a - 160.)/90., cup = max(-profile, 0.)*(1. - wing), lens = max(profile, 0.)*(1. - wing);
+  float profile = dyes.a > .99 ? 0. : (255.*dyes.a - 160.)/90., cup = max(-profile, 0.)*(1. - wing)*(1. - head), lens = max(profile, 0.)*(1. - wing)*(1. - head);
   skin.colour *= 1. - .92*cup;
   skin.colour += vec3(.020,.075,.095)*lens*clear;
   skin.rough = clamp(skin.rough-.17*lens*clear,.22,.75);
 
+  // The lights of the brows and cheeks fall on the face between them. Without that a face in front of a lamp would be a black shape.
+  skin.glow += skin.colour*vec3(.75,1.,1.05)*.50*min(moodGlow(vWake.x), 1.2)*LOOK_*smoothstep(-.70, -.86, vRest.z)*step(vSkin.x, .634);
+  readCheek(vFace.yz, near);
+  if (head > 0.) { readBrow(); readMouth(); }
+
+  if (head > 0.) { vec3 a = normalize(cross(n, vec3(.31,.93,.19))); across = mix(across, a, head); up = mix(up, cross(a, n), head); slope *= 1. - .50*head; }
   vec3 turned = n + across*slope.x + up*slope.y;
   // The relief of the wings is measured along the wing itself: x outwards, z to the rear.
   vec2 rx = dFdx(vRest.xz), ry = dFdy(vRest.xz);
@@ -150,6 +199,7 @@ vec3 readSkin(vec3 eye, vec3 n) {
 
 // What the light does in flesh: it wraps softly round thick parts and shines through thin ones, spread to all sides, but most of all straight on.
 const bathed = /* glsl */`
+  ${eyeLight}
   { float facing = dot(normal, directLight.direction), smooth_ = dot(plain, directLight.direction), ahead = saturate(dot(-geometryViewDir, directLight.direction));
     float comes = saturate(-.55*smooth_ - .45*facing + .08), lobe = ahead*ahead*ahead;
     reflectedLight.directDiffuse += directLight.color*(skin.through*comes*(.27 + .20*lobe + .26*lobe*lobe*lobe)
@@ -206,10 +256,10 @@ export function livingSkin(matrices, { build, nicks, own, scar, body, young }, p
   const material = new T.MeshStandardMaterial({ metalness:0 });
   const moving = {
     strokes:{ value:strokeTable() }, bonesOf:{ value:matrices }, swim:{ value:new T.Vector4(0,1,0,0) }, laid:{ value:new T.Vector2() },
-    build:{ value:build }, nicks:{ value:nicks }, cradle:{ value:new T.Vector4() }, child:{ value:0 },
+    build:{ value:build }, nicks:{ value:nicks }, cradle:{ value:new T.Vector4() }, child:{ value:0 }, ...faceUniforms(),
   };
   const wake = { value:-1 };
-  const look = { own:{ value:own }, scar:{ value:scar }, body:{ value:body }, palmAt:{ value:palm }, lampLight:{ value:halo(body.w, young) }, lampStrength:{ value:1 }, wake };
+  const look = { own:{ value:own }, scar:{ value:scar }, body:{ value:body }, palmAt:{ value:palm }, lampLight:{ value:halo(body.w, young) }, lampStrength:{ value:1 }, irisGold:{ value:0 }, wake };
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, moving, pictures, look);
     shader.vertexShader = swimming + places + instanced + shader.vertexShader
@@ -217,6 +267,12 @@ export function livingSkin(matrices, { build, nicks, own, scar, body, young }, p
         pose(position, normal, placeNow, objectNormal);
         vRest = position; vUp = normal.y; vSkin = uv; vLeaf = leafOf(position);
         vWake = vec2(ownTime, wake);
+        vFace = faceMark; vFaceDeep = faceDeep; vBrow = browMark; vBrowHow = browHow; vMouth = mouthMark; vSkew = mouthSkew;
+        #ifdef USE_INSTANCING
+          irisAcross = mat3(instanceMatrix)*irisAcross; irisUp = mat3(instanceMatrix)*irisUp;
+        #endif
+        vAcross = normalMatrix*irisAcross; vHigh = normalMatrix*irisUp;
+        if (faceMark.x > .5) { vRest = vec3(faceMark.x > 1.5 ? .20 + .42*faceMark.y : 0., 0., -1.09); vUp = 0.; vSkin = vec2(faceMark.x > 1.5 ? .5 : .99, .99); vLeaf = vec2(.5); }
         #ifdef USE_INSTANCING
           vOwn = ownOf; vScar = scarOf; vBody = bodyOf;
         #endif`)
@@ -236,7 +292,7 @@ export function livingSkin(matrices, { build, nicks, own, scar, body, young }, p
           material.specularColor = gleam;
           material.specularColorBlended = gleam;
         }`)
-      .replace('#include <lights_fragment_begin>', () => shineThrough(T.ShaderChunk.lights_fragment_begin))
+      .replace('#include <lights_fragment_begin>', () => shineThrough(T.ShaderChunk.lights_fragment_begin) + eyeGlints)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= skin.open; reflectedLight.indirectSpecular *= skin.open*skin.open;');
   };
   /** Without the finest relief, for small computers and for those far away. */

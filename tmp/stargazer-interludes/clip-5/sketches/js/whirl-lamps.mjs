@@ -1,10 +1,11 @@
 // The small blue-green lamps on the backs of the builders, as points of light: they stay visible as sparks from twenty metres, where the picture of the skin has long averaged them away.
-// Their places are read once from the picture of the pigment, where every light organ has its lens, and laid on the resting body. The body then moves them with the same strokes as the skin.
+// Their places are read once from the picture of the pigment, where every light organ has its lens, and laid on the resting body. The body then moves them with the same strokes as the skin, and they keep away from its edges (js/pair-lamps.mjs).
 //
 //   const lamps = await createLamps(builder, { number });     a builder of js/pair-builder.mjs; the lamps hang on its mesh
 //   lamps.glow({ strength, screen, ripple });                SCREEN: height of the picture in pixels; RIPPLE: { from, since, speed, glows, power }, the wave that wakes them
 import * as T from '/three/three.module.js';
 import { model, picture } from '/js/assets.mjs';
+import { room, seated } from './pair-lamps.mjs';
 import { swimming } from './pair-stroke.mjs';
 
 const wellLit = 205;      // of 255 in the fourth channel: inside a lens. 160 is skin without a lamp.
@@ -37,7 +38,7 @@ async function lampsOnBody() {
     const us = [0, 1, 2].map(k => uv.getX(index[t + k])), vs = [0, 1, 2].map(k => uv.getY(index[t + k])), cell = x => Math.min(cells - 1, Math.max(0, Math.floor(x*cells)));
     for (let i = cell(Math.min(...us)); i <= cell(Math.max(...us)); i++) for (let j = cell(Math.min(...vs)); j <= cell(Math.max(...vs)); j++) { const key = i*cells + j; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(t); }
   }
-  const places = [], ups = [], own = [], a = new T.Vector2(), b = new T.Vector2(), c = new T.Vector2(), p = new T.Vector2(), share = new T.Vector3(), mixed = (attribute, corners) => new T.Vector3(...['getX', 'getY', 'getZ'].map(get => corners.reduce((sum, i, k) => sum + attribute[get](i)*share.getComponent(k), 0)));
+  const places = [], ups = [], own = [], free = [], a = new T.Vector2(), b = new T.Vector2(), c = new T.Vector2(), p = new T.Vector2(), share = new T.Vector3(), mixed = (attribute, corners) => new T.Vector3(...['getX', 'getY', 'getZ'].map(get => corners.reduce((sum, i, k) => sum + attribute[get](i)*share.getComponent(k), 0)));
   lenses.forEach(({ u, v, many }, number) => {
     p.set(u, v);
     for (const t of grid.get(Math.floor(u*cells)*cells + Math.floor(v*cells)) ?? []) {
@@ -50,43 +51,49 @@ async function lampsOnBody() {
       const up = mixed(normal, corners).normalize();
       if (up.y < .05) continue;
       const lot = k => { const x = Math.sin((number + 1)*12.9898 + k*78.233)*43758.5453; return x - Math.floor(x); };
-      places.push(...mixed(position, corners).toArray()); ups.push(...up.toArray()); own.push(Math.sqrt(many/90), lot(1), lot(2), lot(3));
+      const place = mixed(position, corners);
+      free.push(room({ x:place.x, z:place.z, out:up }));
+      places.push(...place.toArray()); ups.push(...up.toArray()); own.push(Math.sqrt(many/90), lot(1), lot(2), lot(3));
     }
   });
   const lamps = new T.BufferGeometry();
   lamps.setAttribute('position', new T.Float32BufferAttribute(places, 3));
   lamps.setAttribute('normal', new T.Float32BufferAttribute(ups, 3));
   lamps.setAttribute('own', new T.Float32BufferAttribute(own, 4));
+  lamps.setAttribute('room', new T.Float32BufferAttribute(free, 1));
   return lamps;
 }
 let onBody;
 
 const vertexShader = /* glsl */`
   ${swimming}
+  ${seated}
   attribute vec4 own;       // size, and three lots
+  attribute float room;     // how much skin there is round it on the resting body
   uniform float screen, strength, number, glows, power;
   uniform vec4 wave;        // where the ripple began, and how far it has come
   varying vec3 glow;
   void main(){
     ownTime = swim.x;
     mat4 at = modelMatrix;
-    vec3 rest = grown(position, 0.), u = normalize(cross(normal, abs(normal.y) < .8 ? vec3(0,1,0) : vec3(1,0,0))), v = cross(normal, u), p = flex(rest);
-    vec3 up = normalize(mat3(at)*cross(flex(rest + .02*u) - p, flex(rest + .02*v) - p));
-    vec4 stands = at*vec4(p, 1.), seen = viewMatrix*stands;
+    Seat seat = seatOf(position, normal, room);
+    vec3 up = normalize(mat3(at)*seat.up);
+    vec4 stands = at*vec4(seat.at, 1.), seen = viewMatrix*stands;
     float far = length(seen.xyz), towards = dot(mat3(viewMatrix)*up, -seen.xyz/far);
     // It sits in its cup, a finger's width before the skin, so that the skin does not cut it.
     seen.xyz *= 1. - .016*length(at[0].xyz)/far;
     gl_Position = projectionMatrix*seen;
-    float wide = .0068*own.x*(.6 + .8*own.w)*length(at[0].xyz), px = wide*projectionMatrix[1][1]*.5*screen/far, core = max(px, .85*screen/1080.);
+    float own_ = .0068*own.x*(.6 + .8*own.w), lens = min(own_, .5*seat.free), wide = lens*length(at[0].xyz), px = wide*projectionMatrix[1][1]*.5*screen/far, core = max(px, .85*screen/1080.);
     // Nobody shines like a row of diodes: most of the lamps rest, a few are bright, and each breathes in a rhythm of its own. From afar only the bright ones are left.
     float lot = fract(own.y + .7548*number), few = mix(.80, .52, smoothstep(.25, 1.8, px/screen*1080.)), wakes = smoothstep(few, few + .06, lot), much = .10 + 1.5*pow(fract(own.z + .5698*number), 4.);
     float breath = .78 + .22*sin(ownTime*(.5 + .8*own.w) + 40.*own.z);
     // The ripple: a front that passes, a crest of light behind it, and then a slow fading. It reaches the resting lamps, too.
     float past = wave.w - distance(stands.xyz, wave.xyz), crest = smoothstep(-.25, .35, past)*exp(-max(past, 0.)/max(glows, .01)), called = crest*power*(.18 + .82*fract(own.y*7.31 + own.z));
     vec3 colour = mix(mix(vec3(.05,.66,1.), vec3(.10,1.,.78), own.w), vec3(.62,.95,1.), .55*crest*crest);
-    glow = colour*(max(wakes*much*breath, called)*strength*pow(px/core, .55)*smoothstep(-.02, .30, towards));
+    glow = colour*(max(wakes*much*breath, called)*strength*pow(px/core, .55)*smoothstep(-.02, .30, towards)*smoothstep(.35, .55, lens/own_));
     gl_PointSize = 7.*core;
-    if (glow.g < .004) gl_Position = vec4(2., 2., 2., 1.);
+    // Where the eye opens there is no skin to sit on.
+    if (glow.g < .004 || seat.hidden > .5) gl_Position = vec4(2., 2., 2., 1.);
   }`;
 const fragmentShader = /* glsl */`
   varying vec3 glow;

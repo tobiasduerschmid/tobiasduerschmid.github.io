@@ -159,7 +159,9 @@ function planting(root,sand){
     shape.attributes.color.needsUpdate=true;
     current=layout;
   }
-  return {settle,plant,show};
+  /** Height of the sand at a place of the world. */
+  const height=(x,z)=>grid.surface(x-sand.position.x,z-sand.position.z)+sand.position.y;
+  return {settle,plant,show,height};
 }
 
 export function gardenBed(group){

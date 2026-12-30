@@ -91,7 +91,7 @@ export function visitor(set) {
   const key = beam(scene,{from:[11.91,7.87,13.07],to:[6.48,4.25,9.19],
     tint:0xffd399,power:0,wide:.7,edge:.79,far:14});
   key.userData.noHaze = true;
-  const bounce = new T.PointLight(0xa6dfff,0,9);
+  const bounce = new T.PointLight(0xa6dfff,0,12);
   bounce.userData.noHaze = true;
   scene.add(bounce);
   set.update = frame => {
@@ -100,8 +100,9 @@ export function visitor(set) {
     const returned = fade(223.85,224.74,t);
     light(1.02-.85*anticipation-.33*returned,.83*returned);
     key.intensity = 132*(1-.6*approach)*(1-anticipation);
-    bounce.position.set(6.12-4.89*approach,6.19,7.75-4.51*approach);
-    bounce.intensity = (12.65-8.3*approach)*(1-.9*anticipation);
+    // High enough that the Skeptic passes below it.
+    bounce.position.set(6.12-4.89*approach,8.5,7.75-4.51*approach);
+    bounce.intensity = 2.1*(12.65-8.3*approach)*(1-.9*anticipation);
     scene.userData.look.exposure = 1.26-.093*returned;
     scene.userData.look.vignette = .63;
     update(frame);

@@ -4,10 +4,13 @@ import { water } from '/js/water.mjs';
 import { lightInWater } from './film-garden.mjs';
 import { moteField } from './film-forms.mjs';
 import { ease } from './film-garden-camera.mjs';
+import { dayGarden, lastEvening, lookingUp, seaLight } from './film-sea-light.mjs';
+import { starOpen } from './film-star-count.mjs';
 
 const afternoon={hour:.596,sun:.76,light:1.12,bed:.32,lantern:.21,clear:.23};
 const counting={hour:.568,sun:.62,light:1.04,bed:.53,lantern:.21,clear:.06};
-const twilight={hour:.824,sun:.21,light:1.55,bed:.20,lantern:.95,clear:.33};
+// The hour puts the light 42 degrees high, just inside the bright circle over the sea floor.
+const twilight={hour:.604,sun:.21,light:.54,bed:.20,lantern:.95,clear:.33};
 const abandoned={hour:0,sun:0,light:.029,bed:1.18,lantern:0,clear:0};
 const grades=new Map([
   [afternoon,{exposure:1.17,haze:.19,lampHaze:.071,bloom:.94,clarity:.84,vibrance:.34,warmth:.86}],
@@ -15,6 +18,9 @@ const grades=new Map([
   [twilight,{exposure:1.19,haze:.00105,lampHaze:.146,bloom:.97,clarity:.76,vibrance:.44,warmth:.84}],
   [abandoned,{exposure:1.08,haze:.018,lampHaze:0,bloom:.62,clarity:.74,vibrance:.17,warmth:.24}]
 ]);
+
+// The shots with numbers keep the reef's own light, and so does the dark garden of the probe.
+const moods=new Map([[35,dayGarden],[39,lookingUp],[44,lastEvening]]);
 
 /** Gather the reef's visitors before adding the garden or its guests. */
 export function daylight(reef,live){
@@ -31,6 +37,7 @@ export function daylight(reef,live){
       ||live&&part.isLight)lights.push(part);
   });
   const quiet=[...visitors,...lights],garden=[...visitors,...distant];
+  const light=seaLight(scene);
   const prepareWater=scene.onBeforeRender;
   scene.onBeforeRender=(...args)=>{
     prepareWater(...args);
@@ -50,6 +57,8 @@ export function daylight(reef,live){
     // Only the searching lamp moves at night.
     const time=day===abandoned ? 33.1 : 32+.63*frame.seconds;
     reef.update({...frame,name:'draft',time,beats:[]},{day,ride});
+    // Nobody looks up in the close-up by day, so nothing pulses there.
+    light.shine(moods.get(number)??null,number===35 ? 1 : starOpen(frame.time));
     hidden=(day===abandoned ? quiet : garden).filter(part=>part.visible);
     for(const part of hidden)part.visible=false;
     if(day===abandoned)sun.intensity=0;

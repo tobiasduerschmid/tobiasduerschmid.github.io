@@ -89,6 +89,7 @@ function landing({scene,bank,update},empty) {
   // The return from the water above the lantern leaves with the lamp.
   // Its offset preserves the match at the instant the foot meets the rail.
   key.position.set(-1.4,5.22,8.84).sub(bank.glow.position);
+  const keyAt = key.position.y;
   bank.glow.add(key);
   const look = scene.userData.look;
   return frame => {
@@ -100,7 +101,10 @@ function landing({scene,bank,update},empty) {
     const level = empty ? .022+.121*(1-shut) : .88-.72*leaving+.28*gathering;
     lightLanding(t);
     lights(level,empty ? 0 : .87*gathering);
-    key.intensity = empty ? .54 + 8.66*alone : 11.4*(1-leaving);
+    // Once the lamp stands, the light goes up out of the way of those who swim past below it, and grows as much as it is farther off.
+    const risen = empty ? 0 : fade(241.5,244,t);
+    key.position.y = keyAt + 1.2*risen;
+    key.intensity = empty ? .54 + 8.66*alone : 11.4*(1-leaving)*(1+.5*risen);
     look.vignette = empty ? .77 : .58;
     look.bloom = empty ? .91 : .73+.17*gathering;
     look.exposure = empty ? 1.31-.11*alone : 1.15-.09*gathering;

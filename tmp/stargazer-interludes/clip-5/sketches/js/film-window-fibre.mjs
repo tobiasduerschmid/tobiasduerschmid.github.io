@@ -1,4 +1,4 @@
-// Fine structure on the two wearable membranes. Draw in the actual surface
+// Fine structure on the wearable membrane. Draw in the actual surface
 // coordinates, with a pixel footprint, so none of it slides with the lens.
 import * as T from '/three/three.module.js';
 
@@ -32,32 +32,6 @@ function fibre(id,spec,pigment){
       `);
   };
   return cloth;
-}
-
-// Each amber compartment ends on a real rib. Thin nacreous bands follow
-// the scallop of the outer edge. The inner pleats are thicker and darker.
-export function fanLeaf(){
-  return fibre('Pleated amber silk',{
-    color:0xe8a954,roughness:.46,metalness:.36,
-    emissive:0x923607,emissiveIntensity:.244
-  },`
-    float across=threadAt.x,along=threadAt.y;
-    float blade=16.*across;
-    float ripple=silk(6.2831853*blade);
-    float bow=.019*ripple+.012*sin(17.*across);
-    float lip=seam(along-.963+.27*bow,.009);
-    float ribbon=seam(along-.829+bow,.031);
-    float gold=seam(along-.773+.82*bow,.009);
-    float fibre=silk(714.*across+1.36*sin(17.*along+.6*ripple));
-    float web=silk(298.*along-2.67*sin(71.*across)+.64*fibre);
-    float thin=.54+.32*along+.136*ripple+.065*fibre+.042*web;
-    diffuseColor.rgb*=thin;
-    float lacquer=clamp(lip+ribbon+gold+.41*(.5+.5*ripple),0.,1.);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.132,.029),.61*ribbon);
-    diffuseColor.rgb+=vec3(.68,.48,.27)*(lip+.71*gold);
-    vec3 returnLight=vec3(.89,.308,.049)*(.19+.48*along)*thin+
-                     vec3(.84,.56,.23)*(.53*lip+.21*gold);
-  `);
 }
 
 // A plaited green blade with a brighter vein and a thread just inside

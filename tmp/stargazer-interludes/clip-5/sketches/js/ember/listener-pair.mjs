@@ -3,6 +3,7 @@ import * as T from '/three/three.module.js';
 import {patched} from '/js/reef-surface.mjs';
 import {shape} from '../pair-builder.mjs';
 import {pulse} from '../film-architect-camera.mjs';
+import {acting} from '../film-cabin-story.mjs';
 
 // Three spans across the palm, then the eighteen finger bones. Radii are
 // median distances from the centre lines of the high-resolution bind mesh.
@@ -147,20 +148,11 @@ export function reassurance(pair){
   const parent=expression(pair.big,0xffba65);
   pads(pair.big,pair.little,true);
   pads(pair.little,pair.big,false);
-  return ({time,cues},gesture)=>{
-    // The child searches first. The adult meets that look, then cups
-    // the near wing a little tighter. The joined hands keep their grip.
-    const own=time-cues.pair, young=time-cues.little, dark=time-cues.drop;
-    const seek=pulse(1.74,3.63,5.14,7.1,own)+pulse(.09,2.13,3.25,6.89,young);
-    const meet=pulse(3.05,4.6,6.83,8.89,own)+pulse(2.21,3.59,7.19,11.09,young);
-    child(seek+.7*pulse(-.50,.05,.83,1.98,dark));
-    parent(meet+.53*pulse(.18,.99,1.98,3.78,dark));
-    const {big,little}=gesture;
-    little.gaze[0]=Math.min(.29,little.gaze[0]+.227*seek);
-    little.gaze[1]+=.087*seek;
-    big.gaze[0]=Math.max(-.29,big.gaze[0]-.225*meet);
-    big.gaze[1]+=.046*meet;
-    big.cradle.left-=.122*meet;
-    big.look+=.108*meet;
+  return t=>{
+    // Whoever asks or answers brightens. When the star shuts for good, the
+    // little one is the first to shine, and the grown one answers.
+    const {lift,tip,lean,near}=acting(t);
+    child(.55*lift+.45*tip+.8*near+.7*pulse(394.92,395.47,396.25,397.4,t));
+    parent(lean+.75*near+.53*pulse(395.6,396.41,397.4,399.2,t));
   };
 }

@@ -142,8 +142,8 @@
     },
     {
       "name": "signs",
-      "at": "And they were best friends",
-      "offset": 0.3,
+      "at": "#signs scratched",
+      "offset": 0.156,
       "scene": "ember-film-window",
       "view": "signs",
       "title": "Three signs",
@@ -153,6 +153,7 @@
     {
       "name": "lab",
       "at": "#dig",
+      "offset": 0.705,
       "scene": "ember-film-invention",
       "view": "lab",
       "cues": {
@@ -749,6 +750,7 @@
     {
       "name": "clear glass",
       "at": "#clear",
+      "offset": 1.2,
       "scene": "ember-film-archive",
       "view": "clear",
       "title": "The glass is clear",

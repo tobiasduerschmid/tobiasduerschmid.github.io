@@ -7,10 +7,10 @@ import { flowerLibrary } from './film-garden-bloom.mjs';
 import { years } from './film-garden-years.mjs';
 import { crescent } from './film-garden-crescent.mjs';
 import { probe } from './film-garden-probe.mjs';
+import { overgrown } from './film-garden-wild.mjs';
 import { patina } from './film-garden-patina.mjs';
 import { daylight,throughLeaves } from './film-garden-sea.mjs';
 import { traffic } from './film-garden-traffic.mjs';
-import { observeStar } from './film-window-star.mjs';
 
 function stopOnTheBeat(frame){
   if(frame.number!==44||frame.time<frame.cues.stops)return frame;
@@ -35,11 +35,10 @@ export async function gardenStory(tools,{meal,field,plant}={}){
   }
   patina(evening.root);
   patina(after.root);
+  overgrown(after,evening,flora,live);
   plant?.(evening.root);
   const party=await crescent(evening,flora,live,meal),search=probe(after,field);
   const count=years(row,flora),sunbeam=throughLeaves(row);
-  const star=await observeStar(scene,tools);
-  const dome=scene.getObjectByName('Starlight through water');
   const earth=await cicadas();
   const set={scene,camera,inner:[scene,earth.scene],
     share:frame=>live&&frame.number===44 ? .88 : 1,
@@ -62,10 +61,8 @@ export async function gardenStory(tools,{meal,field,plant}={}){
       else if(after.root.visible)search(frame,camera);
       else party(frame,camera);
       water(frame,after.root.visible ? after:evening,current(frame));
-      dome.visible=n===39;
-      if(dome.visible&&!frame.studio)star.update(camera,frame.seconds,0,.06);
     },
-    dispose(){star.dispose();reef.dispose();}
+    dispose:reef.dispose
   };
   return set;
 }

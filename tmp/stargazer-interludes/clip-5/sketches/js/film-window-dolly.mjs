@@ -33,11 +33,12 @@ const company=way(
   [76.88,1.62,.82,13.64, 1.42,.79,8.76, 36.5,.26],
   [79.62,2.27,.43,12.97, 1.79,.52,8.84, 36.5,.27],
   [83.31,2.57,-.14,12.74, 1.61,.33,8.85, 36.5,.28],
-  // Stay on the Skeptic's shoulder. A view straight up the lamp
-  // would hide the edge of the Listener's fan behind the maker's nose.
-  [86.72,2.26,-.29,13.63, .59,.42,8.66, 36.5,.27],
-  [89.65,1.73,.23,15.26, .135,.698,8.57, 36.5,.28],
-  [93.66,2.21,.45,14.76, .112,.885,8.69, 36.5,.32]);
+  // Let the Skeptic sink away under the lamp and the Listener come round,
+  // then draw closer to the three without a rest until the cut, near enough to read their faces.
+  [85.41,2.31,.10,13.42, 1.08,.58,8.75, 36.5,.27],
+  [87.83,1.86,.42,14.45, .33,.62,8.71, 36.5,.28],
+  [90.40,1.42,.20,14.25, .14,.12,8.80, 36.5,.28],
+  [94.95,.80,.30,13.60, .12,.12,8.85, 36.5,.28]);
 const tracks={
   'signs':way(
     [-1,-.81,-1.22,8.99, -.408,-1.48,7.15, 33,.186],

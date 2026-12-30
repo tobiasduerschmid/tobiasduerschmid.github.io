@@ -2,41 +2,47 @@
 // small movement on the returning bow. The school keeps swimming throughout.
 import * as T from '/three/three.module.js';
 import {createWhirl} from '../whirl.mjs';
-import {placeOf} from '../whirl-crew.mjs';
-import {choreography} from '../film-golden-cabin.mjs';
+import {choreography, spreads} from '../film-golden-cabin.mjs';
 import {dolly, fade, pulse} from '../film-architect-camera.mjs';
 import {reassurance} from './listener-pair.mjs';
+import {acting, lampsOfTheHeads, lensOpen, sharpOn, showFaces, together as converse} from '../film-cabin-story.mjs';
+import {faceFocus} from '../film-face-focus.mjs';
+import {freeWing} from '../film-free-wing.mjs';
 import {glassPassage} from './glass-passage.mjs';
 import {cabinReflection} from './cabin-reflection.mjs';
 import {scatter} from './scatter.mjs';
 
+const merge = [371,375.4];
 function flight(camera) {
   const path = dolly(camera, [
-    [379.5,[-.51,4.46,-.99],[.55,.39,-.44],30.8,2.7,.112,4.25],
-    [381.8,[-.42,4.28,-1.17],[.53,.38,-.39],31.1,4,.105,4.01],
-    [384.8,[.07,5.06,-.96],[.18,.44,-.28],32.7,5.9,.107,4.62],
-    [386.3,[.22,5.54,-1.24],[.19,.42,-.27],32.8,7.1,.103,5.04],
+    // On "still little" the small one hangs before the star, with the hands
+    // and the grown one's head beside it. The lens creeps nearer and stays.
+    [371,[1.44,7.0,.22],[.18,.46,-.13],31,-8.2,.114,6.35],
+    [375,[1.16,5.75,-.34],[.22,.55,.06],31,-4,.112,5.1],
+    [378.6,[1.0,4.75,-.58],[.28,.6,.09],31.4,-1,.11,4.05],
+    [384.6,[.93,4.4,-.62],[.28,.6,.08],31.4,.6,.108,3.7],
+    [386.9,[.75,6.3,-1.02],[.17,.5,-.05],32.6,4.4,.105,5.9],
     [389.6,[.95,14.82,-1.39],[-.05,.2,.05],37.71,10.1,.097,12.2],
-    [393.86,[.25,25.45,-.73],[.01,.08,.18],40.18,7.23,.083,19.2],
-    [395.42,[.04,25.88,-.63],[.03,.09,.16],40.25,5.9,.08,19.4],
-    [398.32,[-.42,25.43,-.86],[.13,.11,.11],39.78,3.4,.084,19.2],
-    [399.61,[-.62,22.93,-1.18],[.2,.15,.01],39.21,2.1,.092,18.3],
-    [401.55,[-.38,9.22,-1.26],[.25,.26,-.16],35.32,-.7,.104,8.65],
-    [402.84,[.19,3.41,-.99],[.38,.46,-.24],32.14,-.4,.113,3.08],
-    [403.86,[.45,2.06,-.74],[.39,.45,-.241],30.94,.71,.103,1.69],
-    [404.71,[.53,1.83,-.65],[.39,.45,-.24],30.59,1.7,.094,1.48],
-    [406.10,[.59,1.74,-.54],[.39,.45,-.226],30.47,2.2,.093,1.37]
+    [393.2,[.25,24.6,-.73],[.01,.08,.18],40.18,7.23,.083,18.6],
+    [395.42,[.0,21.6,-.63],[.05,.09,.13],39.6,5.9,.08,17.2],
+    [398.32,[-.42,20.4,-.86],[.13,.11,.09],39.2,3.4,.084,17],
+    [399.5,[-.5,16.6,-1.0],[.15,.2,.08],38,1.9,.092,18.3],
+    // Two faces and four hands in the dark. Stay with them, then come in as the hands hold tighter.
+    [400.9,[.05,8.6,-.7],[.16,.5,.12],34,.4,.104,7.9],
+    [401.9,[.3,4.4,-.34],[.24,.7,.10],32,.2,.11,4.1],
+    [404,[.36,3.7,-.22],[.25,.7,.13],32,.4,.106,3.3],
+    [406.10,[.42,3.25,-.16],[.27,.6,.13],32,.9,.1,2.5]
   ], [0,0,1]);
   const eye = new T.Vector3(), turn = new T.Quaternion();
   return time => {
-    if (time <= 379.5) return;
+    if (time <= merge[0]) return;
     // Merge into the existing orbit while the viewer is watching the pair.
     eye.copy(camera.position);
     turn.copy(camera.quaternion);
     const {fov,userData:{focus, aperture}} = camera;
     path(time);
-    if (time >= 381.8) return;
-    const previous = 1 - fade(379.5,381.8,time);
+    if (time >= merge[1]) return;
+    const previous = 1 - fade(...merge,time);
     camera.position.lerp(eye,previous);
     camera.quaternion.slerp(turn,previous);
     camera.fov = T.MathUtils.lerp(camera.fov,fov,previous);
@@ -83,40 +89,42 @@ function together(set,star) {
   const enter = glassPassage(camera);
   const illuminate = windowLight(scene);
   const respond = reassurance(set.pair);
+  const wings = {little:freeWing(set.pair.little,'left'), big:freeWing(set.pair.big,'left')};
   const touch = new T.PointLight(0xffbf73,0,1.64);
   const water = new T.PointLight(0x46bcca,0,20);
   water.position.set(-1.7,8.3,-3.1);
   touch.userData.noHaze = water.userData.noHaze = true;
   scene.add(touch,water);
+  const lightFaces = lampsOfTheHeads(scene);
   const reflect = cabinReflection(set);
   const spray = scatter(scene,crew.members.length + 2,'Light scattered from the swimmers');
   const cyan = new T.Color(.025,.69,1);
   const gold = new T.Color(1,.45,.078);
-  const at = new T.Vector3(), origin = new T.Vector3(), pose = new T.Matrix4();
+  const at = new T.Vector3(), origin = new T.Vector3();
   return frame => {
     const act = stage(frame);
     const t = frame.time, {big,little,hands} = act.pair.gesture;
     move(t);
     enter(frame.seconds);
     reflect(act.dark);
-    act.eye.copy(camera.position).sub(crew.root.position);
-    // The child looks up first. The parent's answer arrives a beat later.
-    const ask = pulse(360.9,362.86,364.24,367.06,t) + pulse(379.24,381.62,384.74,388.21,t);
-    const answer = pulse(362.33,364.23,366.08,368.11,t) + pulse(381.88,384.71,386.53,390.2,t);
-    little.lean += .132*ask;
-    little.forward -= .087*ask;
-    little.at[0] -= .049*ask;
-    big.lean -= .114*answer;
-    big.forward -= .097*answer;
-    big.at[0] += .064*answer;
+    const {lean:answer,near} = acting(t);
+    const swept = converse(act.pair.gesture,t);
     // Both hands move in one coordinate system. Lift them together just as
     // the bowed note rises, keep contact and let the last movement settle.
-    const lift = .33*ask + .21*answer + fade(402.13,404.39,t) - .18*fade(404.5,406.1,t);
+    const lift = .21*answer + .3*near + fade(402.13,404.39,t) - .18*fade(404.5,406.1,t);
     hands.at[2] += .037*lift;
     hands.at[1] += .021*lift;
     hands.fingers[1] -= .102*lift;
     hands.palm[1] += .141*lift;
-    respond(frame,act.pair.gesture);
+    respond(t);
+    wings.little(...swept.little);
+    wings.big(...swept.big);
+    act.placed = () => {
+      showFaces(set.pair,t,camera.position);
+      lightFaces(set.pair,camera.position,t,act.dark);
+      camera.userData.focus = faceFocus(camera,sharpOn,t,set.pair);
+      camera.userData.aperture *= lensOpen(t);
+    };
     touch.position.set(hands.at[0]+.28,hands.at[1]+.38,hands.at[2]+.22);
     touch.intensity = .021+.13*fade(400.47,402.84,t)+.049*answer;
     const reveal = illuminate(frame,act.dark);
@@ -127,18 +135,21 @@ function together(set,star) {
     // The same expanding wave is evaluated independently on each light organ.
     // It takes three phrases to reach the outermost swimmers, not one beat.
     act.rippleAt = frame.cues.drop - frame.from + .21;
-    act.ripple = {from:little.at, speed:5.7, glows:1.91, power:.59};
+    act.ripple = {from:little.at, speed:spreads, glows:1.91, power:.59};
     origin.fromArray(little.at);
     const since = frame.seconds - act.rippleAt;
     const crest = distance => pulse(-.13,.31,.53,3.33,since-distance/act.ripple.speed);
     const rim = pulse(383.18,389.62,394.08,395.42,t);
-    crew.members.forEach(({row},i) => {
-      at.setFromMatrixPosition(placeOf(row,act.swim,pose)).add(crew.root.position);
+    crew.places(frame.seconds).forEach((place,i) => {
+      at.copy(place);
       const light = crest(at.distanceTo(origin));
       spray.set(i,at,3.1,since > 0 ? cyan : gold, .047*light + .011*rim);
     });
-    spray.set(crew.members.length,origin,2.24,cyan,.146*crest(0));
-    spray.set(crew.members.length+1,at.fromArray(big.at),2.74,cyan,.088*crest(1.75));
+    // Its own lights leap up with the fright: twice, like a cry. The grown one answers in gold.
+    const cry = pulse(394.98,395.18,395.3,395.72,t) + .8*pulse(395.62,395.86,396.1,396.9,t);
+    spray.set(crew.members.length,origin,2.24+1.3*cry,cyan,.146*crest(0)+.42*cry);
+    const answered = pulse(396,396.5,397,398.4,t);
+    spray.set(crew.members.length+1,at.fromArray(big.at),2.74,answered > crest(1.75) ? gold : cyan,Math.max(.2*answered,.088*crest(1.75)));
     spray.show(rim > 0 || (since > -.13 && since < 7.8));
     scene.userData.look.exposure = .93 + .17*act.dark;
     return act;

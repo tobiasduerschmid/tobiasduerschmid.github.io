@@ -5,14 +5,16 @@ import { trials } from './film-trials.mjs';
 import { markFor } from './film-blocking.mjs';
 import { touchControl } from './film-swimmers.mjs';
 import { vec, put } from './film-forms.mjs';
+import { bearing, failing, focusOnMakers, neighbourFace, ourFace } from './film-trial-acting.mjs';
 import { newUniverse } from './film-trial-window.mjs';
 import { between, dolly, fade, pulse } from './film-architect-camera.mjs';
 
-function workers({body,swimmers,gauge}) {
+function workers({body,swimmers,gauge,makers},camera) {
+  const failures=failing(makers,camera);
   const home=body.root.position.clone(),sites=swimmers.map(one=>one.root.position.clone());
   const touch=gauge.beads.map(({at})=>vec(...at));
   const palm=new T.Quaternion().setFromAxisAngle(vec(0,1,0),-1.79);
-  return (time,beats,changes,reach,controls,again)=>{
+  return (time,beats,changes,reach,controls,again,fates)=>{
     const t=time-168;
     for(const [i,worker] of swimmers.entries()){
       const beat=4.2+3.61*i+.63*t;
@@ -20,7 +22,10 @@ function workers({body,swimmers,gauge}) {
         right:.61+.14*Math.cos(beat),look:.6+.15*Math.sin(.42*t),bank:.075*Math.cos(.73*beat)});
       worker.root.position.copy(sites[i]);
       worker.root.position.y+=.077*Math.sin(.86*beat);
+      worker.root.updateMatrix();
+      neighbourFace(worker,time,camera);
     }
+    failures(time,fates);
     for(const [k,{parts,seed,rgb,at}] of gauge.beads.entries()){
       touch[k].y=at[1]+changes[k];
       for(const part of parts)part.position.y=touch[k].y;
@@ -47,6 +52,8 @@ function workers({body,swimmers,gauge}) {
     // the last glass stop. The fingers lead, then the right wing follows.
     body.root.position.x+=.218*second*(1-retrace)*retreat;
     body.root.position.y+=(1-reach)*(.044*Math.sin(1.27*t)+.26);
+    const {sinks,glad,no}=bearing(time);
+    body.root.position.y+=.045*glad-.11*sinks;
     // Contact just below the brass equator on the upstroke and just
     // above it on the downstroke. Clear each string before crossing it.
     const direction=1-(1.-first)*(1.-retrace)*(1.-again);
@@ -57,17 +64,18 @@ function workers({body,swimmers,gauge}) {
     hold.wrist.lerp(vec(.59,-.55,-.635),1-reach);
     // Slide out under the wing before folding the hand back in.
     hold.wrist.addScaledVector(vec(.052,-.124,.16),retreat);
-    body.swim(4.2+.54*t,{energy:.23,right:.47+.11*reach,
+    body.swim(4.2+.54*t,{energy:.23+.22*glad,right:.47+.11*reach,
       held:{[gauge.side<0?'left':'right']:hold},
-      gaze:[-.12*reach+.16*shift*(1-follow)*reach,.18*high+.122*tide-.062*arc],
+      gaze:[no-.12*reach+.16*shift*(1-follow)*reach,.18*high+.122*tide-.062*arc],
       spread:.45,point:.18*reach,bank:.024*Math.sin(t),look:.52+.2*reach});
     body.root.updateMatrix();
+    ourFace(body,path(...touch),time,camera);
   };
 }
 
 function laboratory(set) {
-  const {desk:{galaxy,clock},scene}=set;
-  const cast=workers(set.desk);
+  const {desk:{galaxy,clock},scene,camera}=set;
+  const cast=workers(set.desk,camera);
   const pressure=scene.children.find(node=>node.isPointLight&&node.position.x===-2.17);
   const glint=put(scene,new T.PointLight(0xfabe84,0,3.24),[-4.34,.25,0]);
   glint.userData.size=.34;
@@ -87,7 +95,7 @@ function laboratory(set) {
     const close=choose?pulse(149.11,150.56,155.25,156.63,time):returning;
     const levels=[.365*(knobs[0]-again),.321*(1.-knobs[1]),.26*(1.-knobs[2])];
     pulses[0]=Math.max(pulses[0],returning);
-    cast(time,pulses,levels,close,controls,again);
+    cast(time,pulses,levels,close,controls,again,{collapse,extinguish});
     pressure.intensity=7.21+18*collapse+8.4*Math.sin(Math.PI*collapse);
     glint.intensity=4.95*(1.-extinguish);
     clock.brineTime.value=time-168;
@@ -143,6 +151,7 @@ export async function selecting(tools){
     update(frame){
       move(frame);
       const approach=show(frame);
+      focusOnMakers(set.desk,set.camera,frame.time);
       passage.update(frame.time,approach);
       active=frame.time>=171.91?passage.sky:set;
     },

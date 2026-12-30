@@ -151,7 +151,7 @@ export async function windowStory(tools) {
   const old=await friends(tools);
   const {scene,camera,reef,players}=old;
   players.home.name='The three friends';
-  const friendsAtWindow=conversation(players);
+  const friendsAtWindow=conversation({...players,camera});
   const stage=lighting(scene);
   const room=visit(scene,'Observatory windows');
   room.rotation.y=bearing;
@@ -167,7 +167,7 @@ export async function windowStory(tools) {
   const lit=sill(room,{fine,lamp:true,lit:true});
   const fixture=lit.getObjectByName('The crooked lamp');
   const held=visit(room,'The last one');
-  const returns=await homecoming(held,fixture);
+  const returns=await homecoming(held,fixture,camera);
   point(held,[1.35,.74,9.48],0x79d2ee,6.4,5.8);
   point(held,[-1.61,-.92,10.91],0x6a9ede,3.2,7);
   const beacon=visit(room,'Single window');
@@ -208,8 +208,9 @@ export async function windowStory(tools) {
       }
     }
     if(frame.name==='lamp')fixture.children.find(ob=>ob.isSprite).scale.setScalar(1.05);
-    cue.act?.(frame);
+    // The camera first: the faces turn towards it.
     dolly(camera,frame,alternate);
+    cue.act?.(frame);
     const far=frame.name==='lit window';
     const time=31.5+(frame.time-37)*.19;
     if(!frame.studio)reef.update({...frame,name:far?'draft':'friends',time,beats:[]},{day:cue.day});

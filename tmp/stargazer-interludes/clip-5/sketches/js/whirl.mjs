@@ -96,6 +96,8 @@ export async function createWhirl({ renderer, try:own = {}, choreography }) {
     ship.update({ seconds, fineness, camera, shines });
     crew.update({ seconds:act?.swim ?? seconds, eye:act?.eye ?? camera.position, fineness });
     pair.pose(seconds,act?.pair);
+    // What has to know where everybody is by now: faces, for instance.
+    act?.placed?.();
     const { power, dark:open, ripple } = plan.lamps;
     const wave = { ...ripple, since:seconds - (act?.rippleAt ?? ripple.at), from:pair.about.little.at, ...act?.ripple };
     for (const one of lamps) one.glow({ strength:power*mix(1, open, dark), screen:size.y, ripple:wave });

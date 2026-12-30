@@ -2,9 +2,15 @@
 // fifteen films of first light are modulated by the new world's vegetation.
 import * as T from '/three/three.module.js';
 import {makeFirst} from './film-hall.mjs';
-import {rows} from './film-first-appearance.mjs';
+import {lensPath} from './film-first-appearance.mjs';
+import {faceFocus} from './film-face-focus.mjs';
+import {sharp} from './film-hall-focus.mjs';
+import {moods,witnesses} from './film-witnesses.mjs';
+import {watchers} from './film-gallery-watchers.mjs';
+import {swimCourse} from './film-swim-course.mjs';
+import {asSeen} from './film-as-seen.mjs';
+import {blended,handAt} from './film-attitude.mjs';
 import {markFor} from './film-blocking.mjs';
-import {answerTo} from './film-company-motion.mjs';
 import {dolly,track,fade,pulse} from './film-architect-camera.mjs';
 import {swimmer} from './film-swimmers.mjs';
 import {shape} from './pair-builder.mjs';
@@ -18,12 +24,37 @@ import {beam} from './film-light.mjs';
 
 // Rise over the near row's trailing tails before banking down toward
 // the pool. The long tail follows the leading wing over the same crest.
+const between=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
 const enter=track([
   [202.653,10.56,5.61,11.9],[204.81,8.89,6.78,10.18],[206.78,5.29,4.88,9.11],
   [209.52,1.25,4.06,7.41],[210.79,.81,3.88,6.86],[212.88,.34,3.76,6.32],
   [214.15,.17,3.58,5.96],[216.78,.17,3.91,5.66],[220,.12,4.09,5.84],
   [223.85,-.37,4.57,6.47],[226.8,-.238,4.31,6.15],[229.25,-.32,4.27,6.51]
 ]);
+// How it comes: down from the galleries, until it is quite near to us. There it
+// stops: may it spoil their joy? Then it goes on after all. From the moment the
+// hand is seen close until the seagrass is gone, it follows the marks above.
+// While they wait, it cannot stay in one place. SEEN: film-as-seen.mjs.
+const arrives=seen=>[
+  {at:201,place:seen(202.7,.36,.33,10.5),nose:[-.80,-.20,-.62]},
+  {leave:201.2,at:204.7,place:seen(204.7,.40,.47,4.9),nose:[-.86,-.16,-.50],strokes:2},
+  {leave:205.8,at:207.9,place:seen(207.9,.37,.43,4.3),nose:[-.80,-.14,-.60],strokes:1},
+  {leave:207.5,at:210.2,place:[1.12,4.02,7.2],nose:[-.50,-.28,-.93],strokes:1},
+  {leave:211,at:214.6,place:[.17,3.70,5.8],nose:[-.3,-.4,-.93]},
+  {leave:216.3,at:218.3,place:[-.80,5.6,5.8],nose:[-.55,-.35,-.75],strokes:1},
+  {leave:218.7,at:220.3,place:[1.0,6.3,7.0],nose:[.85,-.05,.45],strokes:1},
+  {leave:220.6,at:222.3,place:[-.5,6.2,6.8],nose:[-.9,-.12,-.05],strokes:1},
+  {leave:222.5,at:224.3,place:[-.36,4.55,6.45],nose:[-.22,-.35,-.93],strokes:1}
+];
+// It holds its own hands.
+const folded=handAt([.13,-.24,-.66],[-.72,.25,-.55],[.35,.8,-.4],[1,-.5,.3],.45), resting=handAt([.17,-.085,.24],[-.06,.02,1],[-.35,-.93,0],[1,-.05,-.1],.35);
+// Our Architect makes room for the visitor, watches it pass, and comes back to its place above the ring.
+const makesRoom=[
+  {at:200,place:[3.24,6.24,10.86],nose:[.53,-1.31,-1]},
+  {leave:204.6,at:207.4,place:[3.24,6.24,10.86],nose:[-.16,-.70,-.62]},
+  {leave:209.6,at:215.4,place:[4.11,4.59,8.32],nose:[-.79,-.77,-1],strokes:2},
+  {leave:224.4,at:227,place:[4.11,4.59,8.32],nose:[-1.5,-.30,-.50]}
+].map(station=>({back:[-.17,1,-.17],...station}));
 function lenses(camera){
   const approach=dolly(camera,[
     [202.653,[.48,8.78,-1.26],[8.61,5.09,11.16],43.4,.74,.12,14.9],
@@ -50,7 +81,22 @@ function lenses(camera){
   return t=>(t<209.52?approach:t<223.85?sink:green)(t);
 }
 
-async function arrival(scene,pool){
+// The Skeptic: worried from the first moment. Its glances go from the ring to
+// the others and back. When the green comes it lets go of its breath, and a
+// small smile comes that is not sure of itself yet.
+const glances=[[202,'maker'],[203.3,'ring'],[204.8,'crowd'],[205.6,'maker'],[206.6,'ring'],[208.2,'crowd'],[209.4,'seagrass'],[214.6,'ring'],[216.2,'crowd'],[217.4,'ring'],[219,'maker'],[220.6,'ring'],[221.6,'crowd'],[222.6,'ring'],[226.2,'maker'],[228,'ring']];
+const seen={maker:vec(4,5.2,9.6),ring:vec(0,1.3,.5),crowd:vec(8.5,3.2,5)};
+function glancing(t,seagrass){
+  const i=Math.max(0,glances.findLastIndex(([at])=>t>=at)), [at,what]=glances[i], place=what=>what==='seagrass'?seagrass:seen[what];
+  return place(glances[Math.max(0,i-1)][1]).clone().lerp(place(what),fade(at,at+.4,t));
+}
+async function arrival(scene,pool,camera,seen){
+  const fears=(t,seagrass)=>{
+    const start=pulse(223.9,224.2,224.9,225.8,t), relief=fade(224.4,225.9,t);
+    return {worry:(1-.72*relief)*(.50+.12*fade(211,213,t)),doubt:.25*pulse(204.4,204.9,205.6,206.1,t),wonder:.5*start,
+      joy:.20*relief,lookAt:glancing(t,seagrass),weight:.85,
+      toward:camera,show:.55*pulse(202,203,207.6,209.2,t)+.45*waiting(t)*(1-fade(223,223.8,t))+.55*fade(225.2,226.6,t)};
+  };
   const guest=await swimmer(scene,{kind:'skeptics',number:14,at:enter(203),size:1.26,
     strength:1.69,build:[1.06,.94,1.03,1],transmission:.61,
     posture:{held:{}}});
@@ -63,6 +109,10 @@ async function arrival(scene,pool){
   wash.userData.noHaze=true;
   const lamp=put(scene,new T.PointLight(0xe9ffb8,1,1.79));
   lamp.userData.noHaze=true;
+  const course=swimCourse({swimmer:guest,size:1.26,stations:arrives(seen)});
+  /** 1 while it swims by itself, 0 for the gesture with the seagrass and at the end. */
+  const waiting=t=>fade(216.2,217.4,t)*(1-fade(224.2,225.4,t)), under=t=>Math.max(1-fade(208.3,210.6,t),waiting(t));
+  const placeOf=t=>between(course(t).place,enter(t),1-under(t));
   function gesture(t){
     const present=pulse(205.08,210.51,213.31,215.98,t);
     const talk=pulse(206.28,208.11,209.29,210.15,t);
@@ -70,22 +120,28 @@ async function arrival(scene,pool){
     const show=fade(209.54,212.14,t),send=fade(release-.3,release+.32,t);
     const focus=pulse(211.14,213.32,214.08,216.57,t);
     const green=fade(223.72,224.5,t);
-    const pos=enter(t),nose=[-.74+.52*show,-.2-.46*focus+.08*talk,-.93];
+    const free=under(t),now=course(t),pos=placeOf(t);
+    const nose=[-.74+.52*show,-.2-.46*focus+.08*talk,-.93];
     stands(guest,pos,nose,[.28,1,.09],1.26);
     const body=guest.root;
-    body.rotateZ(-.23*present+.09*Math.sin(.63*t)+.38*green);
+    body.quaternion.slerp(now.turn,free);
+    body.rotateZ((-.23*present+.09*Math.sin(.63*t))*(1-free)+.38*green);
     body.position.y+=.061*Math.sin(1.39*t);
     const hold=offering(body,t,{present,show,talk});
-    return {hold,body,present,talk,swim,focus,green,send};
+    return {hold,body,present,talk,swim,focus,green,send,free,now};
   }
   const drift=cast(t=>gesture(t).hold,surface);
+  const clock=t=>course(t).swim.seconds;
   function perform(t){
-    const {hold,body,present,talk,swim,focus,green,send}=gesture(t);
-    guest.swim(.66*(t-197.54),{look:.72+.23*present,energy:.34+.31*swim,bank:.05,spread:.75,
-      gaze:[-.185*talk+.16*present-.27*pulse(210.69,211.89,212.91,213.56,t),.095*talk-.22*focus+.17*green],
-      cradle:{left:.185*talk-.093*focus,right:-.09*present+.145*send},
-      left:.31+.16*talk+.16*green,right:.86,held:{right:hold}});
-    support(guest.limbs.matrices);
+    const {hold,body,present,talk,swim,focus,green,send,free,now}=gesture(t);
+    const stroke=now.swim, own=(was,strokes)=>was+(strokes-was)*free, clasped=fade(216.4,217.6,t)*(1-fade(225.4,226.8,t));
+    guest.swim(clock(t),{look:own(.72+.23*present,.30),energy:own(.34+.31*swim,stroke.energy),bank:own(.05,stroke.bank),spread:.75,
+      gaze:[free*stroke.gaze[0]-.185*talk+.16*present-.27*pulse(210.69,211.89,212.91,213.56,t),free*stroke.gaze[1]+.095*talk-.22*focus+.17*green],
+      cradle:{left:free*stroke.cradle.left+.185*talk-.093*focus,right:free*stroke.cradle.right-.09*present+.145*send},
+      right:.86,held:{right:blended(hold,[[folded,clasped]]),left:blended(resting,[[folded,clasped]])}});
+    // The palm that carried the seagrass is kept upright. Hands that hold one another need no help.
+    if(clasped<.5)support(guest.limbs.matrices);
+    guest.face(fears(t,clipping.root.position));
     body.updateMatrixWorld(true);
     edge.position.copy(body.position).add(vec(-1.65,2.42,3.06));
     edge.target.position.copy(body.position);
@@ -102,7 +158,7 @@ async function arrival(scene,pool){
     lamp.intensity=.073*(1-fade(release+.41,entry+.17,t));
     return root;
   }
-  return {perform,guest};
+  return {perform,guest,placeOf};
 }
 function greenAnswer(set,pool) {
   const {scene,bank:{seed,silt,light,lamps}}=set;
@@ -144,27 +200,40 @@ function greenAnswer(set,pool) {
 
 export async function visitor(tools){
   const marks=await markFor('14');
-  const set=await makeFirst({...tools,marks,whisper:false});
+  const set=await makeFirst({...tools,marks,whisper:false,peopled:true});
   const {scene,camera,bank:{guide,mirror,light,silt}}=set;
-  rows(scene);
-  const crowd=answerTo(scene),path=lenses(camera);
+  const path=lenses(camera);
   const pool=scene.getObjectByName('Still water');
   const answer=greenAnswer(set,pool);
   const world=await seedWorld(tools,pool);
-  const guest=await arrival(scene,pool);
+  const guest=await arrival(scene,pool,camera,asSeen(lenses));
   const rail=scene.getObjectByName('The old strand');
+  const at=t=>vec(...guest.placeOf(t)), source=vec(-9.13,1.65,.18);
+  const keep=[...lensPath(camera,path,6.8,202.7,1.8),...lensPath(camera,path,19.6,209.6,1.7),
+    ...makesRoom.map(({place})=>({at:vec(...place),radius:2})),
+    ...Array.from({length:14},(_,i)=>({at:at(202.6+i),radius:1.7}))];
+  const gathered=witnesses(scene,'green',{keep,guest:at});
+  const above=watchers(scene,{strength:.9,feel:moods.green,keepClear:a=>Math.cos(a)>.93,lights:[{at:223.87}],lookAt:at});
+  const course=swimCourse({swimmer:guide,size:1.58,stations:makesRoom});
   return {...set,update({time:t}){
     path(t);
     const cutting=guest.perform(t);
     const watch=fade(205.61,209.77,t)*(1-fade(211.14,213.71,t))+fade(224.29,226.78,t);
-    guide.swim(13.07+.47*t,{glide:.54,look:.71+.17*watch,energy:.39,bank:-.29,left:.32+.3*watch,
-      gaze:[-.184*watch,.092*watch-.169*pulse(211.5,213.47,215.53,218.06,t)],
+    const lit=pulse(224.02,224.5,224.9,226.6,t);
+    const {place,nose,back,swim}=course(t);
+    stands(guide,[place[0],place[1]+.087*Math.sin(.71*t),place[2]],nose,back,1.58);
+    guide.root.rotateX(.24*lit);
+    guide.swim(swim.seconds,{...swim,look:.62+.17*watch+.15*lit,energy:.10+swim.energy,left:.32+.3*watch,
+      gaze:[swim.gaze[0]-.184*watch,swim.gaze[1]+.092*watch+.12*lit-.169*pulse(211.5,213.47,215.53,218.06,t)],
+      cradle:{left:swim.cradle.left+.26*lit,right:swim.cradle.right+.26*lit},
       right:.89-.34*watch-.39*pulse(205.91,206.7,207.34,208.61,t),spread:.81});
-    // Watch from above the visitor's approach, then descend behind the cutting.
-    const aside=1-fade(209.45,215.84,t);
-    const perch=[4.11-.87*aside,4.59+1.65*aside+.087*Math.sin(.71*t),8.32+2.54*aside];
-    stands(guide,perch,[-.79-.75*watch+1.32*aside,-.77+.49*watch-.54*aside,-1+.53*watch],[-.17,1,-.17],1.58);
-    crowd(t,guest.guest.root.position,t<211.34?205.64:t<214.72?205.64+(t-205.64)*fade(211.34,214.72,t):224.13);
+    // Our Architect: a little put out at first, then it listens, then it holds its breath.
+    const waits=fade(209.5,212,t)*(1-fade(223.9,224.1,t)), glad=fade(224.5,225.4,t);
+    guide.face({doubt:.55*pulse(203.4,204.2,206.6,207.8,t),wonder:.25*fade(207,209,t)*(1-waits)+.25*waits+.45*lit,worry:.35*waits,joy:.60*glad,love:.25*glad,excite:.3*glad,
+      lookAt:watch>.4?guest.guest.root.position:source,weight:Math.min(1,Math.abs(watch-.4)*3),toward:camera,show:.35*pulse(202,203,208.6,209.4,t)+.6*fade(225.2,226.4,t)});
+    camera.userData.focus=faceFocus(camera,sharp.visitor,t,{skeptic:guest.guest});
+    gathered(t,camera);
+    above(t);
     answer(t);
     world.draw(camera,t,cutting);
     mirror.draw(camera,[pool,rail,light.root,silt]);

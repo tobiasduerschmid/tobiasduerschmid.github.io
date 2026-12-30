@@ -1,5 +1,6 @@
-// How the builders of clip 5 move: clip 4's strokes (js/builder-stroke.mjs) with three additions: the form of a child, wings that bend round somebody, and the place of each point on the map of the wing.
+// How the builders of clip 5 move: clip 4's strokes (js/builder-stroke.mjs) with four additions: the form of a child, wings that bend round somebody, the place of each point on the map of the wing, and a face (js/pair-face-form.mjs).
 import { ROUND, strokeTable } from '/js/builder-stroke.mjs';
+import { faceForm, facePose, faceState } from './pair-face-form.mjs';
 export { ROUND, strokeTable };
 const ROWS = 2048;
 
@@ -27,6 +28,7 @@ uniform mat4 bonesOf[50];
 attribute vec4 bones;
 attribute vec4 held;
 float ownTime;
+${faceState}
 
 float leadingEdge(float u) { return -.713 + 1.581*pow(u, 1.45); }
 float rearEdge(float u) { return .713 + .155*u - .4185*sin(3.14159*u); }
@@ -44,6 +46,11 @@ vec4 beat(float seconds) {
   return mix(a, b, row - low);
 }
 
+#ifdef USE_INSTANCING
+  const float LIFTED = 0.;
+#else
+  #define LIFTED faceMood.w
+#endif
 // Slope of the wing at S from the middle. The wave starts at the shoulder; the tip and the rear edge follow later.
 float slope(float s, float z, float side) {
   float late = .62*s*s + .20*s + .30*(z + .3), still = max(swim.w, side < 0. ? laid.x : laid.y);
@@ -51,7 +58,8 @@ float slope(float s, float z, float side) {
   float turn = side*swim.z, holds = side < 0. ? cradle.x : cradle.y;
   // A wing that is laid round somebody hardly beats, and bends more and more towards its tip.
   up *= 1. - .85*smoothstep(0., .25, abs(holds));
-  return holds*(.25*s + 1.1*s*s) + smoothstep(.03, .22, s)*((.16 + .86*s)*up*mix(swim.y, 1., still)*(1. + .22*turn) + .10 - .16*s + .24*swim.w*(1. - .6*s) + turn*.20*(1. - .4*s));
+  // Joy lifts the tips, sorrow and fear let them sink.
+  return holds*(.25*s + 1.1*s*s) + LIFTED*s*s + smoothstep(.03, .22, s)*((.16 + .86*s)*up*mix(swim.y, 1., still)*(1. + .22*turn) + .10 - .16*s + .24*swim.w*(1. - .6*s) + turn*.20*(1. - .4*s));
 }
 
 // Middle of the wing between its two edges, and how far a point lies behind it.
@@ -93,12 +101,14 @@ vec3 wings(vec3 p) {
   if (swim.w > 0.) turnForward(way, z, s);
   // Ease the full bend in at the shoulder. The snout moves with the
   // crown, even where a wider head extends past the wing hinge.
-  float shoulder = smoothstep(0., .06, over)*smoothstep(-.69, -.53, p.z);
+  float shoulder = smoothstep(0., .06, over)*smoothstep(-.69, -.53, p.z)*(1. - headSkin);
   return mix(p, vec3(side*(hinge + way.x), way.y, z), shoulder);
 }
 
+float headTurns = 1.;
+bool ofHead = false;          // an ear may reach back over the wings and still belongs to the head
 vec3 flex(vec3 p) {
-  vec3 q = wings(p);
+  vec3 q = ofHead ? p : wings(p);
   float t = ownTime, strong = swim.y*(1. - .8*swim.w);
   float behind = max(0., p.z + .15), ahead = smoothstep(-.35, -.95, p.z), tail = max(0., p.z - .55);
   vec4 now = beat(t), then = beat(t - .42*behind);
@@ -114,7 +124,9 @@ vec3 flex(vec3 p) {
   if (laid.x + laid.y > 0.) {
     float yaw = (laid.x - laid.y)*aside, lay = p.x < 0. ? laid.x : laid.y;
     q.xz = vec2(q.x*cos(yaw) - q.z*sin(yaw), q.x*sin(yaw) + q.z*cos(yaw));
-    q = mix(q, against(p, lay), smoothstep(0., .3, lay)*smoothstep(.08, .20, abs(p.x))*smoothstep(.95, .75, p.z));
+    // The wide head of the new look stays with the neck.
+    float wing = LOOK > 0. ? smoothstep(-.78, -.66, p.z)*(1. - headSkin) : 1.;
+    if (!ofHead) q = mix(q, against(p, lay), wing*smoothstep(0., .3, lay)*smoothstep(.08, .20, abs(p.x))*smoothstep(.95, .75, p.z));
   }
   return q;
 }
@@ -139,7 +151,7 @@ vec3 childlike(vec3 p) {
   return p;
 }
 
-vec3 grown(vec3 p, float arm) {
+vec3 grownBody(vec3 p, float arm) {
   float s = min(abs(p.x), .995), v = (rearEdge(s) - p.z)/(rearEdge(s) - leadingEdge(s));
   vec2 far = (abs(vec2(p.x) - nicks.xz)/vec2(.013, .020));
   p.z -= (1. - arm)*smoothstep(.20, 0., v)*smoothstep(.1, .2, s)*dot(nicks.yw, exp(-far*sqrt(far)));
@@ -151,14 +163,17 @@ vec3 grown(vec3 p, float arm) {
   return p;
 }
 
+${faceForm}
+
 // The blood in the translucent wing follows the same rhythm as the gills.
 float breathPhase() { return 2.16*ownTime + .24*sin(.83*ownTime); }
 
 // The five pairs of gills lie underneath the breast, from z=-.545 to -.321.
 // The first opens a little before the last. Neither shoulder moves with them.
 void breathe(inout vec3 p, inout vec3 n) {
-  if (abs(p.x) >= .23 || p.z >= -.12) return;
-  float centre = 1. - smoothstep(.105, .16, abs(p.x));
+  float onHead = LOOK > 0. ? smoothstep(-.58, -.64, p.z) : 0.;
+  if ((abs(p.x) >= .23 && onHead == 0. && !ofHead) || (p.z >= -.12 && !ofHead)) return;
+  float centre = ofHead ? 0. : 1. - smoothstep(.105, .16, abs(p.x));
   float chest = centre*smoothstep(-.69, -.53, p.z)*(1. - smoothstep(-.33, -.12, p.z));
   float phase = breathPhase() - .72*smoothstep(-.545, -.321, p.z);
   float pulse = chest*sin(phase + .18*sin(phase));
@@ -170,16 +185,27 @@ void breathe(inout vec3 p, inout vec3 n) {
   // the rotation into the neck so the badge stays seated. Suppress the
   // idle sampling motion at the glass. The same deformation moves the
   // luminous organs, the shaded skin and the shadow geometry.
-  float neck = (1.-smoothstep(.145,.23,abs(p.x)))*(1.-smoothstep(-.811,-.603,p.z));
+  float neck = max(1.-smoothstep(.145,.23,abs(p.x)),onHead)*(1.-smoothstep(-.811,-.603,p.z));
+  // A round head turns as a whole, on the neck behind it. Eyes and ears go with the place they grow from.
+  // The neck takes up the turn over a third of the breast, so a head can go far round without a crease. The wings beside it stay.
+  if (LOOK > 0.) neck = (1.-smoothstep(-.66,-.36,p.z))*max(1.-smoothstep(.075,.165,abs(restNow.x)), 1.-smoothstep(-.72,-.62,restNow.z));
+  if (ofHead) neck = headTurns;
   float free = 1.-clamp(max(laid.x,laid.y),0.,1.);
   vec2 drift=vec2(.026*sin(1.09*ownTime + .38*sin(.57*ownTime)),.017*sin(phase-.42));
-  vec2 tilt=neck*(clamp(cradle.zw,vec2(-.29),vec2(.29))+free*mix(1.,1.8,child)*drift);
+  vec2 tilt=neck*(clamp(cradle.zw,vec2(-.29),vec2(.29))+faceHead.xy+free*(vec2(0.,CARRIED)+mix(1.,1.8,child)*drift));
+  // Worry looks to one side, waits, and looks to the other.
+  tilt.x+=neck*free*(1.-faceMore.w)*.17*faceMood.y*tanh(3.*sin(1.3*ownTime));
   vec2 c=cos(tilt),s=sin(tilt);
   mat2 turn=mat2(c.x,s.x,-s.x,c.x),lift=mat2(c.y,s.y,-s.y,c.y);
   p.z+=.67;
   p.xz=turn*p.xz; p.yz=lift*p.yz;
   p.z-=.67;
   n.xz=turn*n.xz; n.yz=lift*n.yz;
+  if (faceHead.z != 0.) {
+    float lean=neck*faceHead.z, a=cos(lean), b=sin(lean);
+    mat2 roll=mat2(a,b,-b,a);
+    p.xy=roll*p.xy; n.xy=roll*n.xy;
+  }
   n = normalize(n);
 }
 
@@ -192,35 +218,64 @@ vec3 put(vec3 rest) {
   return flex(p);
 }
 
+${facePose}
 const vec3 shoulderAt = vec3(.225, -.03, -.275);
 void pose(vec3 rest, vec3 straight, out vec3 place, out vec3 facing) {
   ownTime = swim.x;
+  mouthMark = vec4(9., -9., 0., 0.);
+  float part = partOf(bones, held), side = rest.x < 0. ? -1. : 1.;
   // Bone 0 is the body. What the others hold belongs to an arm.
-  float arm = clamp(1. - dot(held, 1. - step(.002, bones)), 0., 1.);
-  vec3 p = grown(rest, arm), n = straight;
-  #ifndef USE_INSTANCING
-    if (arm == 0.) breathe(p, n);
-  #endif
-  if (arm > 0.) {
-    ivec4 b = ivec4(bones*255. + .5);
-    mat4 m = bonesOf[b.x]*held.x + bonesOf[b.y]*held.y + bonesOf[b.z]*held.z + bonesOf[b.w]*held.w;
-    p = (m*vec4(p, 1.)).xyz;
-    // Adjacent bones can rotate about different axes and the two
-    // thumbs are shorter and broader. Transform the normal by the
-    // cofactor of the blended matrix, even over the soft thumb web.
-    vec3 i=m[0].xyz, j=m[1].xyz, k=m[2].xyz;
-    n = normalize(cross(j,k)*n.x+cross(k,i)*n.y+cross(i,j)*n.z);
+  float arm = part > .5 ? 0. : clamp(1. - dot(held, 1. - step(.002, bones)), 0., 1.);
+  vec3 p = rest, n = straight, u, v, points[10], o = vec3(side, 1., 1.)*shoulderAt;
+  if (part > .5) facePoints(part, rest, points);
+  else {
+    if (arm > 0.) {
+      p = grownBody(rest, arm);
+      ivec4 b = ivec4(bones*255. + .5);
+      mat4 m = bonesOf[b.x]*held.x + bonesOf[b.y]*held.y + bonesOf[b.z]*held.z + bonesOf[b.w]*held.w;
+      p = (m*vec4(p, 1.)).xyz;
+      // Adjacent bones can rotate about different axes and the two
+      // thumbs are shorter and broader. Transform the normal by the
+      // cofactor of the blended matrix, even over the soft thumb web.
+      vec3 i=m[0].xyz, j=m[1].xyz, k=m[2].xyz;
+      n = normalize(cross(j,k)*n.x+cross(k,i)*n.y+cross(i,j)*n.z);
+    }
+    // The point itself, and four round it that say which way it faces.
+    vec3 m = arm > 0. ? n : straight;
+    float near = arm > 0. ? .012 : .008;
+    u = abs(m.y) < .8 ? normalize(cross(m, vec3(0,1,0))) : normalize(cross(m, vec3(1,0,0))); v = cross(m, u);
+    points[0] = p;
+    points[1] = p + near*u; points[2] = p - near*u;
+    points[3] = p + near*v; points[4] = p - near*v;
+    // Where the arm hangs, and which way its shoulder is turned.
+    points[5] = o;
+    points[6] = o*vec3(.2,1,1) + vec3(0,0,.05); points[7] = o*vec3(.2,1,1) - vec3(0,0,.05);
+    points[8] = o + vec3(.03,0,0); points[9] = o - vec3(.03,0,0);
   }
-  if (arm < .999) {
-    vec3 m = arm > 0. ? n : straight, u = abs(m.y) < .8 ? normalize(cross(m, vec3(0,1,0))) : normalize(cross(m, vec3(1,0,0))), v = cross(m, u);
-    place = flex(p);
-    if (arm > 0.) facing = normalize(cross(flex(p + .012*u) - flex(p - .012*u), flex(p + .012*v) - flex(p - .012*v)));
-    else facing = normalize(cross(put(rest + .008*u) - put(rest - .008*u), put(rest + .008*v) - put(rest - .008*v)));
+  // Everything is moved in one loop. Written out, the words of grown() and flex() would stand here twenty times, and the compiler of some computers gives up on that.
+  int many = part > .5 ? 6 : arm > 0. ? 10 : 5;
+  for (int k = arm >= .999 ? 5 : 0; k < many; k++) {
+    // Of an ear its middle comes first: the others have to know where it is.
+    int i = part > 1.5 ? 5 - k : k;
+    vec3 q = points[i], unused = vec3(0.,1.,0.);
+    if (part < .5 && arm == 0.) { q = grown(q, 0.); if (i == 0) markSkin(rest); }
+    #ifndef USE_INSTANCING
+      if (arm == 0.) breathe(q, unused);
+    #endif
+    if (part > 1.5) { if (k == 0) earAt = q; q = yields(q, faceMark.y); }
+    points[i] = flex(q);
   }
+  place = points[0];
+  if (part > .5) {
+    facing = side*normalize(cross(points[1] - place, points[2] - place));
+    if (part > 1.5) place += facing*earThick;
+    if (part < 1.5) { irisAcross = points[4] - points[3]; irisUp = points[5] - points[3]; }
+    return;
+  }
+  facing = normalize(cross(points[1] - points[2], points[3] - points[4]));
   if (arm > 0.) {
     // An arm hangs on its shoulder and does not wave like the wing above it.
-    vec3 o = vec3(sign(rest.x), 1., 1.)*shoulderAt, base = flex(o);
-    vec3 z = normalize(flex(o*vec3(.2,1,1) + vec3(0,0,.05)) - flex(o*vec3(.2,1,1) - vec3(0,0,.05))), x = normalize(flex(o + vec3(.03,0,0)) - flex(o - vec3(.03,0,0)));
+    vec3 base = points[5], z = normalize(points[6] - points[7]), x = normalize(points[8] - points[9]);
     vec3 y = normalize(cross(z, x));
     mat3 stiff = mat3(cross(y, z), y, z);
     vec3 hung = base + stiff*(p - o);

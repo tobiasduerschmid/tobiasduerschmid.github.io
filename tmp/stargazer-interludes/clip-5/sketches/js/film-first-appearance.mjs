@@ -6,38 +6,20 @@ import { markFor } from './film-blocking.mjs';
 import { surface, shore } from './film-pond.mjs';
 import { spring } from './film-pond-waves.mjs';
 import { bronze } from '/js/materials.mjs';
-import { company } from './film-school.mjs';
 import { shaft } from './film-flash.mjs';
-import { vec, put, tau, grow, oval } from './film-forms.mjs';
-import { lots, facing } from './draft-kit.mjs';
+import { vec, put, grow, oval } from './film-forms.mjs';
 import { dolly, fade, pulse } from './film-architect-camera.mjs';
+import {faceFocus} from './film-face-focus.mjs';
+import {sharp} from './film-hall-focus.mjs';
+import { moods, witnesses } from './film-witnesses.mjs';
+import { watchers } from './film-gallery-watchers.mjs';
 
-export function rows(scene){
-  const rnd=lots(332),tiers=put(scene,new T.Group());
-  tiers.name='The near gallery';
-  for(let n=0;n<3;n++){
-    const seats=[];
-    const count=31+n*5;
-    for(let i=0;i<count;i++){
-      const place=tau*(i+.5*(n%2))/count;
-      if(rnd()<.16||Math.abs(place-Math.PI)<.24)continue;
-      // The nearest onlooker at the mouth of the channel hovers on
-      // the open side of the standing lamp, clear of its nacre shade.
-      const side=Math.PI-place;
-      const a=place+(n===0&&side>0&&side<.42?.103:0);
-      // The oval bank approaches the circular gallery at its long ends.
-      // Ease both outer rows inward so the tails pass under the front rail.
-      const spacing=2.68-.99*Math.cos(a)**4;
-      // Pitch down to see the pool past the next row. The tail then
-      // rises above the shoulders behind, including during the reply.
-      const p=shore(a,2.94+spacing*n,1.79+.14*n+.53*rnd());
-      const nose=[-Math.cos(a),-.89-.35*rnd(),Math.sin(a)];
-      seats.push(facing(p,nose,[0,1,.29*rnd()],.84+.33*rnd()));
-    }
-    company(tiers,'architects',seats,{level:1,seed:11+17*n,energy:.14,spread:.77,
-      strength:.84,phase:4+n,left:.56+n*.08,right:.72,look:.58});
-  }
-  return tiers;
+/** Places along the way of a lens, for SECONDS. Whoever makes room for it needs them. */
+export function lensPath(camera,move,seconds,from=0,radius=1.9){
+  return Array.from({length:12},(_,i)=>{
+    move(from+seconds*i/11);
+    return {at:camera.position.clone(),radius};
+  });
 }
 
 export function reflectedView(renderer,set,pool) {
@@ -68,26 +50,6 @@ export function reflectedView(renderer,set,pool) {
     }finally{
       renderer.setRenderTarget(before);
       absent.forEach((body,i)=>body.visible=shown[i]);
-    }
-  };
-}
-
-export function spectators(scene){
-  const clusters=[];
-  scene.traverse(body=>{
-    const gestures=body.geometry?.getAttribute('swimOf');
-    if(gestures)clusters.push([gestures,gestures.array.slice()]);
-  });
-  return (t,reply)=>{
-    for(const [gestures,rest] of clusters) {
-      const active=gestures.array;
-      for(let j=0;j<active.length;j+=4) {
-        active[j]=rest[j]+.49*t;
-        active[j+1]=rest[j+1]*(.64+.44*reply);
-        active[j+2]=rest[j+2]+.06*Math.sin(.61*t+j*.4);
-        active[j+3]=rest[j+3]+.115*reply;
-      }
-      gestures.needsUpdate=true;
     }
   };
 }
@@ -164,13 +126,13 @@ function illumination(set,pool){
 
 export async function firstAppearance(tools){
   const marks=await markFor('14');
-  const set=await makeFirst({...tools,marks,whisper:false});
+  const set=await makeFirst({...tools,marks,whisper:false,peopled:true});
   const {scene,camera,bank:{guide}}=set;
-  rows(scene);
   const pool=scene.getObjectByName('Still water');
   const reflection=reflectedView(tools.renderer,set,pool);
   const light=illumination(set,pool);
-  const watch=spectators(scene),place=guide.root.position.clone();
+  const place=guide.root.position.clone(), facing=guide.root.quaternion.clone(), nod=new T.Quaternion();
+  const ahead=vec(0,0,-1).applyQuaternion(facing).setY(0).normalize();
   const reveal=dolly(camera,[
     [0,[1.74,5.49,19.57],[-.11,5.45,-7.62],52,-2,.13],
     [3.7,[.61,6.76,16.54],[-3.97,4.43,-6.07],54,-1,.16],
@@ -188,21 +150,38 @@ export async function firstAppearance(tools){
     [16.08,[1.32,14.02,14.19],[.75,1.91,1.44],43.52,.91,.16],
     [18.84,[2.17,13.43,13.11],[1.04,1.91,1.74],43.26,1.37,.17]
   ]);
+  // Nobody hangs where the lens passes, nor behind our Architect.
+  const keep=[...lensPath(camera,reveal,10.4),...lensPath(camera,answer,18.9),
+    {at:place,radius:2.3},{at:place.clone().add(vec(1.3,1.2,1.7)),radius:1.5}];
+  const source=vec(...spring), heart=vec(1.5,1.4,.6);
+  const gathered=witnesses(scene,'light',{keep});
+  const above=watchers(scene,{strength:1,feel:moods.light,keepClear:a=>Math.cos(a)>.9,
+    lights:[{at:129.63,dark:131.35},{at:137.56}]});
   return {...set,update(frame){
     (frame.number===13?reveal:answer)(frame.seconds);
     const strength=light(frame);
     const t=frame.time-130.8;
-    watch(t,strength);
+    gathered(frame.time,camera);
+    above(frame.time);
     const lift=fade(126.31,129.7,frame.time);
     const awe=pulse(129.53,130.39,133.3,137.54,frame.time);
     const consider=pulse(136.38,138.39,140.14,142.82,frame.time);
     const beat=13.48+.48*t;
     guide.swim(beat,{glide:.66,energy:.38,left:.25+.48*lift,right:.36+.54*lift,
-      gaze:[-.16*consider,.186*awe-.108*consider],cradle:{left:.21*awe,right:.14*awe-.11*consider},
+      gaze:[-.16*consider,.186*awe-.108*consider],cradle:{left:.34*awe,right:.27*awe-.11*consider},
       spread:.81+.08*lift,look:.53+.21*strength,bank:-.25+.046*Math.sin(.51*t)});
     guide.root.position.copy(place);
     guide.root.position.y+=.07*Math.sin(beat)+.56*(lift-1);
     guide.root.position.x+=.084*Math.cos(.87*beat);
+    // The light takes it like a wave: back and up first, then nearer than before.
+    const shock=pulse(129.86,130.32,130.75,132.6,frame.time), drawn=fade(131.2,133.4,frame.time);
+    guide.root.quaternion.copy(facing).multiply(nod.setFromEuler(new T.Euler(.30*shock-.05*drawn,0,-.10*shock)));
+    guide.root.position.addScaledVector(ahead,.42*drawn-.46*shock);
+    // It has waited for years. Awe, then joy; in the dark it does not dare to breathe; and then it counts, and it is true.
+    const now=frame.time, awed=pulse(129.7,130,130.8,132,now), first=pulse(130.4,131,131.5,133,now), dark=pulse(131.5,132.4,137.4,137.7,now), sure=fade(138,139.4,now);
+    guide.face({wonder:Math.max(.75*awed,.3+.15*dark,.25*sure),worry:.25*fade(119,120,now)*(1-fade(129.6,129.8,now))+.28*dark,joy:Math.max(.5*first,.54*sure+.18*fade(140.4,144.4,now)),excite:.35*sure,
+      lookAt:now<136?source:heart,toward:camera,show:.35*first+.5*sure});
+    camera.userData.focus=faceFocus(camera,sharp.light,now,{maker:guide});
     reflection();
   }};
 }

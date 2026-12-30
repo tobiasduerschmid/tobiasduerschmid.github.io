@@ -6,14 +6,9 @@ import { bronze, sand, rock, glass } from '/js/materials.mjs';
 import { vec, tau, form, put, grow, pose, skin, scatter } from './film-forms.mjs';
 import { interfaceMesh, throughBrine } from './film-halocline.mjs';
 import { lots, look } from './draft-kit.mjs';
+import { depth, radius, shore, surface } from './film-shore.mjs';
 
-export const surface=1.58;
-export const depth=3.6;
-const radius=a=>10.9+.31*Math.sin(3*a+2)+.19*Math.cos(5*a)+.47*Math.sin(2*a)-.21*Math.cos(8*a-.49);
-export const shore=(a,d=0,h=0)=>{
-  const r=radius(a)+d;
-  return [r*Math.cos(a)*1.12,surface+h,-r*Math.sin(a)*.89];
-};
+export {surface,depth,shore};
 const smooth=(lo,hi,d)=>T.MathUtils.smoothstep(d,lo,hi);
 function bank(a,d) {
   // Each flood leaves a little beach, a raised lip, a second line of pebbles and older silt.

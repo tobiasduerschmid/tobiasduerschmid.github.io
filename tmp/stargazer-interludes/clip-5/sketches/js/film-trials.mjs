@@ -21,7 +21,9 @@ function stations() {
     const odd=row===0&&column===0 ? 'close':row===0&&column===-1 ? 'dark':row===1&&column===-1?'point':null;
     const id=odd==='point'?0:odd==='dark'?2:odd==='close'?1:Math.floor(random()*8);
     if(Math.hypot(x,z)>36||row===0&&Math.abs(column)>3)continue;
-    list.push({x,z,id,odd});
+    // Behind the ring that collapses, somebody works from the far side of the pond, clear of the maker who leans over that ring.
+    const seat=row===2&&column===-1?2.87:undefined;
+    list.push({x,z,id,odd,seat});
   }
   return list;
 }
@@ -70,7 +72,7 @@ async function benches(scene,positions,capture) {
   const nearby=[], mounts=[], beads=[], threads=[], fingers=[], light=new T.MeshPhysicalMaterial({color:0xeeb869,metalness:.66,roughness:.2,
     emissive:0x937041,emissiveIntensity:.31,clearcoat:.87,clearcoatRoughness:.19});
   const rand=lots(62);
-  for(const {x,z,odd} of positions){
+  for(const {x,z,odd,seat} of positions){
     const near=Math.hypot(x,z)<5.2;
     if(near) {
       const braid=put(scene,crown.clone(),[x,.09,z]);
@@ -78,7 +80,7 @@ async function benches(scene,positions,capture) {
       braid.scale.setScalar(.154);
     }
     if(!odd&&rand()<.44) {
-      const a=rand()*tau;
+      const drawn=rand()*tau, a=seat??drawn;
       const p=[x+Math.cos(a)*1.94,.86+rand()*.79,z+Math.sin(a)*1.94];
       if(z> -5&&x>0){p[0]-=1.19; p[1]-=.33;}
       const nose=[-Math.cos(a),-.61-rand()*.49,-Math.sin(a)], back=[.08,1,.27], size=.75+rand()*.34;
@@ -167,6 +169,12 @@ export async function trials({renderer,capture,fineness,marks}) {
   const body=await swimmer(scene,{number:3,kind:'architects',at:[2.11,1.28,1.033],size:1.13,
     nose:[-1,-.69,-.12],back:[.02,1,.93],strength:1.38,phase:4.2,transmission:.24,scattered:.17,
     build:[1.07,1.04,.92,1],posture:{held:{},energy:.29,spread:.45,left:.82,right:.57,point:.67,look:.71}});
+  // The makers of the two universes that fail lean over the far rims of their ponds, with their faces to us.
+  // Their numbers give them light eyes (irisOf() in js/pair-face-skin.mjs), which one still sees when the second universe goes out.
+  const makers={};
+  for(const [name,number,at,nose] of [['strong',52,[-2.78,.74,-5.22],[.14,-.03,1]],['dark',51,[-4.95,.76,-1.44],[.2,-.03,1]]])
+    makers[name]=await swimmer(scene,{number,kind:'architects',level:1,at,nose,back:[0,1,.5],size:1.2,strength:1.3,phase:number,
+      transmission:.33,scattered:.16,posture:{energy:.25,spread:.75,left:.52,right:.61,look:.6}});
   const instrument=put(scene,new T.Group());
   instrument.name='Three measures';
   const gauge=measure(instrument,body,mat);
@@ -191,5 +199,5 @@ export async function trials({renderer,capture,fineness,marks}) {
   }
   place(scene,marks);
   return {...still(set,renderer,{eye,aim,lens:{fov:39,aperture:.27,focus:6.57},probe:[.93,.83,.52],reflections:.25}),
-    desk:{gauge,body,swimmers:mat.swimmers,...specimens}};
+    desk:{gauge,body,makers,swimmers:mat.swimmers,...specimens}};
 }

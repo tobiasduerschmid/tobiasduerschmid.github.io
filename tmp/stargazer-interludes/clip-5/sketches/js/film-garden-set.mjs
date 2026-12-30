@@ -56,7 +56,8 @@ export async function furnish(scene,id,preview=false) {
   const parts=await Promise.all(plan.bundles.map(kind=>model('film-garden-'+kind)));
   const root=put(scene,new T.Group());
   root.name='Garden | '+id;
-  layout(root,Object.assign({},...parts),plan,preview);
+  const shapes=Object.assign({},...parts);
+  layout(root,shapes,plan,preview);
   const lamps=fixtures(root,plan.lights);
   // The review poses are held. A moving lens can reuse each fixed lamp's shadow.
   if(preview)for(const lamp of lamps){
@@ -67,7 +68,7 @@ export async function furnish(scene,id,preview=false) {
   const query=new URLSearchParams(location.search);
   const check=query.has('garden-side')||query.get('angle')==='B';
   const view=plan.cameras[check?1:0];
-  return {root,lamps,lights:plan.lights, view,
+  return {root,lamps,lights:plan.lights, view, shapes, placed:plan.models,
     aim(camera){look(camera,view.eye,view.aim,view);}
   };
 }

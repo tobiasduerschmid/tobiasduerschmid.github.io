@@ -17,5 +17,10 @@ export function movingGrip(fit) {
   ];
   const thumb=[.54,-.38,.51,.21,.205];
   const small=[thumb,...fit.small.slice(1,5),thumb];
-  return {big,small,place,glass:fit.glass};
+  // Fitted once more on 30 December 2026 to the rounder fingers of js/pair-soft-hands.mjs, joint by joint until js/pair-overlaps.mjs finds
+  // skin on skin (tools: lab/ship-overlaps.html). By so much the two outer joints of each finger close farther than in the tables above.
+  const closer=(fingers,by)=>fingers.map((joints,digit)=>joints.map((bend,i)=>i<joints.length-2?bend:bend+by[digit]));
+  // The four long fingers lie round the small forearm: a little more bend at the knuckle and the next joint.
+  const round=big.map((joints,digit)=>digit%5?joints.map((bend,i)=>bend+[0,.12,.06,0][i]):joints);
+  return {big:closer(round,[.42,0,0,0,0,.38]),small:closer(small,[.08,0,0,0,0,0]),place,glass:fit.glass};
 }

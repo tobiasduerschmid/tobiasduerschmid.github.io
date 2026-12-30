@@ -8,12 +8,13 @@ import * as T from '/three/three.module.js';
 import { model } from '/js/assets.mjs';
 import { swimming } from '/js/builder-stroke.mjs';
 import { createSwimmer } from '/js/swimmer.mjs';
+import { lots } from './film-lots.mjs';
 
 export const v3 = (...xyz) => new T.Vector3(...xyz);
 export const ease = (from, to, x) => T.MathUtils.smoothstep(x, from, to);
 export const mix = T.MathUtils.lerp;
 /** Numbers between 0 and 1, always the same. */
-export function lots(seed) { let n = seed; return () => (n = Math.imul(n, 1664525) + 1013904223 >>> 0)/4294967296; }
+export { lots };
 
 const answer = await fetch('/assets/factions.json');
 if (!answer.ok) throw Error('The signs of the three groups are missing');

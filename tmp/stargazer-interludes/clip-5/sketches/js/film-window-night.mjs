@@ -1,18 +1,20 @@
 // The whole interval under the stars is one lens move across four lines.
 // Neither the clock nor the rise and fall of the water restarts at a cut.
 import * as T from '/three/three.module.js';
-import {ease,look,lots,stands,way} from './draft-kit.mjs';
+import {ease,facing,look,lots,stands,way} from './draft-kit.mjs';
 import {put,vec} from './film-forms.mjs';
 import {hand} from './film-swimmers.mjs';
 import {adult,greeting} from './film-window-actors.mjs';
 import {listeners} from './film-window-water.mjs';
+import {company,unsure} from './film-night-acting.mjs';
 import {sea} from './film-sea.mjs';
 
 const centre=-2.1;
+// Most of the far ones lie so that we see their faces, not their backs.
 const posts=[
-  [0,centre,0],[-3.57,-4.66,1.42],[3.1,-6.24,-.61],[-4.3,.11,-.47],[4.05,-.51,.67],
-  [-.38,-8.55,-1.57],[6.24,-5.14,1.89],[-7.63,-6.11,-.26],[-6.67,-1.98,2.1],[7.96,-1.92,-1.9],
-  [-9.21,-12.65,-1.73],[-4.45,-10.81,2.41],[2.34,-11.42,-.45],[7.4,-12.69,.83],
+  [0,centre,.26],[-3.57,-4.66,1.9],[3.1,-6.24,-2.35],[-4.3,.11,.9],[4.05,-.51,-.95],
+  [-.38,-8.55,2.75],[6.24,-5.14,-2.05],[-7.63,-6.11,2.2],[-6.67,-1.98,2.1],[7.96,-1.92,-1.9],
+  [-9.21,-12.65,1.9],[-4.45,-10.81,2.41],[2.34,-11.42,-2.6],[7.4,-12.69,-1.9],
   [1.17,-18.6,.63],[-6.08,-17.4,-1.4],[13.08,-15.33,-1.1]
 ];
 
@@ -32,8 +34,12 @@ const boom=way(
   [27.43,4.94,5.32,9.84, -.73,.16,-4.78, 49.7,-.043]
 );
 
+// They do not know the way. For that the lens stays with the two nearest ones, face to face, before it goes on to the wide view.
+const beforeTheTwo=way([17,1.75,1.3,2.55, 2.12,.3,-1.55, 42,.006],[22.4,2.15,1.5,2.95, 2.12,.26,-1.5, 42,-.008],[26,2.5,1.8,3.4, 2.05,.26,-1.5, 42,-.02]);
+
 function travelling(camera,t,one,alternate){
-  const [x,y,z,ax,ay,az,fov,roll]=boom(t);
+  const wide=boom(t), stays=ease(17.05,19.35,t)*(1-ease(22.15,25.55,t)), near=beforeTheTwo(t);
+  const [x,y,z,ax,ay,az,fov,roll]=wide.map((value,i)=>value+stays*(near[i]-value));
   const focus=vec(ax,ay,az);
   const handUp=ease(11.11,13.77,t)*(1-ease(16.31,17.68,t));
   const palm=hand(one);
@@ -42,6 +48,9 @@ function travelling(camera,t,one,alternate){
   look(camera,[x+off,y-.32*off,z+.17*off],focus.toArray(),
     {fov,roll,aperture:.031+.047*handUp});
 }
+
+/** How far ours moves away from the lens while its hand is up, and then a little to the side: so the whole face stays beside the hand. */
+const beside=time=>vec(-.03-.09*ease(313,314.4,time),.09,-.38);
 
 // Same timing on every body. The counts emerge as small groups of organic
 // pulses, with one beat of rest between each group.
@@ -58,7 +67,9 @@ async function school(tools,group){
     const one=await adult(group,'listener',{
       at:[x,0,z],number:i?i*17+41:8,level:i?i<7?1:0:2,size:i?.91+.39*random():1.29,
       fold:i?.65+.29*random():.84,scattered:i?.66:.78,build:i?[broad,.938,1.037,1]:[.99,.94,1.054,1],
-      posture:i?{}:{held:{right:greeting(0,0)}},strength:i?1.31:1.42,transmission:1.12
+      posture:i?{}:{held:{right:greeting(0,0)}},strength:i?1.9:1.75,
+      // Light goes through the hand that ours holds up into the last of the dusk. The others' wings stay dark.
+      transmission:i?.16:1.12
     });
     one.rest={x,z,heading,offset:random()*7.1};
     swimmers.push(one);
@@ -67,51 +78,83 @@ async function school(tools,group){
   return swimmers;
 }
 
+// It is night. The wings are nearly dark, silvered from above by the stars and tinted by the curtains of light, and
+// warm only close to their own organs. So the answer in primes is the brightest thing on the water.
 function illumination(scene){
-  const edge=put(scene,new T.DirectionalLight(0xffb679,2.41),[-.58,.32,-.91]);
+  const edge=put(scene,new T.DirectionalLight(0xffb679,.42),[-.58,.32,-.91]);
   edge.name='Afterglow';
-  const secondary=put(scene,new T.DirectionalLight(0x99ccff,1.73),[.48,1,.37]);
+  const secondary=put(scene,new T.DirectionalLight(0x99ccff,2.05),[.48,1,.37]);
   secondary.name='Star silver';
-  put(scene,new T.HemisphereLight(0xa6bdf6,0x2e4f80,.89));
-  const pool=put(scene,new T.PointLight(0xffa84d,5.76,6),[-.42,1.26,-4.1]);
-  const through=put(scene,new T.PointLight(0x5adaff,3.62,4),[.74,.46,-.55]);
+  const curtains=put(scene,new T.DirectionalLight(0x4fe0b8,.5),[.1,.62,-1]);
+  curtains.name='From the aurora';
+  put(scene,new T.HemisphereLight(0x9db9f6,0x1c3a66,.62));
+  const pool=put(scene,new T.PointLight(0xffa84d,1.2,6),[-.42,1.26,-4.1]);
+  const through=put(scene,new T.PointLight(0x5adaff,2.4,4),[.74,.46,-.55]);
+  through.distance=6;
   pool.userData.noHaze=through.userData.noHaze=true;
-  return (p,surge)=>{
+  return (p,surge,salute,asking)=>{
+    // The shine of the water on the faces of the two who ask each other.
+    through.intensity=2.4+7*asking;
+    // The raised hand reaches into the last light of the dusk: its rim is gold and its fingers glow through.
+    edge.intensity=.42+1.9*salute;
     pool.position.copy(p).add(vec(-.32,.11,-1.98));
-    through.position.copy(p).add(vec(.74,.66,1.61));
-    pool.intensity=4.42+1.94*surge;
+    through.position.copy(p).add(vec(.74+.9*asking,.66,1.61+.5*asking));
+    pool.intensity=1.1+8*surge;
   };
 }
 
-function listen(swimmers,offset,frame,t){
+/** Where the greeting puts the hand of ours, in the world: before the sky in the middle of the picture. It is fixed to
+ * the way ours first lay there, so the body can come nearer to its hand and keep the face in the picture. */
+function raised(one,at,pitch,sway,t,up){
+  const hand=greeting(t,up), lying=facing(at,[Math.sin(sway),pitch,-Math.cos(sway)],[0,1,.17],one.half);
+  const [place,turn,size]=[vec(),new T.Quaternion(),vec()];
+  lying.decompose(place,turn,size);
+  const back=one.root.quaternion.clone().invert();
+  const wrist=hand.wrist.clone().applyMatrix4(lying).sub(one.root.position).applyQuaternion(back).divide(size);
+  return {hand,wrist,turn:back.multiply(turn).multiply(hand.turn)};
+}
+
+function listen(swimmers,acting,offset,frame,t){
   const {time,cues}=frame;
   const lift=ease(4.94,9.77,t)*(1-ease(10.74,13.86,t));
   const salute=ease(cues.hello-1.46,cues.hello+1.61,time)*(1-ease(cues.same-.31,cues.same+1.62,time));
-  const uncertainty=ease(cues.which-2.43,cues.which+.92,time);
+  const uncertainty=unsure(time), risen=acting.risen(time);
   const signal=prime(time-cues.same);
   const independent=1-ease(-1.84,.1,time-cues.same);
-  for(const [i,one] of swimmers.entries()){
-    const {x,z,heading,offset:phase}=one.rest;
+  for(const [i,now] of acting.now(time).entries()){
+    const one=swimmers[i], {offset:phase}=one.rest;
+    const [x,,z]=now.place;
     const breath=Math.sin(t*.84+phase);
     const [dx,dy,dz]=offset(x,z,.1,t);
     const sway=.052*Math.sin(.525*t+phase);
-    const turn=heading+sway+uncertainty*.32*Math.sin(t*.76+phase);
-    const pitch=i?.72+.19*breath:.91+.35*salute-.19*lift;
-    const nose=[Math.sin(turn),pitch,-Math.cos(turn)];
-    const back=[-.37*(i?.3*breath:lift),1,.17];
-    stands(one,[x+dx+sway,.184+.034*(i===0)+dy+.043*breath,z+dz],nose,back,one.half);
+    // Each rises and sinks with the swell at its own time. Only ours comes up out of the water.
+    const up=i?.06*breath:.64*risen+.35*salute-.19*lift;
+    const nose=[now.nose[0]+sway,now.nose[1]+up,now.nose[2]];
+    const back=[now.back[0]-(i?.12*breath:.37*lift),now.back[1],now.back[2]+(i?0:.17*risen)];
+    const at=[x+dx+sway,.085+(i?0:.133*risen)+dy+.043*breath,z+dz];
+    stands(one,at,nose,back,one.half);
+    let greets;
+    if(!i){
+      const near=acting.near(time);
+      one.root.position.addScaledVector(beside(time),near);
+      const {hand,wrist,turn}=raised(one,at,nose[1],sway,time-cues.hello-2.1,salute);
+      const held=ease(.12,.55,salute);
+      greets={...hand,wrist:hand.wrist.clone().lerp(wrist,held),turn:hand.turn.clone().slerp(turn,held)};
+    }
     const closeLift=i?0:lift;
     const alert=ease(cues.hello-2.04,cues.hello-.21,time)*(1-ease(cues.same,cues.same+1.56,time));
-    const u=phase+.85*t;
-    one.swim(u,{energy:.31+.14*breath,bank:.23*breath+.54*closeLift,glide:.31,
-      gaze:[.094*uncertainty*Math.sin(.81*t+phase)+(i?0:.076*alert),.14*alert+.041*breath-.09*uncertainty],
-      cradle:{left:-.094*alert,right:.162*alert},
+    const {swim}=now, wings=acting.wings(i,time);
+    one.swim(swim.seconds,{energy:swim.energy+.06*breath+(i?0:.5*acting.moves(time)),bank:swim.bank+.12*breath+.54*closeLift,glide:.12,
+      gaze:[swim.gaze[0]+(i?0:.076*alert),swim.gaze[1]+.14*alert+.041*breath],
+      cradle:{left:swim.cradle.left-.094*alert+wings.left,right:swim.cradle.right+.162*alert+wings.right},
       // Let the open arm drift out below the fan as they turn to listen.
-      left:.18+.064*breath+.048*uncertainty,right:.21+.075*breath,
-      spread:.72+.15*breath,palm:.47,look:.64+.18*breath,
-      held:i?undefined:{right:greeting(time-cues.hello-2.1,salute)}},signal);
-    one.lit=.584+.31*breath*independent+3.31*signal;
+      left:.18+.064*breath+.12*uncertainty,right:.21+.075*breath,
+      spread:.72+.15*breath,palm:.47,look:(.64+.18*breath)*(1-.6*ease(cues.which,cues.which+.9,time)),
+      held:i?undefined:{right:greets}},signal);
+    one.lit=.36+.16*breath*independent+6.4*signal;
     one.choose(1,one.lit);
+    // The scattered lamps of the whole body count, too: so one sees it from below and from the side.
+    one.shine({strength:(i?.66:.78)*(1+7*signal),screen:1080});
     one.root.updateMatrix();
   }
   return signal;
@@ -123,14 +166,16 @@ export async function listening(tools){
   const marks={eye:[.12,1.15,1.73],aim:[.48,1.86,-9.12],lens:{fov:57,focus:80}};
   const water=await sea(tools,marks,{visitor:listeners(group,swimmers)});
   const {scene,camera}=water;
-  const brighten=illumination(scene);
+  const brighten=illumination(scene), acting=company(swimmers);
   const alternate=new URLSearchParams(location.search).get('angle')==='B';
   Object.assign(scene.userData.look,{warmth:.21,exposure:1.076,bloom:.82,clarity:.86,vibrance:.29});
   return {scene,camera,dispose:water.dispose,update(frame){
     const t=frame.time-299.52;
-    const surge=listen(swimmers,water.offset,frame,t);
+    const surge=listen(swimmers,acting,water.offset,frame,t);
     travelling(camera,t,swimmers[0],alternate);
-    brighten(swimmers[0].root.position,surge);
+    acting.faces(frame.time,camera,hand(swimmers[0]),surge);
+    acting.focus(frame.time,camera);
+    brighten(swimmers[0].root.position,surge,acting.greets(frame.time),acting.asking(frame.time));
     if(!frame.studio)water.updateWater(t);
   }};
 }

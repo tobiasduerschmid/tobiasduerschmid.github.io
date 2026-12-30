@@ -2,8 +2,7 @@
 // spark, pressure shell, particles, pulse meter and workers, all seekable.
 import { shaft } from './film-flash.mjs';
 import { receiver } from './film-lab-optics.mjs';
-import { touchControl } from './film-swimmers.mjs';
-import { vec } from './film-forms.mjs';
+import { architects, focusOnWorkers } from './film-lab-acting.mjs';
 import { burst } from './film-lab.mjs';
 import { specimens } from './film-lab-glass.mjs';
 import { dolly, fade, pulse } from './film-architect-camera.mjs';
@@ -36,33 +35,7 @@ function strikes(frame) {
   return {charge,blast,pressure,since,reach:Math.min(1,reach+held),held};
 }
 
-function recoil(kit,time,{reach,pressure,blast,since}) {
-  for(const [i,{body,at,control}] of kit.cast.entries()){
-    const fore=!!control, phase=8.72+7*i+(time-113.3)*(fore?.55:.86);
-    // The hands let go before the pressure front catches the chest.
-    // The rear row recoils a fraction later. All timings are seekable.
-    const delay=fore?.044:.14+.024*(i-2);
-    const wave=pressure*fade(delay,delay+.16,since);
-    const push=wave*.059*(1-Math.cos(8.1*(since-delay)));
-    const attend=Math.min(1,reach)*(1-.69*wave);
-    body.root.position.copy(at).lerp(kit.anchor,-push);
-    body.root.position.y+=(fore?.019:.082)*Math.sin(phase);
-    const held={};
-    if(control){
-      const {arm,pad,palm}=control;
-      control.reflection.intensity=.083+.174*attend+.112*blast;
-      const hold=touchControl(body,arm,pad,palm,attend);
-      // Flare the elbow to keep the back of the wrist clear as the pad presses.
-      hold.out=[1,-.237,.625];
-      hold.wrist.lerp(vec(.54,-.372,-.575),1-attend);
-      held[arm>0?'right':'left']=hold;
-    }
-    const open=fore?.63+.37*attend:1.;
-    body.swim(phase,{held,energy:.24+.32*wave,left:(i===1?.735:.67)*open,right:.69*open,
-      gaze:[(i%2?-.072:.072)*attend,.125*attend-.23*wave],
-      cradle:{left:-.19*wave,right:-.19*wave},
-      point:0,spread:.72+.19*blast,look:.39+.39*attend-.23*wave,bank:.061*Math.sin(phase)});
-  }
+function shaken(kit,{reach,pressure,blast,since}) {
   kit.meter.lever.rotation.x=-.119*(1-reach)+.036*pressure;
   kit.meter.arm.rotation.z=-.82+1.29*reach+.39*blast+.19*pressure*Math.sin(21*since);
   for(const part of kit.facets)part.position.x=.021*pressure*Math.sin(32*since);
@@ -110,12 +83,14 @@ function spark(kit,camera) {
 export async function experiments(tools) {
   const set=await burst(tools),{camera,scene,apparatus}=set;
   const catalogue=specimens(scene,tools.capture);
-  const light=spark(apparatus,camera);
+  const light=spark(apparatus,camera), act=architects(apparatus,camera);
+  // The whole way through the dome, as a share of the shot: it arrives with the cut however long the signs before it stand.
+  const arrival=8.739;
   const establish=dolly(camera,[
     [0,[5.15,5.97,2.03],[-.48,4.97,-6.47],48,-9,.18,10.1],
     [2.7,[4.31,4.81,3.86],[-.96,4.22,-5.98],52,-5,.15,9.7],
     [6.98,[2.16,2.41,4.96],[.1,2.81,-2.91],49,1,.26,7.34],
-    [8.739,[1.58,2.03,4.41],[.06,2.68,-2.52],47,2,.29,6.61]
+    [arrival,[1.58,2.03,4.41],[.06,2.68,-2.52],47,2,.29,6.61]
   ]);
   const chamber=dolly(camera,[
     [0,[1.76,2.25,3.58],[0,2.59,-2.59],39,5,.25,5.65],
@@ -127,10 +102,13 @@ export async function experiments(tools) {
   ]);
   return {...set,update(frame){
     const start=frame.number===11;
-    (start?establish:chamber)(frame.seconds);
+    if(start)establish(frame.progress*arrival);
+    else chamber(frame.seconds);
     catalogue(frame.time,start?frame.cues.real:-20);
     const values=strikes(frame);
-    recoil(apparatus,frame.time,values);
+    act(frame.time,values);
+    focusOnWorkers(apparatus,camera,frame.time);
+    shaken(apparatus,values);
     light(frame.time,values);
   }};
 }

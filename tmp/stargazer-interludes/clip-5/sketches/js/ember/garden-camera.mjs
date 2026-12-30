@@ -1,6 +1,7 @@
 // The tall white flower at the inside of the path, then that same patch
 // seven years later. Camera keys are on the score's absolute clock.
 import {travel} from '../film-garden-camera.mjs';
+import {ride} from '../film-garden-ascent.mjs';
 
 export function meal(camera,{time,from,cues:c}) {
   travel(camera,time,[
@@ -13,14 +14,10 @@ export function meal(camera,{time,from,cues:c}) {
     [494.57,[4.04,3.93,3.83],[.267,2.435,-6.63],44.3,.29,0,10.29],
     [497.02,[3.41,3.79,3.24],[.036,2.505,-5.64],43.46,.31,-.004,8.491],
     [c.back,[2.51,3.394,2.04],[-.072,2.63,-4.24],40.29,.34,-.005,6.19],
-    [501.73,[1.81,3.008,1.07],[-.12,2.91,-3.85],37.8,.34,.001,4.92],
-    [c.up,[1.12,2.835,.713],[.16,3.562,-4.416],39.03,.326,.009,4.923],
-    [506.63,[1.02,2.78,.656],[.287,3.93,-4.762],39.87,.306,.012,5.127],
-    [511.33,[.37,2.28,.35],[.727,5.189,-6.213],43.24,.245,.018,6.214],
-    [c.leaves,[.02,2.06,-.13],[.796,5.317,-7.08],44.7,.229,.014,8.16],
-    [518.46,[-.064,2.17,-.52],[.326,4.56,-8.6],44.16,.238,.007,10.39],
-    [c.stops,[-.21,2.48,-.86],[-.139,2.81,-9.57],43.3,.29,-.006,11.45]
+    [502.1,[1.93,3.12,1.41],[-.35,3.7,-3.9],39.6,.33,.001,5.9]
   ],[-1.21,-.42,.65]);
+  // From here the lens belongs to the Skeptic.
+  ride(camera,time);
 }
 
 export function field(camera,lamp,{time,from,duration,cues},search) {

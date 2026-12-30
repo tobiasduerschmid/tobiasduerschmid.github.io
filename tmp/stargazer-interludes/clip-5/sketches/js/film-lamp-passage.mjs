@@ -6,6 +6,10 @@ import {lampGrip} from './film-lamp.mjs';
 import {fade,pulse,track} from './film-architect-camera.mjs';
 import {facing} from './draft-kit.mjs';
 import {vec} from './film-forms.mjs';
+import {handAt} from './film-attitude.mjs';
+import {joyAt} from './film-farewell-nearest-places.mjs';
+import {surface} from './film-pond.mjs';
+import {swimCourse} from './film-swim-course.mjs';
 
 const fromTheRail=track([
   [229.25,1.23,1.49,1.44],[231.62,.53,1.08,.74],[234.39,.16,.25,.12],
@@ -13,29 +17,58 @@ const fromTheRail=track([
 ]);
 const intoTheGarden=track([
   [289.90,0,0,0],[290.27,0,0,0],[291.42,.04,.61,.13],[292.66,.18,.86,-.06],
-  [293.88,1.01,1.1,-.83],[295.22,2.91,1.38,-.91],[297.62,11.26,2.45,-1.25],
-  [299.52,17.73,2.97,-2.1]
+  [293.88,1.01,1.1,-.83]
 ]);
+// Whoever holds the lamp has it at arm's length on the right, hangs behind it
+// over the edge of the ring, and so has the face to us and the lamp's light on it.
 const carry=track([
-  [229.25,-.59,-.63,-.32],[235.35,-.65,-.74,-.36],[237.3,-.65,-.74,-.36],
-  [239.45,-.82,-.44,-.47],[241.09,-.74,-.26,.58],[242.67,-.96,-.08,.29],
-  [244.59,-.54,-.12,-.83],[247,-.33,-.42,-.9],[250,-.38,-.52,-.78],[252.25,-.07,-.91,-.43]
+  [229.25,-.30,-.08,.94],[235.35,-.36,-.22,.88],[238.4,-.34,-.06,.92]
 ]);
-const release=track([
-  [236,-.871,3.86,10.51],[238.26,-.624,4.18,10.47],[239.67,-.31,4.39,9.46],
-  [241.63,-.28,4.26,8.48],[242.84,-.42,4.19,8.32],[244.64,-.78,4.12,7.71],
-  [247.54,-1.63,3.93,5.96],[249.43,-2.17,3.37,4.24],[251.55,-2.74,2.14,1.91],
-  [253.44,-2.96,.32,.59],[255,-2.99,-1.19,-.52]
-]);
-const take=track([
-  [278,6.91,5.83,10.87],[280,4.66,4.88,10.04],[282.45,1.52,4.47,9.84],
-  [284.9,-.56,4.14,10.74],[287.14,-.687,4.19,10.57],[289.9,-.88,3.65,10.42]
-]);
+// Away from the lamp with a spring, out over the ring, and round to the parent
+// and the child with open arms: come! Then two strokes down into it.
+const goes=[
+  {leave:238.5,at:240.9,place:[.05,3.27,8.16],nose:[.93,.10,.30],back:[0,1,.3],strokes:1},
+  {leave:241.9,at:244.4,place:[-.41,2.95,7.21],nose:[.86,.04,.50],back:[0,1,.35],strokes:1},
+  {leave:246.4,at:249.2,place:[-1.3,3.37,5.11],nose:[-.22,-.06,-1],strokes:1},
+  {leave:249.5,at:255.3,place:[-2.95,-1.6,-.6],nose:[-.22,-.72,-.72],strokes:2}
+];
+// The Skeptic comes low along the rail, stops short of the lamp, and looks first.
+const comes=[
+  {at:278,place:[10.2,3.25,7.2],nose:[-1,-.02,.36]},
+  {leave:278.9,at:283.2,place:[1.35,3.12,9.0],nose:[-1,-.04,.16],strokes:3},
+  {leave:283.5,at:285.6,place:[.55,3.2,9.25],nose:[-.96,-.10,.10],strokes:1}
+];
 const keep=track([
-  [278,-.9,-.11,-.55],[282.56,-.78,-.26,-.56],[285.33,-.74,-.64,-.33],
-  [289.95,-.67,-.73,-.28],[292.3,-.91,-.37,-.53],[293.71,-.41,-.24,-.83],
-  [295.24,.89,-.32,-.44],[297.62,1,.02,-.17]
+  [285.33,-.42,-.20,.84],[289.95,-.38,-.24,.86],[292.3,-.46,-.12,.80],[293.71,-.46,-.10,.80]
 ]);
+const level=[.16,1.9,.24];
+
+const laidBack=handAt([.17,-.085,.24],[-.06,.02,1],[-.35,-.93,0],[1,-.05,-.1],.35);
+const passing=handAt([.44,-.05,-.52],[.1,.1,-1],[.2,1,0],[1,.1,.3],.5);
+// Come with me!
+const inviting=handAt([.70,.16,-.60],[.75,.35,-.62],[-.2,1,.1],[1,-.7,.2],.10);
+const reaching=handAt([.42,.07,-.88],[.06,.10,-1],[.1,1,0],[1,-.5,.1],.10);
+
+// The best evening of its life. It is proud of the lamp, has one tender look for
+// it, and then only the ring and the others.
+const ring=vec(0,1.3,.5), family=vec(3.9,3.3,4.7);
+function leaving(t,camera,lamp) {
+  const tender=pulse(235.9,236.6,238,238.6,t), off=fade(238.3,239,t), calls=pulse(241.9,242.8,246,246.8,t);
+  return {joy:joyAt(t)-.18*tender+.04*off,love:.22+.33*tender-.22*off,wonder:.08+.10*off+.15*fade(247,249,t),excite:.25+.25*off,
+    lookAt:off<.5?lamp:calls>.5?family:ring,weight:off<.5?1-2*off:Math.min(2*off-1,Math.abs(2*calls-1)),
+    toward:camera,show:.50*(1-off)+.66*calls};
+}
+// Alone. Worried for its friends, sad, and slow. It checks the lamp, looks for
+// a long time at the ring that is dark now, and then does what is left to do.
+function alone(t,camera,lamp) {
+  const asks=pulse(283,283.7,284.4,284.9,t), looks=pulse(284.6,285.3,286.6,287.2,t), again=pulse(290.9,291.8,294.6,295.6,t), home=fade(294.6,296,t);
+  const away=looks, near=pulse(287.5,288.4,290.6,291.4,t);
+  return {worry:.30-.12*Math.max(away,again,near),sorrow:.34+.26*Math.max(away,again,near)+.12*home,doubt:.35*asks,love:.25*near,
+    lookAt:away>.5?ring:lamp,weight:Math.abs(2*away-1)*(1-.6*home),toward:camera,show:(.42*(1-looks)+.25*looks+.22*near+.25*again)*(1-home)};
+}
+
+/** The second at which the Skeptic has the lamp safely in its hand. */
+const lifted=292.4;
 
 /** The lamp leads each carry. The elbow stays bent through the transfer
  * of weight so that the wing can finish a stroke without moving the grip. */
@@ -46,15 +79,45 @@ export function bearer({lamp,cast:{figure},glow},empty) {
   const rig=new T.Matrix4(),target=vec(),rest=new T.Quaternion().setFromEuler(new T.Euler(1.22,.53,-.62,'YXZ'));
   const idleLight=lamp.children.find(o=>o.isPointLight);
   const intensity=idleLight.intensity;
-  return t=>{
+  // While the hand is at the lamp the grip says where the body is. These are its places when it comes and when it lets go.
+  let held=vec();
+  const near=t=>empty?vec(.34,.24,-.30).multiplyScalar(1-fade(287.4,289.2,t)):vec(.12,.34,-.26).multiplyScalar(fade(236.8,238.6,t));
+  let course=swimCourse({swimmer:figure,size:1.26,stations:empty?comes:[{at:238.4,place:[0,4,9]},{leave:238.5,at:241,place:[0,4,8]}]});
+  /** 1 while it swims, 0 while the hand is at the lamp. */
+  const freely=t=>empty?1-fade(287.2,288.7,t):fade(238.35,239.3,t);
+  let dip, leads=false;
+  const attitude=()=>({nose:vec(0,0,-1).applyQuaternion(root.quaternion).toArray(),back:vec(0,1,0).applyQuaternion(root.quaternion).toArray()});
+  if(empty){
+    at(289.95);
+    held=root.position.clone();
+    const there={leave:286.05,at:288.3,place:held.clone().add(near(286)).toArray(),nose:keep(288.3),back:level,strokes:1};
+    // Once the lamp is up, the Skeptic carries it home with four strokes: from
+    // here on the body leads and the lamp hangs from its hand.
+    at(lifted);
+    const from=root.position.clone(), way=(x,y,z)=>from.clone().add(vec(x,y,z)).toArray();
+    course=swimCourse({swimmer:figure,size:1.26,stations:[...comes,there,{leave:290.3,at:lifted,place:from.toArray(),...attitude()},
+      // It stays for a moment with its face to us, and turns away slowly.
+      {leave:293.1,at:295.2,place:way(1.0,.25,.1),nose:[.72,-.06,.62],strokes:1},
+      {leave:294.9,at:297.1,place:way(4.4,.8,-1.0),nose:[.95,-.04,-.24],strokes:1},
+      {leave:296.6,at:300.2,place:way(12.5,1.5,-2.3),nose:[1,.03,-.12],strokes:2}]});
+    leads=true;
+  }else{
+    // The way it swims by itself begins where the hand has let go of the lamp.
+    at(236.7);
+    held=root.position.clone();
+    course=swimCourse({swimmer:figure,size:1.26,stations:[{at:238.4,place:held.clone().add(near(238.6)).toArray(),nose:carry(238.4),back:level},...goes]});
+    dip=250;
+    while(course(dip).place[1]>surface)dip+=1/24;
+  }
+  function at(t,camera){
+    const carries=leads?fade(lifted-.4,lifted+.3,t):0;
     const pick=empty?fade(287.21,289.05,t):1-fade(236.88,238.66,t);
     const grip=empty?fade(289.05,289.9,t):1-fade(236.12,236.88,t);
     const drift=empty?fade(290.42,292,t):1-fade(232.81,236.05,t);
-    const swim=empty?1-pulse(281.73,284.94,293.07,295.4,t):fade(242.91,245.57,t);
+    const swim=empty?1-pulse(281.73,284.94,293.07,295.4,t):0;
     const clock=empty?3.5+.63*(t-285):3.79+.53*(t-240);
     const travel=empty?intoTheGarden(t):fromTheRail(t);
-    const position=(empty?take:release)(t);
-    const direction=(empty?keep:carry)(t);
+    const position=near(t).add(held).toArray(), direction=(empty?keep:carry)(t);
     lamp.position.copy(seat).add(vec(...travel));
     lamp.quaternion.copy(home);
     lamp.rotateZ(drift*(.079*Math.sin(3.07*clock)-.086*swim));
@@ -66,28 +129,56 @@ export function bearer({lamp,cast:{figure},glow},empty) {
     const flutter=1+.052*Math.sin(3.61*t)+.027*Math.sin(7.6*t+.31);
     glow.intensity=power*flutter;
     idleLight.intensity=intensity*flutter;
-    // Turn left first. The back rolls towards the ceiling before the nose
-    // points away, preserving the wing normal through the whole turn.
-    const level=empty?1-pulse(279.21,283.85,289.91,292.94,t):fade(242.92,244.82,t);
-    const up=[.16+.11*Math.sin(.75*clock),.36+1.54*level,1.31-1.12*level];
-    facing(position,direction,up,1.26,rig).decompose(root.position,root.quaternion,root.scale);
+    facing(position,direction,level,1.26,rig).decompose(root.position,root.quaternion,root.scale);
     root.position.y+=.086*Math.sin(1.37*clock);
     root.rotateZ(.072*Math.sin(.93*clock)+.19*swim*Math.cos(clock));
+    const free=Math.max(freely(t),carries), now=course(t), stroke=now.swim;
+    root.position.lerp(target.set(...now.place),free);
+    root.quaternion.slerp(now.turn,free);
     const hold=lampGrip(lamp,root,'rail',1-grip);
     const away=1-pick;
     hold.wrist=vec(.611+.109*away,-.227-.154*away,-.83+away*(.225+.34*swim));
     hold.out=[1,-1,-.14];
     hold.turn.slerp(rest,away);
-    const glance=empty?pulse(291.14,292.87,293.56,294.81,t):pulse(239.41,240.66,242.31,243.81,t);
+    if(!empty)trail(hold,t);
+    // Our Architect watches the parent and the child go; the Skeptic tips its head at the lamp, and looks once at the dark ring.
+    const glance=empty?pulse(291.14,292.87,293.56,294.81,t):0;
     const hesitate=empty?pulse(285.17,287.36,289.32,290.32,t):pulse(235.68,236.9,238.1,239.2,t);
-    figure.swim(clock,{look:.65+.26*glance,energy:.27+.51*swim,spread:.71,right:.87,
-      gaze:[.177*hesitate-.214*glance,.135*glance-.123*hesitate],
-      cradle:{left:-.19*hesitate-.083*glance,right:.077*hesitate+.137*glance},
-      left:.26+.204*glance,bank:.14*Math.cos(clock),held:{right:hold}});
+    const wonders=empty?pulse(283.0,283.7,284.6,285.2,t):0, thinks=empty?pulse(284.7,285.3,285.9,286.7,t):0;
+    const calls=empty?0:pulse(242.1,243.3,245.9,247.1,t);
+    root.rotateZ(.46*wonders);
+    root.rotateY(-.62*thinks);
+    const own=(slow,strokes)=>slow+(strokes-slow)*free;
+    figure.swim(clockOf(t),{look:.65+.26*glance+.14*wonders-.22*free*(empty?1-wonders:1),energy:own(.27+.51*swim,stroke.energy)+(empty?0:.16*free+.20*calls),spread:.71,right:.87,
+      gaze:[free*stroke.gaze[0]+.177*hesitate-.214*glance-.10*wonders+.12*thinks,free*stroke.gaze[1]+.135*glance-.123*hesitate-.05*wonders],
+      cradle:{left:free*stroke.cradle.left-.19*hesitate-.083*glance+.12*wonders+.12*calls,right:free*stroke.cradle.right+.077*hesitate+.137*glance+.12*wonders+.12*calls},
+      left:empty?.26-.2*free-.24*fade(290,291.3,t)*(1-free):.26*(1-free)+.80*calls,bank:own(.14*Math.cos(clock),stroke.bank),held:{right:hold}});
     target.copy(hold.wrist).multiply(root.scale).applyQuaternion(root.quaternion);
+    if(carries){
+      lamp.position.lerp(vec(...now.place).add(target).sub(hold.offset),carries);
+      lamp.updateMatrixWorld();
+      glow.position.copy(offset).applyQuaternion(lamp.quaternion).add(lamp.position);
+    }
     target.negate().add(hold.offset).add(lamp.position);
     root.position.lerp(target,pick);
     root.updateMatrixWorld(true);
+    figure.face((empty?alone:leaving)(t,camera,lamp.position));
     root.visible=empty?t>=278:t<254.36;
-  };
+  }
+  // One clock for the beats, whether it swims or holds its place.
+  function clockOf(t){
+    return empty||t>=238.4?course(t).swim.seconds:course(238.4).swim.seconds+.53*(t-238.4);
+  }
+  // The arm that let go sinks, lies back along the body for the strokes, and
+  // reaches out once more just before the skin.
+  function trail(hold,t){
+    // From under the breast it goes forward past the cheek, not down through the open water.
+    for(const [pose,share] of [[laidBack,fade(239.1,240.6,t)],[inviting,fade(242.1,243.3,t)],[laidBack,fade(246.1,247.3,t)],[passing,fade(249.4,250.1,t)],[reaching,fade(249.9,250.7,t)]]){
+      if(!share)continue;
+      hold.wrist.lerp(pose.wrist,share);
+      hold.turn.slerp(pose.turn,share);
+      hold.out=hold.out.map((v,i)=>v+(pose.out[i]-v)*share);
+    }
+  }
+  return {at,dip:empty?null:[...[0,2].map(i=>course(dip).place[i]),dip]};
 }

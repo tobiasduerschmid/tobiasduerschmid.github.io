@@ -5,6 +5,7 @@ import {gardenStory} from '../film-garden-story.mjs';
 import {world,ease} from '../film-garden-camera.mjs';
 import {moteField} from '../film-forms.mjs';
 import {beam} from '../film-light.mjs';
+import {daySetting} from '../film-garden-season.mjs';
 import {scatter} from './scatter.mjs';
 import {meal,field} from './garden-camera.mjs';
 
@@ -45,8 +46,9 @@ function flowers(root) {
   const ray=beam(root,{from:world([-2.51,3.56,1.387]),to:world([.01,.887,3.61]),
     wide:.458,edge:.86,tint:0xffd292,power:18,far:7});
   return (number,time)=>{
-    seven(number===35?time-418.87:0);
-    eleven(number===35?time-422.056:0);
+    const dusts=number===35&&daySetting!=='none';
+    seven(dusts?time-418.87:0);
+    eleven(dusts?time-422.056:0);
     dusk(number===44?time-484.19:0);
     low.intensity=number===44 ? 193-133*ease(485.18,490.01,time) : 43;
     ray.visible=number===35||number===39;
@@ -89,14 +91,16 @@ function probe(root) {
   const scatterFill=new T.HemisphereLight(0x7b96db,0x1c4263,.061);
   root.add(scatterFill);
   spot.color.setHex(0xddefff);
-  return number=>{
+  return ({number,time,cues})=>{
+    // Along the table and up to "Go back" nothing outside the cone may be seen, or one finds the flowers before the lamp does.
+    const found=number===66 ? ease(cues.back+.25,cues.back+3.4,time) : number===64 ? 0 : 1;
     // Keep the glass dark. The only moving pool of light follows the lens.
     const wide=number===66;
     bounce.position.copy(spot.position);
-    bounce.intensity=spot.intensity*(wide?.099:.056);
+    bounce.intensity=spot.intensity*(wide?.099:.056)*(.22+.78*found);
     bounce.distance=number===63?32:16;
     spot.intensity*=wide ? 1.22 : 1.37;
-    scatterFill.intensity=number===63?.097:.062;
+    scatterFill.intensity=number===63?.097:.062*(.1+.9*found);
   };
 }
 
@@ -127,8 +131,10 @@ export async function garden(tools) {
     }
     if(party)Object.assign(look,{bloom:.795,clarity:.788,exposure:1.13,warmth:.825});
     if(number===35||number===39)Object.assign(look,{exposure:1.097,bloom:.76,warmth:.84});
+    // Rays drawn round one point would show where the star is, so they fade as the lens comes up to the light.
+    if(number===39)look.haze*=1-.92*ease(.7,2.1,frame.seconds);
     if(number>=63){
-      search(number);
+      search(frame);
       Object.assign(look,{clarity:.84,bloom:.633,vibrance:.29,warmth:.28,exposure:1.21});
     }
   };

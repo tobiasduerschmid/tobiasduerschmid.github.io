@@ -2,10 +2,16 @@
 // travels out through the slowly turning arms of the school.
 import * as T from '/three/three.module.js';
 import {createWhirl} from './whirl.mjs';
-import {school} from './whirl-scene.mjs';
+import {whirlCourses} from './film-whirl-courses.mjs';
 import {stand} from './pair.mjs';
 import {mark,youngSkin} from './film-swimmers.mjs';
+import {growEars} from './film-listener-sign.mjs';
+import {crewFeels,looks} from './film-cabin-story.mjs';
+import {gazeOf} from './film-glance.mjs';
 import {dolly, fade, pulse} from './film-architect-camera.mjs';
+
+/** Metres a second at which the light of the little one runs through the crew. */
+export const spreads=5.7;
 
 function flight(camera,{from,cues,duration}) {
   const pair=cues.pair-from, years=cues.years-from, little=cues.little-from;
@@ -17,8 +23,10 @@ function flight(camera,{from,cues,duration}) {
     [2.57,[.68,25.65,-1.05],[-.36,.1,.32],40,-11,.09,19],
     [6.54,[-.35,18.47,-.38],[.24,.13,.18],38.6,-5,.09,13],
     [pair+.96,[.46,10.51,-1.52],[.05,.02,.025],34.62,.8,.095,8.7],
-    [pair+4.54,[1.18,8.63,-1.24],[.135,.2,-.14],33.7,-3.62,.11,7.51],
-    [years,[1.68,8.1,-.54],[.14,.54,-.2],32,-7.8,.11,7.27],
+    // Near enough to read the little one's wing before the star.
+    [pair+4.54,[1.12,6.05,-1.0],[.10,.4,.13],33,-3.2,.11,5.4],
+    [pair+7.4,[1.2,5.85,-.88],[.10,.45,.12],32.8,-4.2,.11,5.2],
+    [years+1.4,[1.5,6.6,-.42],[.14,.5,-.05],32,-7.2,.11,5.95],
     [years+4.79,[1.34,7.3,.65],[.18,.38,-.33],30.26,-10,.115,6.61],
     [little-2.35,[.23,6.21,.32],[.44,.47,-.32],30.4,-6.3,.116,5.51],
     [little+.45,[-.45,4.71,-.81],[.71,.36,-.53],30.84,1.52,.122,4.5],
@@ -37,6 +45,10 @@ function flight(camera,{from,cues,duration}) {
 function breathing(t,look,close,first,drop){
   const {at,fingers,palm}=stand.hands, child=stand.little.at;
   const crest=Math.sin(t*.79), roll=Math.cos(.49*t), young=Math.sin(1.23*t+2.2);
+  // Children cannot hold still: every few seconds it shifts its weight to the other side.
+  // In the last picture it holds still: the grip was fitted to the body at rest, and the short arm has no reach to spare.
+  const lively=1-fade(3.5,7.5,drop);
+  const shifts=lively*Math.tanh(2.2*Math.sin(.83*t+.6*Math.sin(.31*t)));
   // The child flinches at the first eclipse. The adult turns and cups
   // the near wing in answer. At the second eclipse the child leads.
   const startle=pulse(.055,.34,.53,1.58,first);
@@ -49,15 +61,15 @@ function breathing(t,look,close,first,drop){
       at:[-.62+.026*roll+.034*look,.98+.059*crest,-.02+.034*roll],
       lean:.13+.046*Math.cos(.77*t)-.081*look,forward:.05+.045*roll,
       gaze:[-.18*shelter,.095*look-.073*shelter],
-      cradle:{left:-.30-.14*shelter,right:-.12+.061*answer},
-      look:.14+.37*look+.16*shelter,energy:.24-.12*shelter
+      cradle:{left:-.30-.14*shelter+.05*lively*crest,right:-.12+.061*answer+.05*lively*crest},
+      look:.14+.37*look+.16*shelter,energy:.24+.18*lively-.24*shelter
     },
     little:{
-      at:[child[0]+.013*young,child[1]+.023*Math.cos(.97*t),child[2]+.018*young],
-      lean:-.2+.056*Math.cos(.92*t)+.1*close,forward:.03+.053*young-.055*look,
+      at:[child[0]+.013*young+.03*shifts,child[1]+.023*Math.cos(.97*t),child[2]+.018*young-.012*shifts],
+      lean:-.2+.056*Math.cos(.92*t)+.07*shifts+.1*close,forward:.03+.053*young-.055*look,
       gaze:[.197*startle+.104*shelter,-.094*look+.167*startle+.084*answer],
       cradle:{left:-.08-.17*startle+.153*answer,right:-.08-.116*startle+.117*answer},
-      look:.2+.49*close,energy:.31+.17*startle-.13*answer
+      look:.2+.49*close,energy:.31+.21*lively+.1*startle-.2*answer
     },
     hands:{
       at:[at[0]+.012*roll,at[1]+.021*crest-.016*close,at[2]+.014*young+.042*look],
@@ -67,13 +79,23 @@ function breathing(t,look,close,first,drop){
   };
 }
 
+/** The light of the little one runs outwards through the crew. Whomever it reaches turns the head to where it came from. */
+function wonder(from){
+  const child=new T.Vector3(...stand.little.at), here=new T.Vector3();
+  return (body,seconds)=>{
+    const late=here.setFromMatrixPosition(body).distanceTo(child)/spreads;
+    return {gaze:gazeOf(looks.crew,from+seconds-late,body,()=>child),feels:crewFeels(from+seconds,late)};
+  };
+}
+
 export function choreography({scene,camera,crew,pair,ship,night}) {
   scene.userData.onStage=async()=>{
     const {fullCabin}=await import('./film-architect-native.mjs');
     return fullCabin({scene,camera,crew,pair,ship,night});
   };
-  for(const {builder} of crew.members)mark(builder.mesh.material,'listeners',.64,1.15);
+  for(const {builder} of crew.members){mark(builder.mesh.material,'listeners',.64,1.15);growEars(builder,1);}
   mark(pair.big.mesh.material,'listeners',.82,1.08);
+  growEars(pair.big,1);
   youngSkin(pair.little.mesh.material);
   // Reflected from the gold frame, and the child's scattered lamps.
   const warm=new T.PointLight(0xffaf60,1.5,5.8), blue=new T.PointLight(0x5fd4ff,.74,3.9);
@@ -89,10 +111,12 @@ export function choreography({scene,camera,crew,pair,ship,night}) {
   rim.position.set(4.3,-1.1,3.4);
   echo.position.set(-1.8,-5.3,-2);
   scene.add(warm,blue,gold,ice,rim,echo);
-  const eye=new T.Vector3();
   let watch;
   return frame=>{
-    watch??=flight(camera,frame);
+    if(!watch){
+      watch=flight(camera,frame);
+      crew.follow(whirlCourses({members:crew.members}),wonder(frame.from));
+    }
     const {seconds:t,cues,time,from}=frame;
     watch(t);
     const first=time-cues.first, drop=time-cues.drop;
@@ -104,14 +128,9 @@ export function choreography({scene,camera,crew,pair,ship,night}) {
     ice.intensity=.014+.077*dark+.45*fade(6.1,10.1,drop);
     rim.intensity=.035+.66*dark+.26*fade(-.48,.52,drop);
     echo.intensity=.024+.19*dark+.22*fade(-.46,.82,drop);
-    // The 15 s study descends at a constant speed. On this longer take
-    // each swimmer settles into a circular orbit clear of the pane.
-    const swim=.82*t;
-    crew.root.position.y=school.sinks*(swim-12*Math.tanh(swim/12));
-    eye.copy(camera.position).sub(crew.root.position);
     const look=pulse(-1,1.87,5.12,10.55,time-cues.pair)+pulse(-3,.12,4,7,time-cues.little);
     const close=pulse(-.14,1.3,3.54,7.13,first)+fade(-.4,1.3,drop);
-    return {dark,eye,swim,pair:{gesture:breathing(t,look,close,first,drop)},rippleAt:cues.drop-from+.72};
+    return {dark,pair:{gesture:breathing(t,look,close,first,drop)},rippleAt:cues.drop-from+.72};
   };
 }
 

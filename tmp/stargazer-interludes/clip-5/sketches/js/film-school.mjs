@@ -4,6 +4,7 @@ import { being, shape, palm } from './pair-builder.mjs';
 import { arms } from './pair-arms.mjs';
 import { livingSkin } from './pair-skin.mjs';
 import { mark } from './film-swimmers.mjs';
+import { growEars } from './film-listener-sign.mjs';
 import { scatter } from './film-forms.mjs';
 import { lots } from './draft-kit.mjs';
 
@@ -18,6 +19,7 @@ export function company(parent, kind, places, {
   skin.material.defines.USE_INSTANCING_SCHOOL=1;
   skin.look.lampStrength.value=.38;
   mark(skin.material,kind,strength);
+  if(kind==='listeners') growEars({skin},1);
   const body=level ? shape.near1 : shape.near0, many=new T.BufferGeometry();
   for(const [name,data] of Object.entries(body.attributes)) many.setAttribute(name,data);
   many.setIndex(body.index);

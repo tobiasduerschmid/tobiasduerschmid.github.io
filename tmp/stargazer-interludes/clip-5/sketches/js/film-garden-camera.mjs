@@ -7,6 +7,7 @@ export const bed=[9,-22.2,62.3];
 export const world=point=>point.map((n,i)=>n+bed[i]);
 export const local=point=>point.map((n,i)=>n-bed[i]);
 export const ease=(a,b,t)=>T.MathUtils.smootherstep(t,a,b);
+export const smootherstep=T.MathUtils.smootherstep;
 export const mix=(a,b,t)=>a+(b-a)*t;
 export const blend=(a,b,t)=>a.map((v,j)=>mix(v,b[j],t));
 const side=new URLSearchParams(location.search).get('angle')==='B';

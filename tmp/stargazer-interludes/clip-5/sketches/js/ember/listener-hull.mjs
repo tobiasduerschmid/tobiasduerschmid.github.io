@@ -4,9 +4,11 @@ import * as T from '/three/three.module.js';
 import {film} from '/js/light-fineness.mjs';
 import {patched} from '/js/reef-surface.mjs';
 import {shape} from '../pair-builder.mjs';
-import {school,ship,water} from '../whirl-scene.mjs';
+import {ship,water} from '../whirl-scene.mjs';
 import {createCrew} from '../whirl-crew.mjs';
+import {whirlCourses} from '../film-whirl-courses.mjs';
 import {mark} from '../film-swimmers.mjs';
+import {growEars} from '../film-listener-sign.mjs';
 
 // Distance to the viewer-facing wall in the occupied part of the hull.
 // Use the cylinder first, clipping to the plane of the end window. Then
@@ -118,7 +120,9 @@ function reflectedGlow(members){
 
 export function behindGlass(scene,camera){
   const placeholders=scene.getObjectByName('far1');
-  const crew=createCrew(), eye=new T.Vector3();
+  const crew=createCrew();
+  // The very same strokes as inside, so that nobody jumps as we pass through the glass.
+  crew.follow(whirlCourses({members:crew.members}));
   if(placeholders.count!==crew.members.length)throw Error('The crossing and the whirl disagree on the number aboard');
   placeholders.visible=false;
   porthole(scene.getObjectByName('Pressure hull').material);
@@ -137,17 +141,15 @@ export function behindGlass(scene,camera){
     mesh.geometry=distant;
     mesh.castShadow=mesh.receiveShadow=false;
     mark(mesh.material,'listeners',.64,1.15);
+    growEars(builder,1);
     patched(mesh.material,'amber in the pressure hull',{fragmentDeclare:column,fragment:{opaque_fragment:submerged}});
   }
   return (time,arrival=348.32)=>{
-    const seconds=.82*(time-arrival);
     const {root}=crew;
-    root.position.y=school.sinks*(seconds-12*Math.tanh(seconds/12));
-    eye.copy(camera.position).sub(root.position);
     // The whole occupied cabin spans only a few pixels at the star.
-    root.visible=eye.lengthSq()<4600*4600;
+    root.visible=camera.position.lengthSq()<4600*4600;
     if(!root.visible)return;
-    crew.update({seconds,eye,fineness:0});
+    crew.update({seconds:time-arrival,eye:camera.position,fineness:0});
     for(const {builder} of crew.members)builder.mesh.geometry=distant;
   };
 }

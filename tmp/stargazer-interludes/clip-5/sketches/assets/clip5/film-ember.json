@@ -1,0 +1,1096 @@
+{
+  "title": "The Last Plate · Ember",
+  "about": "The crew gathers in the observation lounge to hear the last message from the other astronomers.",
+  "lines": "/assets/clip5/draft-4e-board.json",
+  "sound": "/assets/clip5/film-7.m4a",
+  "fade": [
+    1.2,
+    1.2
+  ],
+  "cover": "every way",
+  "shots": [
+    {
+      "name": "last question",
+      "at": "#start",
+      "scene": "ember-film-opening",
+      "view": "draws back",
+      "cues": {
+        "back": {
+          "at": "Could we design",
+          "offset": -0.6
+        }
+      },
+      "picture": "question",
+      "title": "Their last question",
+      "number": 1
+    },
+    {
+      "name": "mara asks",
+      "at": 2,
+      "offset": -0.25,
+      "scene": "ember-film-opening",
+      "view": "single",
+      "person": "engineer",
+      "title": "mara asks",
+      "picture": "question",
+      "number": 2
+    },
+    {
+      "name": "sophia knows",
+      "at": 3,
+      "offset": -0.25,
+      "scene": "ember-film-opening",
+      "view": "single",
+      "person": "hana",
+      "title": "sophia knows",
+      "picture": "question",
+      "number": 3
+    },
+    {
+      "name": "malik asks",
+      "at": 4,
+      "offset": -0.25,
+      "scene": "ember-film-opening",
+      "view": "single",
+      "person": "pilot",
+      "title": "malik asks",
+      "picture": "question",
+      "number": 4
+    },
+    {
+      "name": "from the beginning",
+      "at": 5,
+      "offset": -0.25,
+      "scene": "ember-film-opening",
+      "view": "wide",
+      "picture": "question",
+      "title": "From the beginning",
+      "number": 5
+    },
+    {
+      "name": "three friends first",
+      "at": 6,
+      "offset": -0.25,
+      "scene": "ember-film-opening",
+      "view": "single",
+      "person": "hana",
+      "title": "three friends first",
+      "picture": "question",
+      "number": 6
+    },
+    {
+      "name": "star",
+      "at": "#star",
+      "scene": "film-gaps",
+      "view": "gaps",
+      "title": "Sixty years ago",
+      "picture": "The star with the last gaps in its shell.",
+      "number": 7
+    },
+    {
+      "name": "three children",
+      "at": "#window",
+      "dissolve": 0.7,
+      "scene": "ember-film-window",
+      "view": "young",
+      "cues": {
+        "lamp": {
+          "at": "One of these three"
+        },
+        "hello": {
+          "at": "One said hello"
+        },
+        "asks": {
+          "at": "And one kept asking"
+        }
+      },
+      "title": "The old window",
+      "picture": "Down from the star to the window. One has built a crooked lamp, one waves at a fish, one tips its head.",
+      "number": 8
+    },
+    {
+      "name": "grown up",
+      "at": "#grown",
+      "scene": "ember-film-window",
+      "view": "grown",
+      "cues": {
+        "first": {
+          "at": "#first"
+        },
+        "second": {
+          "at": "#second"
+        },
+        "third": {
+          "at": "#third"
+        },
+        "architect": {
+          "at": "Architect. Architects think"
+        },
+        "listener": {
+          "at": "Listener. Listeners think"
+        },
+        "skeptic": {
+          "at": "Skeptic. Ripples"
+        },
+        "friends": {
+          "at": "#friends"
+        }
+      },
+      "title": "Three friends",
+      "picture": "Dusk. One after the other their lights run together: cells in violet, rays in gold, ripples in green.",
+      "number": 9
+    },
+    {
+      "name": "signs",
+      "at": "#signs scratched",
+      "offset": 0.156,
+      "scene": "ember-film-window",
+      "view": "signs",
+      "title": "Three signs",
+      "picture": "The three signs, scratched side by side into the frame of the window.",
+      "number": 10
+    },
+    {
+      "name": "lab",
+      "at": "#dig",
+      "offset": 0.705,
+      "scene": "ember-film-invention",
+      "view": "lab",
+      "cues": {
+        "real": {
+          "at": "A real one, this time"
+        }
+      },
+      "title": "The laboratory of the Architects",
+      "picture": "A dark dome of six-sided cells, in them small simulated universes. Architects as outlines. Then the simulations go dark one after the other.",
+      "number": 11
+    },
+    {
+      "name": "experiments",
+      "at": "#experiments",
+      "scene": "ember-film-invention",
+      "view": "experiments",
+      "bursts": [
+        1.79,
+        4.95,
+        8.72
+      ],
+      "cues": {
+        "breakthrough": {
+          "at": "And then came their"
+        }
+      },
+      "title": "One experiment after another",
+      "picture": "Beams meet in one point. A spark swells and bursts, again and again. Then one holds, a thin ray goes in, and a small reflection comes back.",
+      "number": 12
+    },
+    {
+      "name": "hall",
+      "at": "For a few seconds after",
+      "offset": 1.7,
+      "scene": "ember-film-discovery",
+      "view": "arrive",
+      "cues": {
+        "closes": {
+          "at": "closes itself off"
+        },
+        "shine": {
+          "at": "shine a light in"
+        },
+        "dark": {
+          "at": "#dark"
+        },
+        "ray": {
+          "at": "#ray"
+        },
+        "light": {
+          "at": "#light"
+        }
+      },
+      "title": "The hall of the Architects",
+      "picture": "Straight ribs, six-sided cells, violet lights in strict rows, and in the middle the dark ring. A thin white ray goes in. Nothing.",
+      "number": 13,
+      "held": 0.42
+    },
+    {
+      "name": "light",
+      "at": "#light",
+      "scene": "ember-film-discovery",
+      "view": "light",
+      "cues": {
+        "again": {
+          "at": "And look closely"
+        },
+        "one": {
+          "at": "One. Four"
+        },
+        "four": {
+          "at": "Four. Nine"
+        },
+        "nine": {
+          "at": "Nine. Squares"
+        },
+        "squares": {
+          "at": "Squares, not primes"
+        }
+      },
+      "title": "The first light from another universe",
+      "picture": "The reflection comes back: a light that branches. Then held: one, four, nine, as squares of points.",
+      "number": 14,
+      "held": 0.731
+    },
+    {
+      "name": "choose",
+      "at": "#choose",
+      "offset": -0.3,
+      "scene": "ember-film-choices",
+      "view": "choose",
+      "cues": {
+        "gravity": {
+          "at": "They could set"
+        },
+        "star": {
+          "at": "constants of nature"
+        },
+        "sea": {
+          "at": "and those decide"
+        }
+      },
+      "title": "They could choose",
+      "picture": "One ring. Three beads on their threads: gravity, stars, the sea. When a bead moves, the little universe answers.",
+      "number": 15
+    },
+    {
+      "name": "trials",
+      "at": "#trials",
+      "scene": "ember-film-choices",
+      "view": "trials",
+      "cues": {
+        "strong": {
+          "at": "In this one, gravity"
+        },
+        "unlit": {
+          "at": "In this one, no star"
+        },
+        "number": {
+          "at": "Each time, they analyzed"
+        }
+      },
+      "title": "Hundreds",
+      "picture": "Ring beside ring. One falls together into a point, one stays dark. A bead is moved.",
+      "number": 16
+    },
+    {
+      "name": "paradise",
+      "at": "#paradise",
+      "scene": "ember-film-new-world",
+      "view": "paradise",
+      "cues": {
+        "clear": {
+          "at": "warm and clear all"
+        },
+        "star": {
+          "at": "With gentle stars"
+        },
+        "night": {
+          "at": "And with nights so"
+        }
+      },
+      "title": "Paradise",
+      "picture": "Into the ring: ocean worlds, clear water down to the bottom, a gentle star low over the sea, a night full of stars.",
+      "number": 17,
+      "held": 0.821
+    },
+    {
+      "name": "another universe",
+      "at": "just another universe",
+      "offset": -0.35,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "pilot",
+      "picture": "paradise",
+      "title": "Just another universe",
+      "number": 18
+    },
+    {
+      "name": "asks",
+      "at": 23,
+      "offset": -0.4,
+      "scene": "ember-film-visitor",
+      "view": "asks",
+      "cues": {
+        "comes": {
+          "at": "But our Skeptic asked"
+        }
+      },
+      "title": "How do you know it's safe?",
+      "picture": "The Skeptic comes forward, green among the violet ones, with seagrass in its hand.",
+      "number": 19
+    },
+    {
+      "name": "sends",
+      "at": "#opens",
+      "scene": "ember-film-visitor",
+      "view": "sends",
+      "cues": {
+        "closes": {
+          "at": "went by in there"
+        },
+        "green": {
+          "at": "#green"
+        }
+      },
+      "title": "They send some seagrass in",
+      "picture": "A universe is open in the ring. The seagrass drifts in and gets tiny. Then the ring closes.",
+      "number": 20
+    },
+    {
+      "name": "green",
+      "at": "#green",
+      "scene": "ember-film-visitor",
+      "view": "green",
+      "title": "The light comes back green",
+      "picture": "In the ring a whole green world. Its light fills the hall, and the violet ones turn to the Skeptic.",
+      "number": 21
+    },
+    {
+      "name": "full",
+      "at": "#last evening",
+      "offset": 0.4,
+      "scene": "ember-film-departures",
+      "view": "full",
+      "cues": {
+        "lamp": {
+          "at": "#lamp"
+        },
+        "through": {
+          "at": "#through"
+        }
+      },
+      "title": "Their last evening",
+      "picture": "Hundreds before the ring, close together. Our Architect puts the crooked lamp on the rail and looks back.",
+      "number": 22,
+      "held": 0.347
+    },
+    {
+      "name": "through",
+      "at": "#through",
+      "scene": "ember-film-departures",
+      "view": "through",
+      "title": "Through the ring",
+      "picture": "We follow them through the ring. Their violet lights spread over a bright night and a warm, clear sea.",
+      "number": 23
+    },
+    {
+      "name": "beyond",
+      "at": "#beyond",
+      "scene": "ember-film-departures",
+      "view": "beyond",
+      "title": "One look back",
+      "picture": "Far out on the sea our Architect looks back. The ring is a small bright circle.",
+      "number": 24,
+      "held": 0.591,
+      "shutterDegrees": 132
+    },
+    {
+      "name": "closes",
+      "at": "#closes",
+      "scene": "ember-film-departures",
+      "view": "closes",
+      "cues": {
+        "shut": {
+          "at": "#shut"
+        }
+      },
+      "title": "The ring closes",
+      "picture": "The hall without anybody. With the last chord the ring closes. The lamp burns.",
+      "number": 25
+    },
+    {
+      "name": "empty",
+      "at": "#empty",
+      "scene": "ember-film-departures",
+      "view": "empty",
+      "cues": {
+        "takes": {
+          "at": "#takes"
+        },
+        "left": {
+          "at": "#left"
+        }
+      },
+      "title": "A few minutes later",
+      "picture": "The same picture, empty. The lamp burns. Beside it, alone, the Skeptic.",
+      "number": 26,
+      "held": 0.565
+    },
+    {
+      "name": "night",
+      "at": "#night",
+      "scene": "ember-film-listening",
+      "share": [
+        0,
+        0.35
+      ],
+      "cues": {
+        "hello": {
+          "at": 30
+        },
+        "same": {
+          "at": "But the primes are"
+        },
+        "which": {
+          "at": "which way to go"
+        }
+      },
+      "title": "The Listeners",
+      "picture": "Night over the sea. Golden rays on their backs, looking up at the stars.",
+      "number": 27
+    },
+    {
+      "name": "wing",
+      "at": "If somebody built our",
+      "offset": -0.2,
+      "scene": "ember-film-listening",
+      "near": "wing",
+      "share": [
+        0.35,
+        0.45
+      ],
+      "cues": {
+        "hello": {
+          "at": 30
+        },
+        "same": {
+          "at": "But the primes are"
+        },
+        "which": {
+          "at": "which way to go"
+        }
+      },
+      "title": "A wing that listens",
+      "picture": "Close to our Listener. Its wing turns to the stars.",
+      "number": 28
+    },
+    {
+      "name": "hand",
+      "at": 30,
+      "offset": -0.5,
+      "scene": "ember-film-listening",
+      "near": "hand",
+      "share": [
+        0.5,
+        0.55
+      ],
+      "cues": {
+        "hello": {
+          "at": 30
+        },
+        "same": {
+          "at": "But the primes are"
+        },
+        "which": {
+          "at": "which way to go"
+        }
+      },
+      "title": "Hello",
+      "picture": "A hand before the stars.",
+      "number": 29
+    },
+    {
+      "name": "same everywhere",
+      "at": 31,
+      "offset": -0.3,
+      "scene": "ember-film-listening",
+      "share": [
+        0.6,
+        1
+      ],
+      "cues": {
+        "hello": {
+          "at": 30
+        },
+        "same": {
+          "at": "But the primes are"
+        },
+        "which": {
+          "at": "which way to go"
+        }
+      },
+      "title": "The same everywhere",
+      "picture": "The primes come from every direction.",
+      "number": 30
+    },
+    {
+      "name": "every way",
+      "at": "#every way",
+      "scene": "ember-film-fleet",
+      "view": "every way",
+      "cues": {
+        "launch": {
+          "at": "#launch"
+        }
+      },
+      "held": 0.81,
+      "title": "Every way",
+      "picture": "Round the star hundreds of ships open golden sails and leave in all directions.",
+      "number": 31,
+      "shutterDegrees": 127
+    },
+    {
+      "name": "among",
+      "at": "#among",
+      "offset": -0.3,
+      "scene": "ember-film-fleet",
+      "view": "among",
+      "cues": {
+        "launch": {
+          "at": "#launch"
+        }
+      },
+      "title": "Among them",
+      "picture": "We leave with them. The golden sails overtake us on all sides, and the star stays behind.",
+      "number": 32,
+      "held": 0.22,
+      "shutterDegrees": 108
+    },
+    {
+      "name": "sail",
+      "at": "So they built sails",
+      "offset": -0.3,
+      "scene": "ember-film-fleet",
+      "view": "sail",
+      "title": "On the light of their own star",
+      "picture": "Along one golden sail and down its lines to the ship.",
+      "number": 33,
+      "held": 0.83,
+      "shutterDegrees": 104
+    },
+    {
+      "name": "whirl",
+      "at": "#whirl",
+      "dissolve": 0.8,
+      "scene": "ember-film-cabin",
+      "cues": {
+        "pair": {
+          "at": "And that’s our Listener"
+        },
+        "first": {
+          "at": "And it’s out there"
+        },
+        "years": {
+          "at": 36
+        },
+        "little": {
+          "at": 37
+        },
+        "drop": {
+          "at": "#drop"
+        }
+      },
+      "title": "Inside one of the ships",
+      "picture": "They swim a slow whirl before the window with their star. In the middle our Listener with golden rays, and a little one whose lights are still scattered. The star dims twice.",
+      "number": 34,
+      "held": 0.85,
+      "shutterDegrees": 144
+    },
+    {
+      "name": "garden",
+      "at": "#garden",
+      "scene": "ember-film-orchard",
+      "view": "garden",
+      "cues": {
+        "flowers": {
+          "at": "But look what’s growing"
+        },
+        "seven": {
+          "at": "This flower opens"
+        },
+        "eleven": {
+          "at": "That one, every eleven"
+        }
+      },
+      "title": "The garden of the Skeptics",
+      "picture": "Daylight. Beds in ripples, long tables. Two flowers: one opens every seven years, one every eleven.",
+      "number": 35
+    },
+    {
+      "name": "years",
+      "at": "#years",
+      "scene": "ember-film-orchard",
+      "view": "years",
+      "cues": {
+        "two": {
+          "at": "two or three years"
+        },
+        "three": {
+          "at": "three years could"
+        },
+        "eat": {
+          "at": "eat them. In"
+        },
+        "seventh": {
+          "at": "In the seventh year"
+        }
+      },
+      "title": "Seven years",
+      "picture": "Seven flowers in a row, one for each year. In the sixth all the fish are there. In the seventh nobody, and the flower opens.",
+      "number": 36
+    },
+    {
+      "name": "cicadas",
+      "at": 41,
+      "offset": -0.3,
+      "scene": "ember-film-orchard",
+      "view": "cicadas",
+      "title": "On Earth",
+      "picture": "Cicadas on a tree, on Earth.",
+      "number": 37
+    },
+    {
+      "name": "sieve",
+      "at": "#theory",
+      "scene": "ember-film-orchard",
+      "view": "sieve",
+      "cues": {
+        "nobody": {
+          "at": "Nobody picks the primes"
+        },
+        "left": {
+          "at": "They’re what’s left"
+        },
+        "eaten": {
+          "at": "gets eaten"
+        }
+      },
+      "title": "What is left",
+      "picture": "The fish eat what they find open. Two, three, five, seven, eleven and thirteen are left, and glow.",
+      "number": 38
+    },
+    {
+      "name": "theory",
+      "at": "And maybe that’s how",
+      "offset": -0.3,
+      "scene": "ember-film-orchard",
+      "view": "theory",
+      "title": "Nobody did it",
+      "picture": "From the flower up to the star.",
+      "number": 39
+    },
+    {
+      "name": "lamp",
+      "at": "#dusk",
+      "scene": "ember-film-window",
+      "view": "lamp",
+      "title": "The lamp in the old window",
+      "picture": "The Skeptic brings the crooked little lamp to the old window.",
+      "number": 40
+    },
+    {
+      "name": "lit window",
+      "at": "It knew the Architect",
+      "offset": -0.3,
+      "scene": "ember-film-window",
+      "view": "one window",
+      "title": "One lit window",
+      "picture": "The whole city is dark but for one window.",
+      "number": 41
+    },
+    {
+      "name": "half full",
+      "at": 44,
+      "offset": -0.5,
+      "scene": "ember-film-archive",
+      "view": "half full",
+      "title": "The last plate",
+      "picture": "A plate of glass. The rows of marks end in the middle.",
+      "number": 42
+    },
+    {
+      "name": "old star",
+      "at": "#evening",
+      "scene": "ember-film-old-star",
+      "view": "old star",
+      "title": "Almost twenty years",
+      "picture": "The star over the evening city dims in its calm old rhythm. Nobody looks up any more.",
+      "number": 43
+    },
+    {
+      "name": "evening",
+      "at": "Tonight the seven",
+      "offset": -0.3,
+      "scene": "ember-film-orchard",
+      "view": "evening",
+      "cues": {
+        "lights": {
+          "at": "new lights in the sky"
+        },
+        "turns": {
+          "at": "#turns"
+        },
+        "back": {
+          "at": "#back"
+        },
+        "up": {
+          "at": "#up"
+        },
+        "leaves": {
+          "at": "#leaves"
+        },
+        "stops": {
+          "at": "#stops"
+        }
+      },
+      "title": "The seven-year flowers",
+      "picture": "Everybody is in the garden, the buds open. Light from above. The Skeptic leaves the others and swims up. The picture stops.",
+      "number": 44,
+      "held": 0.61,
+      "shutterDegrees": 99
+    },
+    {
+      "name": "clear glass",
+      "at": "#clear",
+      "offset": 1.2,
+      "scene": "ember-film-archive",
+      "view": "clear",
+      "title": "The glass is clear",
+      "picture": "An empty plate of glass, half of it written.",
+      "number": 45
+    },
+    {
+      "name": "nobody moves",
+      "at": "#lounge",
+      "scene": "ember-film-saloon",
+      "view": "wide",
+      "title": "The plate has stopped",
+      "number": 46
+    },
+    {
+      "name": "why did you stop",
+      "at": 49,
+      "offset": -0.3,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "pilot",
+      "title": "why did you stop",
+      "number": 47
+    },
+    {
+      "name": "that's all there is",
+      "at": 50,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "hana",
+      "title": "that's all there is",
+      "number": 48
+    },
+    {
+      "name": "kite explains",
+      "at": 51,
+      "offset": -0.2,
+      "scene": "ember-film-saloon",
+      "view": "table",
+      "title": "In the middle of a second",
+      "number": 49
+    },
+    {
+      "name": "how long ago",
+      "at": 52,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "captain",
+      "title": "how long ago",
+      "number": 50
+    },
+    {
+      "name": "ten years",
+      "at": 53,
+      "offset": -0.2,
+      "scene": "ember-film-saloon",
+      "view": "table",
+      "title": "Ten years, fifteen at most",
+      "number": 51
+    },
+    {
+      "name": "just missed them",
+      "at": 54,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "pilot",
+      "title": "just missed them",
+      "number": 52
+    },
+    {
+      "name": "came home",
+      "at": 55,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "engineer",
+      "title": "came home",
+      "number": 53
+    },
+    {
+      "name": "followed them",
+      "at": 56,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "pilot",
+      "title": "followed them",
+      "number": 54
+    },
+    {
+      "name": "something else",
+      "at": 57,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "captain",
+      "title": "something else",
+      "number": 55
+    },
+    {
+      "name": "do you hear yourselves",
+      "at": 58,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "hana",
+      "title": "do you hear yourselves",
+      "number": 56
+    },
+    {
+      "name": "which one are you",
+      "at": 59,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "engineer",
+      "title": "which one are you",
+      "number": 57
+    },
+    {
+      "name": "what about you",
+      "at": 60,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "cues": {
+        "signs": {
+          "at": "What about you"
+        },
+        "us": {
+          "at": "What about you"
+        },
+        "over": {
+          "at": 61
+        }
+      },
+      "person": "hana",
+      "title": "what about you",
+      "number": 58
+    },
+    {
+      "name": "a test",
+      "at": 61,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "captain",
+      "title": "a test",
+      "number": 59
+    },
+    {
+      "name": "give me an hour",
+      "at": 62,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "engineer",
+      "title": "give me an hour",
+      "number": 60
+    },
+    {
+      "name": "shall I send it",
+      "at": 63,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "pilot",
+      "title": "shall I send it",
+      "number": 61
+    },
+    {
+      "name": "not yet",
+      "at": 64,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "captain",
+      "title": "not yet",
+      "number": 62
+    },
+    {
+      "name": "houses",
+      "at": "#probe",
+      "scene": "ember-film-orchard",
+      "view": "dark houses",
+      "title": "The city today",
+      "number": 63
+    },
+    {
+      "name": "tables",
+      "at": "No damage anywhere",
+      "offset": -0.3,
+      "scene": "ember-film-orchard",
+      "view": "dark tables",
+      "title": "The dishes are still on the tables",
+      "number": 64
+    },
+    {
+      "name": "they did not pack",
+      "at": 67,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "captain",
+      "title": "they did not pack",
+      "picture": "none",
+      "number": 65
+    },
+    {
+      "name": "garden",
+      "at": "#passes",
+      "scene": "ember-film-orchard",
+      "view": "dark garden",
+      "cues": {
+        "back": {
+          "at": "Go back",
+          "offset": 0.2
+        }
+      },
+      "title": "The flowers are open",
+      "number": 66,
+      "held": 0.79
+    },
+    {
+      "name": "back then",
+      "at": 72,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "hana",
+      "title": "back then",
+      "picture": "flowers",
+      "number": 67
+    },
+    {
+      "name": "old window",
+      "at": "#old window",
+      "scene": "ember-film-window",
+      "view": "dark window",
+      "title": "The old window",
+      "number": 68
+    },
+    {
+      "name": "docks",
+      "at": "#home",
+      "scene": "film-docks",
+      "view": "docks",
+      "title": "The probes are home",
+      "later": true,
+      "number": 69
+    },
+    {
+      "name": "empty everywhere",
+      "at": "The observatory at the pole",
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "engineer",
+      "title": "empty everywhere",
+      "picture": "flowers",
+      "later": true,
+      "number": 70
+    },
+    {
+      "name": "not there",
+      "at": 76,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "pilot",
+      "title": "not there",
+      "picture": "flowers",
+      "later": true,
+      "number": 71
+    },
+    {
+      "name": "do they say",
+      "at": 77,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "captain",
+      "title": "do they say",
+      "picture": "flowers",
+      "later": true,
+      "number": 72
+    },
+    {
+      "name": "in the spring",
+      "at": 78,
+      "offset": -0.2,
+      "scene": "ember-film-saloon",
+      "view": "table",
+      "picture": "flowers",
+      "later": true,
+      "title": "Something new in the spring",
+      "number": 73
+    },
+    {
+      "name": "where are they",
+      "at": 79,
+      "offset": -0.25,
+      "scene": "ember-film-saloon",
+      "view": "single",
+      "person": "hana",
+      "title": "where are they",
+      "picture": "flowers",
+      "later": true,
+      "number": 74
+    },
+    {
+      "name": "lamp",
+      "at": "#dims",
+      "scene": "ember-film-saloon",
+      "view": "window",
+      "cues": {
+        "dims": {
+          "at": "#dims"
+        },
+        "window": {
+          "at": "#takes the lamp"
+        }
+      },
+      "picture": "flowers",
+      "later": true,
+      "title": "The lamp in the window",
+      "number": 75
+    },
+    {
+      "name": "ship",
+      "at": "#ship",
+      "scene": "ember-film-exterior",
+      "view": "ship",
+      "title": "One lit window",
+      "number": 76,
+      "held": 0.753,
+      "shutterDegrees": 126
+    }
+  ]
+}

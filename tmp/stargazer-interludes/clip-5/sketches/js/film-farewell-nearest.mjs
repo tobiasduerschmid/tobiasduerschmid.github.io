@@ -1,0 +1,100 @@
+// The last evening, close to the lens: a child that cannot keep still and the
+// one who has to catch it, two who whirl round one another, and one who pulls a
+// friend along. They are few, so each has a face and hands of its own. Their
+// ways stand in film-farewell-nearest-places.mjs.
+import * as T from '/three/three.module.js';
+import {bearing,blended,handAt} from './film-attitude.mjs';
+import {fade,pulse} from './film-architect-camera.mjs';
+import {stands} from './draft-kit.mjs';
+import {surface} from './film-shore.mjs';
+import {swimCourse} from './film-swim-course.mjs';
+import {hand,swimmer} from './film-swimmers.mjs';
+import {joyAt,leavingWhirl,middleOf,outOf,parts,stationsOf,whirl} from './film-farewell-nearest-places.mjs';
+import {vec} from './film-forms.mjs';
+
+const laid=handAt([.17,-.085,.24],[-.06,.02,1],[-.35,-.93,0],[1,-.05,-.1],.35);
+const open=handAt([.66,.12,-.58],[.8,.4,-.5],[-.2,1,.1],[1,-.7,.2],.10);
+const round=handAt([.34,-.14,-.86],[-.55,.10,-1],[.5,.8,-.2],[1,-.4,.2],.28);
+const ahead=handAt([.40,-.02,-.90],[.05,.05,-1],[.1,1,0],[1,-.5,.1],.12);
+const behind=handAt([.72,-.10,-.02],[.62,-.02,.78],[.1,1,.1],[1,-.2,-.5],.05);
+/** One or two flaps of the ears, now and then, and never all at once. */
+const flaps=(t,own)=>.55*Math.max(0,Math.sin(1.15*t+own))**8;
+
+const dipped=y=>1-fade(surface-.35,surface-1.25,y);
+
+export async function nearest(scene,seen) {
+  const actors={}, lampAt=vec();
+  for(const [name,part] of Object.entries(parts)){
+    const {number,young,size,way}=part;
+    const one=await swimmer(scene,{number,kind:'architects',child:young?1:0,at:[0,4,0],size,level:1,strength:young?1.5:1.2,transmission:.8,posture:{held:{left:laid,right:laid}}});
+    actors[name]={...part,name,one,size};
+    if(!way)continue;
+    actors[name].course=swimCourse({swimmer:one,size,stations:stationsOf(part,seen)});
+  }
+  const pair=[];
+  for(const [i,number] of whirl.numbers.entries()){
+    const one=await swimmer(scene,{number,kind:'architects',at:[0,4,0],size:whirl.size,level:1,strength:1.25,transmission:.8,posture:{held:{left:round,right:round}}});
+    const {at,stations}=leavingWhirl(i,seen);
+    pair.push({one,at,course:swimCourse({swimmer:one,size:whirl.size,stations})});
+  }
+  const middleAt=middleOf(seen);
+
+  /** The friend lets go before they dive, and falls behind. */
+  const behindBy=(t,late,goes)=>late+1.1*fade(goes-2.7,goes-1.1,t);
+  /** The right hand of ONE, held out to the left hand of the OTHER: their fingertips touch. */
+  function inHand(one,other) {
+    one.root.updateMatrix();
+    const there=hand(other,-1).applyMatrix4(one.root.matrix.clone().invert()), along=there.clone().sub(one.limbs.shoulder).normalize();
+    // Between the two wrists lie two hands. Any nearer, and their spread fingers would go through each other.
+    return handAt(there.addScaledVector(along,-.68).add(vec(0,-.05,0)).toArray(),along.toArray(),[0,-1,.1],[1,-.5,.1],.05);
+  }
+  function swims(actor,t,camera) {
+    const {one,size,name,follows,late}=actor, leader=follows?actors[follows]:actor, when=follows?t-behindBy(t,late,leader.goes):t, now=leader.course(when), {swim}=now;
+    const place=vec(...now.place), side=vec(1,0,0).applyQuaternion(now.turn);
+    place.addScaledVector(side,-(actor.beside??0)*(1+.12*fade(leader.goes-2.9,leader.goes-1.6,t))).addScaledVector(vec(0,0,1).applyQuaternion(now.turn),(actor.behind??0)*(1-fade(leader.goes-.4,leader.goes+1.2,when)));
+    // Whoever is pulled along has let go before the other dives.
+    const going=follows?fade(leader.goes-2.9,leader.goes-1.8,t):fade(leader.goes-2.4,leader.goes-1,when), calm=1-going, own=actor.number;
+    place.y+=.05*size*Math.sin(3.1*t+own)*calm;
+    const gone=t<(actor.from??0)?0:dipped(place.y);
+    stands(one,place.toArray(),now.nose,now.back,Math.max(.001,size*gone));
+    one.root.rotateZ(.10*Math.sin(2.3*t+own)*calm);
+    one.root.visible=gone>.01;
+    const waves=.5+.5*Math.sin(5.2*t+own), glad=joyAt(t)+(name==='child'?.04:0);
+    // The child throws its arms open, the big one reaches for it, and two go hand in hand.
+    const left=name==='puller'?[[behind,calm]]:name==='pulled'?[[laid,1]]:[[open,calm*(name==='child'?.5+.5*waves:.8)],[ahead,name==='catcher'?0:going]];
+    const right=name==='pulled'?[[inHand(one,actors.puller.one),calm],[ahead,going]]:[[open,calm*(name==='child'?1-.5*waves:.8)],[ahead,going]];
+    one.swim(swim.seconds,{...swim,look:.30,spread:.85,energy:swim.energy+.22*calm,cradle:{left:swim.cradle.left+.08*calm,right:swim.cradle.right+.08*calm},
+      held:{left:blended(laid,left),right:blended(laid,right)}});
+    const atLamp=name==='child'?pulse(233.8,234.8,237.6,238.4,t):0;
+    one.face({joy:glad-.25*atLamp,wonder:.12+.45*atLamp,love:name==='catcher'?.25:0,excite:.35+flaps(t,own),ears:flaps(t,own),
+      lookAt:name==='child'?(atLamp>.5?lampAt:[0,1.4,.5]):name==='catcher'?actors.child.one.root.position:name==='puller'?actors.pulled.one.root.position:actors.puller.one.root.position,
+      weight:name==='child'?Math.abs(2*atLamp-1)*.8:.7*calm,toward:camera,show:.62*calm+.12*going});
+  }
+  function whirls({one,at,course},i,t,camera) {
+    const off=fade(243.7+whirl.wait*i,244.8+whirl.wait*i,t), now=course(t), out=outOf(i,t), place=middleAt(t).addScaledVector(out,whirl.radius*(1+.25*fade(243.2,244.1,t)));
+    // Nose to nose, leaning into the round. Then each swims for itself.
+    const turn=bearing(out.clone().negate().setY(.10).toArray(),[-.45*out.z,1,.45*out.x+.55]).slerp(now.turn,off);
+    place.lerp(vec(...now.place),off);
+    const gone=dipped(place.y);
+    one.root.position.copy(place);
+    one.root.quaternion.copy(turn);
+    one.root.scale.setScalar(Math.max(.001,whirl.size*gone));
+    one.root.visible=gone>.01;
+    const {swim}=now, energy=.5+(swim.energy-.5)*off;
+    one.swim(swim.seconds,{...swim,energy,bank:.55*(1-off)+swim.bank*off,look:.28,spread:.8,
+      held:{left:blended(round,[[laid,off]]),right:blended(round,[[laid,off],[ahead,fade(at-1.4,at-.5,t)]])}});
+    one.face({joy:joyAt(t)+(i?-.06:.02),wonder:.10,love:.25*(1-off),excite:.35+flaps(t,one.self.body.w),ears:flaps(t,one.self.body.w),
+      lookAt:pair[1-i].one.root.position,weight:.45*(1-off),toward:camera,show:.62*(1-off)+.15});
+  }
+  return {
+    /** Those who have a name, each as createBuilder() returns it. */
+    actors:Object.fromEntries(Object.entries(actors).map(([name,{one}])=>[name,one])),
+    /** Rings in the water, as film-goodbyes.mjs gives them. */
+    dips:[...Object.values(actors).filter(({goes})=>goes).map(({goes,into,size})=>[...into,goes+.5,.05+.045*size]),[...whirl.into,whirl.goes+.5,.095],[whirl.into[0]+2.8,whirl.into[1]-1.4,whirl.goes+whirl.apart+.5,.09]],
+    at(t,camera,lamp) {
+      lampAt.copy(lamp);
+      for(const name of Object.keys(parts))swims(actors[name],t,camera);
+      pair.forEach((one,i)=>whirls(one,i,t,camera));
+    }
+  };
+}

@@ -116,7 +116,8 @@ async function hands(scene,mat) {
   for(const [i,[x,y,z,size]] of workers.entries()) {
     const pos=vec(x,y,z), way=anchor.clone().sub(pos).normalize();
     const fore=i<2;
-    const body=await swimmer(scene,{number:3+11*i,kind:'architects',at:pos.addScaledVector(way,.28).toArray(),
+    // Number 15 has light eyes. Number 14 would have dark ones, and at the breakthrough we look into them.
+    const body=await swimmer(scene,{number:i===1?15:3+11*i,kind:'architects',at:pos.addScaledVector(way,.28).toArray(),
       nose:way.clone().multiplyScalar(fore?.75:.85).add(vec(0,fore?.32:.45,0)).toArray(),
       back:way.clone().multiplyScalar(fore?-.8:-1).add(vec(0,fore?.55:.35,0)).toArray(),
       size,phase:8.72+7*i,level:fore?2:1,strength:fore?1.1:.86,transmission:fore?.135:.22,scattered:.04,

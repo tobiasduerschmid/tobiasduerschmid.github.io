@@ -107,15 +107,16 @@ export function first(tools) {
 }
 
 export async function makeFirst(tools) {
-  const {renderer,capture,marks,whisper}=tools;
+  // PEOPLED: the film brings its own people, who act (film-witnesses.mjs).
+  const {renderer,capture,marks,whisper,peopled}=tools;
   const view=marks?cameraMark(marks.view):station;
   const set=stage({density:.021,fog:0x060414,grade:{exposure:1.12,haze:.00021,lampHaze:.028,bloom:.92}});
   const {scene}=set;
-  galleries(scene,{pool:true,spectators:.22,illumination:.014});
+  galleries(scene,{pool:true,spectators:peopled?0:.22,illumination:.014});
   const net=whisper?null:firstRays(scene);
   put(scene,new T.HemisphereLight(0x978dda,0x27234c,whisper?.23:.77));
   put(scene,new T.PointLight(0x9988ff,whisper?9:118,34),[0,14,6]);
-  witnessRing(scene,.81);
+  if(!peopled)witnessRing(scene,.81);
   if(whisper) {
     // The only illumination now comes from the creatures. A faint wash reaches the hands.
     for(const [at,power] of [[[3.3,5.21,7.37],2.67],[[4.24,4.5,8.48],.12],[[0,2.5,-9],4.3]]) {

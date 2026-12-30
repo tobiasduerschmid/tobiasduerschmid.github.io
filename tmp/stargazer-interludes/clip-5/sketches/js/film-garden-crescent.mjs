@@ -4,16 +4,19 @@ import { put } from './film-forms.mjs';
 import { guests } from './film-garden-guests.mjs';
 import { lanterns } from './film-garden-lanterns.mjs';
 import { orchard } from './film-garden-bloom.mjs';
+import { daySetting,dayBed,feastBed,portraits } from './film-garden-season.mjs';
 import { intervalMarks } from './film-garden-count.mjs';
 import { travel, ease } from './film-garden-camera.mjs';
 
 function arrival(camera,frame){
   const {seconds:t,duration:end,cues,from}=frame;
-  // Focus follows the anthers on the near face of the two blossoms.
+  // Focus begins on the gardener who lifts the stem and ends on the anthers on the near face of the two blossoms.
   const seven=cues.seven-from, eleven=cues.eleven-from;
   travel(camera,t,[
-    [0,[-8.72,5.51,9.42],[-1.4,2.42,-5.26],43.6,.23,-.035],
-    [5.23,[-4.56,3.92,8.55],[-.79,1.34,-2.51],42.3,.28,-.019],
+    [0,[-8.72,5.51,9.42],[-1.4,2.42,-5.26],43.6,.23,-.035,10.6],
+    // Near enough to read the worry in the face over the bent stem.
+    [4.9,[-3.35,2.62,6.95],[-1.18,1.02,1.62],38.,.28,-.012,5.1],
+    [6.7,[-2.75,2.55,6.75],[-.92,1.0,1.9],38.6,.29,-.009,5.],
     [9.21,[-1.73,2.56,6.45],[-.25,.96,2.85],40.3,.32,-.006],
     [seven-.26,[-.58,1.59,5.68],[-.372,.986,3.423],36.7,.47,.004,2.279],
     [seven+1.92,[-.21,1.56,5.41],[-.421,.938,3.45],34.4,.53,.009,1.951],
@@ -23,13 +26,14 @@ function arrival(camera,frame){
 }
 
 function heavens(camera,frame){
-  // Begin with the same bloom, tip up, and let the reef and surface cross the lens.
+  // Begin with the same bloom, then one even move up past the towers to the place where the star breaks through the waves.
   travel(camera,frame.seconds,[
     [0,[-.44,1.07,4.77],[-.49,.956,3.41],35.21,.28,-.015,1.245],
-    [.73,[-.349,1.29,4.526],[-.48,1.053,3.25],36.6,.28,-.019,1.045],
-    [1.34,[-.162,1.89,4.16],[-.81,2.57,.61],39.4,.163,-.023],
-    [2.31,[.157,3.688,3.73],[-2.34,6.63,-2.07],40.6,.093,-.025,21.01],
-    [frame.duration,[.262,5.33,3.34],[-8.447,15.62,-15.91],41.31,.038,-.012,72.]
+    [.55,[-.40,1.19,4.62],[-.50,1.12,3.27],36.2,.26,-.018,1.12],
+    [1.15,[-.21,1.72,4.24],[-.92,3.05,1.36],39.4,.14,-.022,8.],
+    [1.75,[.02,2.86,3.86],[-3.0,8.1,-4.4],43.2,.08,-.022,40.],
+    [2.45,[.18,4.21,3.55],[-6.05,15.3,-11.9],46.4,.045,-.016,75.],
+    [frame.duration,[.262,5.33,3.34],[-7.04,20.4,-15.5],47.2,.038,-.010,85.]
   ],[.457,.19,.111]);
 }
 
@@ -79,31 +83,31 @@ function follow(approach){
   };
 }
 
-export async function crescent(set,library,live,meal=lastMeal){
-  const followHost=follow(meal);
-  const face=await guests(set.root,live), paint=lanterns(set), beds=orchard(set.root,library,live);
+export async function crescent(set,library,live,meal=follow(lastMeal)){
+  const face=await guests(set.root,live,library), paint=lanterns(set), beds=orchard(set.root,library,live,{coral:daySetting==='wave'});
   const pair=put(set.root,new T.Group());
   pair.name='Garden | Two plants';
   const early=library.specimen(pair,35,'White seven');
   const late=library.specimen(pair,35,'Copper eleven');
   const intervals=intervalMarks(pair,early,late);
   return (frame,camera)=>{
-    const {seconds:t,time,cues,number}=frame;
+    const {seconds:t,number}=frame;
     const evening=number===44;
     pair.visible=!evening;
     const host=face(frame);
     paint(frame);
-    beds(t,evening ? frame.opening ?? (t-.23)/4.95 : 1.68);
+    beds(t,evening ? feastBed(frame.opening ?? (t-.23)/4.95) : dayBed(frame));
     if(evening){
-      followHost(camera,frame,host);
+      meal(camera,frame,host);
+      face.focus(camera,frame);
       return;
     }
-    const seven=number===39 ? 1:T.MathUtils.smoothstep(time,cues.seven-.37,cues.seven+1.65);
-    const eleven=number===39 ? 1:T.MathUtils.smoothstep(time,cues.eleven-.29,cues.eleven+1.88);
+    const {seven,eleven}=portraits(frame);
     early.pose(t,seven,seven*.16);
     late.pose(t,eleven,eleven*.046);
     if(number===39)heavens(camera,frame);
     else arrival(camera,frame);
+    face.focus(camera,frame);
     intervals(frame,camera);
   };
 }

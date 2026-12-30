@@ -88,6 +88,8 @@ export async function flowerLibrary(){
   const flora=await model('film-garden-bloom');
   const {anatomy,material,layouts}=flora.about;
   const shapes={};
+  // For the wild garden: stems whose flower is gone, and a plant in its first year.
+  const stems=['Empty 4','Empty 8','Empty 12'].map(name=>flora[name]),seedling=flora['First year'];
   for(const key of Object.keys(anatomy))shapes[key]=articulated(flora[key]);
   function specimen(parent,id,name){
     const matrix=layouts[id].models[name][0];
@@ -108,11 +110,35 @@ export async function flowerLibrary(){
       glow.setRGB(.019*light,.137*light,.182*light);
     }};
   }
-  return {shapes,specimen};
+  return {shapes,specimen,stems,seedling};
 }
 
-/** Exchange each planted patch for its articulated duplicate. All roots stay put. */
-export function orchard(parent,library,live){
+// The coral buds of the bed were modelled shut. Where they have to open, the flower of the white kind with as many petals
+// takes their place and their pigment, which is measured on the coral flower of the close-up from the foot of a petal to its tip.
+function coralShapes({shapes},live){
+  const steps=12, sums=Array.from({length:steps},()=>[0,0,0,0]);
+  const {uv,tissue,color}=shapes['Copper eleven'].attributes;
+  const step=(uv,i)=>Math.min(steps-1,Math.floor(uv.getX(i)*steps));
+  for(let i=0;i<uv.count;i++)if(tissue.getX(i)>.5){
+    const sum=sums[step(uv,i)];
+    sum[0]+=color.getX(i);sum[1]+=color.getY(i);sum[2]+=color.getZ(i);sum[3]++;
+  }
+  const pigment=sums.map(([r,g,b,n])=>n?[r/n,g/n,b/n]:[.5,.14,.07]);
+  return [0,1].map(i=>{
+    const white=shapes[(live?'Field ':'First ripple ')+i], coral=white.clone();
+    const {uv,tissue}=white.attributes;
+    const dyed=white.attributes.color.clone();
+    for(let k=0;k<uv.count;k++)if(tissue.getX(k)>.5)dyed.setXYZ(k,...pigment[step(uv,k)]);
+    coral.setAttribute('color',dyed);
+    return coral;
+  });
+}
+
+/** Exchange each planted patch for its articulated duplicate. All roots stay put.
+ *  Call what this returns with the seconds of the current and with open(x,z,kind), which says how far a flower of the KIND
+ *  'seven' or 'eleven' at this place is open, from 0 to 1. CORAL: let the coral ones open as well. They are twice the work. */
+export function orchard(parent,library,live,{coral=false}={}){
+  const corals=coral && coralShapes(library,live);
   const bed=gardenBed(parent);
   const flowers=[];
   const carrier=put(parent,new T.Group());
@@ -121,7 +147,8 @@ export function orchard(parent,library,live){
     if(!old.isMesh)return;
     const name=old.name.slice('Garden | '.length);
     const grade=live ? name.replace(/^First ripple /,'Field ').replace(/^Portrait /,'First ripple ') : name;
-    const shape=library.shapes[grade];
+    const kind=name.startsWith('Coral ') ? 'eleven' : 'seven';
+    const shape=kind==='eleven' ? corals && corals[+name.slice(-1)] : library.shapes[grade];
     if(!shape){
       if(old.material?.name==='Moon silk')bed.plant(old,{moving:true});
       return;
@@ -135,25 +162,25 @@ export function orchard(parent,library,live){
     const root=new T.Matrix4();
     old.updateMatrix();
     const saved=old.isInstancedMesh ? old.instanceMatrix.array.slice() : old.matrix.toArray();
-    const delay=[];
+    const places=[];
     for(let i=0;i<count;i++){
       root.fromArray(saved,16*i);
       bed.settle(shape,root,{moving:true});
       root.toArray(saved,16*i);
       const [x,,z]=root.elements.slice(12,15);
-      delay.push(.026*(z-56)+.058*Math.sin(x*2.+z*.75));
+      places.push([x,z]);
       mesh.setMatrixAt(i,root);
       mesh.setMorphAt(i,weights);
     }
-    flowers.push({mesh,saved,delay});
+    flowers.push({mesh,saved,places,kind});
   });
   const current=sway(),root=new T.Matrix4(),tide=understory(parent);
   let pair;
-  return (time,amount)=>{
+  return (time,open)=>{
     tide(time);
-    for(const {mesh,saved,delay} of flowers){
+    for(const {mesh,saved,places,kind} of flowers){
       for(let i=0;i<mesh.count;i++){
-        const q=T.MathUtils.smootherstep(amount-delay[i],0,1);
+        const q=open(...places[i],kind);
         openFlower(weights.morphTargetInfluences,q);
         mesh.setMorphAt(i,weights);
         root.fromArray(saved,16*i);

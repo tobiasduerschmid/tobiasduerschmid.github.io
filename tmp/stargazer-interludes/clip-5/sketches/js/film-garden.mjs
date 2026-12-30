@@ -6,6 +6,8 @@ import { vec, moteField } from './film-forms.mjs';
 import { lots } from './draft-kit.mjs';
 import { furnish } from './film-garden-set.mjs';
 import { clearTraffic } from './film-garden-traffic.mjs';
+import { lastEvening, seaLight } from './film-sea-light.mjs';
+import { starOpen } from './film-star-count.mjs';
 
 export function lightInWater(parent,lamps) {
   lamps=lamps.filter(lamp=>!lamp.name.startsWith('Amber'));
@@ -86,7 +88,7 @@ async function eveningOrAfter(tools,id) {
   let banquet;
   if(evening) {
     const {guests}=await import('./film-garden-guests.mjs');
-    banquet=await guests(scene,preview);
+    banquet=await guests(set.root,preview);
     lightInWater(set.root,set.lights);
   }
   suspended(set.root,set.lights,evening);
@@ -107,13 +109,15 @@ async function eveningOrAfter(tools,id) {
       if((part.isSpotLight||part.isPointLight)&&part.parent!==set.root)darkened.push(part);
     });
   }
-  const day=evening ? {hour:.824,sun:.21,light:1.55,bed:.20,lantern:.95,clear:.33}
+  const star=seaLight(scene);
+  const day=evening ? {hour:.604,sun:.21,light:.54,bed:.20,lantern:.95,clear:.33}
     : {hour:0,sun:0,light:.029,bed:1.18,lantern:0,clear:0};
   const originalSun=scene.userData.sun;
   return {scene,camera,dispose:reef.dispose,update(frame){
     set.aim(camera);
     if(frame.number===43)banquet?.({...frame,seconds:frame.seconds-frame.duration});
     reef.update({...frame,name:'draft',time:33.1,beats:[]},{day});
+    star.shine(evening?lastEvening:null,starOpen(frame.time));
     for(const part of darkened)part.visible=false;
     if(!evening)originalSun.intensity=0;
     scene.userData.sun=set.lamps.find(l=>l.isSpotLight);

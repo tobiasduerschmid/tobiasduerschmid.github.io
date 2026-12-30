@@ -7,9 +7,8 @@ import { swimmer } from './film-swimmers.mjs';
 import { backlight } from './film-garden-backlight.mjs';
 
 const origin=[9,-22.2,62.3];
-// Additional height for the turn above the hanging light, a neighbour's
-// upraised palms and the buds along the near edge of the table, in metres.
-const risingRoom=new Map([[54,.42],[59,.68],[69,.52]]);
+// These lay a hand on something: a stem, the sand, a lamp, a bowl, a friend's hands. Then the stroke of the wings must not move the hand.
+const handy=new Set([2,7,9,10,15,17].map(index=>index+52));
 
 async function guest(parent,random,number,[x,h,z,size,lean,twist,child=0]) {
   const nose=[lean,.91+random()*.39,-.62-.74*random()];
@@ -18,11 +17,10 @@ async function guest(parent,random,number,[x,h,z,size,lean,twist,child=0]) {
     number,at:[x,h,z],kind:child?undefined:'skeptics',child,nose,back,size,level:0,
     strength:(child ? .49 : .51)+.42*random(),transmission:.53,scattered:child?2.66:.45,
     posture:{energy:.27+.48*random(),left:.39+.66*random(),right:.3+.69*random(),
-      bank:twist*.46,look:.62+.31*random(),spread:.77+.22*random()},phase:random()*8.
+      bank:twist*.46,look:.62+.31*random(),spread:.77+.22*random(),held:handy.has(number)?{}:undefined},phase:random()*8.
   });
   backlight(one);
   one.root.name=(child?'Child ':'At the table ')+number;
-  one.risingRoom=risingRoom.get(number)??0;
   return one;
 }
 

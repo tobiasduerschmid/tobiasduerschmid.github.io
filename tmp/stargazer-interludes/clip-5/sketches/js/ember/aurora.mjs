@@ -89,7 +89,8 @@ export function listening(set) {
     const t = frame.time;
     const hand = pulse(309.35,312.47,314.73,317.81,t);
     const horizon = fade(318.3,325.3,t);
-    gold.intensity = 1.04+.61*hand+.79*horizon;
+    // A last trace of the dusk, just enough for a rim. The wings themselves are dark: it is night.
+    gold.intensity = .20+1.15*hand*fade(311.2,312.8,t)+.06*horizon;
     for (const move of curtains) move(t,.57-.076*hand+.18*horizon);
     scene.userData.look.warmth = .36;
     scene.userData.look.exposure = 1.023-.094*horizon;

@@ -9,7 +9,11 @@ import {swimmer} from './film-swimmers.mjs';
 import {company} from './film-school.mjs';
 import {arranged} from './film-company-motion.mjs';
 import {openNight,lookingBack} from './film-strange-tide.mjs';
-import {dolly,track,fade,pulse} from './film-architect-camera.mjs';
+import {dolly,fade,pulse} from './film-architect-camera.mjs';
+import {swimCourse} from './film-swim-course.mjs';
+import {faceFocus} from './film-face-focus.mjs';
+import {sharp} from './film-hall-focus.mjs';
+import {blended,handAt} from './film-attitude.mjs';
 
 function waitingForThem(scene){
   const random=lots(60553);
@@ -53,18 +57,26 @@ function waitingForThem(scene){
   };
 }
 
-const route=track([
-  [253.13,-.58,-1.72,2.77],[254.53,-.94,-1.18,.76],[256.8,-1.04,.64,-3.93],
-  [259.41,-.13,.47,-8.87],[261.18,.19,.17,-11.78],
-  [263.3,.14,.25,-13.4],[265,-.08,.32,-14.2],[267.02,.61,.38,-14.73],
-  [268.85,1.21,.31,-15.89],[270.75,2.08,.35,-19.42]
-]);
-const heading=track([
-  [253.13,.07,.14,-1],[255.23,-.13,.43,-1],[257.7,.12,.23,-1],
-  [261.18,.08,-.09,-1],[263.23,-.39,.09,-.98],[264.85,-.82,.19,.08],
-  [266.69,-.48,.21,.87],[267.61,-.36,.12,.93],[268.85,-1,.09,.04],[270.75,-.17,.26,-1]
-]);
-
+// Our Architect in the new sea. It swims out with long strokes. Then it looks
+// back: the head and one wing first, then the body half round, so far that one
+// still sees its face. It waves to the lamp, and turns to its new world, which is
+// where we are. Its head is in the picture, and sharp, to the last one.
+const away=[
+  {at:251,place:[-.42,-2.0,4.4],nose:[-.1,.14,-1],back:[.05,1,.1]},
+  {leave:251.2,at:256.8,place:[-1.04,.60,-3.9],nose:[.02,.26,-1],back:[.08,1,.1],strokes:2},
+  {leave:256.2,at:261.6,place:[.12,.22,-12.5],nose:[.10,-.05,-1],back:[.06,1,.1],strokes:2},
+  // Right up to us, so that one sees its face when it turns.
+  {leave:261.0,at:263.7,place:[-.66,.54,-14.9],nose:[-.10,.06,-1],back:[-.1,1,.1],strokes:1},
+  {leave:263.0,at:265.6,place:[-.42,.56,-15.15],nose:[-.94,.16,-.10],back:[-.22,.9,-.80],strokes:1},
+  {leave:267.4,at:269.2,place:[-.95,.46,-15.3],nose:[-.62,.04,-.78],back:[-.1,1,-.2],strokes:1},
+  {leave:268.9,at:272.2,place:[-2.35,.20,-16.5],nose:[-.40,.02,-.92],back:[.1,1,-.15],strokes:1}
+];
+const swims={left:handAt([.17,-.085,.24],[-.06,.02,1],[-.35,-.93,0],[1,-.05,-.1],.35),
+  right:handAt([.17,-.085,.24],[-.06,.02,1],[-.35,-.93,0],[1,-.05,-.1],.35)};
+const beside=handAt([.50,-.24,-.40],[.35,-.25,-1],[.1,1,.1],[1,-.3,.4],.35);
+const longs=handAt([.56,.06,-.78],[.25,.22,-1],[.1,1,.15],[1,-.7,.2],.10);
+// A wave goes to and fro between these two. The palm looks at the lamp.
+const waves=[-.32,.42].map(aside=>handAt([.38,.40-.05*Math.abs(aside),-.62-.16*aside],[.12,1,-1.1*aside],[0,.1,1],[1,-.5,.4],.06));
 export async function crossingHome(tools,empty){
   const {scene,camera}=stage({near:.035,far:228,grade:{exposure:1.16,
     clarity:.76,haze:.68,bloom:.94,reach:.68,grain:.63,warmth:.52,vibrance:.4}});
@@ -72,9 +84,11 @@ export async function crossingHome(tools,empty){
   const crowd=waitingForThem(scene);
   const returnLight=await lookingBack(tools,empty);
   scene.add(returnLight.opening);
-  const actor=await swimmer(scene,{number:3,kind:'architects',at:route(254),nose:heading(254),
-    back:[.2,1,.16],size:1.26,build:[1.07,1.04,.92,1],strength:1.38,transmission:.76,
-    posture:{look:.68,energy:.46,spread:.71}});
+  const actor=await swimmer(scene,{number:3,kind:'architects',at:away[0].place,nose:away[0].nose,
+    back:away[0].back,size:1.26,build:[1.07,1.04,.92,1],strength:1.38,transmission:.76,
+    posture:{look:.68,energy:.46,spread:.71,held:swims}});
+  const course=swimCourse({swimmer:actor,size:1.26,stations:away});
+  const lamp=vec();
   const rim=beam(scene,{from:[5.84,2.16,-3.71],to:[0,0,0],power:83,tint:0xffab73,far:12,wide:.52,edge:.83});
   const blue=put(scene,new T.PointLight(0x6bbaff,9.87,7.27));
   const forward=dolly(camera,[
@@ -97,13 +111,27 @@ export async function crossingHome(tools,empty){
     night.update(t-251.55);
     returnLight.update(t-260);
     crowd(t-253.13);
-    const stop=pulse(261.73,264.67,267.48,270.05,t);
-    const place=route(t);
-    stands(actor,place,heading(t),[.19*Math.cos(.66*t)-1.35*stop,1,.09-.76*stop],1.26);
-    actor.root.rotateZ(.074*Math.sin(1.08*t)-.076*stop);
-    actor.swim(3.79+.77*(t-240),{look:.57+.36*stop,spread:.82,bank:.18*Math.sin(t),energy:.69-.39*stop,
-      gaze:[-.24*stop,.164*stop],cradle:{left:-.17*stop,right:.07*stop},
-      left:.12+.46*stop,right:.32+.22*stop});
+    const {place,nose,back,swim}=course(t);
+    stands(actor,place,nose,back,1.26);
+    actor.root.position.y+=.05*Math.sin(.9*t);
+    // The one wing opens to the light before the body turns, and folds first when it is time to go.
+    const looks=fade(261.7,262.8,t)*(1-fade(267.1,267.9,t)), opens=pulse(261.9,263.2,266.9,267.7,t), reaches=fade(263.9,264.8,t);
+    const waving=pulse(264.7,265.3,266.9,267.5,t), sways=.5+.5*Math.sin(7.4*(t-264.9)), misses=pulse(263.6,264.2,264.5,265.1,t), joy=.42+.18*fade(264.6,265.6,t)-.18*misses;
+    returnLight.opening.getWorldPosition(lamp);
+    const last=[swims.left,fade(267.3,268.3,t)];
+    actor.swim(swim.seconds,{...swim,look:.40+.42*opens,spread:.82,energy:swim.energy+.06,
+      gaze:[swim.gaze[0]*(1-looks),swim.gaze[1]*(1-looks)],
+      cradle:{left:swim.cradle.left+.26*opens,right:swim.cradle.right+.14*opens*fade(264,265.2,t)},
+      held:{left:blended(swims.left,[[beside,fade(262.6,264,t)],[longs,.30*reaches],last]),
+        right:blended(swims.right,[[beside,fade(262.6,264,t)],[waves[0],waving],[waves[1],waving*sways],last])}});
+    // Happy; and for one moment it misses those who are not here. The lamp lies behind it at first: the head
+    // begins to turn, and only when the body has come half way round do the eyes find the light.
+    const finds=fade(263.9,264.9,t)*(1-fade(267.1,267.9,t)), begins=pulse(262.1,263.1,263.9,264.9,t), faces=fade(262,263.4,t);
+    actor.face({joy,wonder:.45*(1-looks)*(1-fade(267,268,t))+.1,love:.40*looks,sorrow:.30*misses,excite:.25*waving,
+      lookAt:lamp,weight:.6*finds,turn:-.35*begins,posture:.4,
+      // It does not hold still like a picture while it waves.
+      tilt:finds*(.10*Math.sin(2.1*(t-264.6))+.04*Math.sin(3.7*t)),lift:.05*finds*Math.sin(1.6*(t-264.3)),toward:camera,show:.62*faces*(1-fade(267.1,267.9,t))+.35*fade(267.4,268.4,t)});
+    camera.userData.focus=faceFocus(camera,sharp.beyond,t,{maker:actor});
     rim.position.copy(actor.root.position).add(vec(4.63,2.9,2.12));
     rim.target.position.copy(actor.root.position);
     blue.position.copy(actor.root.position).add(vec(-1.12,1.47,-1.09));

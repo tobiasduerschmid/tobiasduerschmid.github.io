@@ -6,6 +6,9 @@ import {vec} from './film-forms.mjs';
 import {attire} from './film-window-wear.mjs';
 import {lampGrip} from './film-lamp.mjs';
 import {mark,swimmer} from './film-swimmers.mjs';
+import {growEars} from './film-listener-sign.mjs';
+import {eyesOn,feltAt,waiting,waitingLooks} from './film-window-feelings.mjs';
+import {faceFocus} from './film-face-focus.mjs';
 
 export const trio={
   maker:{number:3,kind:'architects',size:1.24,build:[1.09,1.04,.918,1]},
@@ -50,6 +53,8 @@ function livingSign(one,kind,mount) {
   return (fraction,breath=1)=>{
     grown.value=-.13+1.31*fraction;
     pulse.value=breath;
+    // The ears turn with the lights, from the first of them to the last.
+    if(kind==='listeners')growEars(one,ease(.10,.92,fraction));
     const k=ease(.4,.97,fraction);
     mount.visible=k>.004;
     mount.scale.copy(size).multiplyScalar(Math.max(.001,k));
@@ -99,9 +104,11 @@ export function greeting(t,up,young=false){
   // At rest the fingertips trail down in the water. Start uncurling
   // beneath the surface so wrist and web break the meniscus together.
   const turn=new T.Quaternion().setFromEuler(new T.Euler(Math.PI-.68+1.18*open-.56*sink,.05-.246*wave,.13+.09*wave,'YXZ'));
+  // At rest the fingers are spread already. More than a few degrees
+  // beyond that tears the skin between their knuckles.
   const finger=(fan,i)=>{
     const curl=bend*(.386+.085*i)+.096+.056*Math.sin(t*3.21+i*1.34);
-    return [fan*(.61+.39*open),curl*.64,curl*.86,curl*.46];
+    return [.35*fan*(.61+.39*open),curl*.64,curl*.86,curl*.46];
   };
   return {wrist,turn,out:[1,-.85,.06],fingers:[
     [1.26-.30*bend,.073+.19*bend,.56,.061+.47*bend,.049+.19*bend],
@@ -112,7 +119,7 @@ export function greeting(t,up,young=false){
 
 /** Follow the physical inside of the loop until the hanging spur has
  * taken its weight. Then the thumbs let go and the hand drifts away. */
-export async function homecoming(root,lamp) {
+export async function homecoming(root,lamp,camera) {
   const one=await adult(root,'skeptic',{at:[0,0,0],posture:{held:{}},strength:1.42});
   const seat=lamp.position.clone();
   const path=way([-.56,-2.8,-2.4,9.6,.23],[2.56,-.57,-1.5,8.72,.1],
@@ -136,7 +143,11 @@ export async function homecoming(root,lamp) {
       held:{right:hold},look:.44+.36*release});
     const wrist=hold.wrist.clone().multiplyScalar(one.half).applyQuaternion(one.root.quaternion);
     one.root.position.copy(lamp.position).add(hold.offset).sub(wrist)
-      .add(vec(-.26*away-.57*depart,.03*away+.77*depart,.26*away+.77*depart));
+      // It only drifts back a little and stays, looking out: whoever waits is in no hurry to leave.
+      .add(vec(-.20*away-.10*depart,-.13*away-.12*depart,.26*away+.30*depart));
+    one.face({...feltAt(waiting,t),...eyesOn(waitingLooks,t,{lamp:lamp.position,sea:vec(-3.5,1.6,15)},root),toward:camera});
+    // The hand and the lamp while it hangs it, then its eyes.
+    camera.userData.focus=faceFocus(camera,[[-9,'face'],[3.2,null],[5.7,'face']],t,{face:one});
     one.choose(1,.97+.09*Math.sin(.87*t));
     illuminate(lamp,2.76+.08*Math.sin(1.86*t));
   };
