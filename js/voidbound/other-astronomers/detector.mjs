@@ -16,7 +16,7 @@ export async function createDetector({ renderer, rest = async () => {} } = {}) {
   deep.add(shaft.root, lantern.root, array.root);
   scene.add(deep, ice.root);
   scene.background = new T.Color(.0008, .0055, .0205);
-  const iceLook = { exposure:1.02, clarity:.35, vibrance:.38, haze:0 };
+  const iceLook = { exposure:1.02, clarity:.39, vibrance:.43, haze:0, bloom:1.38, warmth:1.15 };
 
   // The glass at which the dive ends mirrors all the others. That picture is taken once, while the set is being made.
   ice.root.visible = shaft.root.visible = lantern.root.visible = false;
@@ -48,9 +48,9 @@ export async function createDetector({ renderer, rest = async () => {} } = {}) {
     iceCamera(camera, seconds);
     camera.fov = 44;
     camera.updateProjectionMatrix();
-    camera.userData.focus = 14;
-    camera.userData.aperture = 0;
     ice.update(seconds);
+    camera.userData.focus = ice.focus(camera);
+    camera.userData.aperture = .36;
     mirror.update(camera,seconds,.36,camera.userData.focus);
     sparks(seconds, 1.15);
   }

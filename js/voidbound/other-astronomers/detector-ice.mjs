@@ -9,6 +9,7 @@ import { airPockets, brinicles, underIce } from './detector-brine.mjs';
 import { iceFissures, icePlanes } from './detector-fissures.mjs';
 import { laid } from './detector-light.mjs';
 import { play } from './builder-acting.mjs';
+import { eyeDistance } from './builder-face.mjs';
 import { createSwimmer, signal } from './swimmer.mjs';
 import { sequence } from './sea.mjs';
 import { halos, shafts } from './detector-water.mjs';
@@ -24,8 +25,8 @@ const LEVEL = -7.6, BOWL = 1.95, SEAL_Y = LEVEL+.24;
 /** GLSL: what one sees when one looks through this water in a direction, and what it leaves of a colour. */
 const polarWater = /* glsl */`
   vec3 polarSea(float up) {
-    vec3 level = vec3(.0018,.027,.104);
-    return up > 0. ? mix(level,vec3(.019,.226,.264),smoothstep(0.,.6,up)) : mix(level,vec3(.0009,.0032,.023),smoothstep(0.,.75,-up));
+    vec3 level = vec3(.0025,.012,.064);
+    return up > 0. ? mix(level,vec3(.012,.181,.234),smoothstep(0.,.6,up)) : mix(level,vec3(.001,.0018,.014),smoothstep(0.,.64,-up));
   }
   /* The ice as one sees it in a mirror, or as light that falls on something: bright above, with darker drifts, nothing below. */
   vec3 polarSky(vec3 d) {
@@ -49,6 +50,14 @@ const polarWater = /* glsl */`
     vec3 q = p-polarCrack; float t = dot(q,polarFall), d = length(q-polarFall*t)/max(.1,1.05+.045*t);
     return polarNow*(1.-smoothstep(.25,1.,d))*smoothstep(-.6,.3,t)*exp(-max(0.,t)*.035);
   }
+  // The same break in the shelf lights the ice, the drifting crystals and the visitor.
+  const vec3 lead = vec3(-7.45,-.6,6.45), downLight = normalize(vec3(.56,-.8,-.20));
+  float skylight(vec3 p) {
+    vec3 q = p-lead;
+    float depth = max(0.,dot(q,downLight));
+    vec3 offset = (q-depth*downLight)/(1.32+.06*depth);
+    return exp(-dot(offset,offset)-.048*depth)*(.74+.26*polarNow);
+  }
 `;
 
 // Cold light at the clear points of the pressure ridge, behind the harp.
@@ -56,7 +65,7 @@ const polarWater = /* glsl */`
 // light between the camera and the first ice the ray meets.
 const polarMist = /* glsl */`
   float shaft(vec3 d, float path, vec3 top, float aperture) {
-    vec3 sun = normalize(vec3(.56,-.8,-.20));
+    vec3 sun = downLight;
     vec3 q = cameraPosition-top, side = q-sun*dot(q,sun), across = d-sun*dot(d,sun);
     float t = -dot(side,across)/max(.01,dot(across,across));
     float down = dot(q+d*t,sun), span = aperture+.028*max(down,0.);
@@ -75,7 +84,10 @@ const polarMist = /* glsl */`
                + .144*shaft(d,path,vec3(-10.4,-2.2,-19.9),3.7)
                + .144*shaft(d,path,vec3(-7.1,-1.8,-14.5),.46)
                + .128*shaft(d,path,vec3(-3.4,-1.1,-17.4),1.9);
-    return vec3(.044,.54,.91)*cold*(.72+.28*polarNow);
+    float veil = .095*shaft(d,path,lead,1.32)
+               + .15*shaft(d,path,lead+vec3(-.63,0.,.42),.13)
+               + .082*shaft(d,path,lead+vec3(.77,0.,-.13),.09);
+    return (vec3(.17,.37,.95)*cold+vec3(.055,.98,.89)*veil)*(.72+.28*polarNow);
   }
 `;
 
@@ -185,7 +197,11 @@ function iceSkin(map, splits, hanging = false) {
         // ice still shows the cold of the deep between suspended crystals.
         float r = distance(at,polarCrack), gold = polarNow*exp(-r*r/34.);
         colour *= mix(vec3(.39,.54,.76),vec3(.76,.70,.62),exp(-r*r/64.));
-        colour += polarNow*polarGold*(2.81*exp(-r*r/3.6)+.61*exp(-r*r/23.)+.10*exp(-r*r/140.))
+        // Let the shelves fall into indigo shadow between the two openings.
+        float shelter = smoothstep(.28,1.,s.r)*smoothstep(.19,.74,depth);
+        colour *= mix(vec3(.23,.18,.48),vec3(.67,.83,.94),shelter);
+        colour += vec3(.30,2.53,2.11)*skylight(at)*ripple*(.46+milk)*s.r;
+        colour += polarNow*polarGold*(7.1*exp(-r*r/2.8)+1.13*exp(-r*r/20.)+.10*exp(-r*r/140.))
           *max(.22,.45+milk+.71*lean)*ripple*s.r;
         colour += polarGold*polarBeam(at)*2.18*(.38+milk);
         colour += vec3(1.35,.51,.082)*gold*(.13+.29*rim+.18*chalk)*(.53+milk);
@@ -209,7 +225,30 @@ function iceSkin(map, splits, hanging = false) {
   });
 }
 
-/** Lets a standard material live under the ice: soft bright light from above, one direction a little stronger, and a warm light in the calyx. FLESH: the skin of a builder of this tribe, paler than that of the people of the reef. */
+// Keep the visitor's reef pigmentation. Only the local swimmers have pale skin.
+const polarPigment = /* glsl */`
+  #ifndef MARKED
+    diffuseColor.rgb = mix(diffuseColor.rgb*1.5,vec3(.80,.72,.62)*(.45+1.5*sqrt(dot(diffuseColor.rgb,vec3(.33)))),.47);
+  #endif
+`;
+
+// The shelf is a broad source. Its light returns from the iris, but passes
+// through the thin parts of a wing according to the swimmer's tissue map.
+const underLead = /* glsl */`
+  float sunward = dot(iceN,-downLight);
+  vec3 daylight = mix(vec3(.26,.48,.69),vec3(6.6,3.25,1.6),clearSky);
+  reflectedLight.directDiffuse += skin.through*daylight*(.48+.52*saturate(-sunward));
+  // Light reflected by the gilded rim fills the shadow on the lamp side.
+  float bounce = saturate(.45+.55*dot(iceN,normalize(warmWay)));
+  reflectedLight.indirectDiffuse += material.diffuseColor*vec3(1.54,.76,.40)*bounce*clearSky;
+  reflectedLight.directDiffuse += skin.iris*daylight;
+  reflectedLight.directSpecular += skin.above*vec3(.66,1.,1.16)*skin.open;
+  float grazing = pow(1.-saturate(dot(normal,geometryViewDir)),3.);
+  reflectedLight.directSpecular += grazing*skin.gloss*skin.open*
+    mix(vec3(.023,.095,.15),vec3(1.35,.96,.47),clearSky)*saturate(.56+sunward);
+`;
+
+/** Soft daylight through the shelf and a warm light in the calyx. */
 export function chill(material, { flesh = false, surface = '', declare = '', declareVertex = '', vertex = '', uniforms = {} } = {}) {
   const before = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.fog = false;
@@ -227,24 +266,23 @@ export function chill(material, { flesh = false, surface = '', declare = '', dec
           iceAt = (modelMatrix*q).xyz; }`);
     shader.fragmentShader = 'varying vec3 iceAt;\nfloat iceOpen = 1.;\n' + polarWater + declare + shader.fragmentShader
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + surface)
-      .replace('#include <lights_physical_fragment>', (flesh ? 'diffuseColor.rgb = mix(diffuseColor.rgb*1.5,vec3(.80,.72,.62)*(.45+1.5*sqrt(dot(diffuseColor.rgb,vec3(.33)))),.47);\n' : '') + '#include <lights_physical_fragment>')
+      .replace('#include <lights_physical_fragment>', (flesh ? polarPigment : '') + '#include <lights_physical_fragment>')
       .replace('#include <lights_fragment_maps>', `
         vec3 iceN = inverseTransformDirection(normal,viewMatrix), iceR = inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
-        IncidentLight day; day.visible = true; day.color = vec3(.90,1.40,1.65)*mix(.25,1.,iceOpen); day.direction = normalize((viewMatrix*vec4(polarSun,0.)).xyz);
+        IncidentLight day; day.visible = true;
+        float clearSky = skylight(iceAt);
+        day.color = (vec3(.76,1.28,1.71)+clearSky*vec3(6.4,3.15,1.72))*mix(.25,1.,iceOpen);
+        day.direction = normalize((viewMatrix*vec4(mix(polarSun,-downLight,clearSky),0.)).xyz);
         RE_Direct(day,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
         day.color = polarGold*polarBeam(iceAt)*22.; day.direction = normalize((viewMatrix*vec4(-polarFall,0.)).xyz);
         RE_Direct(day,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
         ${flesh ? 'reflectedLight.directDiffuse += day.color*skin.through*saturate(.2-dot(normal,day.direction))*1.1;' : ''}
         vec3 warmWay = vec3(0.,-3.9,0.)-iceAt; day.color = polarLamp*5.5/(dot(warmWay,warmWay)+.5)*iceOpen; day.direction = normalize((viewMatrix*vec4(normalize(warmWay),0.)).xyz);
         RE_Direct(day,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
-        ${flesh ? `// Backlight grazes the leading edges of the swimmer's wings.
-        float rim = pow(1.-saturate(dot(normal,geometryViewDir)),3.);
-        float facingCrack = max(0.,dot(iceN,normalize(polarCrack-iceAt)));
-        reflectedLight.directDiffuse += vec3(1.65,.76,.128)*rim*(.22+.95*facingCrack);
-        reflectedLight.directDiffuse += polarNow*skin.through*(.32+.86*facingCrack)*1.75;` : ''}
+        ${flesh ? underLead : ''}
         float iceB = pow(1.-saturate(dot(normal,geometryViewDir)),5.);
         vec3 iceSoft = mix(polarSky(iceR),polarSky(normalize(iceN+vec3(0.,.15,0.)))*.7,smoothstep(.15,.8,material.roughness));
-        reflectedLight.indirectSpecular += (iceSoft+vec3(.27,.34,.36))*(material.specularColor+(1.-material.specularColor)*iceB*(1.-material.roughness))*iceOpen*.8;
+        reflectedLight.indirectSpecular += (iceSoft+vec3(.19,.29,.36))*mix(material.specularColor,vec3(material.specularF90),iceB*(1.-material.roughness))*iceOpen*.8;
         reflectedLight.indirectDiffuse += material.diffuseColor*mix(polarSea(-.5),vec3(.34,.60,.52),smoothstep(-.7,.9,iceN.y))*iceOpen;`)
       .replace('#include <opaque_fragment>', 'outgoingLight = polarLoss(outgoingLight,cameraPosition,iceAt);\n#include <opaque_fragment>');
   };
@@ -486,20 +524,25 @@ function sapphire(optics, operator) {
   });
 }
 
-/** The sensor support and its fittings sit behind two concentric interfaces.
- * Trace a ray to the depth of the vertex, then offset its projection by the miss.
- * The glass-to-fluid rays remain below the critical angle over the entire array. */
-const sensorOptics = /* glsl */`
-  uniform float outerRadius, wall, centreY, seconds;
-  varying vec3 at, n;
-  varying float response;
-  // One slow readout crosses the array from the swimmer's side. Each lens
-  // lights as a unit, with weaker spill across the adjacent ceramic support.
+// One slow readout crosses the array from the swimmer's side. The lenses,
+// the ceramic under them and the wash of light on the glass share one clock.
+const sensorLight = /* glsl */`
+  uniform float seconds;
   float readout(vec3 centre) {
     float arrival = 3.64+.79*(centre.x-centre.z)+.94*(centre.y+6.8);
     float t = seconds-arrival;
     return exp(-t*t*(t<0. ? 6. : 1.8));
   }
+`;
+
+/** The sensor support and its fittings sit behind two concentric interfaces.
+ * Trace a ray to the depth of the vertex, then offset its projection by the miss.
+ * The glass-to-fluid rays remain below the critical angle over the entire array. */
+const sensorOptics = /* glsl */`
+  ${sensorLight}
+  uniform float outerRadius, wall, centreY;
+  varying vec3 at, n;
+  varying float response;
   void projectOptics(vec4 point, vec3 outward) {
     at = point.xyz;
     n = normalize(outward);
@@ -674,7 +717,7 @@ function receivers(radius, optics) {
         lens+=coating*(.22*ring+.095*seating*iris);
         lens*=1.-.27*exp(-52.*r*r);
         float glow = response*cosine*cosine;
-        lens += glow*(phosphor*(.21+.91*seating+.24*ring)+vec3(.78,1.48,1.66)*exp(-16.*r*r));
+        lens += glow*(phosphor*(.40+1.68*seating+.47*ring)+vec3(2.15,4.2,4.7)*exp(-16.*r*r));
         lens += sky*edge+vec3(.74,.97,1.)*pow(max(0.,dot(reflected,polarSun)),110.)*6.;
         lens += polarGold*polarNow*pow(max(0.,dot(reflected,-polarFall)),74.)*7.;
         vec3 colour = mix(housing,lens,smoothstep(11.,12.3,stepAlong));
@@ -732,7 +775,8 @@ function harpGlass(seconds, iceMap, response) {
       }`,
     fragmentShader:`
       uniform vec2 response;
-      uniform float seconds; varying vec3 at, n, gauge, tangentAlong; varying vec4 on; varying float petal; ${polarWater}
+      ${sensorLight}
+      varying vec3 at, n, gauge, tangentAlong; varying vec4 on; varying float petal; ${polarWater}
       ${railGlaze}
       float lot(float x) { return fract(sin(x*127.1)*43758.5453); }
       void main() {
@@ -750,12 +794,6 @@ function harpGlass(seconds, iceMap, response) {
         float number = floor(on.y+.5)+floor(petal+.5)*41., pace = .10+.10*lot(number+3.), run = fract(seconds*pace+lot(number))*2.4-.7, awake = step(.45,lot(number+7.));
         float gap = (abs(on.x*2.-1.)-run)*9.;
         float point = awake*exp(-gap*gap);
-        // The guide light travels both ways from the point of contact.
-        if (abs(petal-${reading.petal}.)<.5 && abs(on.y-${reading.string}.)<.5) {
-          float since = response.y, pulse = abs(on.x-response.x)-since*.96;
-          float attack = smoothstep(.0,.08,since)*(1.-smoothstep(.24,.82,since));
-          point = max(point,.84*attack*exp(-210.*pulse*pulse));
-        }
         float twist=on.x*(edge?113.:78.);
         float braid=dot(normalize(on.zw),vec2(cos(twist),sin(twist)));
         float fibre=pow(clamp(abs(braid),0.,1.),8.)*(1.-smoothstep(.7,3.1,fwidth(twist)+fwidth(braid)));
@@ -766,7 +804,26 @@ function harpGlass(seconds, iceMap, response) {
           vec3 amber=mix(vec3(1.,.38,.095),vec3(1.,.82,.39),c);
           sum+=amber*(.173+.115*fibre+.36*back+3.2*point)*(.44+.56*c);
           alpha=.61+.24*back;
+          // The struck string carries the bright core. A softer echo
+          // spreads onto its neighbours before the next finger lands.
+          if (abs(petal-${reading.petal}.)<.5 && response.y>0.) {
+            float rows = abs(on.y-${reading.string}.);
+            float travel = length(vec2(on.x-response.x,.084*rows));
+            float age = response.y;
+            float envelope = smoothstep(0.,.10,age)*(1.-smoothstep(.40,.92,age));
+            float wave = travel-.78*age;
+            sum += envelope*(amber*8.*exp(-390.*wave*wave-3.*rows)
+              + vec3(.12,1.88,2.15)*exp(-94.*wave*wave-.48*rows));
+          }
         }
+        // Each arch catches the nearest part of the glowing dome. As
+        // the glass turns only a thin band reflects it towards the eye.
+        vec2 radial = normalize(at.xz)*1.52;
+        vec3 source = vec3(radial.x,-6.8,radial.y);
+        vec3 toDome = source-at;
+        float catchLight = pow(clamp(dot(reflected,normalize(toDome)),0.,1.),8.*focus);
+        sum += vec3(.06,1.36,1.68)*readout(source)*(.14+1.38*catchLight)
+          *(.55+.45*fibre)/(1.+.09*dot(toDome,toDome));
         // In the shaft the threads glitter.
         float lit = polarBeam(at); vec3 g = normalize(-polarFall-d); sum += polarGold*lit*(edge ? 1.8*(.25+pow(max(0.,dot(m,g)),30.)*8.) : 2.4+9.*pow(max(0.,dot(m,g)),12.)*(.5+.5*sin(on.x*60.+number*5.)));
         gl_FragColor = vec4(sum*exp(-distance(cameraPosition,at)*vec3(.050,.019,.016)),alpha);
@@ -832,15 +889,18 @@ const sunShafts = before => shafts(strands.filter((_,i)=>(i%3===1)===before).map
 /** Small crystals drift down through the cool shadow. A concentrated
  * cloud catches the sun below the lead, where the new ice is thinnest. */
 function motes(seconds) {
-  const random = sequence(63), sunlit = 2600, many = sunlit+opticsSize(3900,12200);
+  const random = sequence(63), sunlit = 2600, open = sunlit+opticsSize(3900,12200);
+  const many = open+opticsSize(420,1120);
   const place = new Float32Array(3*many), size = { value:1080 };
   for (let i=0;i<sunlit;i++) {
     const t = 17*random(), a = 6.283*random(), r = (1.5+.05*t)*Math.sqrt(random());
     place.set([-6.4+.664*t+.7*r*Math.cos(a),-.5-.709*t+.55*r*Math.cos(a),2.3-.2375*t+r*Math.sin(a)],3*i);
   }
-  for (let i=sunlit;i<many;i++) {
+  for (let i=sunlit;i<open;i++) {
     place.set([11.-41.*random(),-1.-21.*random(),11.-39.*random()],3*i);
   }
+  // A slow fall of fine crystals below the narrow break in the shelf.
+  for (let i=open;i<many;i++) place.set([random()-.5,random(),random()-.5],3*i);
   const shape = new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(place,3));
   const cloud = new T.Points(shape,new T.ShaderMaterial({
     transparent:true, depthWrite:false, blending:T.AdditiveBlending, uniforms:{ ...sunlight, seconds, size },
@@ -850,19 +910,24 @@ function motes(seconds) {
       ${polarWater}
       void main() {
         float own = fract(position.x*91.7+position.z*37.3);
-        vec3 p = position+vec3(.10*sin(seconds*.21+own*40.),-.05*seconds*(.3+own),.08*cos(seconds*.17+own*60.));
+        bool crystal = gl_VertexID>=${open};
+        vec3 p = crystal ? lead+downLight*position.y*16.+vec3(position.x,0.,position.z)*4.5 : position;
+        p += vec3(.10*sin(seconds*.21+own*40.),-.05*seconds*(.3+own),.08*cos(seconds*.17+own*60.));
         vec4 v = viewMatrix*vec4(p,1.);
         gl_Position = projectionMatrix*v;
         float path = max(.1,-v.z);
         bool cold = gl_VertexID>=${sunlit};
-        float radius = cold ? .003+.011*own*own : .007+.016*own*own;
+        float radius = crystal ? .006+.014*own*own : cold ? .003+.011*own*own : .007+.016*own*own;
         float wide = radius*projectionMatrix[1][1]*size/path;
         // Subpixel flakes spread their energy over a softly filtered area.
         gl_PointSize = max(2.7,wide);
         float shine = .5+.5*sin(seconds*(.5+own)+own*90.);
         float exposure = min(1.,wide*wide/7.29)*smoothstep(1.6,4.1,path);
         light = vec3(1.,.72,.48)*polarBeam(p)*(.18+1.17*pow(clamp(shine,0.,1.),6.));
-        if (cold) light += vec3(.26,.72,1.)*(.048+.24*own*own)*(.36+.64*shine)*exp(-.03*path);
+        if (cold) {
+          vec3 glint = mix(vec3(.37,1.,.94),vec3(1.37,.84,.41),own*own)*skylight(p)*(.22+4.*shine*shine*shine);
+          light += (vec3(.26,.72,1.)*(.048+.24*own*own)*(.36+.64*shine)+glint)*exp(-.03*path);
+        }
         light *= exposure;
       }`,
     fragmentShader:`
@@ -898,11 +963,11 @@ function openWater() {
   return mesh;
 }
 
-// The artisan checks one fibre at three points as the sensor dome wakes.
+// The astronomer checks one fibre at three points as the sensor dome wakes.
 // Measure its actual swept cross sections at the selected detail level.
 // The current bends the vertices, so interpolate the bend at the two
 // adjacent rings in exactly the same way the rendered tube does.
-function feelString(harps, response) {
+function feelString(harps, response, spill) {
   const petal = new T.Matrix4(), ring = new T.Vector3(), stations = [];
   harps.getMatrixAt(reading.petal,petal);
   const { position,surface,section } = harps.geometry.attributes;
@@ -967,32 +1032,43 @@ function feelString(harps, response) {
       }
     });
     response.value.set(0,-1);
-    for (const { digit,at,t,target } of taps) {
+    spill.intensity = 0;
+    for (const { digit,at,t,target,point,bend } of taps) {
       const age = seconds-at;
       pads[digit].lerp(target,rise(age,-.45,0)*(1-rise(age,.20,.77)));
-      if (age>=0) response.value.set(t,age);
+      if (age<0) continue;
+      response.value.set(t,age);
+      spill.position.copy(point);
+      spill.position.y += bend*wave;
+      spill.intensity = .085*rise(age,0,.10)*(1-rise(age,.15,.56));
     }
     return { centre,pads };
   };
 }
 
-/** Two of the tribe of the pole: one checks the harp and the other passes behind. */
+/** The visiting astronomer checks the harp while a polar colleague passes behind. */
 function tribe(harps,response) {
-  const touch = feelString(harps,response);
-  const group = new T.Group(), [first, second] = [17, 29].map((seed, far) => {
-    const swimmer = createSwimmer({ seed, schoolSize:far, braced:!far });
-    if (far) swimmer.mesh.setMatrixAt(0, new T.Matrix4());
-    chill(swimmer.mesh.material, { flesh:true });
+  const spill = new T.PointLight(0xffce74,0,.45);
+  const touch = feelString(harps,response,spill);
+  const group = new T.Group();
+  group.add(spill);
+  const astronomer = createSwimmer({ marked:true, seed:0, braced:true });
+  const second = createSwimmer({ seed:29, schoolSize:1 });
+  second.mesh.setMatrixAt(0, new T.Matrix4());
+  for (const swimmer of [astronomer, second]) {
+    for (const piece of swimmer.root.children) {
+      if (piece.material.isMeshStandardMaterial) chill(piece.material, { flesh:piece===swimmer.mesh });
+    }
     swimmer.root.scale.setScalar(1.25);
     swimmer.mesh.frustumCulled = false;
     group.add(swimmer.root);
-    return swimmer;
-  });
-  return { group, swim(seconds, dome) {
-    first.root.rotation.set(.30, -.42, -.62);
-    first.swim(seconds, { energy:.7, glide:.35, bank:.25, right:.265,
-      touch:touch(first.root,seconds), ...signal(seconds, .55, 2, 1.14, 5.2) });
-    play('ice', 'colleague', first, seconds, { dome });
+  }
+  return { group, astronomer, swim(seconds, dome) {
+    astronomer.root.rotation.set(.30, -.42, -.62);
+    const steady = T.MathUtils.smoothstep(seconds,.2,1.72)*(1-T.MathUtils.smoothstep(seconds,4.12,5.5));
+    astronomer.swim(seconds, { energy:.7, glide:.35+.35*steady, bank:.25, right:.265,
+      touch:touch(astronomer.root,seconds), ...signal(seconds, .55, 2, 1.14, 5.2) });
+    play('ice', 'colleague', astronomer, seconds, { dome });
     second.root.position.set(-13 + .75*seconds, -6.8, -9);
     second.root.rotation.set(.05, -1.7, .1);
     const answer = signal(seconds, 3.1, 2, 1.25, 4.3);
@@ -1031,7 +1107,7 @@ export async function createIce(rest, operator) {
   const dome = new T.Vector3();
   // The strands behind the threads are drawn before them.
   light.mesh.renderOrder = 1;
-  return { root, refine(fineness) {
+  return { root, focus:camera=>eyeDistance(camera, people.astronomer), refine(fineness) {
     roof.coarse(fineness < 2);
     pools.count = Math.round(pools.instanceMatrix.count*[.35, .6, 1][fineness]);
   }, update(seconds) {
