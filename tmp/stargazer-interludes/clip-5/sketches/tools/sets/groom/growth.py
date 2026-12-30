@@ -43,6 +43,10 @@ class Locks:
     points: np.ndarray
     radius: np.ndarray
     silver: np.ndarray | None = None
+    exposure: np.ndarray | None = None
+    tone: np.ndarray | None = None
+    tint: np.ndarray | None = None
+    width: np.ndarray | None = None
 
 
 def combine(name, rows):
@@ -64,7 +68,10 @@ def grow(head):
         yield Locks('Underlayer', *rows[1])
         yield combine('Chignon', rows[2:22])
         yield combine('Loops', rows[22:252])
-        yield combine('Ringlets', rows[252:-3])
+        # Keep the central and rear ringlets. The shorter coils directly
+        # in front of each ear are combed around the radio in this shot.
+        ringlets = rows[252:-3]
+        yield combine('Ringlets', ringlets[:84]+ringlets[92:104]+ringlets[112:])
         yield Locks('Flyaways', *rows[-3])
         yield Locks('Halo', *rows[-2])
     elif key == 'malik':

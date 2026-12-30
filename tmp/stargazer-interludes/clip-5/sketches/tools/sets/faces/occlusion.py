@@ -7,21 +7,31 @@ from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from packet import IDENTITIES, ARCHIVE
+sys.path.append(str(HERE.parent))
+from packet import IDENTITIES, ARCHIVE, xyz
+from cartilage import measure
+from tissues import clusters
 from portrait_uv import DATA
 from sculpt import fit
+from aperture import fit_lids
+from receiver_shadow import covered_distance, receiver_field
 
 
 def inspect(who):
     with np.load(ARCHIVE/'source'/(IDENTITIES[who]+'.npz')) as d:
-        p = fit(who)[1]
+        p = fit(who)[1].copy()
+        fit_lids(dict(head_v=p,head_tri=d['head_tri'],head_mat=d['head_mat']),who)
         t = d['head_tri'][d['head_mat']==0]
+        ear = clusters(d) @ np.array(['_Ear' in tag for tag in d['bones']],float)
+        guide = measure(1000.*xyz(p).astype('<f4'),t,ear)
+        np.save(DATA/(who+'-cartilage.npy'),guide)
         normals = np.zeros_like(p)
         face = np.cross(p[t[:,1]]-p[t[:,0]],p[t[:,2]]-p[t[:,0]])
         for k in range(3):
             np.add.at(normals,t[:,k],face)
         normals /= np.maximum(1.e-15,np.linalg.norm(normals,axis=1)[:,None])
     wall = BVHTree.FromPolygons(p.tolist(),t.tolist(),all_triangles=True)
+    gear,nearby = receiver_field(who,p)
     n = 104
     k = np.arange(n)+.5
     z = k*2./n-1
@@ -35,6 +45,8 @@ def inspect(who):
         total = 0.
         for j in np.nonzero(weights[i]>.04)[0]:
             distance = wall.ray_cast(origins[i],directions[j],.084)[3]
+            if nearby[i]:
+                distance = covered_distance(gear,origins[i],directions[j],distance)
             if distance is not None:
                 total += weights[i,j]*max(0.,1.-distance/.084)**1.45
         availability[i] = 1.-total/(n*.25)

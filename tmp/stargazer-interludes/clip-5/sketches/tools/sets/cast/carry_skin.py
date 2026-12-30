@@ -81,6 +81,12 @@ def costume_parts(member):
         yield finish,parts,None
 
 
+def coverage(body,region,stream):
+    """Use the same hidden points on both sides of every body UV split."""
+    vertices = uv_corners(body)[0][:,0].astype(int)
+    return stream.pack(np.flatnonzero(region[vertices]),'<u2')
+
+
 def covered(data):
     # Keep the full body. A nondestructive wardrobe mask hides skin inside
     # the sewn armhole when the upper arm lifts beyond the shoulder line.
@@ -119,6 +125,5 @@ def skin(member,names,poses,stream,*,lift=False,mobile=None):
     if not lift:
         return packet
     body = read(member.key)
-    hidden = covered(body)[uv_corners(body)[0][:,0].astype(int)]
-    packet['covered'] = stream.pack(np.flatnonzero(hidden),'<u2')
+    packet['covered'] = coverage(body,covered(body),stream)
     return packet

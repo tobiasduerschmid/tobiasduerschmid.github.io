@@ -77,7 +77,7 @@ def similarity(rest,bind):
 
 
 @lru_cache(maxsize=4)
-def fit(key):
+def template(key):
     film = ROLE[key]
     ids = retained()
     with np.load(CAST/(NAMES[key]+'.npz')) as source:
@@ -103,9 +103,41 @@ def fit(key):
 
 
 @lru_cache(maxsize=4)
+def fit(key):
+    from articulation import LipContact
+    if __package__:
+        from .auricle import fit_ears
+    else:
+        from auricle import fit_ears
+    from contour import tailor
+    from nasal_vault import restore_vault
+    before,after,local,lens = template(key)
+    with np.load(CAST/(NAMES[key]+'.npz')) as source:
+        fields = ['head_tri','head_mat','head_w_val','head_w_row','head_w_col','bones']
+        subject = {name:source[name] for name in fields}
+    subject['head_v'] = after
+    fitted = tailor(key,subject)
+    fit_ears(key,subject,fitted)
+    restore_vault(key,before,fitted,subject['head_tri'][subject['head_mat']==0])
+    from facial_planes import support
+    from facial_relief import rolls
+    from mandibular import shape
+
+    subject['head_v'] = fitted
+    contact = LipContact(subject)
+    contact.rest(fitted)
+    shape(key,subject)
+    with np.load(CAST/(NAMES[key]+'.npz')) as source:
+        support(key,fitted,source)
+        rolls(key,fitted,source)
+    LipContact(subject).rest(fitted)
+    return before,fitted,local,lens
+
+
+@lru_cache(maxsize=4)
 def printed(key):
     """Coordinates of the older three-quarter painting on the *neutral* skin."""
-    _,_,p,lens = fit(key)
+    _,_,p,lens = template(key)
     axes = np.asarray(lens['axes']).reshape(3,3)
     c = p@axes+lens['origin']
     middle = np.asarray(lens['eye'])[:2]

@@ -1,22 +1,86 @@
 // The light of the portable lamp and the return from the observatory window.
 // All fine detail is in the rest surface, independent of the movie camera.
 import * as T from '/three/three.module.js';
+import { grainWindow,sampledDermis } from './crew/sampled-dermis.mjs';
+import { dermalSample,dermis } from './crew/dermis.mjs';
+import { tissueFields, microstructure, skinDisplacement } from './crew/relief.mjs';
+import { strainResponse } from './crew/deformation.mjs';
+import { tearContact,wetlineVertex } from './crew/wet-line.mjs';
+import { lidProfile } from './crew/lids.mjs';
+import { captureFields, captureConfidence } from './crew/reflectometry.mjs';
+import { cartilage } from './film-crew-nose.mjs';
+import { tearMargin } from './film-crew-margin.mjs';
+import { ocularMaterial, prepareCornea } from './film-crew-ocular.mjs';
+import { oralMaterial, lipOpening } from './film-enamel.mjs';
 import { filmCurve } from '/js/light-curve.mjs';
+import { castShadows } from './film-crew-shadow.mjs';
+import { foldControls, expressionFolds } from './film-crew-folds.mjs';
+import { neckControls, throatSurface } from './film-crew-neck.mjs';
+import { castContact, contactUniforms } from './film-crew-contact.mjs';
+import { pigmentProfile, crewLights, calibration, reflectance, sourceCount, sources } from './film-crew-light.mjs';
 
 const vertexShader=`
   attribute vec4 features;
+  attribute vec4 lidRegion;
+  varying float lidInset;
+  attribute float pinna;
+  attribute vec2 cartilage;
+  attribute vec3 albedoStops;
+  varying float earWeight;
+  varying vec3 depthBias;
+  varying vec2 earShape;
+  varying vec4 rim;
   attribute vec3 rest;
-  attribute vec3 turning;
+  #ifdef DENTAL
+    varying mat3 arch;
+  #endif
+  uniform mat3 headBasis;
+  attribute vec3 skinSpan;
+  varying vec3 diffuseRest,distributed;
+  #ifdef CORNEA
+    uniform mat3 eyeFrame;
+    varying mat3 eyeWorld;
+  #endif
+  attribute vec3 turning,bindNormal,complexionBase,reverse;
+  varying vec3 restNormal,opposite,undercoat,posed;
   varying vec3 P,N,local,quarter;
   varying vec4 masks;
   varying vec2 st;
+  ${skinDisplacement}
+  #ifdef LID_CONTACT
+    ${wetlineVertex}
+  #endif
   void main(){
-    vec4 p=modelMatrix*vec4(position,1.);
+    vec3 surface=position;
+    #ifdef DERMAL_SURFACE
+      surface+=normal*displacement();
+    #endif
+    #ifdef LID_CONTACT
+      wetDistance=separation(surface);
+    #endif
+    vec4 p=modelMatrix*vec4(surface,1.);
     P=p.xyz;
     N=mat3(modelMatrix)*normal;
     local=rest;
+    posed=position;
+    #ifdef DENTAL
+      arch=mat3(modelMatrix)*headBasis;
+    #endif
+    #ifdef CORNEA
+      eyeWorld=mat3(modelMatrix)*eyeFrame;
+    #endif
     quarter=turning;
+    restNormal=bindNormal;
+    diffuseRest=mat3(modelMatrix)*headBasis*bindNormal;
+    distributed=mat3(modelMatrix)*skinSpan;
+    opposite=reverse;
+    undercoat=complexionBase;
     masks=features;
+    earWeight=pinna;
+    earShape=cartilage;
+    depthBias=albedoStops;
+    rim=vec4(lidRegion.xyz,dot(normal,headBasis[1]));
+    lidInset=lidRegion.w;
     st=uv;
     gl_Position=projectionMatrix*viewMatrix*p;
   }`;
@@ -26,7 +90,7 @@ const lighting=`
   varying vec4 masks;
   varying vec2 st;
   uniform vec3 lamp;
-  uniform float warmth;
+  uniform float warmth,reflectionMask;
   float rand3(vec3 x){
     x=fract(.1031*x);
     x+=dot(x,x.yzx+31.32);
@@ -41,271 +105,657 @@ const lighting=`
                    mix(rand3(a+vec3(0,1,1)),rand3(a+vec3(1,1,1)),f.x),f.y),f.z);
   }
   float lobe(vec3 n, vec3 l, vec3 v, float power) {
-    return pow(max(.0,dot(n,normalize(l+v))),power);
+    return pow(clamp(dot(n,normalize(l+v)),0.,1.),power);
   }
   vec3 warm=vec3(1.,.578,.326);
-  vec3 blue=vec3(.23,.51,1.);
-  vec3 rim=normalize(vec3(-.70,.34,-.81));
-  vec3 soft=normalize(vec3(.62,.33,.87));
-  vec3 fill=normalize(vec3(-.67,.58,.53));
+
 `;
 
 const skin=`
   ${lighting}
   ${filmCurve}
   uniform sampler2D pigment,second;
-  uniform float toward,raised;
-  uniform vec3 base,orbit,jaw,nose,bite,page;
-  float brightness(vec3 c){
-    return dot(c,vec3(.213,.715,.072));
+  uniform float piercing,lipMoisture,earShade,cheekBloom,cheekPad;
+  uniform vec3 orbit,jaw,nose,bite,ala;
+  ${sources}
+  ${reflectance}
+  ${castContact}
+  varying vec3 posed,diffuseRest,distributed;
+  varying float earWeight;
+  varying vec3 depthBias;
+  varying vec2 earShape;
+  varying vec4 rim;
+  ${tearMargin}
+  ${expressionFolds}
+  ${throatSurface}
+  uniform float studioHair,lidClosure;
+  ${captureConfidence}
+  ${dermis}
+  ${sampledDermis}
+  ${microstructure}
+  ${strainResponse}
+  // The mandibular shelf blocks the upper hemisphere. Keep the original
+  // freckle and pore contrast underneath it, but soften leftover baked light.
+  float jawShelter(){
+    vec3 d=(local-jaw)*1000.;
+    float halfWidth=1.-smoothstep(28.,66.,abs(d.x));
+    float below=smoothstep(-4.,11.,-d.y)*(1.-smoothstep(14.,64.,-d.y));
+    return halfWidth*below*smoothstep(4.,33.,-d.z);
   }
-  // The two registered views have different light directions. A rim in
-  // the side view may project into the middle of the moving cheek. Keep
-  // high-frequency skin detail while limiting that extra low-frequency sun.
-  float reflectedSun(vec3 front,vec3 angled,float overlap) {
-    float baseValue=brightness(front);
-    float side=brightness(angled);
-    float excess=max(0.,side-baseValue-.008);
-    float ratio=excess/(.012+.079*baseValue);
-    float narrow=ratio/(1.+ratio);
-    return narrow*overlap;
+  // The upper neck is recessed under the lower edge of the jaw.
+  // The falloff follows the mandible towards the ears, so a turn
+  // carries the narrowest part of its contact shadow with it.
+  float jawReturn(vec3 normal){
+    vec3 d=(local-jaw)*1000.;
+    float slope=1.-smoothstep(-.74,.42,restNormal.y);
+    float recess=smoothstep(5.,41.,-d.z)*(1.-smoothstep(61.,121.,-d.z));
+    float edge=d.y-.0087*d.x*d.x-.13*d.z;
+    float fold=1.-smoothstep(1.28,20.,abs(edge+2.5));
+    float distance=abs(d.x);
+    float taper=(1.-smoothstep(36.,68.,distance));
+    float upper=mix(.46,.92,clamp(slope,0.,1.))*(1.-smoothstep(.18,.86,normal.y));
+    return 1.-.074*upper*taper*recess*fold;
+  }
+  // Take only the spatial frequency that lies between the high-resolution
+  // measurement and a footprint about half a millimetre in radius. Use a
+  // broad chromatic rejection for ink, hairs and folds in intrinsic shadow.
+  // This perturbs the normal on the moving skin. It never offsets screen UVs.
+  float microScan(vec4 cell,vec4 average){
+    vec3 broad=average.rgb+vec3(.032,.016,.009);
+    vec3 ratio=(cell.rgb-average.rgb)/broad;
+    float signal=dot(ratio,vec3(.248,.612,.14));
+    float spread=length(ratio-vec3(signal));
+    float trust=smoothstep(.012,.087,average.r)*(1.-smoothstep(.39,.85,average.r));
+    trust*=1.-smoothstep(.127,.398,abs(signal)+.49*spread);
+    return trust*clamp(signal,-.27,.23);
+  }
+  float poreScan(float width){
+    vec4 detail0=texture2D(pigment,st,-.21);
+    vec4 detail1=texture2D(second,quarter.xy,-.19);
+    float a=microScan(detail0,textureLod(pigment,st,1.46));
+    float b=microScan(detail1,textureLod(second,quarter.xy,2.18));
+    float w0=smoothstep(.1,.73,masks.x)*detail0.a;
+    float w1=smoothstep(.23,.69,quarter.z)*detail1.a;
+    // Average only perspectives that resolve this patch in both
+    // dimensions. Unobserved pores come from the tissue field.
+    vec2 sine=smoothstep(vec2(.169),vec2(.568),captureAngle(local,restNormal));
+    float where=mix(w0*sine.x*a,b,.87*w1*sine.y);
+    float fidelity=1.-smoothstep(.15,.38,width*1000.);
+    fidelity*=1.-smoothstep(.02,.31,abs(masks.a));
+    fidelity*=1.-smoothstep(.11,.55,rim.x);
+    fidelity*=smoothstep(-.028,.019,local.z-orbit.z);
+    fidelity*=1.-smoothstep(.011,.056,local.y-orbit.y);
+    return fidelity*where;
+  }
+  vec3 skinNormal(vec3 n,Surface layer,float relief,out Throat throat,out float fleck,out float height,out float compression,out float measured){
+    float pore=grain(local*1830.);
+    float thread=grain(local*698.);
+    fleck=grain(local*143.);
+    float footprint=max(length(dFdx(local)),length(dFdy(local)));
+    float fine=1.-smoothstep(.00015,.00052,footprint);
+    height=(.56*pore+.32*thread+.12*fleck-.5)*fine;
+    vec3 X=dFdx(P),Y=dFdy(P),s=cross(Y,n),t=cross(n,X);
+    float determinant=dot(X,s);
+    compression=skinCompression(1000.*footprint,fleck-.5);
+    throat=neckSurface(1000.*footprint);
+    float bump=.000021*height-.000093*compression+throat.relief+layer.height+.000061*relief;
+    measured=0.;
+    #ifndef HAND_FINISH
+    measured=poreScan(footprint);
+    bump+=.000127*measured;
+    #endif
+    float sx=dFdx(bump)+dot(layer.slope,dFdx(local));
+    float sy=dFdy(bump)+dot(layer.slope,dFdy(local));
+    // At a grazing silhouette a single texel can span a wide sliver of
+    // skin. Filter the reconstructed gradient so a stray saturated back
+    // light cannot travel through the jaw from one adjacent triangle.
+    vec3 grad=(sx*s+sy*t)/max(1.e-10,abs(determinant));
+    float distance=dot(grad,grad);
+    float limit=.47+.48*masks.b;
+    grad*=inversesqrt(1.+distance/(limit*limit));
+    return normalize(n-sign(determinant)*grad);
+  }
+  float oralCavity(){
+    vec3 tissue=local-bite;
+    float edge=1.-smoothstep(.006,.014,abs(tissue.y));
+    edge*=1.-smoothstep(.012,.025,abs(tissue.x));
+    return edge*(1.-smoothstep(-.014,.001,tissue.z));
+  }
+  ${cartilage}
+  // Use the inpainted primer at the edges of the external ear. These
+  // narrow patches include hair and background in both flat references.
+  float rimOfEar(vec3 d,float lateral){
+    float pinna=smoothstep(2.,2.48,abs(lateral))*(1.-smoothstep(.023,.047,abs(d.z)));
+    float edge=smoothstep(-.005,.005,d.y)+1.-smoothstep(-.048,-.033,d.y);
+    return pinna*(.19+.73*edge);
+  }
+  // Mara's moving hardware covers different points on the two surfaces.
+  // Remove the capsule from each source independently, preserving the skin
+  // photographed by the other camera beneath the free end of the boom.
+  float micFree(vec2 uv,vec2 a,vec2 b){
+    float t=clamp(dot(uv-a,b-a)/dot(b-a,b-a),0.,1.);
+    return smoothstep(.016,.026,length(uv-mix(a,b,t)));
+  }
+  vec3 nasalSkin(sampler2D source,vec2 uv,vec2 center,vec3 paint,float mip){
+    float hole=1.-smoothstep(.0021,.0049,length(uv-center));
+    if(hole<=0.)return paint;
+    vec2 stepY=vec2(.0008,.0051);
+    vec3 above=textureLod(source,uv+stepY,mip).rgb;
+    vec3 below=textureLod(source,uv-stepY,mip).rgb;
+    return mix(paint,.5*(above+below),hole);
+  }
+  // Each camera has its own visibility field. Consume the side projection
+  // first and let the frontal image fill only its uncovered part.
+  // On Malik's far temple the painted edge of the old hairline runs
+  // diagonally through the angled exposure. Replace that strip with the
+  // clean frontal pigment before the physical curls cast their shadows.
+  float templeStatus(vec2 uv){
+    float edge=uv.y+.92*(uv.x-.7);
+    float overlap=smoothstep(.78,.826,uv.y)*smoothstep(.622,.672,uv.x);
+    return 1.-studioHair*overlap*smoothstep(.843,.866,edge);
+  }
+  vec4 portrait(vec3 ground,float lateral){
+    // The underside of the raised nose is seen in the angled portrait.
+    // Keep it together, since a split across the alae doubles the nostrils.
+    vec3 d=local-nose;
+    float nasal=(1.-smoothstep(.018,.026,abs(d.x)))*(1.-smoothstep(.013,.025,abs(d.y)));
+    nasal*=smoothstep(-.034,-.016,d.z);
+    vec4 front=texture2D(pigment,st,-.55), side=texture2D(second,quarter.xy,-.55);
+    if(piercing>.5){
+      front.a*=micFree(st,vec2(.388,.354),vec2(.452,.341));
+      side.a*=micFree(quarter.xy,vec2(.479,.426),vec2(.551,.412));
+      front.rgb=nasalSkin(pigment,st,vec2(.4993,.5073),front.rgb,1.2);
+      side.rgb=nasalSkin(second,quarter.xy,vec2(.5996,.6259),side.rgb,2.25);
+    }
+    vec3 pole=normalize(restNormal+vec3(0.,0.,.00001));
+    vec2 mask=vec2(masks.r*front.a,templeStatus(quarter.xy)*quarter.z*side.a);
+    vec2 confidence=observations(local,pole,nasal,clamp(mask,0.,1.));
+    float weight=confidence.x,coverage=confidence.y;
+    vec3 earSpace=local-hairPivot;
+    float edge=smoothstep(.51,1.13,abs(lateral))*(1.-smoothstep(-.027,.009,local.z-orbit.z));
+    float lower=edge*(1.-smoothstep(.001,.036,local.y-jaw.y));
+    coverage*=1.-max(rimOfEar(earSpace,lateral),lower*.89);
+    float margin=max(smoothstep(.41,1.26,abs(lateral)),smoothstep(-.016,.007,jaw.y-local.y));
+    vec3 straight=pigmentAt(front.rgb,textureLod(pigment,st,2.4).rgb,
+                            studioStops(pole,faceField),ground,margin);
+    vec3 turned=pigmentAt(side.rgb,textureLod(second,quarter.xy,3.25).rgb,
+                          studioStops(pole,sideField),ground,margin);
+    vec2 distanceToRim=(quarter.xy-cheekSpot.xy)/cheekSpot.zw;
+    float angleMask=1.-smoothstep(.13,1.23,length(distanceToRim));
+    float cheek=smoothstep(.81,1.78,abs(lateral))*(1.-smoothstep(-.041,.002,local.z-orbit.z));
+    cheek*=1.-smoothstep(.19,.87,earWeight);
+    coverage*=1.-max(cheek*.29,cheekGain*angleMask*weight);
+    vec3 primer=oppositeGrain(ground,coverage);
+    vec3 reflectivity=mix(primer,mix(straight,turned,weight),coverage);
+    // Keep the individual hairs out of the soft base colour.
+    // The groom provides the missing coverage in the inner brow.
+    float temple=abs(1000.*(local.x-jaw.x))-27.;
+    float ridgeHeight=1000.*(local.y-orbit.y)-17.47-.094*temple;
+    float brow=exp(-.5*pow(abs(ridgeHeight/2.85),2.));
+    brow*=smoothstep(-14.,-7.,temple)*(1.-smoothstep(4.,15.,temple));
+    float blocked=1.-smoothstep(.097,.44,luminance(reflectivity)/max(.009,luminance(primer)));
+    float veil=brow*blocked*smoothstep(.501,.794,cheekPad);
+    reflectivity=mix(reflectivity,primer,.065*veil);
+    vec3 tint=reflectivity/max(midTone,vec3(.014));
+    float cold=smoothstep(.04,.42,max(tint.b,tint.g)-tint.r);
+    reflectivity=mix(reflectivity,primer,.89*cheek*cold);
+    if(piercing>.5){
+      // Mara's soot is a thin film over the malar plane. Keep its fine,
+      // dark particles while suppressing the green halo under the headset.
+      float sootRadius=length(distanceToRim*vec2(.675,.89));
+      float soot=(1.-smoothstep(.51,1.73,sootRadius))*weight;
+      float amount=luminance(reflectivity)/max(.004,luminance(midTone));
+      vec3 skin=midTone*amount;
+      reflectivity=mix(reflectivity,skin,.54*soot);
+    }
+    return vec4(reflectivity,coverage);
+  }
+  // Restore the vermilion just outside the moving lip seal.
+  vec3 softenCrease(vec3 pigment,vec3 ground){
+    vec3 fromLip=(local-bite)*1000.;
+    float density=luminance(pigment)/max(.006,luminance(ground));
+    float lipEdge=(1.-smoothstep(1.3,5.8,abs(fromLip.y)));
+    lipEdge*=smoothstep(-15.,-4.5,fromLip.z)*(1.-smoothstep(25.,32.,abs(fromLip.x)));
+    lipEdge*=1.-smoothstep(.22,.54,-masks.a);
+    float pigmentLoss=1.-smoothstep(.07,.54,density);
+    vec3 vermilion=ground*vec3(.882,.565,.643);
+    return mix(pigment,vermilion,.776*lipEdge*pigmentLoss);
+  }
+  float visibilityAt(float mask,float below,float reach,float nostril){
+    float tissue=clamp(masks.g,.005,1.);
+    float throat=smoothstep(.002,.031,below)*(1.-smoothstep(2.35,3.21,reach));
+    float occlusion=.51+.49*sqrt(tissue);
+    occlusion=mix(occlusion,.886+.114*tissue,mask);
+    occlusion=mix(occlusion,max(.89,occlusion),throat);
+    return mix(occlusion,tissue,oralCavity())*(1.-.327*nostril);
+  }
+  // The exterior ear has a much narrower range of baked visibility than
+  // the cheek. Expand it within the measured ear weights only.
+  float auricle(vec3 d,float reach){
+    float outline=smoothstep(2.04,2.47,reach)*(1.-smoothstep(.017,.032,abs(d.z)));
+    outline*=1.-smoothstep(.022,.04,abs(d.y+.023));
+    return max(.56*outline,smoothstep(.08,.73,earWeight));
+  }
+  // The cheek and jaw carry most of the fine vellus coat. The lips,
+  // eyelids and nose must not pick up the same rim around their contours.
+  float vellus(float reach,float neck){
+    float cheek=smoothstep(.59,1.23,reach);
+    float chin=smoothstep(.002,.027,bite.y-local.y);
+    float jawline=smoothstep(.011,.076,orbit.y-local.y);
+    float growth=max(cheek,chin);
+    float border=mix(.20,1.,jawline);
+    return growth*border*(1.-.76*neck)*(1.-.8*earWeight);
+  }
+  vec3 transmission(vec3 n,float back,float ridge){
+    vec3 cartilage=vec3(.11,.035,.021)*(.33+.81*max(0.,-back));
+    vec3 top=vec3(.136,.184,.211)*(.08+.93*max(n.y,0.));
+    Ray bulb=illuminate(${sourceCount},P);
+    return cartilage*min(vec3(.9),bulb.energy)*.21+top*ridge*ambient;
   }
   void main(){
     vec3 V=normalize(cameraPosition-P);
     vec3 L=normalize(lamp-P);
     vec3 n=normalize(N);
-    // The angled lens sees the near temple and loses the far cheek
-    // behind the nose. Use the front projection where the other wraps.
+    #ifdef HAND_FINISH
+    n=palmNormal(n,P,st);
+    #endif
+    float below=jaw.y-local.y;
+    vec3 orbitOffset=1000.*(local-vec3(sign(local.x)*abs(orbit.x),orbit.yz));
     float span=max(.001,abs(orbit.x-jaw.x));
     float lateral=(local.x-jaw.x)/span;
-    // The underside of the raised nose is seen in the angled portrait.
-    // Keep it together, since a split across the alae doubles the nostrils.
-    vec3 offset=local-nose;
-    float nasal=1.-smoothstep(.018,.026,abs(offset.x));
-    nasal*=1.-smoothstep(.013,.025,abs(offset.y));
-    nasal*=smoothstep(-.034,-.016,offset.z);
-    float nearSide=1.-smoothstep(.04,.82,lateral);
-    float oblique=quarter.z*mix(toward*nearSide,raised,nasal);
-    vec4 front=texture2D(pigment,st,-.55), side=texture2D(second,quarter.xy,-.55);
-    vec3 smoothFront=textureLod(pigment,st,2.4).rgb;
-    vec3 smoothSide=textureLod(second,quarter.xy,3.25).rgb;
-    float overlap=masks.r*front.a*(1.-max(nasal,max(masks.b,masks.a)));
-    overlap*=smoothstep(-.31,.53,lateral);
-    float turnLight=oblique*(1.-reflectedSun(smoothFront,smoothSide,overlap));
-    vec4 albedo=mix(front,side,turnLight);
-    vec3 sharp=mix(front.rgb-smoothFront,side.rgb-smoothSide,turnLight);
-    float lip=masks.b;
-    float socket=masks.a;
-    float pore=grain(local*1830.);
-    float thread=grain(local*698.);
-    float fleck=grain(local*143.);
-    float footprint=max(length(dFdx(local)),length(dFdy(local)));
-    float fine=1.-smoothstep(.00015,.00052,footprint);
-    float fineHeight=(.56*pore+.32*thread+.12*fleck-.5)*fine;
-    vec3 X=dFdx(P),Y=dFdy(P),s=cross(Y,n),t=cross(n,X);
-    float determinant=dot(X,s);
-    float bump=.000026*fineHeight;
-    vec3 micro=normalize(n-sign(determinant)*(dFdx(bump)*s+dFdy(bump)*t)/max(.0000000001,abs(determinant)));
-    float nv=clamp(dot(n,V),.0,1.);
-    float fringe=1.-smoothstep(.0,.56,nv);
-    float mask=max(masks.r,oblique)*albedo.a;
-    // Express the neck in the same unposed coordinates as the face. This
-    // keeps the jaw's penumbra attached even during a turn or a nod.
-    float below=jaw.y-local.y;
-    float neck=smoothstep(-.022,.016,below)*(1.-smoothstep(.127,.185,below));
-    neck*=1.-smoothstep(.067,.112,abs(local.x-jaw.x));
-    float throat=smoothstep(.012,.092,below);
-    // Blend light across the turn from the cheekbone to the ear, fading
-    // any remaining highlights that belong to the reference studio.
     float reach=abs(lateral);
-    float depth=local.z-orbit.z;
-    float cheek=smoothstep(.65,1.44,reach)*(1.-smoothstep(2.29,2.83,reach));
-    cheek*=smoothstep(-.075,-.018,depth)*(1.-smoothstep(.025,.060,depth));
-    cheek*=smoothstep(-.012,.044,-below)*(1.-smoothstep(.039,.083,local.y-orbit.y));
-    cheek*=1.-max(lip,socket);
-    float high=max(.0,brightness(albedo.rgb)-1.29*brightness(base)-.02);
-    float roll=high/(.62*brightness(base)+.045+high);
-    albedo.rgb*=1.-.46*cheek*roll*(1.-smoothstep(.55,.97,mask));
-    // The lamp also reaches the side planes. Limit over-saturation in
-    // the penumbra where only unpainted skin receives it.
-    vec3 restTone=base*mix(vec3(1.),vec3(.99,1.24,1.30),max(neck,cheek));
-    vec3 detail=clamp(.35*sharp,vec3(-.045),vec3(.045));
-    vec3 dye=mix(restTone,albedo.rgb+detail*(1.-.55*socket-.19*lip),mask);
-    dye*=1.+.051*fineHeight+.026*(fleck-.5);
-    vec3 light=undeveloped(clamp(dye,vec3(.004),vec3(.894)));
-    float warmBounce=.84*warmth/(.35+dot(lamp-P,lamp-P)*7.);
-    float facing=dot(n,L);
-    float key=.54*max(0.,dot(n,soft))+.26*max(0.,dot(n,fill));
-    float body=.93*smoothstep(-.67,.91,facing);
-    float edge=pow(max(0.,dot(n,rim)),1.45);
-    vec3 incident=vec3(.075,.102,.184)+vec3(.59,.66,.83)*key+
-       vec3(.86,.51,.30)*warmBounce*body+blue*edge*1.85;
-    float scatter=pow(1.-abs(facing),3.);
-    float tissue=masks.g;
-    vec3 strip=normalize(vec3(.96,.2,-.35));
-    float backlight=pow(max(0.,dot(n,strip)),1.86);
-    incident+=vec3(1.53,.84,.44)*backlight;
-    incident+=vec3(.043,.126,.27)*max(0.,dot(n,vec3(-.91,.26,-.11)));
-    // A trace of cool skylight under the jaw and in the concha.
-    // Keep the portrait's low-frequency light. Only the unpainted regions
-    // need a full second lighting pass. The practical light and its specular
-    // reflection move normally over the whole surface.
-    vec3 bounce=mix(vec3(.91,.947,.969),vec3(.976,.971,.964),body);
-    bounce+=.027*incident+.027*blue*edge;
-    vec3 oral=local-bite;
-    float cavity=1.-smoothstep(.006,.014,abs(oral.y));
-    cavity*=1.-smoothstep(.012,.025,abs(oral.x));
-    cavity*=1.-smoothstep(-.014,.001,oral.z);
-    float visibility=mix(tissue,mix(.90+.1*tissue,tissue,cavity),mask);
-    // Dark skin reflects the amber edge more distinctly against the neck
-    // shadow. Keep a small amount of warm return down to the collar.
-    float shade=1.-smoothstep(.082,.23,brightness(base));
-    float shadow=.283+.176*throat;
-    visibility=mix(visibility,max(visibility,shadow),neck);
-    float collar=smoothstep(-1.45,1.35,lateral)*(.42+.58*throat);
-    vec3 wash=vec3(.041,.061,.075)+.055*warm*warmBounce;
-    wash+=shade*vec3(.19,.056,.018)*(.41+.93*collar);
-    wash+=vec3(.046,.027,.013)*collar;
-    visibility=mix(visibility,max(visibility,.63),cheek*(1.-mask));
-    incident+=cheek*(.228*warm+vec3(.071,.070,.061));
-    // Faint, directional transmission at the exposed ear and jaw.
-    float lobeEdge=smoothstep(1.54,2.48,reach)*smoothstep(-.135,-.073,depth);
-    lobeEdge*=1.-smoothstep(-.013,.054,local.y-orbit.y);
-    lobeEdge*=smoothstep(-.008,.062,-below);
-    visibility=mix(visibility,max(visibility,.48),lobeEdge);
-    incident+=.22*warm*lobeEdge;
-    vec3 diffuse=light*(mix(incident,bounce,mask)+neck*(1.-mask)*wash)*visibility;
-    diffuse*=1.+(.097*neck+.053*cheek)*(1.-mask)*(fleck-.5);
-    diffuse+=vec3(.0015,.0026,.0055)*max(0.,.2-n.x)*max(.0,1.-mask);
-    diffuse+=vec3(.018,.002,.001)*warmBounce*(scatter*.33+fringe*.18)*tissue;
-    // A dry, broad lobe over the cheek and the oilier, narrow highlight on the lips.
-    float wet=.62*lip+.12*socket;
-    float gloss=1.+1.8*wet;
-    vec3 spec=(warm*warmBounce*lobe(micro,L,V,63.+wet*65.)*.019+
-               vec3(.86,.91,1.)*lobe(micro,soft,V,86.)*.009+
-               blue*lobe(micro,rim,V,59.)*.068)*gloss*tissue;
-    spec*=1.-.61*mask;
-    vec3 fuzz=fringe*(.010*warm*body+.026*blue*edge);
-    vec3 plate=normalize(vec3(.689,1.326,.246)-P);
-    float ice=pow(max(0.,dot(n,plate)),1.59);
+    float neck=smoothstep(-.018,.031,below)*(1.-smoothstep(.122,.18,below));
+    neck*=1.-smoothstep(2.1,3.24,reach);
+    // Hands use the same shader without the head's projection attributes.
+    bool head=st.x<1.;
+    vec3 ground=head&&dot(undercoat,undercoat)>.0001?undercoat:dermal.rgb;
+    vec4 sampled=head?portrait(ground,lateral):vec4(ground,0.);
+    float fleck,fineHeight,compression;
+    Throat throat;
+    float footprint=1000.*max(length(dFdx(local)),length(dFdy(local)));
+    Surface layer=skinRelief(footprint);
+    #ifndef HAND_FINISH
+      if(head){
+        float strength=(1.-smoothstep(.36,.96,footprint))*(1.-.83*masks.b);
+        strength*=1.-smoothstep(.33,.87,rim.x);
+        deformPores(layer,local,posed,strength);
+      }
+    #endif
+    float outside=head?peripheralSkin(local):1.;
+    float coverage=1.;
+    if(head){
+      float shield=max(abs(masks.a),masks.b);
+      coverage=(1.-smoothstep(.04,.41,shield))*(1.-smoothstep(.02,.41,rim.x));
+      outside*=coverage;
+    }
+    float extend=coverage*mix(outside,1.,1.-sampled.a);
+    float bare=head?intrinsicStrength*clearSkin(local,orbitOffset,coverage):0.;
+    extend=mix(extend,1.,bare);
+    vec3 donor=tissueGrain(local-jaw,restNormal,footprint);
+    float measured;
+    vec3 micro=skinNormal(n,layer,extend*dot(donor,vec3(.26,.58,.16)),throat,fleck,fineHeight,compression,measured);
+    vec3 light=sampled.rgb*(1.+.031*fineHeight+.033*(fleck-.5));
+    if(!head){
+      light=dermal.rgb*layer.tint*(1.+.031*fineHeight+.033*(fleck-.5));
+    }
+    Ala wing=Ala(0.,0.,0.);
+    if(head)wing=nostrils();
+    float nostril=wing.interior;
+    float tarsalOil=1.;
+    float padArea=head?mandibularPad(local)*(.08+.92*cheekBloom):0.;
+    if(head){
+      light=alarSkin(wing,softenCrease(light,ground),ground);
+      light=upperLid(light,ground,midTone,local,rim,lidClosure);
+    }
+    float visibility=visibilityAt(sampled.a,below,reach,nostril);
+    // The posed head already casts a directional shadow at each fixture.
+    // On the throat only its residual ambient contact is missing. Leave
+    // sleeves and the collar on their original wider occlusion profile.
+    float throatArea=head?throat.mask:0.;
+    float contact=mix(chinShade(posed),1.,.81*throatArea)*collarShade(posed);
+    if(head){
+      light=mix(light,ground,max(.24*jawShelter(),throat.original));
+      light*=exp2(depthBias*(1.-.572*padArea))*layer.tint*skinBalance*clamp(1.-.16*compression,.78,1.08);
+      // Keep the fold pigment and the small mark on the same moving skin.
+      float pad=exp(-dot(orbitOffset.xy/vec2(15.1,5.34)+vec2(0.,1.62),orbitOffset.xy/vec2(15.1,5.34)+vec2(0.,1.62)));
+      pad*=smoothstep(1.7,10.,orbitOffset.z);
+      light=mix(light,midTone*vec3(1.174,1.038,.915),(.103+.077*cheekPad)*pad);
+      float lateralLid=(sign(local.x)*orbitOffset.x+.5)/13.6;
+      float belowLid=-3.72+1.09*lateralLid+2.27*lateralLid*lateralLid-orbitOffset.y;
+      float orbitalScale=(1.-smoothstep(.76,1.42,abs(lateralLid)))*smoothstep(3.,10.2,orbitOffset.z);
+      float belowRoll=(belowLid-6.02-.39*lateralLid)/1.17;
+      // Broken sheen just below the translucent rim over the orbital muscle.
+      float tarsalFold=exp(-.5*belowRoll*belowRoll);
+      tarsalOil=1.+orbitalScale*(.027-.206*tarsalFold);
+      float rimCrest=(belowLid-3.12-.124*lateralLid)/1.41;
+      float rimFlesh=exp(-.5*rimCrest*rimCrest);
+      light*=1.-.222*orbitalScale*tarsalFold;
+      light*=1.+vec3(.093,.105,.116)*orbitalScale*rimFlesh;
+      float ink=smoothstep(.42,1.,studioHair)*(1.-smoothstep(.167,.46,luminance(light)));
+      vec3 detailTint=layer.tint*(1.+.044*fineHeight+.042*(fleck-.5));
+      light=nativeTissue(light,outside,detailTint,ink);
+      light=mix(light,bareTone(local,orbitOffset,detailTint,compression),bare);
+      light*=throat.pigment*mix(vec3(1.),vec3(.067,.032,.025),throat.mark);
+      contact*=1.-(.058-.021*throat.mask)*jawShelter();
+      contact*=hairShade()*jawReturn(n);
+    }
+    // The portrait coverage already falls away at the jaw. Let the
+    // actual lamps and moving chin supply its shadow only once.
+    visibility=mix(visibility,.958+.042*visibility,.66*outside);
+    visibility*=contact;
+    float ear=head?auricle(local-hairPivot,reach):0.;
+    float exposed=smoothstep(.113,.449,masks.g);
+    float convexFold=smoothstep(.008,.165,earShape.y);
+    float groove=1.-smoothstep(-.192,-.008,earShape.y);
+    float ridge=exposed*mix(.77,1.,convexFold);
+    float fitted=smoothstep(.01,.48,earShape.x);
+    vec3 throughEar=vec3(0.);
+    if(ear>.001){
+      // Nine inward rays measured the shortest reliable exit from
+      // each vertex. Distances are in mm. Old packets have no exit data.
+      vec3 chroma=exp(-vec3(.271,.542,.771)*max(1.,earShape.x));
+      throughEar=.548*ear*fitted*chroma*(.3+.7*exposed);
+      // The core and rim have similar pigment. Their contrast comes
+      // from the shape of the folds and the area of the visible sky.
+      float shelter=smoothstep(-.024,.011,local.y-hairPivot.y);
+      float hairline=1.-smoothstep(.014,.032,local.z-hairPivot.z);
+      float shadow=1.-(.106+.521*earShade)*hairline*shelter;
+      float cavity=(.265+.562*exposed)*(1.+.19*convexFold-.285*groove)*shadow;
+      visibility=mix(visibility,cavity*contact,ear);
+    }
+    light*=1.+mix(.136*(1.-sampled.a),.048,bare)*(grain(local*517.)-.5);
+    // Cartilage catches a narrow reflection along the antihelix. The
+    // recessed canal stays diffuse even in a strong backlight.
+    float wet=.695*masks.b+.14*max(0.,masks.a)+.06*nostril;
+    wet+=ear*(.043+.092*convexFold)*ridge;
+    wet+=.51*smoothstep(.791,.955,rim.x);
+    wet=clamp(tarsalOil*wet+layer.wet,0.,.96);
+    vec3 spec;
+    float detailGain=.34;
+    vec3 shaped=normalize(mix(n,micro,detailGain*(1.-.78*padArea)));
+    // The nasolabial plane scatters light across a folded smile. Preserve
+    // the moving ridge for oil and sweat, broadening only the soft diffuse
+    // normal over the cheek muscle between the mouth and the nasal wing.
+    if(head){
+      float zone=smoothstep(-.013,.002,local.z-orbit.z)*smoothstep(.21,.57,reach);
+      zone*=(1.-smoothstep(1.03,1.54,reach))*smoothstep(-.006,.016,nose.y-local.y);
+      zone*=smoothstep(-.022,.002,local.y-bite.y);
+      shaped=normalize(mix(shaped,diffuseRest,.46*zone));
+      vec3 offset=1000.*(local-nose);
+      float alar=(1.-smoothstep(13.,23.,abs(offset.x)))*smoothstep(-25.,-9.,offset.z);
+      alar*=1.-smoothstep(11.,26.,abs(offset.y));
+      vec3 foldOffset=(orbitOffset-vec3(-sign(local.x)*3.,-7.,6.))/vec3(15.,7.,16.);
+      float aroundEye=exp(-.5*dot(foldOffset,foldOffset));
+      float bridge=smoothstep(6.,16.,offset.y)*(1.-smoothstep(19.,34.,offset.y));
+      float wrap=max(alar,aroundEye)*(1.-.94*nostril);
+      float blend=.624*alar+cheekPad*(.251*wrap+.087*aroundEye);
+      shaped=normalize(mix(shaped,distributed,clamp(blend,0.,.92)));
+      // Restore the diffuse tone underneath fine folds. The turning brow,
+      // eyelid and nasal bridge still occlude each actual lamp in the set.
+      vec3 substrate=mix(ground,midTone,.74);
+      float stain=1.-smoothstep(.315,.963,luminance(light)/max(.01,luminance(substrate)));
+      light=mix(light,substrate,cheekPad*.411*wrap*stain*(1.-.78*bridge));
+      light=mix(light,mix(ground,midTone,.664),.492*alar*(1.-nostril));
+      // The rounded nose casts a soft occlusion over both wings. Keep
+      // relief shading on the lower side and a narrow return on top.
+      float arch=smoothstep(-1.,6.8,-offset.y)*(1.-smoothstep(7.,12.8,-offset.y));
+      light*=1.-(.103-.079*cheekPad)*arch*alar*(1.-nostril);
+      float slope=exp(-.061*pow(abs(abs(offset.x)-11.8),2.));
+      float tip=exp(-.017*pow(abs(offset.y-1.21),2.));
+      wet=mix(wet,.571,.719*tip*alar*smoothstep(-.09,.67,restNormal.z)*(1.-.59*slope));
+      // Fine capillaries give the apple of the cheek a distinct hue.
+      vec3 cheekPoint=vec3(abs(orbitOffset.x)-8.21,orbitOffset.y+22.8,orbitOffset.z-13.2);
+      vec3 patchUV=cheekPoint/vec3(13.7,10.1,15.8);
+      float blush=exp(-.5*dot(patchUV,patchUV))*smoothstep(.011,.025,abs(local.x));
+      light*=1.+cheekBloom*blush*vec3(.061,-.019,.008);
+    }
+    // Recover the pore contrast attenuated by the two low-frequency
+    // pigment fits. The same rest-space field drives oil and albedo.
+    float detail=measured*sampled.a*(1.-smoothstep(.05,.56,masks.b));
+    vec2 mark=skinMarks(footprint);
+    float fineScale=mix(.226+.633*cheekBloom+.39*outside,.246,bare);
+    float strength=mix(mix(.31,.476,extend)*coverage,(.951-.082*neck)*sqrt(1.-.486*mark.y*mark.y),bare);
+    light*=1.+bare*mark.x*vec3(.946,1.113,1.168);
+    light*=1.+strength*donor;
+    light*=clamp(1.+fineScale*detail,.835,1.148);
+    wet=clamp(wet-.42*detail,.0,.96);
+    wet=clamp(wet-.19*luminance(donor),.0,.96);
+    float fibre=head?vellus(reach,neck):.045;
+    // Compute the two diffuse scales before applying pores and specular.
+    // The body and the inside of the lips do not use the face diffusion field.
+    float scattering=head?.944*(1.-.87*oralCavity()):0.;
+    scattering*=1.-.75*ear;
+    scattering*=1.-.83*throat.mask;
+    float softFold=head?palpebralLobe(rim,lidClosure):0.;
+    vec3 mean=mix(shaped,distributed,scattering);
+    if(softFold>.00001){
+      vec3 pad=orbitSurface(orbitOffset,sign(local.x));
+      shaped=normalize(mix(shaped,pad,.874*softFold));
+      mean=mix(mean,pad*.917,.78*softFold);
+    }
+    vec3 padDirection=shaped;
+    if(padArea>.0001){
+      padDirection=padNormal(local);
+      mean=mix(mean,padDirection*.86,.47*padArea);
+    }
+    vec3 dome;
+    vec3 faceNormal=normalize(mat3(modelMatrix)*headBasis*vec3(0.,0.,1.));
+    vec3 incident=cabinIrradiance(shaped,micro,V,wet,fibre,mean,throughEar,padArea,
+                                   padDirection,faceNormal,dome,spec);
+    if(head){
+      // Soft return from the malar pad reaches the underside of the
+      // eye and the alar sulcus. Fall off across the nearby cheek.
+      float socket=exp(-.5*dot((orbitOffset-vec3(0.,-9.,7.))/vec3(13.9,6.3,12.2),
+                              (orbitOffset-vec3(0.,-9.,7.))/vec3(13.9,6.3,12.2)));
+      vec3 noseOffset=(local-nose)*1000.;
+      vec3 alarFold=(vec3(abs(noseOffset.x),noseOffset.yz)-vec3(11.,-2.1,-11.6))/vec3(7.1,7.8,11.8);
+      float returnMask=max(socket,.96*exp(-.5*dot(alarFold,alarFold)));
+      returnMask*=(.18+.82*cheekPad)*(1.-smoothstep(.12,.81,nostril))*(1.-smoothstep(.24,.71,rim.x));
+      incident+=returnMask*(.401*ambient+.082*luminance(incident))*vec3(1.11,.923,.811);
+      float oil=1.-.65*returnMask;
+      spec*=oil;
+      // The oily nose ridge is soft where the two alar cartilages turn
+      // into the cheek. Suppress a second thin highlight along the fold.
+      float crease=smoothstep(6.,11.,abs(noseOffset.x))*(1.-smoothstep(15.,23.,abs(noseOffset.x)));
+      spec*=1.-.472*crease*exp(-.005*dot(noseOffset.yz+vec2(0.,12.),noseOffset.yz+vec2(0.,12.)));
+    }
+    // A collar can return part of the key into the underside of the
+    // jaw. The diffuse environment already contains ambient bounce.
+    float foldBack=1.-smoothstep(-.83,.71,n.y);
+    vec3 direct=max(vec3(0.),incident-ambient*vec3(.416,.43,.46));
+    float energy=min(1.,luminance(direct)/max(.0001,luminance(incident)));
+    vec3 chest=(.056+.134*foldBack)*luminance(direct)*vec3(1.08,.955,.891);
+    float screened=1.-smoothstep(.11,.42,energy);
+    incident+=neck*(chest+(.188+neckReturn)*.48*energy*direct);
+    incident+=neck*screened*min(.16*dome,.34*incident);
+    float belowJaw=smoothstep(.0,.036,below)*(1.-smoothstep(.064,.101,below));
+    incident+=belowJaw*neck*min(.122*dome,.19*incident)*vec3(1.04,.978,.824);
+    // A broad part of the environment remains visible on oblique skin
+    // facing the return from the window and the top of the collar.
+    float inward=1.-smoothstep(.036,.71,dot(n,faceNormal));
+    float shadowed=1.-smoothstep(.19,.58,luminance(incident)/(luminance(dome)+.001));
+    float wrap=bare*(1.-.64*ear)*inward;
+    incident+=vec3(.014,.184,.197)*ambient*wrap;
+    incident+=bare*neck*(.12+.24*shadowed)*min(dome,2.1*incident)*vec3(.861,1.,.853);
+    float transfer=coverage*max(outside,.76*smoothstep(.18,.86,1.-dot(n,faceNormal)));
+    transfer=mix(transfer,.081+.46*inward,bare);
+    transfer*=1.-.36*ear;
+    incident=broadReturn(incident,dome,n,faceNormal,transfer);
+    if(head)incident*=1.-.047*jawShelter();
+    incident+=ear*transmission(n,dot(n,L),ridge);
+    // Diffuse interreflection in the concha. The external ear sees warm
+    // cartilage on all sides of the canal, even under a cool grazing strip.
+    float bowl=ear*(1.-ridge);
+    light=mix(light,dermal.rgb,.362*bowl);
+    light*=1.+ear*(vec3(.034,.037,.039)+.108*convexFold-.045*groove);
+    incident+=bowl*vec3(.87,.715,.646)*(.237*ambient+.084*luminance(incident));
+    float grazing=pow(1.-clamp(dot(n,V),0.,1.),3.);
+    spec*=1.+ear*ridge*(.094+.298*convexFold);
+    spec+=ear*convexFold*incident*vec3(.017,.014,.01);
+    spec+=.071*ear*ridge*incident*grazing;
+    vec3 diffuse=light*incident*visibility;
+    diffuse*=vec3(1.,1.,1.02)+layer.blood*vec3(.022,-.012,-.004);
+    diffuse=mix(diffuse,vec3(luminance(diffuse)),.039*neck);
+    // The fold above the globe intercepts most of the grazing light
+    // before it reaches the upper surface of the lower lid.
+    float shelf=clamp(rim.y,0.,1.)*smoothstep(.27,.899,rim.x);
+    float tearAngle=.26+.74*abs(rim.w);
+    float lashOcclusion=shelf*tearAngle;
+    spec*=1.-.789*lashOcclusion;
+    diffuse*=1.-.164*lashOcclusion;
+    spec*=contact*sqrt(max(.001,masks.g))*(1.-.92*nostril);
+    spec*=1.-.822*wing.base*(1.-smoothstep(.04,.55,restNormal.z));
+    vec3 plate=normalize(pagePosition-P);
+    float ice=pow(max(0.,dot(mix(n,shaped,softFold),plate)),1.59);
     diffuse+=light*page*ice*.74*visibility;
     spec+=page*lobe(micro,plate,V,65.)*.018;
-    gl_FragColor=vec4(diffuse+spec+fuzz*tissue,1.);
+    // A smooth response over exposed skin, independent of the lamp's
+    // colour or intensity. Keep the narrow wet reflections at the eyes,
+    // the lips, ear cartilage and at the crest of the nose.
+    float cheekSpotting=grain(1197.*local);
+    float dry=1.-smoothstep(.34,.816,max(masks.b,wet));
+    dry*=1.-.89*max(ear,smoothstep(.48,.89,rim.x));
+    float mantle=.93-.347*cheekBloom;
+    vec2 highPoint=(abs(orbitOffset.xy)-vec2(6.9,23.))/vec2(15.,9.);
+    float curve=exp(-.5*dot(highPoint,highPoint));
+    curve*=smoothstep(6.,19.,-orbitOffset.y)*smoothstep(-.014,.009,local.z-orbit.z);
+    mantle+=.417*curve*cheekBloom;
+    mantle+=.528*curve*bare;
+    float tight=1.-smoothstep(.08,.403,footprint);
+    float oilgrain=1.+tight*(1.192*(cheekSpotting-.5)+.46*fineHeight);
+    spec*=mix(1.,mantle*max(.34,oilgrain),dry);
+    // The free edge of skin reflects the environment. At the lower
+    // cheek it faces the throat. Limit reflected light to the part
+    // of the hemisphere not occupied by the actor's own body.
+    float intoNeck=smoothstep(-.57,.18,-restNormal.y)*smoothstep(.03,.22,outside);
+    spec*=1.-.502*intoNeck*(1.-smoothstep(.08,.36,abs(dot(n,V))))*(1.-ear);
+    // The underside of the upper lid is shielded by the lash roots.
+    // Especially at a low practical, keep the wet catchlight on the eye.
+    float tarsus=upperShelf(rim);
+    spec*=(1.-.982*tarsus)*(1.-.67*softFold);
+    diffuse*=1.-.235*tarsus;
+    // A lip shades its wet inner rim from the blue cabin window.
+    float inside=clamp(-masks.a,0.,1.);
+    if(head){
+      spec*=1.-.971*max(smoothstep(.04,.35,inside),oralCavity());
+      spec/=1.+masks.b*2.16*luminance(spec);
+      // A fine broken salivary film remains on the vermilion. Less
+      // light is picked up on the dry upper lip or in the oral recess.
+      float lower=smoothstep(-.0014,.0057,bite.y-local.y);
+      float front=smoothstep(.16,.81,dot(n,V));
+      float vermilion=smoothstep(.23,.74,masks.b);
+      float fresh=lipMoisture*lower*front*vermilion;
+      diffuse*=1.-vec3(.043,.095,.085)*vermilion*lipMoisture;
+      spec*=1.-.59*vermilion*(1.-lipMoisture);
+      diffuse*=1.-.133*vermilion*(1.-lipMoisture);
+      float facet=grain(local*vec3(1920.,870.,1663.));
+      float grainCover=smoothstep(.697,.917,facet+1.09*fineHeight);
+      spec*=1.+fresh*(-.589+2.527*grainCover);
+      spec+=fresh*spec*grainCover*1.171;
+      // The back of the mouth only receives a faint red return between
+      // the two lips. It cannot see any of the cabin sources directly.
+      vec3 back=vec3(.053,.0081,.0073)*(.234*ambient+.064*luminance(incident));
+      diffuse=mix(diffuse,back,smoothstep(.31,.856,inside));
+    }
+    float fringe=1.-smoothstep(.0,.56,clamp(dot(n,V),0.,1.));
+    vec3 fuzz=fringe*incident*.007*fibre;
+    float backlight=1.-smoothstep(.038,.551,nostril);
+    vec3 radiance=diffuse+(spec+fuzz*masks.g)*backlight*(1.-smoothstep(.42,.82,inside));
+    // The vermilion receives only the diffuse light admitted by the
+    // moving contact. Scale the red return by that local energy so even a
+    // uniform field cannot shine through a closed mouth.
+    if(head){
+      float margin=1.-smoothstep(.23,.48,inside);
+      margin*=smoothstep(.06,.59,masks.b)*(1.-smoothstep(.004,.011,abs(local.y-bite.y)));
+      float shadow=1.-smoothstep(.11,.64,masks.g);
+      vec3 returnLight=min(.72*diffuse,ground*vec3(.16,.109,.076)*ambient);
+      radiance=mix(radiance,.88*radiance+.38*returnLight,margin*shadow);
+    }
+    lidEdge(radiance,n,V,incident,ground,spec);
+    gl_FragColor=vec4(clamp(vestibule(wing,radiance),vec3(.0001),vec3(2.)),reflectionMask);
   }`;
 
-const eye=`
-  ${lighting}
-  uniform vec3 center,upper,lower;
-  uniform vec3 colour,page;
-  // Lid landmarks are expressed in the moving eyeball's rest space.
-  // Light gets through the lower tear line. The upper one casts the shade.
-  float lidShadow(vec3 p){
-    vec2 top=(upper.xy-center.xy)*1000.;
-    vec2 base=(lower.xy-center.xy)*1000.;
-    vec2 d=p.xx-vec2(top.x,base.x);
-    float h=top.y-p.y-.024*d.x*d.x;
-    float b=p.y-base.y-.011*d.y*d.y;
-    return (.46+.54*smoothstep(-.65,2.16,h))*(.72+.28*smoothstep(-.41,1.84,b));
-  }
-  void main(){
-    vec3 n=normalize(N),V=normalize(cameraPosition-P),L=normalize(lamp-P);
-    vec3 p=(local-center)*1000.;
-    vec2 q=.995*(p.xy+vec2(.0,.14));
-    float theta=atan(q.y,q.x);
-    float r=length(q);
-    float rimDark=smoothstep(4.40,5.72,r);
-    float fibre=grain(vec3(normalize(q+.0001)*64.,r*.56))-.5;
-    float strand=sin(109.*theta+.64*r)+.58*sin(162.*theta-.61*r);
-    float ring=.59+.4*fibre+.086*strand+.11*sin(7.*r+4.*fibre);
-    vec3 iris=colour*(1.-.84*rimDark)*ring*(.67+.65*max(.0,-q.y*.27));
-    iris=iris*vec3(1.81,2.04,2.24)+vec3(.007,.004,.003)*(1.-rimDark);
-    iris=mix(iris,vec3(.0012,.0011,.0018),1.-smoothstep(2.79,3.05,r));
-    float vascular=grain(p*.25)*.052;
-    vec3 sclera=vec3(.341,.312,.296)-vascular;
-    vec3 pigment=mix(sclera,iris,(1.-smoothstep(5.66,6.03,r))*step(5.,p.z));
-    float off=length(p.xy*vec2(.071,.136));
-    float shade=(.706-.22*smoothstep(.24,1.03,off))*(.965-.35*smoothstep(-1.8,3.4,p.y));
-    float clear=lidShadow(p);
-    vec3 radiance=pigment*shade*(vec3(.52,.55,.67)+warm*max(.0,dot(L,n))*.57*warmth);
-    vec3 plate=normalize(vec3(.689,1.326,.246)-P);
-    radiance+=page*pigment*shade*.51*max(0.,dot(n,plate));
-    // Two separate catches: the low orange globe and a high window strip.
-    vec3 glint=warm*warmth*(2.45*lobe(n,L,V,1300.)+.091*lobe(n,L,V,99.));
-    glint+=vec3(.72,.83,1.)*(1.75*lobe(n,soft,V,890.)+.079*lobe(n,fill,V,183.));
-    glint+=page*.48*lobe(n,plate,V,556.);
-    // Broad reflection of the high transom, visible above the iris.
-    vec3 window=normalize(vec3(-.167,.404,.884));
-    glint+=vec3(.66,.79,1.)*(.064*lobe(n,window,V,79.)+.42*lobe(n,window,V,970.));
-    gl_FragColor=vec4(radiance*clear+glint*smoothstep(.16,.58,clear)*(1.-.61*smoothstep(2.3,5.,p.y)),1.);
-  }`;
+const eye=ocularMaterial(lighting,sources,sourceCount);
 
-const teeth=`
-  ${lighting}
-  uniform vec3 bite;
-  void main(){
-    vec3 n=normalize(N),V=normalize(cameraPosition-P),L=normalize(lamp-P);
-    vec3 p=(local-bite)*1000.;
-    float ambient=(.18+.67*smoothstep(-13.,-4.,p.z))*(1.-.78*smoothstep(7.,17.,abs(p.x)));
-    vec3 ivory=mix(vec3(.26,.205,.178),vec3(.12,.027,.020),smoothstep(4.8,8.6,abs(p.y)));
-    vec3 face=ivory*(.33+.49*max(.0,dot(n,soft))+.37*warm*max(.0,dot(n,L)));
-    gl_FragColor=vec4(ambient*(face+.18*warm*lobe(n,L,V,97.)),1.);
-  }`;
+const teeth=oralMaterial(lighting,sources,sourceCount);
 
+// Iris, iris radius and corneal curvature.
+// Both lengths are in millimetres. Each radius comes from the two
+// horizontal iris spans in the corresponding front portrait.
 const tone={
-  sophia:[0xb77b61,0x513020],mara:[0x975c3c,0x48281c],
-  captain:[0xa06341,0x51321f],malik:[0x73412b,0x3b2118]
+  sophia: {iris:0x2e211b,irisRadius:5.306,curvature:16.02,moisture:.924,earShade:.876,bloom:.925,pad:.818},
+  mara:   {iris:0x402b17,irisRadius:5.792,curvature:15.67,moisture:.31,earShade:.621,bloom:.169,pad:.474},
+  captain:{iris:0x37231b,irisRadius:5.727,curvature:15.64,moisture:.158,earShade:.497,bloom:.044,pad:.238},
+  malik:  {iris:0x372619,irisRadius:5.888,curvature:15.9,moisture:.107,earShade:.327,bloom:.075,pad:.186}
 };
 
-// Recover each reference camera's azimuth and elevation in head space.
-// The second portrait is lower than the first, especially for Malik and Mara.
-function bearing({rotation,shift}){
-  const inverse=new T.Quaternion().fromArray(rotation).invert();
-  const v=new T.Vector3(...shift).negate().applyQuaternion(inverse);
-  return new T.Vector2(Math.atan2(-v.x,v.z),Math.atan2(v.y,Math.hypot(v.x,v.z)));
-}
-
 export function complexion(key,meta,rest,texture,turn,light){
-  const front=bearing(meta.samples.front);
-  const turnOffset=bearing(meta.samples.turn).sub(front);
-  const [skinTone,iris]=tone[key];
+  const {iris,irisRadius,curvature}=tone[key];
+  if(!(irisRadius>0&&curvature>0))throw new Error('Invalid cornea for '+key);
   const colour=new T.Color(iris);
-  const materials=[];
+  const directors=crewLights(light);
+  const shadow=castShadows(light,meta,directors);
   function make(fragmentShader,fields={}){
-    const uniforms={lamp:{value:light.lamp},warmth:{value:light.power}};
-    for(const [k,v] of Object.entries(fields))uniforms[k]={value:v};
+    const uniforms={...directors.uniforms,reflectionMask:{value:1}};
+    for(const [k,v] of Object.entries({...shadow.fields,...fields}))uniforms[k]={value:v};
     const finish=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader});
-    finish.defaultAttributeValues.turning=[0,0,0];
-    materials.push(finish);
+    // Only a signed HDR intermediate explicitly requesting the mask gets
+    // a negative value. Ordinary cameras and transparent canvases keep 1.
+    finish.onBeforeRender=renderer=>{
+      const traced=renderer.getRenderTarget()?.texture.userData.traceReflections;
+      uniforms.reflectionMask.value=traced?-1:1;
+    };
+    if(fields.eyeFrame)prepareCornea(finish,light.cabinMap,key);
+    finish.defaultAttributeValues.pinna=[0];
+    finish.defaultAttributeValues.cartilage=[0,0];
+    finish.defaultAttributeValues.lidRegion=[-1,0,0,0];
+    for(const name of ['turning','reverse','complexionBase','bindNormal','skinSpan','albedoStops'])finish.defaultAttributeValues[name]=[0,0,0];
     return finish;
   }
-  const page=light.page??new T.Color(0);
-  const base=make(skin,{pigment:texture,second:turn,toward:0,raised:0,page,base:new T.Color(skinTone),
+  const folds=foldControls(key),tissue=tissueFields(key);
+  const throat=neckControls(key,meta);
+  const seal=tearContact(meta,rest);
+  const base=make(skin,{...seal.fields,headBasis:new T.Matrix3(),...folds.fields,...throat.fields,...tissue,dermal:dermalSample(key),skinWindow:grainWindow(key),...calibration(key),...pigmentProfile(key),...captureFields(meta.samples),
+    pigment:texture,second:turn,intrinsicStrength:Number(key==='sophia'),piercing:Number(key==='mara'),
+    lipMoisture:tone[key].moisture,earShade:tone[key].earShade,
+    cheekBloom:tone[key].bloom,cheekPad:tone[key].pad,
+    studioHair:Number(key==='malik'),lidClosure:0,
     orbit:new T.Vector3(...meta.eyes[1]),jaw:new T.Vector3().fromArray(rest,16958*3),
+    ala:new T.Vector3().fromArray(rest,11424*3).sub(new T.Vector3().fromArray(rest,17088*3)).multiplyScalar(1000),
     nose:new T.Vector3().fromArray(rest,17088*3),bite:new T.Vector3().fromArray(rest,2883*3)});
-  const enamel=make(teeth,{bite:new T.Vector3().fromArray(rest,2883*3)});
-  const eyes=meta.eyes.map((p,i)=>{
-    const ring=meta.rings[i];
-    const onLid=at=>new T.Vector3().fromArray(rest,ring[at]*3);
-    return make(eye,{center:new T.Vector3(...p),colour,page,
-      upper:onLid(3*ring.length/4),lower:onLid(ring.length/4)});
-  });
+  base.defines.LID_CONTACT=1;
+  if(light.master)base.defines.DERMAL_SURFACE=1;
+  Object.assign(base.uniforms,contactUniforms(key));
+  const aperture=lipOpening(meta.aperture);
+  const enamel=make(teeth,{bite:new T.Vector3().fromArray(rest,2883*3),...aperture.fields});
+  enamel.defines.DENTAL=1;
+  const margins=meta.eyes.map((p,i)=>lidProfile(meta.rings[i],p));
+  const eyes=meta.eyes.map((p,i)=>make(eye,{
+    curvature,
+    center:new T.Vector3(...p),colour,irisRadius,eyeFrame:new T.Matrix3(),...margins[i].fields
+  }));
   return {0:base,1:enamel,3:eyes[1],4:eyes[0],
-    lids(upper,lower){
+    express(pose){
+      folds.express(pose);
+      base.uniforms.lidClosure.value=T.MathUtils.clamp(pose.blink??0,0,1);
+    },
+    shade:shadow.shade,dispose(){seal.dispose();tissue.pores.dispose();shadow.dispose?.();},
+    contact(position){
+      base.uniforms.chinTip.value.fromBufferAttribute(position,16958);
+      aperture.follow(position);
+    },
+    lids(position,frames){
+      seal.pose(frames);
+      aperture.fields.headBasis.setFromMatrix4(frames[3]);
+      shadow.pose?.(frames[3]);
+      throat.pose(frames);
+      base.uniforms.headBasis.value.setFromMatrix4(frames[3]);
+      base.uniforms.neckPivot.value.fromArray(meta.joints[1]).applyMatrix4(frames[1]);
       eyes.forEach(({uniforms},i)=>{
-        uniforms.upper.value.copy(upper[i]);
-        uniforms.lower.value.copy(lower[i]);
+        uniforms.eyeFrame.value.setFromMatrix4(frames[4+i]);
+        margins[i].follow(position,frames[4+i],frames[3]);
       });
     },
-    incidence(angle,elevation){
-      const yaw=angle-front.x;
-      const tilt=elevation-front.y;
-      const side=yaw/turnOffset.x;
-      const up=(yaw*turnOffset.x+tilt*turnOffset.y)/turnOffset.lengthSq();
-      base.uniforms.toward.value=T.MathUtils.smoothstep(side,.02,.985);
-      base.uniforms.raised.value=T.MathUtils.smoothstep(up,.18,.87);
-      // Body and head share this material. Refresh it for this lens,
-      // including a cut from a reflected view to the principal camera.
-      base.uniformsNeedUpdate=true;
-    },
-    dim(amount){for(const mat of materials)mat.uniforms.warmth.value=amount;}};
+    dim:directors.dim
+  };
 }

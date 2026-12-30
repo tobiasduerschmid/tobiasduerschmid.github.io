@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import bpy
 import numpy as np
 from scipy.sparse import csr_matrix
-from cast_source import TONE
+from cast_pigment import albedo
 
 HEAD_SLOTS = ('Skin','Teeth','Saliva','Left eye','Right eye','Eye shell','Lashes','Eye edge','Cartilage')
 
@@ -20,12 +20,10 @@ def placeholder(name,slot,rgb,rough=.57):
     return mat
 
 
-def finish_skin(material,key):
-    """Use one pigment on both sides of the seam and carry it down to the hands."""
-    material.diffuse_color = (*TONE[key],1.)
+def finish_skin(material):
+    """Match scatter depth and highlight width on both sides of the seam."""
     material.roughness = .52
     bsdf = material.node_tree.nodes.get('Principled BSDF')
-    bsdf.inputs['Base Color'].default_value = (*TONE[key],1.)
     bsdf.inputs['Roughness'].default_value = material.roughness
     bsdf.inputs['Subsurface Weight'].default_value = .16
     bsdf.inputs['Subsurface Radius'].default_value = (1.,.37,.21)
@@ -34,7 +32,7 @@ def finish_skin(material,key):
 
 
 def skin_materials(name,key):
-    light = TONE[key]
+    light = albedo(key)
     slots = [light,(.78,.691,.537),(.24,.065,.060),(.18,.267,.29),(.18,.267,.29),
              (.415,.486,.50),(.022,.009,.006),(.325,.104,.078),light]
     return [placeholder(name,slot,dye) for slot,dye in zip(HEAD_SLOTS,slots)]
@@ -125,7 +123,7 @@ def make_skin(group,name,key,rig,data):
         obj['part'] = label
         return bind(obj,rig,data['bones'],weights)
     face = part('Head',skin_materials(name,key),head)
-    torso = part('Body',[placeholder(name,'Body',TONE[key])],body)
-    finish_skin(face.data.materials[0],key)
-    finish_skin(torso.data.materials[0],key)
+    torso = part('Body',[placeholder(name,'Body',albedo(key))],body)
+    finish_skin(face.data.materials[0])
+    finish_skin(torso.data.materials[0])
     return Skin(face,torso,head,body)

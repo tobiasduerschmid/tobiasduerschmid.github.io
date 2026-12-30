@@ -1,17 +1,19 @@
 // One shared set for the conversations, with a physical chair for the viewer.
 import * as T from '/three/three.module.js';
 import {model} from '/js/assets.mjs';
+import {readingHour,cabinLighting} from './film-cabin-light.mjs';
 import {stage,still} from './film-light.mjs';
-import {part,performer} from './film-actor.mjs';
+import {part,performer} from './crew/index.mjs';
 import {practicals,dress} from './film-portrait.mjs';
 import {mug} from './film-mug.mjs';
-import {casting,stationAt,direction} from './film-dialogue.mjs';
+import {casting,stationAt,resetSeats,direction} from './film-dialogue.mjs';
 import {readingGlass,laserDots} from './film-glass-entry.mjs';
 import {enamel} from './film-table.mjs';
 import {tableLight} from './film-table-light.mjs';
-import {fade} from './film-architect-camera.mjs';
 import {tableHands} from './film-hand-action.mjs';
+import {handLight} from './film-hand-light.mjs';
 import {pickup} from './film-kite.mjs';
+import {sightLines} from './film-lounge-coverage.mjs';
 import {coverage} from './film-lounge-camera.mjs';
 import {put,vec} from './film-forms.mjs';
 
@@ -42,7 +44,7 @@ async function seated(scene,light,master){
 }
 export async function lounge(tools,opening=false){
   const {renderer,capture}=tools;
-  const light={lamp:vec(.186,1.227,.195),power:1,page:new T.Color(0)};
+  const light={renderer,master:!!capture,lamp:vec(.186,1.227,.195),power:1,page:new T.Color(0),pagePosition:vec(.689,1.326,.246)};
   const [{scene,camera},shapes,annex,dialogue]=await Promise.all([
     stage({density:0,near:.015,far:85,grade:{
       exposure:1,shade:.15,reach:.09,lampHaze:0,bloom:.83,warmth:.25,
@@ -50,58 +52,70 @@ export async function lounge(tools,opening=false){
     }}),model('film-lounge'),model('film-annex'),part('dialogue.json')
   ]);
   dress(scene,shapes);
-  practicals(scene,shapes.about.lamps);
+  const fixtures=cabinLighting(shapes.about.lamps),extras=cabinLighting(annex.about.lamps);
+  practicals(scene,fixtures);
   dress(scene,annex);
-  practicals(scene,annex.about.lamps,{ambient:false});
+  practicals(scene,extras,{ambient:false});
   const lamp=scene.getObjectByName('03 • Portable lamp'),bulb=lamp.getObjectByName('Lamplight');
   const home=lamp.position.clone(),power=bulb.intensity;
   const star=scene.getObjectByName('Their star');
   const set=still({scene,camera},renderer,{eye:[.689,1.43,2.3],aim:[.69,1.38,.22],
     lens:{fov:41},probe:[.68,1.42,.44],reflections:.23});
+  light.cabinMap=scene.environment;
+  light.camera=camera;
+  readingHour(light);
+  const ambient=light.ambient;
   const {actors,cup,guest}=await seated(scene,light,!!capture);
   const hands=await tableHands({actors,light});
-  const {act,targets}=direction(actors,dialogue,light.lamp);
-  const lens=coverage(camera,targets);
+  const projection=handLight(actors);
+  const business=opening?null:await (await import('./film-carry-lamp.mjs')).carryLamp({
+    scene,camera,renderer,capture,actors,lamp,light,star
+  });
+  const {act,targets}=direction(actors,dialogue,light.lamp,business?.loop);
+  const lens=coverage(camera,targets),frameCast=sightLines(actors,camera);
   const [table,kite,pages]=await Promise.all([
     enamel(scene),pickup(scene,targets.kite),tableLight(scene,light,opening)
   ]);
   const {pane,holder}=await readingGlass(scene);
   const marks=opening?null:laserDots(pane);
   const story=opening?await (await import('./film-opening.mjs')).question(tools,scene,camera,pane):null;
-  const business=opening?null:await (await import('./film-carry-lamp.mjs')).carryLamp({
-    scene,camera,renderer,capture,actors,lamp,light,star
-  });
-  return {scene,camera,inner:story?.inner,update(frame){
-    for(const [key,actor] of Object.entries(actors)){
-      stationAt(actor.station,key);
-      actor.root.visible=true;
-      if(key==='captain')actor.station.translateZ(-.061*(1-fade(18.85,19.7,frame.time)));
-    }
+  return {scene,camera,inner:story?.inner,update(frame,levels){
+    resetSeats(actors,frame.time);
     guest.visible=frame.view!=='single'&&frame.view!=='table';
     cup.userData.fill(!frame.later);
     lamp.position.copy(home);
     lamp.rotation.set(0,0,0);
     bulb.intensity=power;
-    light.power=1;
+    light.power=levels?.lampGain??1;
+    light.ambient=ambient*(levels?.ambientGain??1);
+    light.star=1;
     star.visible=true;
     bulb.getWorldPosition(light.lamp);
     business?.prepare?.(frame);
+    light.star*=levels?.blueGain??1;
+    lens(frame);
+    frameCast(frame);
     act(frame.time);
     hands.update(frame);
     pages(frame);
     table.update(frame);
-    kite(frame);
-    lens(frame);
+    projection(kite(frame));
+    // The reading glass descends into its small stand after the question.
+    const dock=frame.number===5;
+    pane.scale.setScalar(dock?.49:1);
+    pane.position.y=dock?1.19:1.326;
+    light.pagePosition.copy(pane.position);
     pane.visible=frame.view==='wide'||frame.number===1;
     marks?.(frame.time,1.75);
     story?.update(frame);
     holder.material.opacity=frame.number===1?Math.min(.28,Math.max(0,frame.time-4.4)*.22):.28;
     business?.update(frame);
     bulb.getWorldPosition(light.lamp);
+    for(const actor of Object.values(actors))if(actor.root.visible)actor.shade();
   },dispose(){
     business?.dispose?.();
     hands.dispose();
-    for(const actor of Object.values(actors))actor.dispose();
+    for(const actor of Object.values(actors))actor.release();
     story?.dispose();
     table.dispose();
     set.dispose();

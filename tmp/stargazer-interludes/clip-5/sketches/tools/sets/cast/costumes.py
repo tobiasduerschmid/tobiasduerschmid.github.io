@@ -11,6 +11,8 @@ sys.path[:0] = [str(HERE),str(HERE.parent/'faces')]
 from assemble_cast import surface
 from cast_source import ARCHIVE, IDENTITIES, ROOT, TONE
 from cast_skin import clusters
+from cast_yarn import add_weaves
+from cast_response import changes,calibration,ROLL
 from cast_shade import solids, visibility
 from crew import load, read
 from packet import Stream, PIVOTS, xyz
@@ -35,13 +37,13 @@ def uv_corners(data):
     return corners,lookup
 
 
-def body_skin(data,member,stream,owners):
+def body_skin(data,member,stream,owners,edge_surface):
     """Retain every body triangle and split UV corner. Mirror the head skinning at the join."""
     head_edge,body_edge = data['seam'].T
     points = surface(member.body)
-    if np.abs(points[body_edge]-data['head_v'][head_edge]).max()>.000005:
+    if np.abs(points[body_edge]-edge_surface[head_edge]).max()>.000005:
         raise ValueError('Arm pose affected the head seam')
-    points[body_edge] = data['head_v'][head_edge]
+    points[body_edge] = edge_surface[head_edge]
     reduction = np.eye(len(PIVOTS))[owners]
     weights = clusters(data,'body')@reduction
     weights[body_edge] = clusters(data,'head')[head_edge]@reduction
@@ -84,22 +86,26 @@ def batch_cloth(material,parts,stream,tree):
                 colour=list(material.diffuse_color)[:3],roughness=material.roughness,
                 metallic=material.metallic,origin=origin.tolist(),scale=scale.tolist(),
                 position=stream.pack(packed,'<u2'),triangles=stream.pack(indices,'<u2'),
-                ambient=stream.pack(ambient,'u1'))
+                ambient=stream.pack(ambient,'u1'),collar=changes(parts,stream))
 
 
 def export(key,sitting=False,*,directory=ARCHIVE,output=OUTPUT):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     actor = load(bpy.context.scene,key,directory=directory)
+    data = read(key)
+    posed_skin = data['head_v']
     if sitting:
         from cast_seated import seated
-        marks = seated(actor)
+        marks = seated(actor,directory=directory/'seated')
     else:
-        actor.rest_arms()
-    data = read(key)
+        neutral = surface(actor.head)
+        actor.standing()
+        shift = surface(actor.head)-neutral
+        posed_skin = posed_skin+shift
     stream = Stream()
     owners = bone_families(data,PIVOTS)
     owner = dict(zip(data['bones'],owners))
-    body = body_skin(data,actor,stream,owners)
+    body = body_skin(data,actor,stream,owners,posed_skin)
     wardrobe = defaultdict(list)
     for item in actor.wardrobe:
         if any(owner[group.name] for group in item.vertex_groups):
@@ -111,6 +117,14 @@ def export(key,sitting=False,*,directory=ARCHIVE,output=OUTPUT):
     packet = dict(name=IDENTITIES[key],tone=TONE[key],body=body,wardrobe=pieces)
     if sitting:
         packet['seating'] = marks
+    else:
+        # The FBX splits the shoulders between body and head. Use exactly
+        # the relaxed armature's residual on the upper side of the seam.
+        active = np.flatnonzero(np.max(np.abs(shift),axis=1)>.0000005)
+        packet['standing'] = [stream.pack(active,'<u2'),stream.pack(xyz(shift[active]))]
+    if key in ROLL:
+        packet['roll'] = [*calibration(key),ROLL[key][2]]
+    add_weaves(packet)
     stream.write(key,packet,output/'seated' if sitting else output)
     print(key,len(pieces),'finishes,',body['moving'][1],'mobile skin points,',len(stream.data),'bytes',flush=True)
 

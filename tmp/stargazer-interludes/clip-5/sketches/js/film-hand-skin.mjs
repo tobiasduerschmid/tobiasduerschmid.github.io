@@ -1,8 +1,11 @@
 // Armatures use the same seated geometry and vertex IDs in every shot.
 import * as T from '/three/three.module.js';
 
-export async function motion(name){
-  const path='/assets/clip5/costumes/seated/'+name;
+import {vertexNormals} from './crew/normals.mjs';
+import {defaultLibrary} from './crew/library.mjs';
+
+export async function motion(name,assets=defaultLibrary){
+  const path=assets.motion(name);
   return Promise.all([read(path,'.json','json'),read(path,'.bin','arrayBuffer')]);
 }
 
@@ -35,14 +38,18 @@ export function part(clothes,meta,bytes,covered){
   const original=mesh.geometry,posed=original.clone();
   if(meta.name==='MetaHuman body'&&covered)sleeve(posed,new Uint16Array(bytes,...covered));
   const joint=new Uint8Array(bytes,...meta.joints);
-  const rest=new Float32Array(bytes,...meta.rest);
+  const base=new Float32Array(bytes,...meta.rest);
   const weights=new Float32Array(bytes,...meta.weights);
   const offsets=new Uint32Array(bytes,...meta.offsets);
   const ids=new Uint16Array(bytes,...meta.index);
+  const fold=mesh.userData.fold?.seated(ids,base);
+  const rest=fold?base.slice():base;
   const output=posed.attributes.position.setUsage(T.DynamicDrawUsage);
   const cull=mesh.frustumCulled;
+  posed.attributes.normal.setUsage(T.DynamicDrawUsage);
   return {
     deform(palette){
+      if(fold)fold(rest,clothes.userData.press??0);
       mesh.frustumCulled=false;
       mesh.geometry=posed;
       for(let n=0;n<ids.length;n++){
@@ -57,7 +64,7 @@ export function part(clothes,meta,bytes,covered){
         output.setXYZ(ids[n],px,py,pz);
       }
       output.needsUpdate=true;
-      posed.computeVertexNormals();
+      vertexNormals(posed);
     },
     reset(){
       if(mesh.geometry!==posed)return;

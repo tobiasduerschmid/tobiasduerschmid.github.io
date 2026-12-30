@@ -1,5 +1,6 @@
 """Local cloth compression where a uniform or hand bears on a solid surface."""
 import numpy as np
+from scipy.sparse import csr_matrix,diags
 from assemble_cast import surface
 
 
@@ -64,13 +65,67 @@ class Fit:
         near = self.hands&(distance<.04535)&(self.z<level+.111)
         self.delta[near,:2] += radial[near]*(.04535/distance[near]-1.)[:,None]
 
+    def shoulder_rest(self):
+        # Distribute the pressure through all layers of the flight suit.
+        # The patch fades out below the head seam and inside the armhole.
+        left,right = self.marks['shoulder_padding']
+        pad = np.where(self.x>0.,left,right)
+        rear = smooth((self.back-.034)/.096)
+        side = smooth((abs(self.x)-.081)/.075)
+        upper = smooth((self.z-1.04)/.084)*smooth((1.266-self.z)/.058)
+        self.delta[:,1] -= pad*rear*side*upper
+
+    def ease_armholes(self):
+        """Distribute the excess length where the raised sleeve pulls on the jacket."""
+        # Ease only the strained edges. Work along the sewn pattern so a
+        # fold near the breast cannot borrow points from the braid or cuff.
+        edges = self.piece.data.edges
+        indices = np.empty(2*len(edges),dtype='i4')
+        edges.foreach_get('vertices',indices)
+        a,b = indices.reshape(-1,2).T
+        length = np.linalg.norm(self.v[a]-self.v[b],axis=1)
+        tension = np.zeros(len(self.v))
+        for end in (a,b):
+            np.maximum.at(tension,end,length)
+        links = csr_matrix((np.ones(len(a)),(a,b)),shape=(len(self.v),)*2)
+        links += links.T
+        average = diags(1./np.maximum(links.sum(axis=1).A1,1.))@links
+        strain = smooth((tension-.012)/.015)
+        for _ in range(5):
+            strain = np.maximum(strain,.81*(average@strain))
+        self.relax(average,strain)
+
+    def relax(self,average,strain):
+        # Stop below the shoulder boards, clear of the elbow and seat.
+        span = smooth((abs(self.x)-.09)/.055)*smooth((.289-abs(self.x))/.069)
+        depth = smooth((.079-self.back)/.064)*smooth((self.back+.22)/.081)
+        height = smooth((self.z-.964)/.064)*smooth((1.24-self.z)/.071)
+        amount = (.65*span*depth*height*strain)[:,None]
+        points = self.v.copy()
+        for _ in range(24):
+            points += amount*((average@points)-points)
+        self.delta += points-self.v
+
     def contact(self):
         self.cup_wall()
-        self.compress(self.hands,self.table+.00012,.026,self.table_edge)
+        if 'shoulder_padding' in self.marks:
+            self.shoulder_rest()
+        # The Captain's thicker wool moves down by 0.7 mm when he turns
+        # a wrist at the rim. Keep that much pile on the compressed sleeve.
+        wool = self.piece.active_material.get('crew_slot')=='Midnight wool'
+        if wool and self.piece.name.endswith(' · Jacket'):
+            self.ease_armholes()
+        pile = .00091 if wool else .00012
+        if self.skin and 'forearm_clearance' in self.marks:
+            # The brass ring stands 0.9 mm above the table, 52 mm in
+            # from the rim. Ease off before the heel of the hand.
+            left,right = self.marks['forearm_clearance']
+            pile += np.where(self.x>0.,left,right)*smooth((self.table_edge+.12)/.055)
+        self.compress(self.hands,self.table+pile,.026,self.table_edge)
         self.compress(self.z>self.seat-.149,self.seat+(.006 if self.skin else .00014),.056,self.seat_edge)
         # The shoe's toe and heel blocks are separate patches on one plane.
         rail = self.marks['rail'][1]
-        self.delta[self.shin,2] = np.maximum(rail-self.z[self.shin],0.)
+        self.delta[self.shin,2] = np.maximum(rail+.00010-self.z[self.shin],0.)
         indices = np.flatnonzero(np.linalg.norm(self.delta,axis=1)>1.e-5)
         if not len(indices):
             return None

@@ -1,12 +1,13 @@
 // The physical lounge, practical lamps and fully articulated MetaHuman.
 import * as T from '/three/three.module.js';
+import { turning } from './film-opal.mjs';
 import { model } from '/js/assets.mjs';
 import { onMarks, place } from './film-blocking.mjs';
 import { stage, still } from './film-light.mjs';
 import { part, performer, readPose } from './film-actor.mjs';
 
-function fitting({ color, light, rough, metal, alpha }) {
-  const props = { color, metalness:metal, roughness:rough };
+function fitting(name, { color, light, rough, metal, alpha }) {
+  const props = { name, userData:{ shipFitting:true }, color, metalness:metal, roughness:rough };
   if (alpha<1) Object.assign(props, { transparent:true, opacity:alpha, depthWrite:false });
   if (light) Object.assign(props, { emissive:color, emissiveIntensity:light });
   return new T.MeshStandardMaterial(props);
@@ -15,7 +16,7 @@ function fitting({ color, light, rough, metal, alpha }) {
 export function dress(scene, shapes) {
   const { groups, finishes, actor={}, origins } = shapes.about;
   const materials = new Map(Object.entries(finishes).map(([name, spec]) =>
-    [name, name === actor.paint ? null : fitting(spec)]));
+    [name, name === actor.paint ? null : fitting(name, spec)]));
   for (const [name, props] of Object.entries(groups)) {
     if (Object.values(props).includes(actor.paint)) continue;
     const group = new T.Group();
@@ -23,7 +24,7 @@ export function dress(scene, shapes) {
     group.position.fromArray(origins[name] ?? [0,0,0]);
     scene.add(group);
     for (const [part, finish] of Object.entries(props)) {
-      const material = materials.get(finish);
+      const material = turning(part, materials.get(finish));
       const prop = new T.Mesh(shapes[part], material), local = new T.Group();
       local.name = part;
       local.position.fromArray(origins[part]).sub(group.position);
@@ -71,7 +72,7 @@ async function acting({renderer,capture,marks}) {
   place(shot.scene,marks);
   const {eye,aim,focus,fov}=shapes.about.cameras[0];
   const room=still(shot,renderer,{eye,aim,lens:{fov,focus,aperture:.33},
-    probe:[.04,1.38,.21],reflections:.23,release:actor.dispose});
+    probe:[.04,1.38,.21],reflections:.23,release:actor.release});
   actor.root.position.set(-.012,1.442-actor.eyeCenter.y,.074-actor.eyeCenter.z);
   shot.scene.add(actor.root);
   const lens=room.update;

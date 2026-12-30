@@ -74,8 +74,27 @@ def plate(dress,label,material,center,across,out,width,height,depth,rounding=Non
     rows = []
     for d,h in [(0.,-.0005),(0.,depth-bevel),(.31*bevel,depth-.24*bevel),(bevel,depth)]:
         rows.append((center+origin+corner*(radius-d)+outward*h).reshape(-1,3))
-    rows.append(center+outward*depth+(rows[-1]-center-outward*depth)*.001)
+    # A supporting loop separates the highlight on the rounded lip from
+    # the flat machined face, avoiding a diagonal across a rectangular tab.
+    face = center+outward*depth
+    flat = rows[-1]-face
+    rows.extend((face+flat*.964,face+flat*.001))
     dress.sheet(label,material,np.stack(rows,1),True,False)
+
+
+def stud(dress,label,material,centre,out,radius=.0012):
+    """Low domed rivet. The foot beds into the face of the mounting plate."""
+    away = unit(out)
+    line = np.cross(UP,away)
+    if np.linalg.norm(line)<.1:
+        line = np.cross(ACROSS,away)
+    line = unit(line)
+    tangent = np.cross(away,line)
+    theta = np.arange(9)*np.pi*2./9.
+    arcs = np.cos(theta)[:,None]*line+np.sin(theta)[:,None]*tangent
+    profile = [(1.,-.23),(.98,.18),(.76,.4),(.02,.49)]
+    vertex = np.stack([centre+radius*(arcs*w+away*h) for w,h in profile],1)
+    dress.sheet(label,material,vertex,True,False)
 
 
 def edge_band(dress,label,material,path,out,width,depth):

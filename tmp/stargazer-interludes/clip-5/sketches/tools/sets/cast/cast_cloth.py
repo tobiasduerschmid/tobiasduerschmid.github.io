@@ -3,8 +3,12 @@ import numpy as np
 from scipy.sparse import csr_matrix, diags, vstack
 from scipy.spatial import cKDTree
 from cast_pattern import Dress
+from cast_drape import shape_sleeve
 from cast_skin import bind, mesh_object
 from cast_textiles import ClothColours, grain
+from cast_response import draft
+from cast_fit import refit
+from cast_relief import quilt
 
 
 def sample_field(points,faces,neighbours,source):
@@ -58,10 +62,20 @@ def dress(group,name,key,rig,skin,data):
     uniform = Dress(key,data)
     uniform.body.remember_arms(rig)
     for label,material,points,faces in uniform.construct(reference,tree):
-        part = mesh_object(group,name+' · '+label,points,faces,[colours[material]])
-        part['part'] = 'Wardrobe'
-        grain(part,points)
+        taper = key=='captain' and material in ('Uniform','Stitch')
+        tailored = shape_sleeve(uniform.body,points) if taper else points
+        # Measure the skin before fitting the cloth. The folded edges
+        # inherit their own panel's weights, never the opposite sleeve.
         influence = sample_field(points,faces,tree,weights)
+        if key=='malik':
+            tailored,faces,influence = quilt(label,material,tailored,faces,influence)
+        part = mesh_object(group,name+' · '+label,tailored,faces,[colours[material]])
+        part['part'] = 'Wardrobe'
+        grain(part,tailored)
         bind(part,rig,data['bones'],influence)
+        draft(part,tailored,rig,key)
+        # Set the final drape after binding, so pressure keys and sleeve
+        # weights follow the same pattern in both native and player poses.
+        refit(part,key,label,rig)
         clothes.append(part)
     return clothes

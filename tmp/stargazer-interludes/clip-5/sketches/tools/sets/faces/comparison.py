@@ -5,12 +5,17 @@ perspective projections. The ear, lid, lip and nose anchors have fixed vertex
 indices, and no reference image is present in the comparison scene.
 """
 import json
+from pathlib import Path
+from functools import lru_cache
 import numpy as np
 from scipy.spatial.transform import Rotation
 from scipy.optimize import least_squares
 
 from portrait_uv import SOURCE, SITES, IDENTITY, smooth
-import sculpt
+if __package__:
+    from . import sculpt
+else:
+    import sculpt
 
 FOCAL = 1440./724.
 
@@ -23,8 +28,8 @@ def at(p,offset,angles):
     return Rotation.from_rotvec(angles).apply(p)+offset
 
 
-def image(p):
-    return .5+FOCAL*p[:,:2]*[1.,-1.]/(-p[:,2:3])
+def image(p,focal=FOCAL):
+    return .5+focal*p[:,:2]*[1.,-1.]/(-p[:,2:3])
 
 
 def perspective(points,landmarks,idx,centre,angle):
@@ -52,9 +57,20 @@ def reference(key,points,centre,front):
     return perspective(points,anchors,idx,centre,start)
 
 
+@lru_cache(maxsize=1)
+def calibrated_cameras():
+    """Use measured camera intrinsics for actors with both portrait plates."""
+    return json.loads(Path(__file__).with_name('portrait_lenses.json').read_text())
+
+
 def rest_view(key,points,eyes,straight=False):
     v = coordinates(points)
     center = coordinates(eyes*.001).mean(0)
+    saved = calibrated_cameras().get(key,{}).get('front' if straight else 'turn')
+    if saved is not None:
+        pose = dict(saved,center=center.tolist())
+        rays = Rotation.from_quat(pose['rotation']).apply(v-center)+pose['shift']
+        return pose,image(rays,pose['lens'])
     lens = reference(key,v,center,straight)
     a = Rotation.from_rotvec(lens[:3])
     yaw,tilt,roll = a.as_euler('YXZ',degrees=True)
@@ -64,20 +80,7 @@ def rest_view(key,points,eyes,straight=False):
     return pose,image(at(v-center,lens[3:],lens[:3]))
 
 
-def turn_skin(key,p,eyes):
-    # The close painting was made at four times the size of the original
-    # calibration grid. Coordinates never change with a turn or an expression.
-    uv = sculpt.printed(key).copy()
-    local = (p*1000.-eyes.mean(0))*[1.,-1.,1.]
-    x,d,h = local.T
-    half = .5*(eyes[1,0]-eyes[0,0])
-    q = x/half
-    # Stop before the outline, hair, earpiece, lighting plate and collar.
-    close = smooth(-2.25,-1.68,q)*smooth(1.88,1.38,q)
-    edge = smooth(-24.,7.,d)*smooth(1.86,1.15,h/half)
-    neck = smooth(p[16958,2]*1000.-3.,p[16958,2]*1000.+11.,p[:,2]*1000.)
-    gain = close*edge*neck
-    if key=='mara':
-        gain *= 1.-smooth(.624,.54,uv[:,0])*smooth(.472,.556,uv[:,1])
-    uv[:,1] = 1.-uv[:,1]
-    return np.c_[uv,gain]
+def turn_skin(key,data,rings,eyes):
+    from portrait_uv import register
+    uv,coverage = register(data,key,rings,eyes,True)
+    return np.c_[uv,coverage]

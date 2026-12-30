@@ -10,7 +10,8 @@ from carry_blocking import Action
 from carry_lens import lens, star_size
 from carry_path import START, END, FPS, stage
 from carry_skin import skin, covered
-from cast_seated import seated, set_controls, DIRECTORY
+from cast_seated import seated, set_controls
+from cast_source import ARCHIVE
 from crew import load, read
 from costumes import Stream, OUTPUT
 
@@ -35,10 +36,11 @@ def stage_keys(m):
                  lamp.handle,star_size(m.time)]
 
 
-def build():
+def build(*,directory=ARCHIVE,output=OUTPUT):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    member = load(bpy.context.scene,'sophia')
-    seated(member)
+    member = load(bpy.context.scene,'sophia',directory=directory)
+    folder = directory/'seated'
+    seated(member,directory=folder)
     marks,rotations = zip(*Action().take(member))
     names = sorted(set().union(*(p.keys() for p in rotations)))
     poses = continuous([[row.get(n,(1.,0.,0.,0.)) for n in names] for row in rotations])
@@ -51,8 +53,8 @@ def build():
     capsule = skin(member,names,poses,stream,lift=True)
     capsule.update(start=START,duration=END,fps=FPS,track=stream.pack(track),
                    lens=stream.pack(camera),count=len(marks))
-    stream.write('carry',capsule,OUTPUT/'seated')
-    np.savez_compressed(DIRECTORY/'Carry.npz',track=track,camera=camera,
+    stream.write('carry',capsule,output/'seated')
+    np.savez_compressed(folder/'Carry.npz',track=track,camera=camera,
                         joints=names,rotations=poses,start=START,rate=FPS,
                         covered=np.flatnonzero(covered(read(member.key))))
     print('Carry •',len(names),'controls,',len(marks),'samples,',

@@ -9,6 +9,7 @@ from mathutils import Euler, Vector
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE),str(HERE.parent/'lounge')]
 from pack import pack
+from film_surface import polish
 from studio import Set
 from cast_mug import NAME, FILE
 from mug_form import shell,grip,insignia
@@ -82,6 +83,7 @@ def build():
     bpy.context.view_layer.update()
     view()
     pack('film-mara-mug',stage.objects,about)
+    polish('film-mara-mug', [])
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(FILE),compress=True)
 

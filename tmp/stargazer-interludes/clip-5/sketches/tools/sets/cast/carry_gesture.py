@@ -12,12 +12,19 @@ from seat_solve import arm
 WRIST = np.array([-.0028328,.0852905,.0015917])
 GRIP = body.turn(body.Z,.9277)@body.turn(body.X,-20.073)@body.turn(body.Y,-7.2289)
 CLASP = np.array([
-    (40.85,58.807,48.16,-.512),
+    (40.10,55.507,47.16,-.512),
     (41.502,69.008,45.582,-1.327),
     (30.687,66.67,39.857,1.34),
     (7.958,28.727,13.644,3.124),
     (36.09,25.88,24.63,24.32)])
-OPEN = np.array([(1,9,5,1),(1,6,6,1),(3,8,6,2),(4,7,5,2),(11,16,3,30)])
+OPEN = np.array([(1,9,5,-3),(1,11,6,1),(4,14,6,8),(6,21,8,15),(11,16,3,30)])
+# Start to curl, fully closed, start to loosen, fully clear. The middle finger
+# hooks first. The index guides the approach and leaves first on release.
+TIMING = dict(index=(1.943,2.380,6.017,6.303),
+              middle=(1.845,2.339,6.051,6.342),
+              ring=(1.894,2.361,6.083,6.361),
+              pinky=(1.834,2.347,6.025,6.306),
+              thumb=(1.910,2.380,6.017,6.361))
 RELAXED = np.array([(11,14,5,0),(14,19,7,0),(17,22,7,0),(17,28,9,0),(5,8,3,-4)])
 SEATED = tuple(hand('sophia',side) for side in 'lr')
 DIGITS = tuple(SEATED[1].flexion())
@@ -39,8 +46,9 @@ def target(point,pole,orientation):
     return dict(to=point,pole=pole,aim=-orientation[:,1],palm=-orientation[:,2])
 
 
-def held(t):
-    return ease(t,1.91,2.38)*(1.-ease(t,6.017,6.361))
+def held(t,digit='thumb'):
+    start,closed,loosen,clear = TIMING[digit]
+    return ease(t,start,closed)*(1.-ease(t,loosen,clear))
 
 
 def grasp(lamp,t):
@@ -65,7 +73,7 @@ class Hands:
         p = mix(self.start,grip,arrive)+np.array([-.046,.066,.069])*up
         # The pads pass behind the rubber on the way up, then peel clear of
         # the moving arch before the handle drops against its upper stop.
-        p += np.array([.0013,.0111,.0075])*ease(t,1.193,1.613)*(1.-ease(t,1.613,1.921))
+        p += np.array([.0013,.0211,.0115])*ease(t,1.193,1.650)*(1.-ease(t,1.650,1.921))
         q = interpolate(self.basis,orientation,arrive)
         arm_pos = yaw.T@(p-root)
         arm_dir = yaw.T@q
@@ -83,16 +91,28 @@ class Hands:
         pole = mix(self.right['pole'],pull,arrive)
         pole = mix(pole,[-.132,.24,-.045],drop)
         wrist = target(arm_pos,pole,arm_dir)
-        ready = mix(SEATED[1].fingers,OPEN,ease(t,.927,1.826))
-        grip = mix(ready,CLASP,held(t))
+        # Let the wrist lift clear of the table before straightening the fingers.
+        ready = mix(SEATED[1].fingers,OPEN,ease(t,1.064,1.826))
+        closed = np.array([held(t,digit) for digit in DIGITS])
+        grip = mix(ready,CLASP,closed[:,None])
         return wrist,fingers(mix(grip,RELAXED,drop))
 
     def left_arm(self,t):
         slide = ease(t,1.99,3.865)
-        point = mix(self.left['to'],[.211,-.117,.863],slide)
+        # Let the hand hang outside the jacket as the thigh swings
+        # forward. Let the fingertips trail the palm by a few millimetres.
+        point = mix(self.left['to'],[.286,-.103,.864],slide)
         point += np.array([.039,.029,.075])*np.sin(np.pi*slide)
-        roll = hand_frame((-.13,-.26,-.99),(-1.,-.16,0.))
-        arm_dir = interpolate(self.left_basis,roll,slide)
+        # Draw the free hand back above the enamel. The hip turns first, so
+        # the fingers must stay almost level until they clear the near rim.
+        clear = ease(t,2.08,3.13)*(1.-ease(t,3.26,3.865))
+        point += np.array([0.,.016,.192])*clear
+        roll = hand_frame((.023,-.26,-.99),(-1.,-.16,0.))
+        arm_dir = interpolate(self.left_basis,roll,ease(t,2.49,3.865))
+        # The other arm reaches for the loop. Lift this elbow just enough to
+        # unweight the folded twill before the shoulder pivots over the table.
+        lift = ease(t,1.14,1.74)*(1.-ease(t,2.09,2.55))
         pole = mix(self.left['pole'],[.095,.194,-.075],slide)
+        pole += np.array([.014,0.,.013])*lift
         part = target(point,pole,arm_dir)
         return part,fingers(mix(SEATED[0].fingers,RELAXED,slide))

@@ -2,25 +2,11 @@
 // still-live recording is revealed to be playing in the ship's reading glass.
 import * as T from '/three/three.module.js';
 import {lastPage} from './film-lantern.mjs';
-import {look} from './draft-kit.mjs';
+import {glassFrame,handTime,pullback} from './film-lounge-camera.mjs';
 import {fade,between} from './film-architect-camera.mjs';
-import {vec,form} from './film-forms.mjs';
+import {form} from './film-forms.mjs';
 
-const [height,wide]=[.2475,.44];
-export function handTime(time){
-  return .55+.009*(1-Math.exp(-.28*time))+.125*fade(5.21,10.11,time);
-}
-export function pullback(camera,front,back){
-  const fov=between(34,41.75,back);
-  const start=height*.4995/Math.tan(17*Math.PI/180);
-  const lens=front.clone();
-  lens.z+=start+.0047;
-  lens.lerp(vec(.691,1.758,2.453),back);
-  lens.x+=.025*Math.sin(back*Math.PI);
-  const aim=front.clone().lerp(vec(.684,1.328,.178),back);
-  look(camera,lens.toArray(),aim.toArray(),{fov,aperture:.054*back,
-    focus:lens.distanceTo(front)+.161*back});
-}
+const [height,wide]=glassFrame;
 export async function question(tools,scene,camera,pane){
   const {renderer,capture}=tools;
   const play=await lastPage(tools);

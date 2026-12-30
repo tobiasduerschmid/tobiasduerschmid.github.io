@@ -8,14 +8,16 @@ import json
 import bpy
 from mathutils import Matrix
 import numpy as np
-from .binding import follower, attach_surface
+from .binding import bind_axes, follower, attach_surface
 
 
 ASSETS = Path(__file__).resolve().parents[4] / 'sketches/assets/clip5/groom'
-THICK = {'Hairline','Beard','Temple fade','Crest','Parting','Silk','Sweep','Underlayer','Twist','Chignon','Loops','Ringlets','Waves','Coils','Fade'}
+THICK = {'Hairline','Beard','Temple fade','Crest','Parting','Silk','Sweep','Underlayer',
+         'Twist','Chignon','Loops','Crown','Ringlets','Waves','Coils','Fade','Twists','Temples',
+         'Loose curls'}
 COLOURS = {
-    'sophia': (.9989,.071,.00073), 'mara': (.9993,.074,.00048),
-    'malik': (.9995,.109,.00034),
+    'sophia': (.964,.071,.041), 'mara': (.968,.074,.032),
+    'malik': (.983,.109,.014),
 }
 
 
@@ -63,8 +65,9 @@ def silver_colour(graph, shade, variation):
     graph.links.new(mix(dark,silver,pigment.outputs['Fac'],-410,200),shade.inputs['Color'])
 
 
-def shaft_material(key,colour):
-    mat = bpy.data.materials.new(key.title()+' • Keratin')
+def shaft_material(key, colour, *, vellus=False):
+    label = ' • Vellus' if vellus else ' • Keratin'
+    mat = bpy.data.materials.new(key.title()+label)
     mat.diffuse_color = (*colour,1.)
     mat.use_nodes = True
     graph = mat.node_tree
@@ -77,19 +80,23 @@ def shaft_material(key,colour):
     graph.links.new(shade.outputs[0],output.inputs['Surface'])
     info = graph.nodes.new('ShaderNodeHairInfo')
     info.location = (-900,400)
-    if key=='captain':
+    if key=='captain' and not vellus:
         shade.parametrization = 'COLOR'
         silver_colour(graph,shade,info.outputs['Random'])
     else:
         shade.parametrization = 'MELANIN'
-        melanin, red, variation = COLOURS[key]
+        # Fine down is translucent. Its low pigment lets the window
+        # light travel through the strand and emerge along the cheek.
+        melanin, red, variation = (.128, .246, .519) if vellus else COLOURS[key]
         shade.inputs['Melanin'].default_value = melanin
         shade.inputs['Melanin Redness'].default_value = red
         if 'Random Color' in shade.inputs:
             shade.inputs['Random Color'].default_value = variation
     # The peripheral lamps break into short glints on the outer sweep, while
     # the pilot's tight coils scatter more broadly than the combed waves.
-    roughness = {'sophia':.246, 'mara':.273, 'captain':.258, 'malik':.328}[key]
+    roughness = .414 if vellus else {
+        'sophia': .246, 'mara': .273, 'captain': .258, 'malik': .328
+    }[key]
     for prop,value in [('Reflection',.65),('Transmission',.66),('Secondary Reflection',.72),
                        ('Roughness',roughness),('Radial Roughness',.38),('IOR',1.55),('Random Roughness',.19)]:
         if prop in shade.inputs:
@@ -124,7 +131,12 @@ def twine(points, rng):
     b = rng.normal(0,.00026,(n,1,3)).astype('f4')
     phase = rng.uniform(0,2*np.pi,(n,1,1)).astype('f4')
     t = np.linspace(0.,1.,m,dtype='f4')[None,:,None]
-    companion = points + a + b*np.sin(8.*t+phase)*(.2+.8*t)
+    # Both hairs follow one follicle. Fade the separation in over 1.8 mm
+    # so even a close beard and clipped temple fade stay on the skin.
+    gap = np.linalg.norm(points-points[:,:1],axis=2,keepdims=True)
+    free = np.minimum(1.,gap/.0018)
+    free = free*free*(3.-2.*free)
+    companion = points + free*(a + b*np.sin(8.*t+phase)*(.2+.8*t))
     return np.concatenate((points,companion))
 
 
@@ -142,6 +154,10 @@ def strands(bundle, lock, shaft, rng):
     radius = data.attributes.get('radius') or data.attributes.new('radius','FLOAT','POINT')
     r = np.asarray(lock['radius'],dtype='f4')[None,:]
     r = r*rng.uniform(.92,1.34,(n,1)).astype('f4')
+    if 'width' in lock:
+        width = np.frombuffer(bundle.buffer,'u1',lock['n'],lock['width']).astype('f4')/128.
+        # A twined companion shares its parent's taper and diameter.
+        r *= np.tile(width,n//lock['n'])[:,None]
     radius.data.foreach_set('value',r.ravel())
     if grey is not None:
         data.attributes.new('silver','FLOAT','POINT').data.foreach_set('value',grey.ravel())
@@ -177,7 +193,8 @@ def attach(member):
     rest = bone.matrix_local @ Matrix.Translation((0,bone.length,0))
     face = np.empty((len(member.head.data.vertices),3),dtype='f4')
     member.head.data.vertices.foreach_get('co',face.ravel())
-    attachment = follower(member.head)
+    axes = bind_axes(member.head.data)
+    attachment = follower(member.head,orient=True)
 
     def link(data,record):
         obj = bpy.data.objects.new(data.name,data)
@@ -187,7 +204,7 @@ def attach(member):
         obj.parent_bone = 'head'
         obj.matrix_parent_inverse = rest.inverted()
         obj['part'] = 'Groom'
-        attach_surface(obj,attachment,record,bundle,face)
+        attach_surface(obj,attachment,record,bundle,face,axes)
     materials = {}
     coatings = bundle.data['finishes']
     coatings['Hair'] = [bundle.data['keyColor'],.675,.0,.0]
@@ -199,5 +216,8 @@ def attach(member):
     rng = np.random.default_rng(7285)
     shaft = shaft_material(key,bundle.data['keyColor'])
     for lock in bundle.data['locks']:
-        link(strands(bundle,lock,shaft,rng),lock)
+        surface = shaft
+        if lock['name'] == 'Vellus':
+            surface = shaft_material(key, bundle.data['keyColor'], vellus=True)
+        link(strands(bundle, lock, surface, rng), lock)
     return group

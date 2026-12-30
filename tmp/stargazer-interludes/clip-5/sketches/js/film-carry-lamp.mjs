@@ -1,35 +1,26 @@
 // The last answer. Keys, moving vertices and skin transforms all come from
 // the same native rig as film/blender/cast/seated/Carry.npz.
 import * as T from '/three/three.module.js';
-import {look} from './draft-kit.mjs';
+import {serviceLoop,pivotHeight} from './film-service-loop.mjs';
+import {seatRail} from './film-seat-rail.mjs';
+import {season} from './film-ship-finish.mjs';
 
 import {motion,sample,part} from './film-hand-skin.mjs';
 
-function traveller(actor,meta,bytes){
+function traveller(actor,meta,bytes,base){
   const parts=meta.parts.map(row=>part(actor.clothes,row,bytes,meta.covered));
   const frames=new Float32Array(bytes,...meta.palette);
   const palette=new Float32Array(meta.stride);
-  const rig=actor.clothes.parent,point=new T.Vector3(),turn=new T.Quaternion();
-  const world=new T.Matrix4(),base=new T.Group();
-  base.name='Sophia • Stand';
-  base.matrixAutoUpdate=false;
-  actor.root.add(base);
+  const rig=actor.clothes.parent;
   base.add(rig);
   return {
-    place(track,index,weight){
+    place(index,weight){
       sample(frames,meta.stride,index,weight,palette);
       for(const piece of parts)piece.deform(palette);
-      actor.root.updateWorldMatrix(true,false);
-      world.makeRotationFromQuaternion(turn.fromArray(track,4).normalize());
-      world.setPosition(point.fromArray(track,1));
-      base.matrix.copy(actor.root.matrixWorld).invert().multiply(world);
-      base.matrixWorldNeedsUpdate=true;
       rig.position.y=0;
     },
     reset(){
       for(const piece of parts)piece.reset();
-      base.matrix.identity();
-      base.matrixWorldNeedsUpdate=true;
     },
     dispose(){
       for(const piece of parts)piece.dispose();
@@ -42,7 +33,7 @@ function traveller(actor,meta,bytes){
 function handle(lamp){
   const hinge=new T.Group();
   hinge.name='Service loop';
-  hinge.position.set(0,.356,0);
+  hinge.position.set(0,pivotHeight,0);
   const loops=lamp.children.filter(piece=>piece.name.startsWith('Loop •'));
   if(!loops.length)throw new Error('The lamp has no service loop');
   lamp.add(hinge);
@@ -57,6 +48,27 @@ function handle(lamp){
     }
     hinge.removeFromParent();
   }};
+}
+
+// The battery housing has a deep undercut above its foot. When the base
+// clears the table the lower lip catches the same blue window as the crown.
+function housing(lamp,scene){
+  const foot=lamp.getObjectByName('Power cell').children[0];
+  const original=foot.material,metal=original.clone();
+  metal.envMap=scene.environment;
+  const table=lamp.position.y;
+  return {
+    expose(){
+      if(original.machineStock)season(metal,original.machineStock);
+      const open=T.MathUtils.smoothstep(lamp.position.y-table,0,.12);
+      metal.metalness=T.MathUtils.lerp(original.metalness,.53,open);
+      metal.roughness=T.MathUtils.lerp(original.roughness,.37,open);
+      metal.envMapIntensity=T.MathUtils.lerp(scene.environmentIntensity,2.85,open);
+      foot.material=metal;
+    },
+    reset(){foot.material=original;},
+    dispose(){foot.material=original;metal.dispose();}
+  };
 }
 
 // The inside surface of the laminated pane sits 73 mm behind the frame.
@@ -83,10 +95,12 @@ function glass(scene,lamp){
   });
   const loop=image.getObjectByName('Service loop');
   return {
-    show(hinge,t){
-      const intensity=.093+.907*T.MathUtils.smoothstep(t,4.24,5.807);
+    show(hinge,t,eye){
+      // A virtual image belongs behind the pane only from inside the cabin.
+      const incidence=T.MathUtils.smoothstep(eye.z,-1.75,-1.29);
+      const intensity=(.093+.907*T.MathUtils.smoothstep(t,4.24,5.807))*incidence;
       for(const [m,level] of materials)m.opacity=level*intensity;
-      plane.visible=true;
+      plane.visible=incidence>0;
       image.position.copy(lamp.position);
       image.quaternion.copy(lamp.quaternion);
       loop.rotation.copy(hinge.rotation);
@@ -145,50 +159,46 @@ function atmosphere(scene,lamp,star){
 }
 
 export async function carryLamp({scene,camera,actors,lamp,light,star}){
-  const [meta,bytes]=await motion('carry');
-  const actor=traveller(actors.sophia,meta,bytes);
+  const [meta,bytes]=await motion('carry',actors.sophia.clothes.userData.assets);
+  const loop=serviceLoop(meta,bytes,actors.sophia.root),{mark}=loop;
+  const actor=traveller(actors.sophia,meta,bytes,loop.carrier);
+  const seat=seatRail(actors.sophia);
   const {hinge,release}=handle(lamp);
   const reflection=glass(scene,lamp),air=atmosphere(scene,lamp,star);
+  const cell=housing(lamp,scene);
   const bulb=lamp.getObjectByName('Lamplight'),size=star.scale.clone();
-  const track=new Float32Array(bytes,...meta.track),lens=new Float32Array(bytes,...meta.lens);
-  const mark=new Float32Array(17),dolly=new Float32Array(9);
-  const eye=dolly.subarray(0,3),aim=dolly.subarray(3,6);
   let index=0,weight=0,active=false;
   function prepare(frame){
-    if(frame.number!==75)return;
-    const t=T.MathUtils.clamp(frame.seconds,0,meta.duration);
-    index=Math.min(Math.floor(t*meta.fps),meta.count-2);
-    while(index<meta.count-2&&track[(index+1)*17]<t)index++;
-    while(index>0&&track[index*17]>t)index--;
-    const a=track[index*17],b=track[(index+1)*17];
-    weight=T.MathUtils.clamp((t-a)/(b-a),0,1);
-    sample(track,17,index,weight,mark);
-    lamp.position.fromArray(mark,8);
-    lamp.quaternion.fromArray(mark,11).normalize();
+    if(frame.number!==75){reset();return;}
+    ({index,weight}=loop.place(frame.seconds,lamp));
     hinge.rotation.x=mark[15];
+    light.star=mark[16];
     bulb.getWorldPosition(light.lamp);
   }
   function reset(){
     if(!active)return;
     active=false;
+    seat(0);
+    loop.reset();
     actor.reset();
     hinge.rotation.x=0;
     star.scale.copy(size);
+    cell.reset();
     reflection.hide();
     air.hide();
   }
-  return {prepare,
+  return {prepare,loop,
     update(frame){
-      if(frame.number!==75){reset();return;}
+      if(frame.number!==75)return;
       active=true;
-      prepare(frame);
-      actor.place(mark,index,weight);
+      seat(frame.seconds);
+      actor.place(index,weight);
       star.scale.copy(size).multiplyScalar(mark[16]);
-      reflection.show(hinge,frame.seconds);
-      sample(lens,9,index,weight,dolly);
-      look(camera,eye,aim,{fov:dolly[6],aperture:dolly[7],focus:dolly[8]});
+      cell.expose();
+      loop.camera(camera);
+      reflection.show(hinge,frame.seconds,camera.position);
       air.show(camera,frame.seconds,mark[16]);
     },
-    dispose(){reset();actor.dispose();reflection.dispose();air.dispose();release();}
+    dispose(){reset();actor.dispose();cell.dispose();reflection.dispose();air.dispose();release();}
   };
 }

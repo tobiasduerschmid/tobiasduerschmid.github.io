@@ -61,3 +61,51 @@ def fit_lids(data,key):
         ahead = np.sqrt(np.maximum(0.,y[sel]**2+z[sel]**2-(z[sel]+lift)**2))
         head[sel,2] += lift*.001
         head[sel,1] -= np.clip(ahead+y[sel],-1.25,1.5)*.001
+
+    # The original neutral skin carries intact tiny folds in the canthi.
+    from sculpt import template
+    rest = template(key)[1]
+    fair_folds(head,rest,eyes)
+    crease_orientation(head,rest,data['head_tri'])
+
+
+def fair_folds(points,rest,eyes):
+    """Filter displacements in rest space. Preserve the thin tear-duct folds."""
+    from scipy.spatial import cKDTree
+    p = rest[:24049]*1000.
+    around = np.linalg.norm(p[:,None,:]-eyes[None,:,:],axis=2).min(axis=1)
+    ids = np.flatnonzero(around<38.)
+    x = p[ids]
+    tree = cKDTree(p)
+    # Blend across the very close, oppositely wound surfaces in a crease.
+    dist,index = tree.query(x,72)
+    w = np.exp(-.5*(dist/1.41)**2)
+    w /= w.sum(axis=1,keepdims=True)
+    change = points-rest
+    filtered = np.einsum('ij,ijk->ik',w,change[index])
+    points[ids] += smooth(38.,22.,around[ids,None])*(filtered-change[ids])
+
+
+def crease_orientation(points,rest,triangles):
+    """Retain the winding of narrow slivers along both lid margins.
+
+    A long thin triangle in a tear duct can invert even if all three points
+    still fall within a tenth of a millimetre of the fitted surface. Project
+    the shortfall onto its signed-area gradient, sharing the correction.
+    """
+    tri = triangles[(triangles<24049).all(1)]
+    a,b,c = rest[tri].transpose(1,0,2)
+    normal = np.cross(b-a,c-a)
+    area = np.linalg.norm(normal,axis=1)
+    normal /= np.maximum(area,1.e-15)[:,None]
+    for _ in range(5):
+        a,b,c = points[tri].transpose(1,0,2)
+        signed = np.einsum('ij,ij->i',np.cross(b-a,c-a),normal)
+        sel = (signed<area*.18)&(area>1.e-10)
+        if not sel.any():
+            return
+        n = normal[sel]
+        edges = np.stack([b[sel]-c[sel],c[sel]-a[sel],a[sel]-b[sel]],axis=1)
+        grad = np.cross(edges,n[:,None])
+        step = (area[sel]*.23-signed[sel])/np.sum(grad*grad,axis=(1,2))
+        np.add.at(points,tri[sel],grad*step[:,None,None])

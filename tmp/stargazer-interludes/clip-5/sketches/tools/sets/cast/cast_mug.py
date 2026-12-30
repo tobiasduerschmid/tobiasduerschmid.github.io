@@ -8,8 +8,10 @@ FILE = ARCHIVE/'seated'/'GalleyMug.blend'
 
 def mug(scene, marks, *, filled=True):
     """Return the prop handle. Its child meshes keep the solid wall and drink separate."""
+    from ship_finish import dress_fittings
     with bpy.data.libraries.load(str(FILE), link=False) as (_, selection):
         selection.collections = [NAME]
+    dress_fittings(selection.collections)
     group, = selection.collections
     scene.collection.children.link(group)
     handle, = [obj for obj in group.objects if obj.type=='EMPTY']

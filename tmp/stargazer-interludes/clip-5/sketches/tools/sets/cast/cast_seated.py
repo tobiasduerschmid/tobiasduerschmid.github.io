@@ -8,8 +8,8 @@ CONTACT = 'Lounge • Seat and tabletop'
 DIRECTORY = ARCHIVE/'seated'
 
 
-def package(key):
-    return DIRECTORY/(IDENTITIES[key]+'.npz')
+def package(key,directory=DIRECTORY):
+    return directory/(IDENTITIES[key]+'.npz')
 
 
 def set_controls(member,angles):
@@ -32,13 +32,13 @@ def correction(piece,indices,displacement):
     shape.value = 1.
 
 
-def seated(member,enabled=True):
+def seated(member,enabled=True,*,directory=DIRECTORY):
     """Apply the seated limbs and contact correctives, leaving root placement with the caller.
 
     Return JSON-compatible marks in the player's coordinates. Apply origin as
     (x,-z,y) to the Blender rig. A False second argument restores standing neutral.
     """
-    with np.load(package(member.key)) as packet:
+    with np.load(package(member.key,directory)) as packet:
         data = json.loads(str(packet['meta']))
         member.rest_arms(False)
         if enabled:

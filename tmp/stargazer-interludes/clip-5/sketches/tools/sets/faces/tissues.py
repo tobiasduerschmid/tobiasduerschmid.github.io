@@ -4,6 +4,7 @@ from scipy.sparse import csr_matrix
 from scipy.spatial import cKDTree
 
 from portrait_uv import smooth
+from lid_motion import closure
 
 
 def bone_families(data,roots):
@@ -23,38 +24,6 @@ def bone_families(data,roots):
 def clusters(data):
     return csr_matrix((data['head_w_val'],(data['head_w_row'],data['head_w_col'])),
                       shape=(len(data['head_v']),len(data['bones'])))
-
-
-def lids(points,eyes,rings):
-    # Arc the upper and lower lids independently over each cornea. The lash
-    # roots and tear line follow the actual moving edge, including in profile.
-    closed = np.zeros_like(points)
-    wide = np.zeros_like(points)
-    squint = np.zeros_like(points)
-    for center,loop in zip(eyes,rings[:2]):
-        p = points-center
-        x,d,z = (p*[1,-1,1]).T
-        lo,hi = loop[:31],np.r_[loop[0],loop[:29:-1]]
-        def edge(row):
-            order = row[np.argsort(x[row])]
-            return np.interp(x,x[order],z[order])
-        a,b = edge(lo),edge(hi)
-        gap = np.maximum(0,b-a)
-        upper = smooth(.34,.71,(z-a)/np.maximum(.15,gap))
-        falloff = np.where(z>b,z-b,np.maximum(a-z,0))
-        control = smooth(10.6,.75,falloff)*smooth(3.6,10.,d)*smooth(15.,7.8,z)
-        control[24049:30495] = 0.
-        control[loop] = 1.
-        close = (a+gap*.173-np.clip(z,a,b)+(.5-upper)*1.32)*control
-        closed[:,2] += close
-        r2 = d*d+z*z
-        advance = np.sqrt(np.maximum(0.,r2-(z+close)**2))-d
-        # Make room at the lid for the corneal bulge, especially in mid-blink.
-        closed[:,1] -= np.clip(advance,-1.1,2.4)*control+control*upper*1.13
-        wide[:,2] += (.24*upper-.067)*gap*control
-        squint[:,2] += (.28-.39*upper)*gap*control
-        squint[:,1] -= .39*control
-    return {'blink':closed,'wide':wide,'squint':squint}
 
 
 def muscles(data,eyes,rings):
@@ -117,7 +86,9 @@ def muscles(data,eyes,rings):
         inner = smooth(29.,14.,xs)
         shapes['inner'+letter] = up(7.*brow*inner)
         shapes['arch'+letter] = up(6.*brow*(1.-inner))
-    shapes.update(lids(p,eyes,rings))
+    skin_faces = data['head_tri'][data['head_mat']==0]
+    shapes.update(closure(p, eyes, rings,
+                          weights('EyelidUpper'), weights('EyelidLower'), skin_faces))
     return {name:delta*.001 for name,delta in shapes.items()}
 
 
@@ -140,6 +111,10 @@ def complexion(data,eyes,rings):
     breadth = p[6135,0]
     lip = smooth(breadth+2.,breadth*.79,abs(mx))*smooth(13.,7.,abs(mz))
     lip *= smooth(-14.,-4.,md)*smooth(0.,2.,dist)
+    # A spot on the cheek can be close to a lip in 3D, especially during
+    # a smile. Moisture follows the lip mesh right up to its painted edge.
+    from enamel import oral_layers
+    lip *= oral_layers(data,rings[2])>0
     palate = smooth(6.,1.,abs(mz))*smooth(breadth,breadth*.55,abs(mx))*smooth(1.,-5.,md)
     palate *= smooth(-35.,-13.,md)
     shade *= 1.-.92*palate

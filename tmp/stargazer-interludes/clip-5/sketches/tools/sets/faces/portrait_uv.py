@@ -9,8 +9,6 @@ from pathlib import Path
 
 import numpy as np
 from scipy.interpolate import RBFInterpolator, PchipInterpolator
-from scipy.optimize import least_squares
-from scipy.spatial.transform import Rotation
 
 ROOT = Path(__file__).resolve().parents[4]
 DATA = ROOT/'film/assets/faces'
@@ -48,23 +46,6 @@ def frame_axes(data):
     return np.array(centers)
 
 
-def lens(points,ids,landmarks):
-    # Fit rotation, scale and principal point together. Give the silhouette
-    # less influence than points on the firmly located centre of the face.
-    guides = points[ids[list(SITES)]]
-    goal = landmarks[list(SITES.values())]
-    centre = guides[12]
-    weight = np.ones(len(goal))
-    weight[-2:] = .45
-    def project(x,p):
-        r = Rotation.from_rotvec(x[:3]).apply(p-centre)
-        return x[4:6]+(r[:,[0,2]]*[1,-1])*x[3]/(1+r[:,1:2]/1080.)
-    def error(x):
-        return ((project(x,guides)-goal)*weight[:,None]).ravel()
-    pose = least_squares(error,np.r_[0.,0.,0.,3.3,goal[12]],loss='soft_l1',f_scale=7.).x
-    return project(pose,points)
-
-
 def margins(guess,rings,landmarks):
     for j,(loop,lines) in enumerate(zip(rings,BORDERS)):
         n = len(loop)//2
@@ -74,6 +55,26 @@ def margins(guess,rings,landmarks):
             x = guess[edge,0]
             u = np.clip((x-x[0])/(x[-1]-x[0]),0.,1.)
             xx = path[0,0]+u*(path[-1,0]-path[0,0])
+            if j==2:
+                # The far mouth corner can project behind the cheek.
+                # Parameterise each half of the lip separately. Using
+                # screen x across the whole lip curled the far edge back
+                # into the upper lip on Malik's angled exposure.
+                mid = n//2
+                def length(points):
+                    distances = np.linalg.norm(np.diff(points,axis=0),axis=1)
+                    return np.r_[0.,np.cumsum(distances)]/distances.sum()
+                mapped = np.zeros((len(edge),2))
+                for ids in (np.arange(mid+1),np.arange(mid,n+1)):
+                    target = path[:6] if ids[0]==0 else path[5:]
+                    src = guess[edge[ids]]
+                    t = length(src)
+                    aligned = PchipInterpolator(length(target),target)(t)
+                    correction = np.clip(aligned-src,[-4.1,-6.9],[4.1,6.9])
+                    mapped[ids] = src+correction*[.51,.74]
+                for k in range(0,n,4):
+                    yield edge[k],mapped[k]
+                continue
             if np.min(np.diff(path[:,0]))<=0:
                 xx = np.interp(u,np.linspace(0.,1.,len(path)),path[:,0])
                 yy = np.interp(u,np.linspace(0.,1.,len(path)),path[:,1])
@@ -85,46 +86,38 @@ def margins(guess,rings,landmarks):
                 yield edge[k], [xx[k],yy[k]]
 
 
-def bind(data,key):
-    source = IDENTITY[key]
-    portrait = json.loads((SOURCE/(source+'-master.landmarks.json')).read_text())
-    shape = np.array([portrait['width'],portrait['height']])
-    landmarks = np.asarray(portrait['points'])[:,:2]*shape
-    ids = np.array(json.loads((SOURCE/(source+'-sites.json')).read_text()))
-    rings = [np.asarray(l) for l in json.loads((SOURCE/'rings.json').read_text())]
+def register(data,key,rings,eyes,side):
+    from comparison import rest_view
+    from skin_regions import confidence, jaw_confidence
+    source = key+'-turn' if side else IDENTITY[key]+'-master.landmarks'
+    portrait = json.loads((SOURCE/(source+'.json')).read_text())
+    landmarks = np.asarray(portrait['points'])[:,:2]*1254.
     points = data['head_v'].astype(float)*1000.
-    guess = lens(points,ids,landmarks)
-    bindings = {ids[i]:landmarks[j] for i,j in SITES.items() if i not in (44,53,20,37,50,4,5,48,32)}
-    bindings.update(margins(guess,rings,landmarks))
-    # Keep the upper and lower rolls of the lip distinct where they meet.
+    frame,flat = rest_view(key,data['head_v'],eyes,not side)
+    guess = flat*1254.
+    # Only correct correspondences on a known seam. The nostril corners,
+    # for instance, aren't the alar margins in a face detector. They should
+    # retain their original projected lighting and the width of each nostril.
+    bindings = dict(margins(guess,rings,landmarks))
     for anchor,j in [(2905,13),(2883,14)]:
         bindings[anchor] = landmarks[j]
     anchors = np.array(list(bindings))
     residual = np.array(list(bindings.values()))-guess[anchors]
-    weights = np.full(len(anchors),.42)
-    weights[np.isin(anchors,ids[[1,28]])] = 14.
-    # Linear radial basis on the 3D rest mesh. A 3D distance keeps the lip
-    # and nostril corrections out of the back of the throat.
-    fit = RBFInterpolator(points[anchors],residual,kernel='linear',smoothing=weights)
-    uv = (guess+fit(points))/shape
-    eyes = frame_axes(data)
-    x,depth,h = ((points-eyes.mean(axis=0))*[1,-1,1]).T
-    half = np.diff(eyes[:,0])[0]*.5
-    u = abs(x)/half
-    edge = smooth(-12.,16.,depth)*smooth(2.36,1.91,u)
-    scalp = smooth(2.05,1.09,h/half)
-    jaw = points[ids[62],2]
-    neck = smooth(jaw-13.,jaw+8.,points[:,2])
-    coverage = edge*scalp*neck
-    # Keep the texture on the bridge, eyes and mouth even on a narrow head.
-    coverage = np.maximum(coverage,smooth(1.98,1.4,u)*smooth(-3.,8.,depth)*scalp*neck)
-    if key=='mara':
-        # Her radio boom is a separate prop, so only use the cheek above it.
-        u,v = uv.T
-        coverage *= 1.-smooth(.482,.437,u)*smooth(.589,.638,v)
-    # The inside of each nostril has its own cavity and occlusion.
-    nose = points-points[ids[64]]
-    wings = smooth(6.,2.,abs(abs(nose[:,0])-7.9))*smooth(5.5,1.,abs(nose[:,2]+5.8))
-    coverage *= 1.-wings*.88
+    weight = np.full(len(anchors),.8)
+    # The eye contours in the turn art were hand-placed on this portrait's
+    # actual corners. Avoid compressing the upper lid towards the tear duct.
+    if side:
+        weight[:40] = 2.4
+    fit = RBFInterpolator(points[anchors],residual,kernel='linear',smoothing=weight)
+    distance = np.min(np.linalg.norm(points[:,None,:]-points[anchors],axis=2),axis=1)
+    uv = flat+fit(points)/1254.*smooth(21.,4.,distance)[:,None]
+    cover = confidence(key,data,uv,frame,eyes,side)
+    cover *= jaw_confidence(uv,landmarks/1254.)
     uv[:,1] = 1.-uv[:,1]
-    return uv,coverage,eyes,rings
+    return uv,cover
+
+
+def bind(data,key):
+    rings = [np.asarray(l) for l in json.loads((SOURCE/'rings.json').read_text())]
+    eyes = frame_axes(data)
+    return *register(data,key,rings,eyes,False),eyes,rings

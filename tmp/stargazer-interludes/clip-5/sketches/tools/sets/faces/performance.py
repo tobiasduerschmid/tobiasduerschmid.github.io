@@ -1,6 +1,7 @@
 """Solve local original dialogue with the project's UE MetaHuman Animator adapter."""
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -58,5 +59,36 @@ def main():
         tmp.replace(target)
 
 
+def capture(project):
+    """Export each full side-specific take from the asset just solved."""
+    import unreal as ue
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from expressions import channels
+
+    lines = json.loads((project/'capture.json').read_text())
+    results = project/'expressions'
+    results.mkdir()
+    tools = ue.AssetToolsHelpers.get_asset_tools()
+    folder = '/Game/Voidbound/Capture'
+    if not ue.EditorAssetLibrary.make_directory(folder):
+        raise RuntimeError('Cannot create '+folder)
+    for line in lines:
+        clip = line['clip']
+        audio = solve.import_recording(ue,tools,folder,project/(clip+'.wav'))
+        asset = solve.perform(ue,tools,folder,clip,None,audio,tuple(line['mood']))
+        take = channels(asset,dict(line,fps=solve.curves.FPS))
+        if take is None:
+            raise RuntimeError(f'No complete MetaHuman take for line {clip}')
+        take['mood'] = line['mood']
+        (results/(clip+'.json')).write_text(json.dumps(take,allow_nan=False,separators=(',',':')))
+        ue.log(f"CREW {clip} preserved {len(take['channels'])} controls, {take['count']} frames")
+
+
 if __name__ == '__main__':
-    main()
+    if 'STARGAZER_CREW_PROJECT' not in os.environ:
+        raise RuntimeError('Use solve.sh to select a crew project')
+    project = Path(os.environ['STARGAZER_CREW_PROJECT'])
+    if project==ROOT/'study/keylight/performance':
+        main()
+    else:
+        capture(project)

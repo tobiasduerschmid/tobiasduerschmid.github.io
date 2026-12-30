@@ -6,9 +6,9 @@ import numpy as np
 DIRECTORY = Path(__file__).resolve().parents[4]/'sketches/assets/clip5/costumes/seated'
 
 
-def sample(key,time):
+def sample(key,time,*,directory=DIRECTORY):
     """Return a function (costume part name, seated positions) → posed positions."""
-    base = DIRECTORY/(key+'-hands')
+    base = directory/(key+'-hands')
     meta = json.loads(base.with_suffix('.json').read_text())
     blob = base.with_suffix('.bin').read_bytes()
     def read(ref,dtype='<f4'):

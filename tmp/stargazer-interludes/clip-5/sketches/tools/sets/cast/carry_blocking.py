@@ -6,7 +6,7 @@ from cast_source import BODY, IDENTITIES
 from seat_points import PLACEMENTS
 from seat_solve import legs
 from carry_path import CHAIR_YAW, PICKUP, PLACE, END, FPS, Lamp, cubic, ease, mix, portable
-from carry_gesture import Hands, ORIGIN, grasp
+from carry_gesture import Hands, ORIGIN, SITTING, grasp
 
 # Allow her elbow to lead the arc, opening her shoulders just before the turn.
 TURN = cubic((0.,CHAIR_YAW),(1.,CHAIR_YAW),(1.92,23.),(2.79,4.),(3.35,20.),
@@ -14,7 +14,7 @@ TURN = cubic((0.,CHAIR_YAW),(1.,CHAIR_YAW),(1.92,23.),(2.79,4.),(3.35,20.),
 
 
 def travel(t,lamp):
-    lift = ease(t,2.02,3.03)
+    lift = ease(t,1.72,3.085)
     step = ease(t,2.09,2.98)
     yaw = body.turn(body.Z,TURN(t)[0])
     wire = lamp if t<PLACE else portable(PLACE)
@@ -22,6 +22,13 @@ def travel(t,lamp):
     hip = grip-yaw@[-.11,-.36,0.]
     hip[2] = 0.
     root = mix(ORIGIN,hip,step)
+    # Roll off the back pad before turning across the seat bolster.
+    release = ease(t,1.24,1.91)*(1.-ease(t,1.97,2.37))
+    root += SITTING@[0.,-.010*release,0.]
+    # Put her weight over the planted heel until the left hip clears
+    # the table. Her wrist stays on the loop throughout this side step.
+    clearance = ease(t,2.39,2.86)*(1.-ease(t,2.86,3.46))
+    root += np.array([-.058,.062,0.])*clearance
     root[2] = ORIGIN[2]*(1.-lift)
     root[2] += .009*np.sin(10.*(t-3.02))*ease(t,3.,3.32)*(1.-ease(t,5.27,5.93))
     root += np.array([-.143,-.073,0.])*ease(t,6.34,7.453)
@@ -50,8 +57,8 @@ class Action:
         sign = 1 if left else -1
         place = self.place
         sole = .018
-        leg = legs(self.actor,side,place.rail+place.drop,place.foot[0 if left else 1],sole)
-        lift = ease(t,2.06,3.51) if left else ease(t,1.98,2.98)
+        leg = legs(self.actor,side,place,sole)
+        lift = ease(t,2.36,3.24) if left else ease(t,2.38,3.06)
         plant = self.actor.at('foot_'+side)
         neutral = [sign*.109,plant[1]-.054,sole+plant[2]+.022]
         step = np.pi*((t-3.26)/.604 + (1. if left else 0.))
@@ -60,6 +67,7 @@ class Action:
         delta = np.array([.022*sign,-.164*np.sin(step),.057*pass_height**2])
         leg['to'] = mix(leg['to'],neutral,lift)+phase*delta
         leg['to'][2] += .061*np.sin(np.pi*lift)
+        leg['out'] = mix(leg['out'],10.,lift)
         leg['heel'] = -17.*pass_height*phase
         return leg
 

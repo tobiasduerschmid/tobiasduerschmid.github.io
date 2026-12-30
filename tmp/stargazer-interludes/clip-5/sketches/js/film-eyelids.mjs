@@ -1,67 +1,87 @@
-// Real tapered filaments with their roots on the changing margins of the lids.
+// Each cilium is rooted along the actual curved span between canthi.
+// Use the short-hair material with the face's shadow atlas and fixtures.
 import * as T from '/three/three.module.js';
+import {keratin} from './film-groom-light.mjs';
 
-export function eyelashes(meta,master){
-  let seed=143;
-  const random=()=>((seed=Math.imul(48271,seed)>>>0)/4294967296);
-  const vertices=[],indices=[],strands=[];
-  const segments=master?6:4;
-  const female=['SophiaKo','MaraChawla'].includes(meta.name);
-  for(let side=0;side<2;side++){
-    const sign=side?1:-1;
-    for(const upper of [true,false]){
-      const loop=meta.rings[side];
-      const n=upper?(master?138:90):(master?61:33);
-      for(let j=0;j<n;j++){
-        const t=.049+.914*(j+random())/n;
-        const out=side?t:1-t;
-        const k=30*(upper?2-t:t),i=Math.floor(k);
-        const a=loop[i],b=loop[(i+1)%60];
-        const fall=Math.pow(Math.sin(Math.PI*t),.52);
-        const length=(.57+.43*random())*fall*(.4+.74*out)*(upper?(female?.0082:.0062):.0038);
-        const spread=sign*(.15+.45*out+.23*(random()-.5));
-        const thickness=(.89+.39*random())*(upper?.000076:.000044)*(master?1.:1.36);
-        const bend=(upper?.79:-.59)*(.76+.41*random());
-        strands.push({a,b,t:k-i,length,spread,thickness,bend,upper});
-        const start=vertices.length/3;
-        for(let q=0;q<=segments;q++){
-          vertices.push(0,0,0,0,0,0,0,0,0);
-          if(!q)continue;
-          for(let h=0;h<3;h++){
-            const row=start+3*q,j0=row+h,j1=row+(h+1)%3;
-            indices.push(j0-3,j1-3,j0,j0,j1-3,j1);
-          }
-        }
+import {follicles,strandShape} from './crew/cilia.mjs';
+
+function geometry(strands,segments){
+  const count=strands.length*(segments+1)*3;
+  const geo=new T.BufferGeometry(),indices=[];
+  function attribute(name,size,dynamic=true){
+    const a=new T.BufferAttribute(new Float32Array(count*size),size);
+    if(dynamic)a.setUsage(T.DynamicDrawUsage);
+    geo.setAttribute(name,a);
+    return a;
+  }
+  for(const name of ['position','normal','fibre'])attribute(name,3);
+  const dye=attribute('dye',3,false),lustre=attribute('lustre',4,false);
+  let index=0;
+  for(const {t,upper,bend} of strands){
+    const shade=(upper?.84:1.33)*(.66+.57*t);
+    for(let q=0;q<=segments;q++){
+      for(let k=0;k<3;k++){
+        dye.setXYZ(index,.009*shade,.0046*shade,.0033*shade);
+        lustre.setXYZW(index,.13+.49*t,Math.abs(bend)*.67,.124,q/segments);
+        const next=k<2?index+1:index-2;
+        if(q)indices.push(index-3,next-3,index,index,next-3,next);
+        index++;
       }
     }
   }
-  const geo=new T.BufferGeometry(),pos=new T.Float32BufferAttribute(vertices,3);
-  geo.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));
   geo.setIndex(indices);
-  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({color:0x160c0b,side:T.DoubleSide}));
+  return geo;
+}
+
+export function eyelashes(meta,master,headMesh,key){
+  const rest=headMesh.geometry.attributes.rest;
+  const points={};
+  for(const loop of meta.rings.slice(0,2)){
+    for(const index of loop)points[index]=new T.Vector3().fromBufferAttribute(rest,index).toArray();
+  }
+  const strands=follicles(key,meta.rings,points,master);
+  const segments=master?6:4;
+  for(const strand of strands)strand.knots=strandShape(strand,segments);
+  const geo=geometry(strands,segments);
+  const {position,normal,fibre}=geo.attributes;
+  const origin=new T.Vector3(...meta.eyes[0]).lerp(new T.Vector3(...meta.eyes[1]),.5);
+  origin.z-=.046;
+  const center=new T.Vector3();
+  const skin=headMesh.material[0].uniforms;
+  const mesh=new T.Mesh(geo,keratin({...skin,center:{value:center}},key,true));
   mesh.name='Cilia';
   mesh.frustumCulled=false;
-  const point=new T.Vector3(),other=new T.Vector3();
-  const local=new T.Vector3(),rotation=new T.Matrix3();
+  const point=new T.Vector3(),other=new T.Vector3(),base=new T.Vector3();
+  const dir=new T.Vector3(),lateral=new T.Vector3(),perp=new T.Vector3();
+  const radial=new T.Vector3(),rotation=new T.Matrix3();
+  const cos=[1,-.5,-.5],sin=[0,Math.sqrt(.75),-Math.sqrt(.75)];
   function follow(face,head,blink){
     rotation.setFromMatrix4(head);
-    let index=0;
-    for(const {a,b,t,length,spread,bend,thickness,upper} of strands){
+    center.copy(origin).applyMatrix4(head);
+    let i=0;
+    for(const {a,b,t,thickness,knots,hinge} of strands){
       point.fromBufferAttribute(face,a).lerp(other.fromBufferAttribute(face,b),t);
+      // Pivot the entire cilium about the root as the lid rolls down.
+      // A vertical bend alone changes its length halfway through a blink.
+      const c=Math.cos(hinge*blink),s=Math.sin(hinge*blink);
       for(let q=0;q<=segments;q++){
-        const u=q/segments;
-        const x=spread*length*u;
-        const y=(upper?.00029:-.00033)+length*(bend*u*u+(upper?.078-.61*blink:-.12)*u);
-        const z=.00036+length*(.94*u-.21*u*u);
-        const r=thickness*(1.-.97*u);
-        for(let side=0;side<3;side++){
-          local.set(x+r*(side===0?1:-.5),y+r*(side-1),z+(side===1?r:-.5*r));
-          local.applyMatrix3(rotation).add(point);
-          pos.setXYZ(index++,local.x,local.y,local.z);
+        const {x,y,z,dx,dy,dz}=knots[q];
+        const radius=thickness*(1.-.97*q/segments);
+        base.set(x,y*c-z*s,z*c+y*s).applyMatrix3(rotation).add(point);
+        dir.set(dx,dy*c-dz*s,dz*c+dy*s).normalize();
+        lateral.set(dir.z,0,-dir.x).normalize().applyMatrix3(rotation);
+        dir.applyMatrix3(rotation);
+        perp.crossVectors(dir,lateral);
+        for(let k=0;k<3;k++){
+          radial.copy(lateral).multiplyScalar(cos[k]).addScaledVector(perp,sin[k]);
+          normal.setXYZ(i,radial.x,radial.y,radial.z);
+          fibre.setXYZ(i,dir.x,dir.y,dir.z);
+          radial.multiplyScalar(radius).add(base);
+          position.setXYZ(i++,radial.x,radial.y,radial.z);
         }
       }
     }
-    pos.needsUpdate=true;
+    position.needsUpdate=normal.needsUpdate=fibre.needsUpdate=true;
   }
   return {mesh,follow};
 }

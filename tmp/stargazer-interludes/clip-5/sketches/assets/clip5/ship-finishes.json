@@ -1,0 +1,11 @@
+[
+  {"stock":["Blue alloy","Night alloy","Hamilton blue","Backplate"], "scale":2.1, "polish":0.89, "patina":1.0, "cloth":0},
+  {"stock":["Port bronze","Satin brass","Sill bronze","Copper","Nickel"], "scale":4.7, "polish":0.43, "patina":0.8, "cloth":0},
+  {"stock":["Port steel","Clear steel","Sill steel","Brushed steel","Rail","Sandblasted edge"], "scale":3.65, "polish":0.34, "patina":0.65, "cloth":0},
+  {"stock":["Port gasket","Rubber","Sill seating","Soft graphite","Seal","Cord","Cord • supply","Cord • earth"], "scale":4.1, "polish":0, "patina":0.56, "cloth":0},
+  {"stock":["Marine enamel","Burnt orange","Bone glaze","Oxide glaze"], "scale":6.4, "polish":0.14, "patina":0.69, "cloth":0},
+  {"stock":["Quilt","Seat • indigo fabric","Binding","Slub","Cabin linen"], "scale":3.61, "polish":0, "patina":1.13, "cloth":1},
+  {"stock":["Ochre","Worn ivory","Recirculation","Wet tread"], "scale":1.28, "polish":0.63, "patina":1.21, "cloth":0},
+  {"stock":["Ivy","Leaf","Vein"], "scale":8.5, "polish":0, "patina":1.58, "cloth":0},
+  {"stock":["Dusk","Ink"], "scale":4.7, "polish":0.12, "patina":1.17, "cloth":0}
+]

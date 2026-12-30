@@ -7,7 +7,8 @@ import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from crew import IDENTITIES,load,read
-from cast_seated import DIRECTORY,package,set_controls,correction
+from cast_source import ARCHIVE
+from cast_seated import package,set_controls,correction
 from assemble_cast import surface
 from seat_solve import pose
 from seat_contact import Fit
@@ -38,9 +39,9 @@ def contacts(member,marks,report):
     return clearance
 
 
-def assemble(key):
+def assemble(key,*,directory=ARCHIVE):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    actor = load(bpy.context.scene,key)
+    actor = load(bpy.context.scene,key,directory=directory)
     bpy.context.view_layer.update()
     skull = surface(actor.head)
     bones,marks = pose(actor)
@@ -63,10 +64,11 @@ def assemble(key):
     clearance = contacts(actor,marks,marks)
     if np.max(np.abs(clearance))>.002:
         raise ValueError('A seated limb missed its support plane')
-    DIRECTORY.mkdir(exist_ok=True,parents=True)
-    temporary = package(key).with_suffix('.new.npz')
+    destination = directory/'seated'
+    destination.mkdir(exist_ok=True,parents=True)
+    temporary = package(key,destination).with_suffix('.new.npz')
     np.savez_compressed(temporary,meta=json.dumps(meta,allow_nan=False),**arrays)
-    temporary.replace(package(key))
+    temporary.replace(package(key,destination))
     print(key,len(bones),'joint rotations,',len(meta['contacts']),'contact patches',flush=True)
 
 

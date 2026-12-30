@@ -12,8 +12,8 @@ for folder in (HERE.parent, HERE.parent/'cast', HERE):
     sys.path.insert(0,str(folder))
 import crew
 import groom
-from cast_rig import rotate
 from packet import study
+from native_action import gaze
 from portrait_uv import OUTPUT
 from native_skin import install
 from coordinates import FILES, xyz
@@ -33,7 +33,7 @@ def spotlight(scene,title,location,aim,watts,colour,size):
     ob.rotation_euler = (xyz(aim)-ob.location).to_track_quat('-Z','Y').to_euler()
 
 
-def room():
+def room(*, bench=True):
     # Keep the physical lounge and lamp intact. Drop the previous single-view
     # study in memory before appending the full, animated character.
     bpy.ops.wm.open_mainfile(filepath=str(FILES/'lounge/03.blend'),load_ui=False)
@@ -56,6 +56,10 @@ def room():
     scene.view_settings.exposure = .06
     front,side = sorted((o for o in scene.objects if o.type=='CAMERA'),key=lambda o:o.name)
     group = side.users_collection[0]
+    if not bench:
+        for camera in (front, side):
+            bpy.data.objects.remove(camera, do_unlink=True)
+        return scene
     profile = bpy.data.objects.new('C • Along the window',side.data.copy())
     group.objects.link(profile)
     for camera,eye,aim in [(side,(.402,1.45,.636),(.005,1.41,.068)),
@@ -81,15 +85,6 @@ def performance(take,when):
         end = min(len(values)-1,start+1)
         return values[start]+(offset-start)*(values[end]-values[start])
     return {k:sample(v) for k,v in take['channels'].items()}
-
-
-def gaze(rig,eye,center,yaw,nod):
-    rotate(rig,eye.name,yaw=yaw,nod=nod)
-    # The exported aiming joint is sometimes behind the actual orbit.
-    # Keep the center of each specific globe fixed while rotating it.
-    basis = eye.bone.matrix_local.to_3x3().normalized()
-    pivot = basis.transposed()@(Vector(center)-eye.bone.head_local)
-    eye.location = pivot-eye.rotation_quaternion@pivot
 
 
 def pose(member,eyes,acting,frame,location):

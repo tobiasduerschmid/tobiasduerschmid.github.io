@@ -22,12 +22,13 @@ def arm(actor,side,hand,table):
                 palm=(-np.sin(hand.roll)*sign,.0,-np.cos(hand.roll)))
 
 
-def legs(actor,side,rail,step,sole):
+def legs(actor,side,place,sole):
     sign = 1 if side=='l' else -1
     hip,knee,ankle = [actor.at(joint+side) for joint in ('thigh_','calf_','foot_')]
     span = np.linalg.norm(knee-hip)
-    support = [sign*.135,hip[1]-span*.92-step,rail+sole+ankle[2]]
-    return dict(to=support,pole=(.098*sign,-1.,.04),out=10.,heel=0.)
+    foot = place.foot['lr'.index(side)]
+    support = [sign*foot.offset,hip[1]-span*.92-foot.step,place.rail+place.drop+sole+ankle[2]]
+    return dict(to=support,pole=(.098*sign,-1.,.04),out=foot.out,heel=0.)
 
 
 def pose(member):
@@ -37,7 +38,7 @@ def pose(member):
     sole = .021 if key in ('malik','mara') else .018
     plan = {}
     for i,side in enumerate('lr'):
-        plan['leg_'+side] = legs(actor,side,place.rail+place.drop,place.foot[i],sole)
+        plan['leg_'+side] = legs(actor,side,place,sole)
         hand = RESTS[key][i]
         plan['fingers_'+side] = hand.flexion()
         plan['arm_'+side] = arm(actor,side,hand,place.table+place.drop)

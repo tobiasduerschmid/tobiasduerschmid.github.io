@@ -1,7 +1,11 @@
 // The full MetaHuman body and the individual garments in their fitted arm pose.
 // Every triangle and material comes from the editable cast files in film/blender.
 import * as T from '/three/three.module.js';
-import { deform } from './film-actor.mjs';
+import {vertexNormals} from './crew/normals.mjs';
+import { deform } from './crew/anatomy.mjs';
+import { pressure, fitting } from './film-collar.mjs';
+import { fabric, finish, releaseFabric } from './film-fabric.mjs';
+import { defaultLibrary } from './crew/library.mjs';
 
 const cast=new Set(['sophia','mara','malik','captain']);
 
@@ -9,105 +13,6 @@ async function read(url,method){
   const reply=await fetch(url);
   if(!reply.ok)throw new Error('Missing costume asset '+url+' ('+reply.status+')');
   return reply[method]();
-}
-
-const vertexShader=`
-  attribute float contact;
-  varying float clothLight;
-  varying vec3 point,rest,facing;
-  void main() {
-    clothLight=contact;
-    rest=position;
-    facing=mat3(modelMatrix)*normal;
-    vec4 p=modelMatrix*vec4(position,1.);
-    point=p.xyz;
-    gl_Position=projectionMatrix*viewMatrix*p;
-  }`;
-
-// The fibre pattern is in the cut and follows the body. Resolve the individual
-// threads only when the pixel footprint is smaller than a thread crossing.
-const fragmentShader=`
-  varying vec3 point,rest,facing;
-  varying float clothLight;
-  uniform vec3 dye,lamp;
-  uniform float power,metal,rough,wear,fibre;
-  float speckle(vec3 v){
-    v=fract(v*vec3(.183,.169,.211));
-    v+=dot(v,v.yzx+31.3);
-    return fract((v.x+v.y)*v.z);
-  }
-  float mottled(vec3 p) {
-    vec3 a=floor(p),w=fract(p);
-    w=w*w*(3.-2.*w);
-    vec3 x=vec3(1,0,0),y=vec3(0,1,0),z=vec3(0,0,1);
-    float u=mix(mix(speckle(a),speckle(a+x),w.x),mix(speckle(a+y),speckle(a+x+y),w.x),w.y);
-    float v=mix(mix(speckle(a+z),speckle(a+x+z),w.x),mix(speckle(a+y+z),speckle(a+x+y+z),w.x),w.y);
-    return mix(u,v,w.z);
-  }
-  float specular(vec3 n,vec3 l,vec3 v,float spread){
-    return pow(max(0.,dot(n,normalize(l+v))),spread);
-  }
-  void main(){
-    vec3 N=normalize(facing)*(gl_FrontFacing?1.:-1.);
-    vec3 V=normalize(cameraPosition-point);
-    vec3 L=normalize(lamp-point);
-    vec3 amber=vec3(1.,.592,.331),cool=vec3(.182,.527,1.);
-    vec3 soft=normalize(vec3(.62,.33,.87)),rim=normalize(vec3(-.70,.34,-.81));
-    float lampLevel=.95*power/(.35+dot(lamp-point,lamp-point)*7.);
-    float facingSoft=max(dot(N,soft),0.);
-    float facingRim=max(dot(N,rim),0.);
-    float facingLamp=max(dot(N,L),0.);
-    float fringe=pow(max(0.,1.-abs(dot(N,V))),3.);
-    float dyeField=mottled(rest*49.)-.5;
-    float dust=mottled(rest*381.)-.5;
-    float weave=0.;
-    #ifdef MASTER
-      float footprint=max(length(dFdx(rest)),length(dFdy(rest)));
-      float scale=1.-smoothstep(.00021,.00069,footprint);
-      vec2 thread=vec2(rest.x+rest.y*.31,rest.y-rest.x*.37+rest.z*.64)*4920.;
-      weave=scale*(.42*sin(thread.x)+.32*sin(thread.y)+.46*mottled(rest*1769.)-.23);
-    #endif
-    float irregularity=.32*dyeField+.66*dust+.47*weave;
-    float height=.00013*irregularity*fibre;
-    vec3 dx=dFdx(point),dy=dFdy(point),X=cross(dy,N),Y=cross(N,dx);
-    float area=dot(dx,X);
-    vec3 micro=normalize(N-sign(area)*(dFdx(height)*X+dFdy(height)*Y)/max(1.e-11,abs(area)));
-    float fray=mottled(rest*vec3(274.,637.,133.));
-    float scuff=wear*smoothstep(.1,.84,.8*dust-.54*dyeField+fray-.39);
-    vec3 pigment=mix(dye,dye*vec3(.36,.408,.48),scuff);
-    pigment*=1.+irregularity*(.47*fibre+.19);
-    vec3 incident=vec3(.161,.202,.289)+.88*facingSoft+cool*(1.72*facingRim)
-                 +amber*lampLevel*facingLamp;
-    float exponent=mix(235.,21.,rough);
-    vec3 highlights=vec3(.71,.85,1.)*specular(micro,soft,V,exponent)
-        +cool*specular(micro,rim,V,exponent*.71)*1.58
-        +amber*lampLevel*specular(micro,L,V,exponent*1.3);
-    vec3 diffuse=pigment*incident*(1.-metal*.75);
-    vec3 spec=mix(vec3(.075*(1.-rough)),pigment*1.86,metal)*highlights;
-    vec3 sheen=fringe*fibre*(cool*(.018+.079*facingRim)+amber*.033*facingLamp*lampLevel);
-    vec3 ceiling=reflect(-V,micro);
-    float strip=exp(-pow(abs(ceiling.y-.41)*13.,2.));
-    spec+=metal*vec3(.66,.74,.84)*(.12+.89*strip)*pigment;
-    float contactShadow=mix(.18,1.,pow(clothLight,1.35));
-    vec3 colour=diffuse*contactShadow+(spec+sheen)*sqrt(clothLight);
-    gl_FragColor=vec4(max(vec3(0.),colour),1.);
-  }`;
-
-function finish(part,master,light){
-  const dye=new T.Color(...part.colour);
-  const {roughness,metallic}=part;
-  if(!light)return new T.MeshStandardMaterial({
-    color:dye,roughness,metalness:metallic,side:T.DoubleSide
-  });
-  const cloth=roughness>.7;
-  return new T.ShaderMaterial({
-    name:part.name,vertexShader,fragmentShader,side:T.DoubleSide,
-    defines:master?{MASTER:1}:{},
-    uniforms:{lamp:{value:light.lamp},power:{value:light.power},dye:{value:dye},
-      metal:{value:metallic},rough:{value:roughness},
-      wear:{value:part.name==='Fired canvas' ? .77 : .23},
-      fibre:{value:cloth ? 1. : metallic ? .10 : .43}}
-  });
 }
 
 function geometry(points,indices){
@@ -118,14 +23,16 @@ function geometry(points,indices){
   return mesh;
 }
 
-function garment(part,bytes,master,light){
+function garment(part,bytes,master,light,fabrics,key,skin){
   const raw=new Uint16Array(bytes,...part.position);
   const points=new Float32Array(raw.length);
   for(let i=0;i<points.length;i++)points[i]=part.origin[i%3]+raw[i]*part.scale[i%3];
   const cloth=geometry(points,new Uint16Array(bytes,...part.triangles));
   const contact=part.ambient?new Uint8Array(bytes,...part.ambient):new Uint8Array(raw.length/3).fill(255);
   cloth.setAttribute('contact',new T.BufferAttribute(contact,1,true));
-  const mesh=new T.Mesh(cloth,finish(part,master,light));
+  cloth.setAttribute('cut',new T.BufferAttribute(points.slice(),3));
+  const mesh=new T.Mesh(cloth,finish(part,master,light,fabrics.tile,key,skin,fabrics.yarn));
+  if(part.collar)mesh.userData.fold=fitting(part.collar,bytes,cloth.attributes.cut.array);
   mesh.name=part.name;
   return mesh;
 }
@@ -147,7 +54,7 @@ function movingSkin(mesh,rest,meta,bytes){
       target.setXYZ(ids[j],animated.getX(j),animated.getY(j),animated.getZ(j));
     }
     target.needsUpdate=true;
-    mesh.computeVertexNormals();
+    vertexNormals(mesh);
   };
 }
 
@@ -164,6 +71,8 @@ function body(meta,bytes,skin){
   }
   const geometry3D=geometry(rest.slice(),new Uint16Array(bytes,...meta.triangles));
   geometry3D.setAttribute('rest',new T.BufferAttribute(rest,3));
+  // Keep the same rest-space epidermis through the head/body join.
+  geometry3D.setAttribute('bindNormal',geometry3D.attributes.normal.clone());
   geometry3D.setAttribute('uv',new T.BufferAttribute(uv,2));
   geometry3D.setAttribute('features',new T.BufferAttribute(features,4));
   const mesh=new T.Mesh(geometry3D,skin);
@@ -171,20 +80,87 @@ function body(meta,bytes,skin){
   return {mesh,move:movingSkin(geometry3D,rest,meta,bytes)};
 }
 
-export async function costume(key,{master=false,light,skin,seated=false}={}){
+export async function costume(key,{master=false,light,skin,seated=false,assets=defaultLibrary}={}){
   if(!cast.has(key))throw new Error('Unknown costume for '+key);
-  const path='/assets/clip5/costumes/'+(seated?'seated/':'')+key;
-  const [meta,bytes]=await Promise.all([read(path+'.json','json'),read(path+'.bin','arrayBuffer')]);
+  const path=assets.costume(key,seated);
+  const textile=light?fabric(assets):null;
+  let yarn,pattern;
+  const dispose=()=>{
+    if(yarn)releaseFabric(yarn,assets,pattern);
+    if(textile)releaseFabric(textile,assets);
+  };
+  try{
+    const [meta,bytes,tile]=await Promise.all([
+      read(path+'.json','json'),read(path+'.bin','arrayBuffer'),textile
+    ]);
+    // Earlier cast libraries have just the broad dye and wear tile.
+    pattern=meta.yarns;
+    if(pattern&&light)yarn=fabric(assets,pattern);
+    const fabrics={tile,yarn:await yarn};
+    const group=outfit(key,meta,bytes,{master,light,skin,seated,fabrics});
+    group.userData.assets=assets;
+    let held=true;
+    group.userData.dispose=()=>{
+      if(held)dispose();
+      held=false;
+    };
+    return group;
+  }catch(error){
+    dispose();
+    throw error;
+  }
+}
+
+// The neutral performer has no shoulder bias. When a dressed character
+// relaxes, the clavicles also affect the upper side of the FBX seam.
+function standingShoulders([indices,shift],bytes){
+  const ids=new Uint16Array(bytes,...indices);
+  const offsets=new Float32Array(bytes,...shift);
+  return position=>{
+    const target=position.array;
+    for(let i=0;i<ids.length;i++){
+      const a=3*ids[i],b=3*i;
+      target[a]+=offsets[b];
+      target[a+1]+=offsets[b+1];
+      target[a+2]+=offsets[b+2];
+    }
+    position.needsUpdate=true;
+  };
+}
+
+function outfit(key,meta,bytes,{master,light,skin,seated,fabrics}){
   const group=new T.Group();
   group.name=meta.name+' • Uniform';
   if(seated)group.userData.seating=meta.seating;
   const material=skin||new T.MeshStandardMaterial({color:new T.Color(...meta.tone),roughness:.52});
   const {mesh,move}=body(meta.body,bytes,material);
-  const uniforms=meta.wardrobe.map(part=>garment(part,bytes,master,light));
+  const uniforms=meta.wardrobe.map(part=>garment(part,bytes,master,light,fabrics,key,skin));
   group.add(mesh,...uniforms);
-  group.userData.pose=frames=>{
+  const collar=meta.roll?pressure(meta.roll):null;
+  const lip=skin?.uniforms?.collarEdge?.value;
+  const height=lip?.x;
+  const standing=meta.standing&&standingShoulders(meta.standing,bytes);
+  group.userData.pose=(frames,pose)=>{
+    if(standing&&pose&&!pose.torso)pose.shoulders??=standing;
     if(move)move(frames);
-    if(light)for(const part of uniforms)part.material.uniforms.power.value=light.power;
+    if(collar){
+      const amount=collar(frames);
+      group.userData.press=amount;
+      if(lip)lip.x=height-amount*(meta.roll[2]??0);
+      if(!group.userData.torso)for(const layer of uniforms){
+        const {geometry,userData}=layer;
+        if(!userData.fold?.standing(geometry.attributes.position.array,amount))continue;
+        geometry.attributes.position.needsUpdate=true;
+        vertexNormals(geometry);
+      }
+    }
+    if(light)for(const part of uniforms){
+      const fields=part.material.uniforms;
+      (fields.warmth??fields.power).value=light.power;
+      if(fields.star)fields.star.value=light.star??1;
+      fields.ambient.value=light.ambient??1;
+      fields.practical.value=light.practical??1;
+    }
   };
   return group;
 }

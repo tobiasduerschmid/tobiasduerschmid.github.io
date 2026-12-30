@@ -7,15 +7,14 @@ import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from carry_blocking import travel
 from carry_path import portable, PIN
-from cast_seated import DIRECTORY,seated,set_controls
+from cast_seated import seated,set_controls
 from cast_shade import visibility,solids
-from cast_source import IDENTITIES
+from cast_source import IDENTITIES, ARCHIVE
 from costumes import Stream,OUTPUT,uv_corners,surface
 from crew import load,read
 from cut_pose import cloth
 from hand_action import contact
-
-DIGITS = ('thumb','index','middle','ring','pinky')
+from hand_relief import DIGITS, relief, pack
 
 
 def smooth(values):
@@ -115,11 +114,13 @@ def occlusion(obj,data,active,props=()):
     return value
 
 
-def finish(key):
+def finish(key,*,directory=ARCHIVE,output=OUTPUT,archive=None):
+    folder = directory/'seated'
+    archive = archive or folder
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    member = load(bpy.context.scene,key)
-    marks = seated(member)
-    contact(member,12.5)
+    member = load(bpy.context.scene,key,directory=directory)
+    marks = seated(member,directory=folder)
+    contact(member,12.5,directory=folder)
     data = read(key)
     digits,pads = fingertips(data)
     x = np.abs(data['body_v'][:,0])
@@ -130,23 +131,29 @@ def finish(key):
     table = occlusion(member.body,data,live,props)
     carry = table
     if key=='sophia':
-        with np.load(DIRECTORY/'Carry.npz') as action:
+        with np.load(folder/'Carry.npz') as action:
+            # The lift keys omit the spine and clavicles. Restore the torso at
+            # the handoff or the earlier table lean moves the hand into the loop.
+            contact(member,float(action['start']),directory=folder)
             row = np.argmin(abs(action['track'][:,0]-3.54))
             set_controls(member,dict(zip(action['joints'],action['rotations'][row],strict=True)))
             carry = occlusion(member.body,data,live,[grip(action['track'][row,0])])
     colour = np.column_stack((table,carry,pads*255,falloff*255))
     if not np.isfinite(digits).all():
         raise ValueError('Missing nail crown on '+key)
+    tile = relief(key,data,digits)
     stream = Stream()
     order = uv_corners(data)[0][:,0].astype(int)
     mobile = np.flatnonzero(falloff[order]>0.)
     original = order[mobile]
     packet = dict(indices=stream.pack(mobile,'<u2'),
                   nail=stream.pack(np.rint(digits[original]*16380.),'<i2'),
-                  tone=stream.pack(np.rint(colour[original]),'u1'))
-    stream.write(key+'-palms',packet,OUTPUT/'seated')
-    np.savez_compressed(DIRECTORY/(key+'-palms.npz'),nail=digits.astype('f4'),
-                        tone=np.rint(colour).astype('u1'))
+                  tone=stream.pack(np.rint(colour[original]),'u1'),
+                  relief=pack(tile,stream))
+    stream.write(key+'-palms',packet,output/'seated')
+    archive.mkdir(exist_ok=True,parents=True)
+    np.savez_compressed(archive/(key+'-palms.npz'),nail=digits.astype('f4'),
+                        tone=np.rint(colour).astype('u1'),relief=tile)
     print(key,len(mobile),'hand points',len(stream.data),'bytes',flush=True)
 
 

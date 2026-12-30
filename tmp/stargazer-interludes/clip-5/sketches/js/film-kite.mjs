@@ -81,5 +81,6 @@ export async function pickup(scene,at){
     core.material.uniforms.spin.value=1.64*t;
     seat.material.emissiveIntensity=.48+1.92*lo;
     ripple(t,lo,hi);
+    return lamp;
   };
 }

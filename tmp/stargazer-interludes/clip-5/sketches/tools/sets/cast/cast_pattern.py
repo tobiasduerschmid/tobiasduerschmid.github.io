@@ -2,11 +2,13 @@
 from collections import defaultdict
 import numpy as np
 from cut_pose import Tailor, cloth
-from cast_collar import collar
+from cast_collar import collar,fit_throat
 from cast_denim import overshirt
 from cast_boots import boot,tuck
 from cast_finish import seams, panels
-from cast_trims import cuffs, front, shoulders, insignia
+from cast_trims import cuffs, insignia
+from cast_shoulder import shoulders
+from cast_facings import front
 
 
 class Dress:
@@ -41,7 +43,8 @@ class Dress:
             line = line[:-1]
         if len(line)<(3 if closed else 2):
             return
-        p,f = cloth.tube(line,radius,closed,sides=8)
+        sides = 5 if radius<.0014 else 6 if radius<.002 else 8
+        p,f = cloth.tube(line,radius,closed,sides=sides)
         self.collect(label,material,p,f[:,::-1])
 
     def button(self,label,material,centre,radius):
@@ -63,6 +66,8 @@ class Dress:
                 pattern.n = cloth.normals(pattern.v,pattern.f)
             seams(self,pattern,part)
             if not trouser:
+                if self.key=='captain':
+                    fit_throat(self,pattern)
                 panels(self,pattern)
                 if self.key=='sophia':
                     overshirt(self,pattern)

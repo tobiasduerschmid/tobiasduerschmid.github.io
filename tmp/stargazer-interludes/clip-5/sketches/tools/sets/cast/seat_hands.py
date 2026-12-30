@@ -33,11 +33,14 @@ RESTS = {
             (-6,-4,-2,1),(-27.7,-7.8,-1.5,-5.2))),
     ),
     'mara': (
-        Rest(.171,.045,.064,.0354, .080,.196,.110, (
-            (-.7,-3.4,-2.6,2),(-.6,-3.4,-2.7,1),(-3.4,-4.1,-1.9,1),
-            (-7.2,-4.9,-2.1,1),(-15.8,-8.1,-1.5,-4.6))),
-        # The thumb opposes four fingers around the 90 mm galley mug.
-        Rest(.10669,.046,.055,.0475, .1841,.35112,1.22817, (
+        # Leave a channel between the galley mug and the lamp. The left
+        # thumb folds alongside the cup while the index stays free to tap.
+        Rest(.104,.045,.064,.04065, .114,-.05,.17, (
+            (-2.864,13,4,-9.5),(-3.721,16,5,-1),(-8.215,21,5,9.8),
+            (-7.774,22,5,26.5),(-12,-6,-1,14))),
+        # Lift the right elbow around the shoulder-to-wrist axis so the
+        # sleeve clears the brass insert without moving the hand on the mug.
+        Rest(.10669,.048,.05747022,.0475, .1841,.35112,1.22817, (
             (-19,15.89,.6,-.35),(3.22,2.67,1.91,1.98),(8.79,-4.03,1.45,5.64),
             (2.69,5.89,1,11.22),(15.38,8.22,-.79,-47.32))),
     ),
