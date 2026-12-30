@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { mirrored as aroundIt } from './archive-face-mirror.mjs';
+import { mirroredSky } from './archive-vault-sky.mjs';
 import { otherLook } from './archive-face-other.mjs';
 import { filmCurve } from '../other-astronomers/lens.mjs';
 
@@ -97,6 +98,8 @@ float web(vec3 ray,vec3 to,vec2 p,mat3 ways) {
 export const createGlass = (shape, shared) => new T.Mesh(shape, new T.ShaderMaterial({ uniforms:shared, transparent:true, depthWrite:false, premultipliedAlpha:true, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
   vertexShader:'attribute float edge; varying float rim; varying vec3 world, out_, at, from; void main(){ rim=edge; from=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; at=position; out_=normalize(mat3(modelMatrix)*normal); world=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(world,1.); }',
   fragmentShader:`varying float rim; varying vec3 world, out_, at, from; uniform float fogged, mirrored, veiled, meets, dim, closed; uniform vec3 starLight, cardAt; uniform mat3 cardWays; uniform mat4 modelMatrix; uniform sampler2D portrait; ${aroundIt} ${otherLook} ${webOf}
+    ${mirroredSky}
+    uniform vec4 forelight;
     // Where in her portrait one looks through the glass here.
     vec2 behindIt() { vec3 way=at-from; float t=dot(cardAt-from,cardWays[2])/dot(way,cardWays[2]); vec3 p=from+way*t-cardAt; vec2 uv=vec2(dot(p,cardWays[0]),dot(p,cardWays[1]))/${card.wide}+.5; uv.x=mix(uv.x,1.-uv.x,mirrored); return uv; }
     void main(){
@@ -106,6 +109,8 @@ export const createGlass = (shape, shared) => new T.Mesh(shape, new T.ShaderMate
       // A coat as thin as breath makes it mirror a little more than bare glass. The second face of the glass, 3 mm behind the first, mirrors everything once more, a little beside, and the more so the more we look along it.
       vec3 aslant=(seen-n*facing)/max(facing,.25), ray=reflect(-seen,n), ray2=reflect(-seen,normalize(n-.021*aslant)); float mirrors=(both+.115*(1.-both))*2.4*(1.+.8*smoothstep(.45,.95,rim))*mix(1.,takenAt.w < 10. ? .05 : .17,her)*(1.+.9*closed);
       vec3 light=(withOther(around_(ray,0.),ray,meets)*.80+around_(ray2,.8)*.20)*mirrors;
+      float width=max(length(dFdx(ray)),length(dFdy(ray)));
+      if(place>1.5) light+=skyInGlass(world,ray,width)*mirrors*.51;
       // Nothing that is mirrored may stand on a face like paint.
       light/=1.+9.*her*max(light.r,max(light.g,light.b));
       // Lamps are so bright that one sees them in bare glass.
@@ -118,6 +123,19 @@ export const createGlass = (shape, shared) => new T.Mesh(shape, new T.ShaderMate
       light+=fromLamps(world,-n)*(specks*.05+smear*smear*.006);
       // The glass leans farther forward at its top than the egg it is cut from, so the image of the star stands high under the frame and never before an eye.
       mat3 ways=mat3(modelMatrix); vec3 high=reflect(-seen,normalize(n-.31*normalize(ways[1]))); light+=starLight*gold*arrived(toStar)*web(high,toStar,at.xy,ways)*.30*(1.-.5*her);
+      // Just before the cut to the hall, the first dust catches the
+      // light in the upper curve of the visor. Keep her eyes clear.
+      if(forelight.w>0.) {
+        vec3 axis=forelight.xyz;
+        vec3 arc=normalize(cross(axis,vec3(0.,1.,0.)));
+        vec3 rise=reflect(-seen,normalize(n-.23*normalize(ways[1])));
+        float x=dot(arc,rise), y=dot(cross(arc,axis),rise)-.12*x+.51*x*x;
+        float band=exp(-3.2*x*x-92.*y*y)*smoothstep(.36,.88,dot(axis,rise));
+        float glints=starNoise(vec2(24.*x,11.*y));
+        float jewels=starNoise(vec2(39.*x,22.*y));
+        vec3 glint=vec3(1.,.62,.26)*band*(.127+.43*pow(glints,3.)+5.6*pow(jewels,9.));
+        light+=glint*forelight.w*(1.-.79*her);
+      }
       for (int i=0;i<2;i++) { vec3 d=lampAt[i]-world; float far2=dot(d,d); light+=lampLight[i]*web(ray,d*inversesqrt(far2),at.xy,ways)*.05/(far2+.06); }
       // Her breath: thickest before her mouth, gone first where it is thin.
       vec2 mouth=(at.xy-mouthAt)/vec2(.052,.040); float uneven=.55*soft_(at.xy*90.)+.30*soft_(at.xy*230.+4.)+.15*soft_(at.xy*700.), cloud=exp(-dot(mouth,mouth)*(1.35-.5*fogged)), fog=clamp(smoothstep(.30,.75,fogged*cloud*1.5+uneven*.45-.22)*fogged,0.,1.);

@@ -1,7 +1,7 @@
 import { sizes } from './glass-dance.mjs';
 import { between as mixedForms, forms } from './glass-fingers.mjs';
 import { grips, gripsAt, hisHands, joined, moments, signFalls } from './glass-light-steps.mjs';
-import { atItsRim, bookAt } from './glass-plate-hold.mjs';
+import { atItsRim, bookAt, glassPinch } from './glass-plate-hold.mjs';
 import { begins, flashAt, herBay, inBay } from './glass-scenes.mjs';
 import { onUprights } from './glass-shelves-hands.mjs';
 import { posts } from './glass-shelves-steps.mjs';
@@ -36,15 +36,26 @@ const between = (one, other, share) => ({ at:mixed(one.at, other.at, share), ahe
 
 /** Her right hand at the side of the plate, all the time, and well up on it, so that it is over his head when the plate is before him. */
 function herRight(after, plate) {
-  const { form, ...hand } = atItsRim(1, { ...plate, middle:plus(plate.middle, plate.up, gripsAt(after)[0]) });
-  return { ...hand, share:1, closes:1, around:form };
+  const { at, ahead, back } = atItsRim(1, { ...plate, middle:plus(plate.middle, plate.up, gripsAt(after)[0]) });
+  return { at, ahead, back, share:1, closes:1, around:glassPinch };
+}
+// She catches the word below her fingers, with the heel of the glove
+// facing the glass. Keep the centre on the ray as she rolls her palm up.
+export function palmInLight(after) {
+  const light = Math.min(moments.moves+.17, Math.max(moments.inHerPalm-.40, after));
+  const centre = plus(inHall(signFalls(light)), toStar(after), .027);
+  const ahead = unit(wayInHall([.817, .483, .315])), back = unit(wayInHall([.354, .012, -.935]));
+  return {
+    ahead, back, at:plus(plus(centre, back, .031), ahead, -.060),
+    elbow:wayInHall([-.846, -.346, -.406]),
+  };
 }
 const corner = 50*degrees;
 /** Her left hand: at the lower left corner of the plate, from below, or open in the light behind it. It waits where the sign is going to fall, carries it over to him, and only there it lets it go. */
 function herLeft(after, { right, up, front, middle }) {
   const [edge, inLight] = grips.left(after).map(mostly), share = Math.min(1, edge+inLight);
   if (share <= 0) return false;
-  const star = toStar(after), falls = inHall(signFalls(Math.min(moments.letsGo, Math.max(moments.inHerPalm, after)))), fingers = wayInHall([.80, .52, -.12]), ahead = unit(plus(fingers, star, -dot(fingers, star))), palm = { at:plus(plus(falls, star, -.030), ahead, -.052*sizes[0]), ahead, back:scaled(star, -1) };
+  const palm = palmInLight(after);
     // The hand comes to the lower left corner from below, so it is turned by so much from the side of the plate towards its lower edge.
   const c = Math.cos(corner), s = Math.sin(corner), outwards = plus(scaled(right, c), up, s), holds = atItsRim(-1, { right:outwards, up:plus(scaled(up, c), right, -s), front, middle:plus(middle, outwards, -.034) });
   return { ...between(palm, holds, edge/share), share, closes:share, around:mixedForms(forms.bowl, holds.form, edge/share) };

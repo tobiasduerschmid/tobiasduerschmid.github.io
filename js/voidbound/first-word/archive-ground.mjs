@@ -4,15 +4,16 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { onlyTellsTheLens, prepareBelow } from './archive-dust-below.mjs';
 import { createCrumbs, createFlyingGrains, createStones } from './archive-dust-grains.mjs';
 import { floorWide, preparePrints } from './archive-dust-prints.mjs';
-import { strokesOf, touches } from './archive-dust-strokes.mjs';
-import { createMoment, field, firstStrokes, preparePushing, pushDust } from './archive-dust-traces.mjs';
+import { wardrobe } from './archive-suit-nets.mjs';
+import { strokesOf, soleOfGlove } from './archive-dust-strokes.mjs';
+import { createMoment, field, preparePushing, pushDust } from './archive-dust-traces.mjs';
 import { createClearFloor, createRecords } from './archive-records.mjs';
 import { createFloorMirror } from './archive-floor-mirror.mjs';
 import { programsReady, startPasses } from './archive-programs.mjs';
 import { createPlain } from './archive-plain.mjs';
 import { dustColour, readDust, regolith, regolithShadow } from './archive-regolith.mjs';
 import { doorAt } from './glass-door.mjs';
-import { begins, scenes, when } from './glass-scenes.mjs';
+import { archive, begins, scenes, when } from './glass-scenes.mjs';
 import { window_ } from './hall-measures.mjs';
 
 /** When his right knee touches the dust, and where in the x and z of three.js, see glass-kneeling.mjs. */
@@ -45,24 +46,28 @@ function flatNet(middle, wide, many, hole) {
 export async function createGround(kit) {
   const { renderer, rest, stagedAt, lamps } = kit;
   const root = new T.Group();
-  /** Her right hand AFTER so many seconds: its wrist and its palm in three.js. */
-  const handAt = after => { const v = stagedAt(after).people[0].pose.palms; return { w:[v[6], v[7], -v[8]], p:[v[9], v[10], -v[11]] }; };
-  const strokes = strokesOf(handAt, 2, scenes.door-.05), pushing = preparePushing(), moment = createMoment(renderer), walked = preparePrints(), wiping = prepareBelow('dust', { handAt, from:when.found, to:scenes.door, touches }), kneeling = prepareBelow('door');
+  const poseAt = after => stagedAt(after).people[0].pose;
+  const start = archive.from-begins;
+  const pushing = preparePushing(), moment = createMoment(renderer), walked = preparePrints();
+  const wiping = prepareBelow('dust', moment.texture), kneeling = prepareBelow('door');
   // The graphics card builds all these programs beside each other while the tiles are on their way.
   startPasses(renderer, [...Object.values(pushing), ...[moment, walked, wiping, kneeling].flatMap(({ passes }) => passes)]);
-  const tiles = await readDust(renderer);
+  const [tiles, meshes] = await Promise.all([readDust(renderer), wardrobe(kit)]);
   await programsReady(renderer);
-  const pushed = await pushDust(renderer, pushing, { handAt, first:firstStrokes, parts:strokes.parts, rest });
+  const glove = soleOfGlove(renderer, poseAt(start), meshes);
+  const strokes = strokesOf(poseAt, start, scenes.door);
+  const below = wiping.hang(renderer, tiles);
+  const pushed = pushDust(renderer, pushing, { strokes, history:below.history, glove });
   moment.shows(pushed);
   await rest();
   const prints = walked.paint(renderer), uniforms = { dustMoment:{ value:moment.texture }, dustFloor:{ value:prints.texture }, dustNear:{ value:tiles.near } }, whole = [2*window_.half, 2*window_.half];
   const layer = new T.Mesh(flatNet(field.middle, field.wide, [480, 300]), regolith({ tiles, relief:nearRelief, uniforms, thin:.00030 })), around = new T.Mesh(flatNet([0, 0], whole, [280, 280], { middle:field.middle, wide:field.wide.map(v => v-.012) }), regolith({ tiles, relief:floorRelief, uniforms }));
-  const plain = createPlain({ tiles, half:window_.half-.02 }), below = wiping.hang(renderer, tiles), aroundDoor = kneeling.hang(renderer, tiles);
+  const plain = createPlain({ tiles, half:window_.half-.02 }), aroundDoor = kneeling.hang(renderer, tiles);
   layer.customDepthMaterial = regolithShadow({ relief:nearRelief, uniforms });
   layer.castShadow = true;
   for (const one of [layer, around]) Object.assign(one, { receiveShadow:true, frustumCulled:false });
   const mirror = createFloorMirror(kit, .5, window_.half), pane = createClearFloor({ relief:momentThere, uniforms, mirror }), records = createRecords(renderer, below.dustOver), wiped = (x, z) => Math.abs(x-field.middle[0]) < .50 && Math.abs(z-field.middle[1]) < .32;
-  const stones = createStones(regolith({ tiles, strong:.5, tint:[1.1, 1.1, 1.08], stones:true }), wiped), crumbs = createCrumbs({ field, relief:nearRelief, uniforms, colour:dustColour }), grains = createFlyingGrains(strokes.moments, [hisKnee]), fromAbove = [layer, around, stones, crumbs, grains];
+  const stones = createStones(regolith({ tiles, strong:.5, tint:[1.1, 1.1, 1.08], stones:true }), wiped), crumbs = createCrumbs({ field, relief:nearRelief, uniforms, colour:dustColour }), grains = createFlyingGrains([hisKnee]), fromAbove = [layer, around, stones, crumbs, grains];
   // Faces and visors are drawn late, see archive-face.mjs. Whoever looks up through the pane sees its writing before them, too.
   onlyTellsTheLens(records).renderOrder = 12;
   pane.renderOrder = 13;
@@ -112,7 +117,7 @@ export async function createGround(kit) {
       if (!root.visible) return;
       const [hers, his] = lamps;
       show(after);
-      if (after < scenes.door) moment.at(after, strokes.edgeAt(after));
+      if (after < scenes.door) moment.at(after);
       if (after >= when.found && after < scenes.door) sharpOnTheGlass(camera);
       lightWriting(after, hers.light);
       lightPane(after, hers, camera);

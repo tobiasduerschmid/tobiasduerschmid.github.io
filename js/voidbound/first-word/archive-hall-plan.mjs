@@ -87,15 +87,15 @@ export function vaultOf(set, kit) {
   cablesOf(set, kit);
   spandrelsOf(set, kit);
 }
-/** Where the great word will stand on the vault, see archive-word-patches.mjs: nothing has fallen out there, and nothing hangs before it. */
-export const wordStands = new T.Sphere(new T.Vector3(-9.25, -2.9, -7.45), 7.2);
+/** The panels around the centre of the star chart are still intact. */
+const chart = new T.Sphere(new T.Vector3(-9.25, -2.9, -7.45), 7.2);
 /**
  * What has happened to a field of the vault in all that time. Neighbours have mostly the same history: here a group has gone dull, there one was mended with bronze, another lies in soot, and one was cleaned last. Some have fallen out, a few together, and some were closed with one sheet as LONG as
  * two. CHANCE says it to the material, see archive-hall-bronze.mjs: dull below .10, bronze above .93, and between them from dark to bright.
  */
 function historyOf(bay, i, k) {
   const group = chanceOf(bay, i >> 1, k >> 2, 3), own = chanceOf(bay, i, k, 5), age = group < .15 ? .05 : group < .24 ? .965 : group < .56 ? .16 : group < .84 ? .50 : .88, pair = n => k < rows.length-1 && n%2 === 1 && chanceOf(bay, i, n, 7) < .13;
-  const whole = wordStands.containsPoint(onFan(bay, rows[k], (lines[i-1]+lines[i])/2).place);
+  const whole = chart.containsPoint(onFan(bay, rows[k], (lines[i-1]+lines[i])/2).place);
   return { gone:!whole && (fallen.some(([b, at, row, wide]) => b === bay && Math.abs(i-at)+.6*Math.abs(k-row) < wide) || own > .975) || pair(k-1), long:pair(k) ? 2 : 1, chance:own < .22 ? Math.min(.92, .12+3.6*own) : Math.min(1, Math.max(0, age+(own-.6)*.05)) };
 }
 /** Where several fields together have fallen out: in which bay, around which line and row, and how far. */

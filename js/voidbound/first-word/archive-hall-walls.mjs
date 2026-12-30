@@ -31,7 +31,7 @@ float glimmerIn(vec2 at,vec2 foot,int wall,float level,vec3 way,float few,bool f
   if (q.x > few) return 0.;
   float strong=faint ? .020+.075*r.x*r.x : min(.060*pow(max(r.x,.002),-.78),6.), first=faint ? .35+.38*r.y : .72*clamp(sqrt(r.x)+.24*(r.y-.5),0.,1.), comes=smoothstep(first,first+.26,glimmer), long_=max(faint ? .02 : .022+.27*r.w*r.w*r.w,1.1*foot.y), low=(field.y-long_)*q.w, tilt=(q.y-.5)*(q.z > .86 ? .55 : .11), x=field.x*(.12+.76*r.z)+tilt*(in_.y-low);
   // Each is as fine as it is, and as a line of light never thinner than a pixel. Its edges are soft: with hard ones it would be one pixel wide in one picture and two in the next, and pulse. As we move, each gets brighter and darker in its own time.
-  float wide=max(.0040,.78*foot.x), off=(in_.x-x)/wide, ends_=max(.75*foot.y,.006), line=exp(-off*off)*min(.0050/(.78*foot.x),1.)*smoothstep(low-ends_,low+ends_,in_.y)*smoothstep(low+long_+ends_,low+long_-ends_,in_.y), turns=.62+.38*sin(dot(way,vec3(31.,23.,27.))*(.9+1.6*r.z)+r.y*50.);
+  float wide=max(.0040,.78*foot.x), off=(in_.x-x)/wide, ends_=max(.75*foot.y,.006), line=exp(-off*off)*min(.0050/(.78*foot.x),1.)*smoothstep(low-ends_,low+ends_,in_.y)*(1.-smoothstep(low+long_-ends_,low+long_+ends_,in_.y)), turns=.62+.38*sin(dot(way,vec3(31.,23.,27.))*(.9+1.6*r.z)+r.y*50.);
   return line*comes*turns*strong*27.;
 }
 // They are not strewn evenly, but in clouds and empty places, as the stars are. ROUND_ is where on the wall of the well this is: around it, and down.
@@ -78,7 +78,7 @@ void main() {
   Bright window=brightAt(vec3(0.,-.2,0.),vec2(3.,2.),(moon*moonMirrored+vec3(.42,.66,1.)*cold.b*nightMirrored+falls*vec3(1.,1.05,1.1)*dayMirrored)*(1.-.5*clears),way,along,into), blazing=brightAt(patchAt,vec2(3.2,2.8),falls*goldMirrored,way,along,into), shaft=brightAt(-toStar*13.,vec2(3.,9.),falls*shaftMirrored,way,along,into);
   light.burns=max(light.burns,vec3(1.,.93,.80)*nearby*.42*smoothstep(8.,150.,g.x*goldLight.r)); light.boards*=mix(vec3(1.),vec3(1.10,.86,.58),near_);
   float direct=starAt(vPlace)*max(-dot(into,toStar),0.); if (direct > 0.) { direct*=hidesAt(vPlace,-into,toStar).y; float stays=mix(closes,.85,watched); vec3 star=starLight*direct*.045*stays*mix(mix(vec3(1.),vec3(1.12,.88,.66),near_),vec3(.32,.275,.21)*mix(.55,1.,glares),watched)*(1.+1.1*glows); light.burns=max(light.burns,vec3(min(direct*1.6,1.)*min(starLight.r/2800.,1.))); light.star=star; light.from=vec3(dot(toStar,along),toStar.y,-dot(toStar,into)); much+=star.r; shaft=Bright(glintWay(toStar,way,along,into),vec2(.03,.05),starLight*direct*starMirrored*stays); }
-  // The plates that write are ground so that they throw the star to the word on the vault. Whoever is near that way sees them flare.
+  // The edges of the plates focus the star back into the room. Whoever is near that way sees them flare.
   light.throws=.22+.78*pow(max(dot(-way,normalize(wordAt-vPlace)),0.),6.);
   light.fades/=max(much,1e-6);
   // Light runs down through the boards of glass and gets bluer on its way.

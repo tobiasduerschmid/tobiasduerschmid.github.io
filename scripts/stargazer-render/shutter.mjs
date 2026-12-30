@@ -5,6 +5,15 @@ export function cutTimes(film) {
   return [...new Set(times)].sort((a,b)=>a-b);
 }
 
+// Work in frame units until the last division. Adding two separately
+// rounded times can put the first picture of an insert just before its
+// camera cut (338.4 + 1131/30 falls short of 376.1).
+export function frameTime(from,index,fps) {
+  const position=from*fps+index;
+  const nearest=Math.round(position);
+  return (Math.abs(position-nearest)<1e-8 ? nearest : position)/fps;
+}
+
 export function shutterSpan(angle,fps,elapsed,remaining) {
   return Math.max(0,Math.min(angle/(360*fps),2*elapsed,2*remaining));
 }

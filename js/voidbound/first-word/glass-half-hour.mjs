@@ -17,4 +17,4 @@ export function inTheHall(time) {
   return swimmingUp(time).map((pose, n) => ({ ...pose, lamp:{ ...pose.lamp, at:mixed(pose.lamp.at, besideTheCase[n].at, share), aim:mixed(pose.lamp.aim, besideTheCase[n].aim, share) } }));
 }
 /** What two people in these POSES carry, hers and his: where it hangs, the ways to the right, up and ahead of the body, and HOW MUCH of it is there, 0 or 1. */
-export const loadsAt = (after, poses) => poses.map(pose => ({ ...stackOf(pose), there:after >= leavesShelf && after < above ? 1 : 0 }));
+export const loadsAt = (after, poses) => poses.map(pose => ({ ...stackOf(pose), there:after >= when.crosses && after < above ? 1 : 0 }));

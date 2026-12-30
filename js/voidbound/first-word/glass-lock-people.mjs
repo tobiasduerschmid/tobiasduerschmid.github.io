@@ -64,7 +64,7 @@ export function lampsInTheLock(time) {
   const at = plus(before(hers, herLampAt(time)), [0, herRise(time), 0]), from = plus(before(his, hisLampAt(time)), [0, hisRise(time), 0]);
   // Nobody holds a lamp quite still.
   const hand = plus(gloveInTheRoom(time-.09), [.010*Math.sin(time*1.7), .008*Math.sin(time*2.3+1), .010*Math.sin(time*1.3+2)]);
-  return [{ at, aim:unit(plus(herLampTo(time), at, -1)), power:.20, inDust:.5 }, { at:from, aim:unit(plus(mixed(hisLampTo(time), hand, onHerHand(time)), from, -1)), power:.13*switchedOn(time), inDust:2.8*switchedOn(time) }];
+  return [{ at, aim:unit(plus(herLampTo(time), at, -1)), power:.20, inDust:.5 }, { at:from, aim:unit(plus(mixed(hisLampTo(time), hand, onHerHand(time)), from, -1)), power:.13*switchedOn(time), inDust:1.55*switchedOn(time) }];
 }
 
 /**

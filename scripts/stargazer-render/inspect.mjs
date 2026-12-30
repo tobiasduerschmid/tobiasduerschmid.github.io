@@ -1,9 +1,9 @@
 // Decode a whole recording once, checking its media clock against the film.
 // Optional report includes the measurements for every frame, including cuts.
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
-import { parseArgs } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
 import { catalogue } from './job.mjs';
 import { captions } from './soundtrack.mjs';
 import { motion, bytes, width, height, review } from './motion.mjs';
@@ -11,10 +11,11 @@ import { cutTimes } from './shutter.mjs';
 
 const string = {type:'string'};
 const { values:args } = parseArgs({options:{ input:string,report:string,project:string,film:string,
-  from:string,duration:string,fps:string,width:string, help:{type:'boolean'} }});
+  from:string,duration:string,fps:string,width:string, stereo:{type:'boolean'}, help:{type:'boolean'} }});
 if (args.help || !args.input) {
   console.log(`node scripts/stargazer-render/inspect.mjs --input MOVIE [--report NEW_FILE.json]
-  [--film ID] [--project PATH] [--from SECONDS] [--duration SECONDS] [--width 3840] [--fps 24]`);
+  [--film ID] [--project PATH] [--from SECONDS] [--duration SECONDS] [--width 3840] [--fps 24]
+  [--stereo] Require two audio channels when checking a stereo master.`);
   process.exit(args.help ? 0 : 1);
 }
 const id=args.film ?? 'last-light', films=await catalogue(args.project);
@@ -24,8 +25,18 @@ const duration=Math.min(Number(args.duration ?? film.length),film.length-from);
 const expected=Math.max(1,Math.ceil(duration*fps-1e-8)), wide=Number(args.width ?? 3840);
 if (!(duration>0 && from>=0 && wide>0 && Number.isInteger(fps) && fps>0)) throw Error('Invalid film interval or size');
 const text=captions(film,{ from,duration });
-const child=spawn(process.env.FFMPEG ?? 'ffmpeg',[
-  '-hide_banner','-nostdin','-nostats','-xerror','-threads','4','-i',args.input,
+const ffmpeg=process.env.FFMPEG ?? 'ffmpeg';
+const input=['-hide_banner','-nostdin','-nostats','-xerror','-threads','4','-i',args.input];
+// Probe the source layout before downmixing. When both showinfo filters
+// write to stderr together, audio checksums can split a video timestamp
+// across two lines and make the rest of a good recording look one frame late.
+const { stderr:layout }=await promisify(execFile)(ffmpeg,[
+  ...input,'-map','0:a:0','-af','ashowinfo','-frames:a','1','-f','null','-',
+]);
+const count=layout.match(/\bchannels:(\d+)/);
+const channels=count && Number(count[1]);
+const child=spawn(ffmpeg,[
+  ...input,
   '-map','0:v:0','-vf',`showinfo=checksum=0,scale=${width}:${height}:flags=area,format=rgb24`,
   '-fps_mode','passthrough','-f','rawvideo','pipe:1',
   '-map','0:a:0','-ac','1','-ar','48000','-f','s16le','pipe:3',
@@ -69,12 +80,13 @@ const status=await new Promise((done,fail)=>{
 if (status!==0) throw Error('Recording could not be decoded. '+log.join('\n'));
 if (rest.length || pictures!==expected || frames.length!==expected) issues.push('Expected '+expected+' frames and got '+pictures);
 const seconds=audioBytes/96000;
+if (args.stereo && channels!==2) issues.push('Expected stereo audio and got '+(channels ?? 'unknown')+' channels');
 if (Math.abs(seconds-duration)>.05) issues.push('Audio length differs by '+(seconds-duration).toFixed(3)+' s');
 const normal=source=>source.trim().replace(/\s+/g,' ');
 if (normal(srt)!==normal(text)) issues.push('Caption times or text differ from this edit');
 const cuts=cutTimes(film).map(t=>Math.ceil((t-from)*fps-1e-8));
 const findings=review(frames,{from,fps,cuts});
-const summary={film:id,from,duration,fps,width:wide,pictures,audio:seconds,captions:srt.match(/ --> /g)?.length ?? 0,issues};
+const summary={film:id,from,duration,fps,width:wide,pictures,audio:seconds,channels,captions:srt.match(/ --> /g)?.length ?? 0,issues};
 if (args.report) await writeFile(args.report,JSON.stringify({summary,cuts,findings,frames}),{flag:'wx'});
 console.log(summary);
 console.log(findings.length,'moments for visual review');

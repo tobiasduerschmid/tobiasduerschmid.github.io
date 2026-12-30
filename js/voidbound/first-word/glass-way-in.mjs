@@ -145,11 +145,11 @@ const belted = lampsDown+.42;
  */
 const onStraps = (n, after) => after >= swims && after < half+[2, 2.9][n];
 /** How bright they are then. Nobody turns them off when the gold comes: it only outshines them, and once it is full they fade out of the picture. */
-export const onStrap = after => .30*(1-soft(after, half+.5, half+1.9));
+export const onStrap = (after, later = 0) => .30*soft(after, swims+.12+later, swims+.55+later)*(1-soft(after, half+.5, half+1.9));
 /** The way in which the lamp on the strap of N shines, as the chest has it. */
 export const strapWay = (n, after) => unit(shelvesSteps.lampsOnStraps[both[n]](after));
 /** How bright the lamp of each is. In the dark they turn them off, first she, then he. */
-const lampPower = after => [0, .18].map(later => after >= swims && after < answers ? onStrap(after) : 1-soft(after, lampsDown+later, lampsDown+later+.24));
+const lampPower = after => [0, .18].map(later => after >= swims && after < answers ? onStrap(after, later) : 1-soft(after, lampsDown+later, lampsDown+later+.24));
 /** After she was asked, he points into the light on the wall: where, and how much his arm does it. */
 const pointsAt = after => ({ to:inBay(herBay, [3.5, -13, -21]), share:goes(after, asks+.9, asks+2.3)*(1-goes(after, asks+3.1, asks+4.6)) });
 /** The right hands in each other at a second, hers and his, for the two BODIES with their HIPS: midway between the two shoulders, and a little lower and nearer to us. */

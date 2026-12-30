@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import { withStage } from './studio.mjs';
 import { soundtrack } from './soundtrack.mjs';
+import { frameTime } from './shutter.mjs';
 import { segments, workFolder, completed, readCheckpoint } from './segments.mjs';
 
 const ffmpeg = process.env.FFMPEG || 'ffmpeg';
@@ -97,7 +98,7 @@ async function render(job,parts,dir) {
         continue;
       }
       if (previous?.light) {
-        const time = job.from+(part.start-1)/job.fps;
+        const time = frameTime(job.from,part.start-1,job.fps);
         await page.evaluate(({time,light})=>stage.restoreLight(time,light),{time,light:previous.light});
         check();
         previous = undefined;

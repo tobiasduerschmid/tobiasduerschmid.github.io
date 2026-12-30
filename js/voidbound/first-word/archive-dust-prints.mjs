@@ -27,12 +27,12 @@ export function preparePrints() {
   const feet = [...ways.flatMap(stepsAlong), ...stands.map(pointing)], picture = canvas({ generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter, magFilter:T.LinearFilter, anisotropy:8 }), painter = pass(`
     uniform vec4 feet[${feet.length}], knees[${knees.length}], toes[${toes.length}]; in vec2 at; out vec4 now; vec2 vPlace; ${untouched}
     // Half as wide as the sole is at a place ALONG it, from the heel to the toes.
-    float sole(float along) { return along < -.101 || along > .196 ? 0. : mix(mix(.050*sqrt(max(0.,1.-pow((along+.050)/.052,2.))),mix(.049,.0555,smoothstep(-.02,.09,along)),smoothstep(-.062,-.035,along)),.0555*sqrt(max(0.,1.-pow((along-.126)/.071,2.))),smoothstep(.115,.150,along)); }
+    float sole(float along) { return along < -.101 || along > .196 ? 0. : mix(mix(.050*sqrt(max(0.,1.-pow(abs((along+.050)/.052),2.))),mix(.049,.0555,smoothstep(-.02,.09,along)),smoothstep(-.062,-.035,along)),.0555*sqrt(max(0.,1.-pow(abs((along-.126)/.071),2.))),smoothstep(.115,.150,along)); }
     // H is how high the dust lies and Y how much it has been worked. A thing that is FAR outside or, below 0, inside, has pressed it down to LOW. At its edge it has come up.
-    void pressed(inout float h,inout float worked,float far,float low) { float in_=smoothstep(.0022,-.0022,far); h=mix(h+2.4*exp(-pow((far-.005)/.0058,2.))*(.6+.8*cloudy(vPlace*70.)),min(h,low),in_); worked=max(worked,in_); }
+    void pressed(inout float h,inout float worked,float far,float low) { float in_=(1.-smoothstep(-.0022,.0022,far)); h=mix(h+2.4*exp(-pow(abs((far-.005)/.0058),2.))*(.6+.8*cloudy(vPlace*70.)),min(h,low),in_); worked=max(worked,in_); }
     void main() {
       vec2 p=(at-.5)*${real(floorWide)}; vPlace=p; float h=untouched(p), worked=0.;
-      for (int i=0;i<${feet.length};i++) { vec2 d=p-feet[i].xy, q=vec2(dot(d,feet[i].zw),dot(d,vec2(-feet[i].w,feet[i].z))); if (dot(d,d) > .07) continue; float wide=sole(q.x), rib=sin((q.x+.16*abs(q.y))*182.); pressed(h,worked,wide > 0. ? abs(q.y)-wide : max(-.101-q.x,q.x-.196)+.004,.75+2.9*smoothstep(-.15,-.55,rib)*(.8+.4*cloudy(p*120.))); }
+      for (int i=0;i<${feet.length};i++) { vec2 d=p-feet[i].xy, q=vec2(dot(d,feet[i].zw),dot(d,vec2(-feet[i].w,feet[i].z))); if (dot(d,d) > .07) continue; float wide=sole(q.x), rib=sin((q.x+.16*abs(q.y))*182.); pressed(h,worked,wide > 0. ? abs(q.y)-wide : max(-.101-q.x,q.x-.196)+.004,.75+2.9*(1.-smoothstep(-.55,-.15,rib))*(.8+.4*cloudy(p*120.))); }
       for (int i=0;i<${knees.length};i++) { vec2 d=p-knees[i].xy, q=vec2(dot(d,knees[i].zw),dot(d,vec2(-knees[i].w,knees[i].z))); pressed(h,worked,(length(q/vec2(.078,.060))-1.)*.060,.9+1.7*smoothstep(.2,.8,sin(q.x*140.))); }
       for (int i=0;i<${toes.length};i++) { vec2 d=p-toes[i].xy, q=vec2(dot(d,toes[i].zw),dot(d,vec2(-toes[i].w,toes[i].z))); pressed(h,worked,(length(q/vec2(.034,.050))-1.)*.034,.7); }
       now=vec4(h,0.,0.,worked);

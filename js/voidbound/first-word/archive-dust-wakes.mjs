@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { when } from './glass-scenes.mjs';
+import { swimmingSince, when } from './glass-scenes.mjs';
 import { real } from './hall-measures.mjs';
 
 // The wakes of the two in the gas. The gray dust of this moon sits in their suits, and wherever a glove or a boot goes through the gas it loses a little of it. That goes on with the movement for a moment, rolls in behind it and spreads slowly. The
@@ -17,9 +17,10 @@ const tooFar = .4;
 /** The ways of both, as { ways, update(seconds), placeAt(way, seconds), dispose }. STAGEDAT tells where they are. `ways` is a picture with a row for each way, and `update` brings it to a second. As it only asks for even moments, any second can be asked for. */
 export function createWakes(stagedAt) {
   const rows = 2*ofEach, numbers = new Float32Array(4*kept*rows), held = new Array(kept).fill(NaN), ways = new T.DataTexture(numbers, kept, rows, T.RGBAFormat, T.FloatType), column = n => ((n%kept)+kept)%kept;
-  function keep(n) {
+  let currentCut;
+  function keep(n, since) {
     const x = column(n), before = column(n-1), known = held[before] === n-1;
-    stagedAt(n/perSecond).people.forEach(({ pose }, who) => leaves(pose).forEach(([right, up, ahead], i) => {
+    stagedAt(Math.max(since, n/perSecond)).people.forEach(({ pose }, who) => leaves(pose).forEach(([right, up, ahead], i) => {
       const row = kept*(ofEach*who+i), to = 4*(row+x), from = 4*(row+before), far = known ? Math.hypot(right-numbers[from], up-numbers[from+1], -ahead-numbers[from+2]) : 0;
       numbers.set([right, up, -ahead, +(far < tooFar)], to);
     }));
@@ -28,10 +29,14 @@ export function createWakes(stagedAt) {
   return {
     ways,
     update(seconds) {
-      const last = Math.floor(seconds*perSecond)+1;
+      const last = Math.floor(seconds*perSecond)+1, since = swimmingSince(seconds);
+      if (since !== currentCut) {
+        held.fill(NaN);
+        currentCut = since;
+      }
       let changed = false;
       for (let n = last-kept+1; n <= last; n++) if (held[column(n)] !== n) {
-        keep(n);
+        keep(n, since);
         changed = true;
       }
       if (changed) ways.needsUpdate = true;
@@ -39,7 +44,7 @@ export function createWakes(stagedAt) {
     /** Where the end of a way was at a second that is not long ago, in three.js. */
     placeAt(way, seconds) {
       const at = seconds*perSecond, n = Math.floor(at), [a, b] = [n, n+1].map(one => 4*(kept*way+column(one)));
-      return [0, 1, 2].map(i => numbers[a+i]+(numbers[b+i]-numbers[a+i])*(at-n));
+      return [0, 1, 2].map(i => numbers[a+i]+(numbers[b+i]-numbers[a+i])*(numbers[b+3] ? at-n : 0));
     },
     dispose() { ways.dispose(); },
   };

@@ -70,7 +70,7 @@ const cloth = `
 const hard = `
   vec3 flat_=abs(vOwn); bool webbed=is(ofWebbing) || is(ofElastic); vec2 on=(webbed || is(ofCover)) && dot(vSheet,vSheet) > 0. ? vSheet.yx : flat_.y > .7 ? vLocal.xz : flat_.x > .7 ? vLocal.zy : vLocal.xy; vec2 bumps=vec2(0.); open_=vOpen; woven=0.;
   vec4 used=tileOf(2,on/.040+.13*vKind); float rubbed=smoothstep(.55,1.05,vEdge*(.75+.45*used.a)), scratch=smoothstep(.62,.95,used.b); vec3 bare=vec3(.56,.545,.515);
-  vec4 alloy=stuffOf(1,on/.080+.13*vKind); float chipped=smoothstep(.55,.25,alloy.b);
+  vec4 alloy=stuffOf(1,on/.080+.13*vKind); float chipped=(1.-smoothstep(.25,.55,alloy.b));
   if (is(ofDark) || is(ofBuckle)) { colour=is(ofDark) ? vec3(.088,.082,.076) : vec3(.118,.113,.106); metal=.72; matt=.50+.10*(used.a-.5); float shown_=max(max(rubbed*.85,scratch*.30),.8*chipped); colour=mix(colour*(1.-.30*alloy.a),bare,shown_); matt+=.14*alloy.a; metal=mix(metal,1.,shown_); bumps=slopesOf(used.gr)*.7; }
   else if (is(ofSteel)) { colour=vec3(.50,.49,.47)*(.88+.24*used.b); metal=1.; matt=.34+.14*used.a; }
   else if (is(ofWorn)) { colour=vec3(.235,.228,.215)*(.85+.3*used.b); metal=.85; matt=.40+.12*used.a; colour=mix(colour,bare,.7*rubbed); }
@@ -93,7 +93,7 @@ const hard = `
   else if (is(ofMark)) { colour=vec3(.64,.62,.57); matt=.6; }
   else { colour=is(ofRed) ? vec3(.22,.02,.015) : is(ofAmber) ? vec3(.26,.12,.02) : vec3(.03,.20,.06); matt=.18; shines=is(ofGreen) ? vec3(.04,.55,.12)*screen : vec3(0.); }
   // Dust lies where nothing rubs, in the corners.
-  colour=mix(colour,dust*.85,.42*smoothstep(.62,.25,vOpen)*(1.-metal*.4));`;
+  colour=mix(colour,dust*.85,.42*(1.-smoothstep(.25,.62,vOpen))*(1.-metal*.4));`;
 
 export const look = `
 uniform highp sampler2DArray tiles, stuff;

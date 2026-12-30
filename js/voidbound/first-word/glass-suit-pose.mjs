@@ -1,7 +1,8 @@
 // How somebody in a suit stands: from a few wishes, such as where the feet are and what a hand holds, to the frames of all bones
 // and the bends of all limbs, in metres. A frame is three directions: right, up and ahead.
 import { bones, gripAt, hipAt, lampFront, shoulderAt, waist } from './glass-suit-shape.mjs';
-import { cross, dot, lowest, plus, scaled, through, unit } from './glass-vectors.mjs';
+import { cross, dot, long, lowest, mixed, plus, scaled, through, unit } from './glass-vectors.mjs';
+import { swung } from './archive-suit-frames.mjs';
 
 export { unit };
 /** The place P, given in a FRAME that begins at FROM. */
@@ -45,10 +46,47 @@ export const forearmOf = (shoulder, wrist, pole) => { const { b, c } = bent(shou
  */
 const resists = .935, almost = .060;
 /** Where a limb bends that goes from A to B: towards POLE. It never becomes quite straight, because a suit under pressure does not. */
-function bent(a, b, upper, lower, pole) {
-  const way = plus(b, a, -1), long = upper+lower, share = Math.hypot(...way)/long, reach = long*(share < resists ? share : resists+almost*(1-Math.exp((resists-share)/almost))), axis = unit(way);
+function bent(a, b, upper, lower, pole, pinned = false) {
+  const way = plus(b, a, -1), long = upper+lower, share = Math.hypot(...way)/long, axis = unit(way);
+  const reach = long*(pinned ? Math.min(.997, share) : share < resists ? share : resists+almost*(1-Math.exp((resists-share)/almost)));
   const along = (reach*reach+upper*upper-lower*lower)/(2*reach), aside = Math.sqrt(Math.max(0, upper*upper-along*along)), towards = unit(plus(pole, axis, -dot(pole, axis)));
   return { a, b:plus(plus(a, axis, along), towards, aside), c:plus(a, axis, reach), pole:towards };
+}
+
+/** Make contact with a solid object after the motion solve. Retain the
+ * measured lengths and bend plane, even when the target is out of reach. */
+export function pinLimb([root, joint, end, bend], target) {
+  const upper = Math.hypot(...plus(joint, root, -1)), lower = Math.hypot(...plus(end, joint, -1));
+  const { a, b, c, pole } = bent(root, target, upper, lower, bend, true);
+  return [a, b, c, pole];
+}
+
+/** An arm carried by the chest, with an optional hand to catch. Move the
+ * elbow hinge with the shoulder, then turn the hand about the forearm.
+ * Blending two elbow targets in space can put the elbow through the arm
+ * and exchange its inner and outer sides as the two targets cross. */
+function reaching(shoulder, axes, side, size, { sweep, contact }) {
+  const [lift, spread, bend, turn, roll] = sweep.map(a => a*Math.PI/180);
+  const [right, up, forward] = axes;
+  const rotated = (v, axis, angle) => plus(scaled(v, Math.cos(angle)), cross(axis, v), side*Math.sin(angle));
+  const outwards = rotated(forward, up, spread);
+  const free = plus(scaled(up, -Math.cos(lift)), outwards, Math.sin(lift));
+  const upper = upperArm*size, lower = forearmLong*size;
+  const span = Math.sqrt(upper*upper+lower*lower+2*upper*lower*Math.cos(bend));
+  const share = contact?.share ?? 0;
+  const aim = share ? plus(contact.at, shoulder, -1) : free;
+  const way = unit(mixed(free, unit(aim), share));
+  const wrist = plus(shoulder, way, span+share*(long(aim)-span));
+  // Carry the plane of a curl with its thumb up from the resting arm
+  // to this direction. There is only one bend in that plane.
+  const across = rotated(swung(right, scaled(up, -1), way), way, turn);
+  const arm = bent(shoulder, wrist, upper, lower, cross(across, way), true);
+  const fore = unit(plus(arm.c, arm.b, -1));
+  const back = rotated(scaled(across, side), fore, roll);
+  if (!share) return { arm, frame:facing(fore, cross(back, fore)) };
+  const fingers = unit(mixed(fore, contact.ahead, share));
+  const glove = mixed(back, contact.back, share);
+  return { arm, frame:facing(fingers, cross(glove, fingers)) };
 }
 /** How much of the way of a lamp may go along the forearm: the sine of the bend of the wrist. */
 const mostAlong = .50;
@@ -117,7 +155,12 @@ export function posed({ at:[x, z], yaw, standing, size = 1, broad = 1, hips = [0
 
   const arms = sides.map((side, i) => {
     const wish = hands[i], shoulder = out(chestFrame, chest, [side*shoulderAt[0]*wide, shoulderAt[1]*long, shoulderAt[2]*long]);
-        let frame, wrist, pole = towards(wish.pole);
+    if (wish.sweep) {
+      const { arm, frame } = reaching(shoulder, chestFrame, side, size, wish);
+      placed[i ? bones.rightHand : bones.leftHand] = { frame, origin:arm.c };
+      return arm;
+    }
+    let frame, wrist, pole = towards(wish.pole);
 
     if (wish.lampAlong) {
       // The arm is held as it is, and the lamp turns in the hand only as far as the wrist lets it.
@@ -148,7 +191,14 @@ export function posed({ at:[x, z], yaw, standing, size = 1, broad = 1, hips = [0
       }
       frame = facing(ahead, cross(back, ahead));
     }
-        const arm = bent(shoulder, wrist, upperArm*size, forearmLong*size, pole);
+    const arm = bent(shoulder, wrist, upperArm*size, forearmLong*size, pole);
+    // Between grips the fingers follow the forearm. Carry the whole palm
+    // along the arc so the thumb doesn't turn over on the return stroke.
+    if (wish.relax) {
+      const from = frame[2], fore = unit(plus(arm.c, arm.b, -1));
+      const to = unit(mixed(from, fore, wish.relax));
+      frame = frame.map(axis => swung(axis, from, to));
+    }
     placed[i ? bones.rightHand : bones.leftHand] = { frame, origin:arm.c };
     return arm;
   });

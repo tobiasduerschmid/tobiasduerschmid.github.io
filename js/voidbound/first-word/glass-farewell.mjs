@@ -28,7 +28,13 @@ const last = slots.many-1, [row, , acrossIt] = caseFrame, home = inSlot(last), t
  * Its way as somebody has it who looks along the row of slots: how far before its slot its middle is, how far to her left, how high over it, and how far its upper edge leans away from her, in
  * degrees. She holds it up against the dark, looks through it once more, and lets it down slowly.
  */
-const plateWay = smoothly([[there-1, -.03, .130, .430, 14], [there+.40, -.03, .130, .440, 12], [there+1.00, -.015, .075, .360, 6], [there+1.50, 0, .006, .225, 0], [placed-.25, 0, 0, .030, 0], [placed, 0, 0, 0, 0]], ['first', 'last']);
+// Carry the plate above the other eleven until its bottom edge is
+// square with the empty slot. Both wrists have room over the top edge.
+const plateWay = smoothly([
+  [there-1, -.136, -.038, .414, 14], [there+.50, -.132, -.039, .422, 12],
+  [there+.95, -.105, -.034, .391, 8], [there+1.33, -.012, -.013, .323, 1.3],
+  [there+1.50, 0, 0, .264, 0], [placed-.25, 0, 0, .030, 0], [placed, 0, 0, 0, 0],
+], ['first', 'last']);
 /** The last plate as a frame like those of glass-lift.mjs: across it, up in it, its face to her, and its middle. */
 function lastPlate(after) {
   const [before, aside, over, leans] = plateWay(Math.min(after, placed)), c = Math.cos(leans*degrees), s = Math.sin(leans*degrees);
@@ -151,16 +157,20 @@ export function farewell(after, lamps) {
  * behind her. When she has closed her hand we rise with her, so that we see both faces from their own height while they look for the lamps in the sky.
  */
 const way = smoothly([
-  [there-1.2, -1.56, .62, -1.86, 3, 2.5], [there+.9, -1.565, .575, -1.76, 3.2, 2], [placed, -1.575, .435, -1.55, 4.8, 1.8], [touches-.1, -1.57, .265, -1.33, 5.4, 4.0],
-  [touches+1, -1.555, .225, -1.255, 5.5, 6.2], [closes-.2, -1.55, .225, -1.24, 5.6, 6.7],
-  [looksUp-.5, -1.60, .34, -1.24, 6.8, 10.6], [looksUp+.1, -1.66, .45, -1.23, 8.0, 14.8], [looksUp+.7, -1.735, .565, -1.22, 9.5, 19.6], [end, -1.83, .67, -1.20, 11.2, 25],
+  [there-1.2, -1.09, .855, -.84, -20, -20.5], [there+.65, -1.38, .83, -.93, -3, -20],
+  [placed-.7, -1.72, .77, -1.01, 14, -22.5], [placed, -1.81, .63, -1.09, 18, -18.5],
+  [touches-.1, -1.49, .315, -1.45, 1.6, 2.5], [touches+1, -1.16, .26, -1.42, -13, 4.6],
+  [closes-.2, -1.08, .27, -1.4, -16, 5.2], [looksUp-.5, -1.22, .34, -1.4, -10.5, 6],
+  [looksUp+.1, -1.40, .38, -1.41, -3.5, 6], [looksUp+.64, -1.67, .46, -1.35, 7, 11], [end, -1.83, .67, -1.20, 11.2, 25],
   [end+.6, -1.85, .72, -1.19, 11.4, 27],
 ], ['first']);
 /** At last our camera becomes the one that leaves with the light. So much of that way we have come. */
-export const risesAgain = after => glide(after, end-1.7, end+.05, .6, .5);
+export const risesAgain = after => glide(after, looksUp+.32, end, .48, .42);
 /** Our camera beside them: { from, look, focal, focus, aperture }. For a moment her glove on the glass is sharp, and then her face. */
 export function farewellCamera(after, [her, him]) {
   const [x, y, z, heading, rises] = way(after), from = [x, y, z], far = place => Math.hypot(...plus(place, from, -1)), onGlove = goes(after, touches-.7, touches-.1)*(1-goes(after, touches+.95, touches+1.95)), opens = goes(after, looksUp-.4, looksUp+1);
   const toHer = far(her.trunk.slice(6))-.12, toGlove = far(her.palms.slice(6, 9));
-  return { from, look:levelAxes(heading, rises).flat(), focal:940, focus:toHer+(toGlove-toHer)*onGlove+.35*opens*(far(him.trunk.slice(6))-toHer), aperture:.50-.42*opens };
+  const releases = goes(after, placed+.14, touches-.15), glass = far(lastPlate(after)[3]);
+  const focus = toHer+(toGlove-toHer)*onGlove+.35*opens*(far(him.trunk.slice(6))-toHer);
+  return { from, look:levelAxes(heading, rises).flat(), focal:940, focus:glass+(focus-glass)*releases, aperture:.115+.052*releases-.09*opens };
 }

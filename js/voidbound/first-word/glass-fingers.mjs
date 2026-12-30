@@ -1,3 +1,11 @@
+// Fitted to the padded glove surfaces. Offsets in her hand's local
+// metres, knuckle, middle, tip and spread angles in degrees.
+export const catchHand = {
+  off:[-.05346, -.10708, .18831], back:[-.07089, -.99717, .02494], ahead:[.30656, -.04558, -.95076],
+  hers:[[-3.7, 3.1, 7.5, 10.3], [19.7, 12.7, 4.8, -.8], [22.5, 18.8, 5.1, 5], [11.7, 34.3, 14.6, .5], [8.2, 12.5, 9.9, -2.5]],
+  his:[[-2.2, 4.8, 7.2, 5.5], [23.9, 18.4, 8.7, 3.4], [24.6, 26.7, 10.4, -1.5], [16.9, 25.8, 14.5, -.6], [10.9, 29, 20.9, -4.9]],
+};
+
 // How somebody holds the fingers of a glove. A glove under pressure has a form of its own, half open, and every other form costs strength. So fingers are never all alike, never quite straight, and
 // never quite still.
 

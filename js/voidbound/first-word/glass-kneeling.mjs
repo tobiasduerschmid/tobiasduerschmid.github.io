@@ -4,11 +4,12 @@ import { between as mixedForms, forms, living } from './glass-fingers.mjs';
 import { begins, scenes } from './glass-scenes.mjs';
 import { posed } from './glass-suit-pose.mjs';
 import { mixed, unit } from './glass-vectors.mjs';
+import { doorGestureAt } from './glass-door.mjs';
 import { herGlove as wipes } from './glass-visit.mjs';
 
 // The two on the clear floor, from the dust to the open door. She kneels on her right knee, the left boot flat beside her, and her weight is on the right glove: first it wipes the dust away, then it
-// lies on the glass, then it feels along the frame for a handle. He comes from behind her, kneels down on his right knee, too, and rests the left arm on the other one; his right hand talks: it shows
-// how a lamp is tilted, and points at the mark. When the pane lets go, both draw back, and then they lean over the opening. Nobody in a suit kneels still: the weight goes from the knee to the hand
+// lies on the glass, then it feels along the frame for a handle. He comes from behind her, kneels down on his right knee, too, and rests the left arm on the other one; his right glove rests
+// on his thigh while they listen to Kite. When the pane lets go, both draw back, and then they lean over the opening. Nobody in a suit kneels still: the weight goes from the knee to the hand
 // and back, and they breathe. Metres on the clear floor, see glass-measures.mjs; seconds are those of the film. What somebody does is told as that body has it: to the right, up from the floor, ahead.
 
 const degrees = Math.PI/180, breath = (time, seed) => Math.sin(time*1.35+seed)*.6+Math.sin(time*.52+2*seed)*.4, door = begins+scenes.door;
@@ -86,19 +87,15 @@ const hisLeft = inBoth([
   [338, -.32, .86, .12, .05, -1, .25, -1, .1, .2], [339.2, -.30, .72, .26, .10, -.85, .55, -.9, .3, .3], [340.3, -.225, .545, .400, .15, -.62, .78, -.35, .75, .45],
   [341.8, -.190, .520, .455, .20, -.80, .56, -.45, .55, .65], [346.2, -.185, .515, .460, .22, -.82, .52, -.45, .55, .65],
 ], [[345.5, -.190, .520, .455, .20, -.80, .56, -.45, .55, .65], [354.7, -.185, .515, .465, .24, -.80, .55, -.45, .55, .65], [355.35, -.215, .580, .365, .10, -.60, .80, -.40, .80, .40], [356.3, -.190, .525, .450, .20, -.78, .60, -.45, .58, .62], [357.7, -.180, .500, .480, .22, -.82, .55, -.45, .55, .65]]);
-/** The right one lies on the thigh. While he explains, it is a lamp: level, and then tilted. Then it points at the mark in the glass. */
+/** The right glove rests on his thigh as he leans in. */
 const hisRight = inBoth([
   [338, .32, .84, .16, -.05, -1, .25, 1, .1, .2], [339.6, .30, .60, .16, -.05, -.85, .50, .9, .3, .2], [340.6, .215, .505, .20, -.15, -.45, .88, .45, .85, .30],
   [343, .215, .505, .21, -.15, -.45, .88, .45, .85, .30], [343.7, .19, .66, .36, -.12, -.15, .98, .50, .84, .10], [344.6, .215, .510, .21, -.15, -.45, .88, .45, .85, .30],
   [346.2, .215, .505, .21, -.15, -.45, .88, .45, .85, .30],
 ], [
-  [345.5, .215, .505, .21, -.15, -.45, .88, .45, .85, .30], [350.3, .215, .510, .22, -.15, -.45, .88, .45, .85, .30], [351.15, .28, .655, .42, -.05, .05, 1, .15, .98, -.05],
-  [351.6, .28, .675, .43, -.08, .02, 1, .10, .99, 0], [352.3, .26, .665, .43, -.66, -.42, .62, -.38, .88, .22], [352.9, .26, .650, .43, -.60, -.38, .70, -.32, .90, .22],
-  [353.4, .25, .610, .42, -.20, -.25, .95, .30, .92, .22], [353.95, .19, .555, .555, -.10, -.52, .85, .25, .80, .54], [354.7, .19, .550, .560, -.10, -.54, .84, .25, .79, .55],
-  [355.35, .27, .600, .27, -.05, -.30, .95, .45, .85, .20], [356.2, .215, .510, .23, -.15, -.45, .88, .45, .85, .30], [357.7, .215, .500, .27, -.12, -.52, .85, .42, .84, .36],
+  [345.5, .215, .505, .21, -.15, -.45, .88, .45, .85, .30], [350.3, .215, .510, .22, -.15, -.45, .88, .45, .85, .30],
+  [354.7, .21, .515, .21, -.11, -.48, .87, .45, .85, .30], [357.7, .215, .500, .27, -.12, -.52, .85, .42, .84, .36],
 ]);
-/** While his hand points only one finger is stretched. */
-const points = time => soft(time, 353.45, 354.0)*(1-soft(time, 354.7, 355.25));
 const hand = (told, pole) => ({ at:told.slice(0, 3), ahead:unit(told.slice(3, 6)), back:unit(told.slice(6, 9)), pole });
 
 function sophia(time, lamp) {
@@ -119,8 +116,8 @@ function malik(time) {
     feet:[{ at:[-.20, .33], turn:-.22 }, { at:[.12, -.40], turn:.06, high:.035*kneels, heel:.22+.83*kneels }],
     hands:[hand(hisLeft(time), [-.9, .10, -.45]), hand(hisRight(time), [.9, -.1, -.6])],
   });
-    return { ...pose, lamp:{ ...pose.lamp, power:0 }, fingers:[living(forms.loose, time, 4.1, .6), living(mixedForms(forms.loose, forms.point, points(time)), time, 5.3, .7)] };
+    return { ...pose, lamp:{ ...pose.lamp, power:0 }, fingers:[living(forms.loose, time, 4.1, .6), living(forms.loose, time, 5.3, .7)] };
 }
 const wears = [{ sleeves:'hers-dust', left:'lamp', right:'flat' }, { sleeves:'his-dust', left:'rest', right:'rest' }];
 /** The two at a second of the film as { pose, wears }, hers first. LAMP is the one in her left hand. His hangs switched off at his belt, see `lamp` of his pose. */
-export const kneelingAt = (time, lamp) => [sophia(time, lamp), malik(time)].map((pose, i) => ({ pose, wears:wears[i] }));
+export const kneelingAt = (time, lamp) => [sophia(doorGestureAt(time), lamp), malik(doorGestureAt(time))].map((pose, i) => ({ pose, wears:wears[i] }));

@@ -6,6 +6,7 @@ import { glide, smoothly } from './glass-curves.mjs';
 import { said } from './first-word-times.mjs';
 import { lettersFrom } from './glass-letters.mjs';
 import { lens } from './glass-light-steps.mjs';
+import { slots } from './glass-measures.mjs';
 import { atItsRim } from './glass-plate-hold.mjs';
 import { plateBetween } from './glass-plate-light.mjs';
 import { begins, herBay, inBay, when } from './glass-scenes.mjs';
@@ -22,11 +23,15 @@ const placeOf = local => inBay(herBay, local), wayOf = local => plus(placeOf(loc
 // --- When ---------------------------------------------------------------------------------------------------------------------------
 const { plate, glove, half, writes } = when, likeUs = said('just like us')-begins;
 /** She begins to draw it out, it is out, both hands have it, and it is where the light meets it. In between she looks at it. */
-const draws = glove+.35, isOut = draws+.62, takes = half-1.05, holds = half-.03;
+const draws = glove+.35, isOut = draws+.62, holds = half-.03;
+export const takes = half-1.05;
 // --- The plate ------------------------------------------------------------------------------------------------------------------------
 /** Which plate it is: on the shelf by its place, its row and its wall, see hall-plates.mjs, and among the twelve, see glass-case.mjs. */
-export const taken = { inRow:3, row:22, wall:4*herBay, n:11, from:begins+draws };
-const inShelf = [-1.5-.011-plates.deep/2, well.top-(taken.row+1)*plates.row+plates.board+.150, -(well.radius+.1)-(taken.inRow+.5)*plates.every], drawn = plus(inShelf, [.46, .05, .12]);
+export const taken = { inRow:3, row:22, wall:4*herBay, n:slots.many-1, from:begins+draws };
+// The marked edge stands proud of the comb. Her closed glove can get
+// behind it without reaching through the adjacent glass.
+const leading = .104;
+const inShelf = [-1.5-.011-plates.deep/2+leading, well.top-(taken.row+1)*plates.row+plates.board+.150, -(well.radius+.1)-(taken.inRow+.5)*plates.every], drawn = plus(inShelf, [.46-leading, .05, 0]);
 /** From how many degrees over the horizon the gold comes in this scene, and the way to it: over our shoulder. */
 export const goldRises = 41;
 const toGold = (() => { const around = bayAt(herBay+6)+7*degrees, rises = goldRises*degrees; return inHers([Math.cos(around)*Math.cos(rises), Math.sin(rises), Math.sin(around)*Math.cos(rises)]); })();
@@ -49,7 +54,7 @@ function bodyAt(after) {
 const headAt = after => { const { trunk } = swimmer(bodyAt(after), begins+after), place = plus(trunk.slice(6), placeOf([0, 0, 0]), -1); return inHers(place); };
 /** The plate: its way to the right, up, and out of its front, and its middle. In the end it is between her face and the star. */
 function herPlate(after) {
-  const share = soft(after, takes-.2, holds), held = plus(plus(headAt(Math.max(after, holds)), toTheLight, .46), [0, .052, 0]), slides = mixed(inShelf, drawn, soft(after, draws, isOut)), way = mixed(slides, held, soft(after, takes-.28, takes+.64));
+  const share = soft(after, takes-.2, holds), held = plus(plus(headAt(Math.max(after, holds)), toTheLight, .46), [0, .052, 0]), slides = plus(mixed(inShelf, drawn, soft(after, draws, isOut)), [0, 0, .12], soft(after, draws+.39, isOut+.13)), way = mixed(slides, held, soft(after, takes-.395, takes+.685));
   // The plate goes ahead of her, low before her belly, and she glides after it. Only when it is over there does it go up into the light, so that the hand comes up beside her helmet and none goes before her face.
   const low = slides[1]-.14*soft(after, takes-.15, takes+.45), middle = [way[0], low+(held[1]-low)*soft(after, takes+.52, holds+.03), way[2]];
   const front = unit(mixed([0, 0, 1], toTheLight, share)), right = unit(cross([0, 1, 0], front));

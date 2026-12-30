@@ -1,11 +1,11 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { disc } from '../other-astronomers/light-blur.mjs';
-import { grains, lockPlace, lockWays } from './archive-dust-lock.mjs';
+import { floatingFlake, grains, lockPlace, lockWays } from './archive-dust-lock.mjs';
 import { fogLook, fogNow } from './archive-fog.mjs';
 import { stirring, touchedPlace, touches, wakePlace, wayOf } from './archive-dust-wakes.mjs';
 import { moonAt } from './archive-light.mjs';
 import { soft } from '../cold-plates-cameras.mjs';
-import { when } from './glass-scenes.mjs';
+import { onDescent, when } from './glass-scenes.mjs';
 import { real, window_ } from './hall-measures.mjs';
 
 // The dust that floats in the gas of the archive. It is hardly there: most motes are finer than anybody could see, and only where a light goes past a few of them glow, most of all when we look towards it. Now and then a flake turns and
@@ -15,7 +15,7 @@ import { real, window_ } from './hall-measures.mjs';
 // Hands and boots leave wakes, and what somebody touches after so long a time gives off a small cloud, see archive-dust-wakes.mjs. The other motes stand in a box around us that repeats itself. So there are always enough of them near, and one that we have passed is still where it was.
 
 /** How many there are, by fineness, and how large their boxes are: many small ones around us, and few large ones as far as one can see such a thing at all. */
-const fields = [{ box:4.8, many:[1000, 2400, 5000], size:1 }, { box:26, many:[500, 1500, 3000], size:2.4 }], inWakes = [900, 2000, 4000], fromTouches = [600, 1300, 2600], inTheShaft = [500, 1200, 2600];
+const fields = [{ box:4.8, many:[1250, 3030, 6320], size:1 }, { box:26, many:[720, 2070, 4300], size:2.4 }], inWakes = [900, 2000, 4000], fromTouches = [600, 1300, 2600], inTheShaft = [750, 1780, 3880];
 
 /** Where a mote of the hall is. The box repeats itself around us, so that each stays where it is while we go past it. */
 const hallPlace = /* glsl */`
@@ -138,7 +138,9 @@ export async function createDust({ renderer, rest, star, lamps, stagedAt, gas:{ 
     ...both(hall, touchedPlace, fromTouches.map(cloud), { touched:{ value:touches(stagedAt) }, large:{ value:2.3 }, base:{ value:4 }, least:{ value:.02 } }),
     // These lie over the lit gas and never cut it off.
     ...both(far, shaftPlace, inTheShaft.map(cloud), { large:{ value:9 }, base:{ value:.03 }, least:{ value:99 }, always:{ value:1 } }),
-    ...both(lock, lockPlace, [.3, .6, 1].map(share => cloud(Math.round(grains*share))), { ways:{ value:ways }, since, large:{ value:1 }, base:{ value:.006 }, least:{ value:.12 } })];
+    ...both(lock, lockPlace, [.3, .6, 1].map(share => cloud(Math.round(grains*share))), { ways:{ value:ways }, since, large:{ value:1.42 }, base:{ value:.025 }, least:{ value:.12 } })];
+  const silver = floatingFlake(stagedAt, begins);
+  lock.add(silver.flake);
   hall.add(far);
   root.add(hall, lock);
   root.name = 'dust';
@@ -151,15 +153,17 @@ export async function createDust({ renderer, rest, star, lamps, stagedAt, gas:{ 
       root.visible = much > 0 || inLock;
       hall.visible = much > 0 && !inLock;
       lock.visible = inLock;
+      if (inLock) silver.live(after);
       // From inside the shaft they would be as near as all the others.
-      far.visible = star.light.intensity > 0 && (after > when.stands-6 && after < when.speaks || after >= when.writes);
+      far.visible = star.light.intensity > 0 && (after > when.stands-6 && after < onDescent.depth || after >= when.writes);
       if (!root.visible) return;
       (renderer.getRenderTarget() ?? renderer.domElement) === renderer.domElement ? renderer.getDrawingBufferSize(size) : size.set(renderer.getRenderTarget().width, renderer.getRenderTarget().height);
       camera.getWorldPosition(shared.eyeAt.value);
       const near = Math.max(focus, .02);
       shared.lens.value.set(near, aperture*.0375/near**.75, .036);
       shared.clock.value = after;
-      shared.much.value = inLock ? 1 : much*(.6+.4*Math.min(fogNow(after), 1.5));
+      const inTheWell = soft(after, when.crosses, when.crosses+2)*(1-soft(after, when.writes-.85, when.writes));
+      shared.much.value = inLock ? 1.08 : much*(1.21+3.6*inTheWell)*(.6+.4*Math.min(fogNow(after), 1.5));
       since.value = Math.max(0, after-from);
       shared.starWay.value.copy(star.way);
       shared.starLight.value.set(star.light.color.r, star.light.color.g, star.light.color.b).multiplyScalar(star.light.intensity);
@@ -185,6 +189,7 @@ export async function createDust({ renderer, rest, star, lamps, stagedAt, gas:{ 
         for (const shape of shapes) shape.dispose();
       }
       none.dispose();
+      silver.dispose();
       ways.dispose();
     },
   };

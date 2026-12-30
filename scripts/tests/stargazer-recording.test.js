@@ -264,6 +264,19 @@ test('Clip boundaries keep the portions of captions on screen, including the ori
   assert.equal(text.trim(),'1\n00:00:00,000 --> 00:00:00,600\nSophia: Here.\n\n2\n00:00:00,700 --> 00:00:01,250\nNow.');
 });
 
+test('the WebVTT companion preserves the speaker, the pause and the clear area over the case', async () => {
+  const { captions } = await moduleFor('soundtrack');
+  const { firstWord } = await import('../../js/voidbound/first-word/first-word-film.mjs');
+  const { archive } = await import('../../js/voidbound/first-word/glass-scenes.mjs');
+  const clip = {from:archive.from,duration:archive.to-archive.from};
+  const web = captions(firstWord,clip,'vtt').trim().split('\n\n');
+  assert.equal(web.shift(),'WEBVTT');
+  const srt = captions(firstWord,clip).trim().split('\n\n');
+  assert.deepEqual(web.map(cue => cue.replace(/ line:6%/g,'').replace(/(\d{2})\.(\d{3})/g,'$1,$2')),srt);
+  assert.match(web.at(-2),/Captain: That was one fifty-seven, Sophia\.$/);
+  assert.match(web.at(-1),/ line:6%\nCaptain: Come back\.$/);
+});
+
 test('A take in the middle of a duck or interrupted fade has the same gain as the full recording', async () => {
   const { levels } = await moduleFor('soundtrack');
   const mix = t => t<.25 ? [1,0] : t<.65 ? [0,1] : [1,.3];

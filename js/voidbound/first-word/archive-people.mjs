@@ -1,17 +1,18 @@
 import { thrownBackAt } from './archive-thrown-back.mjs';
 import { dazzledAt } from './archive-dazzled.mjs';
+import { createThrusters } from './archive-thrusters.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { hallAround } from './archive-around.mjs';
 import { begins, scenes, when } from './glass-scenes.mjs';
 import { goingIn } from './glass-way-in.mjs';
 import { createSuit } from './archive-suit.mjs';
 import { clothMaps } from './archive-suit-maps.mjs';
-import { drawn, suitNets } from './archive-suit-nets.mjs';
+import { drawn, wardrobe } from './archive-suit-nets.mjs';
 import { soilOf } from './archive-suit-soil.mjs';
-import { createTorch } from './archive-torch.mjs';
+import { createTorch, lampSize } from './archive-torch.mjs';
 import { createStraps, createTrail, strapMaterials } from './archive-straps.mjs';
 
-// The two people in the library of glass, near and far: Sophia with red bands, the Captain with blue ones. They move as glass-swim.mjs poses them.
+// The two people in the library of glass, near and far: Sophia with red bands, Malik with blue ones. They move as glass-swim.mjs poses them.
 
 const owners = [[.40, .075, .035], [.055, .115, .19]], swims = [{ sleeves:'hers-dust', left:'lamp', right:'rest' }, { sleeves:'his-dust', left:'lamp', right:'rest' }];
 /** As long as a metre of a suit has fewer pixels than this in the picture, nobody sees that it has fewer triangles: the middle net, and the coarse one. */
@@ -29,7 +30,6 @@ const parts = [
   ...['left', 'right'].flatMap(side => [['Locks', 'hard', 'Arm'], ['Boot', 'hard', 'Leg'], ['Hip', 'cap', 'Leg'], ['Shoulder', 'cap', 'Arm'], ['Arm', 'arm', 'Arm'], ['Leg', 'leg', 'Leg'], ['Fingers', 'finger', 'Arm'], ['Palm', 'palm', 'Arm']].map(([net, piece, limb]) => [side+net, piece, side+limb])),
 ];
 /** The place of a lamp in three.js for a POSE, or nothing where somebody has none. The lamp was built larger than one carries it: here its head is 7 cm wide. */
-const lampSize = .75;
 function placeOfLamp({ bones }) {
   const [right, up, ahead, origin] = [21*4, 21*4+3, 21*4+6, 21*4+9].map(i => new T.Vector3(bones[i], bones[i+1], -bones[i+2])), size = ahead.length();
   if (size < .1) return undefined;
@@ -41,8 +41,9 @@ function placeOfLamp({ bones }) {
  * Makes them, as a part of the archive: { root, live(seconds, frame, camera), dispose }, and besides `poses`, where both are now, so that others can put a face or a plate there. POSESAT tells for SECONDS after 336.25 s how both hold
  * themselves and what they wear; without it they are on their way down. The STAR says how much gold there is, and STAGEDAT in which place they are.
  */
-export async function createPeople({ renderer, rest, star, stagedAt = () => ({ place:'hall' }), posesAt = seconds => goingIn(begins+seconds).map((pose, i) => ({ pose, wears:swims[i] })) }) {
-  const [cloth, nets, around] = await Promise.all([clothMaps(renderer, rest), suitNets(), hallAround()]), root = new T.Group(), eye = new T.Vector3(), at = new T.Vector3(), size = new T.Vector2(), trail = createTrail(posesAt), stuff = strapMaterials();
+export async function createPeople(kit) {
+  const { renderer, rest, star, stagedAt = () => ({ place:'hall' }), posesAt = seconds => goingIn(begins+seconds).map((pose, i) => ({ pose, wears:swims[i] })) } = kit;
+  const [cloth, nets, around] = await Promise.all([clothMaps(renderer, rest), wardrobe(kit), hallAround()]), root = new T.Group(), eye = new T.Vector3(), at = new T.Vector3(), size = new T.Vector2(), trail = createTrail(posesAt), stuff = strapMaterials();
   const both = owners.map((owner, n) => {
     const suit = createSuit(cloth, around, owner, n), pieces = parts.map(([name, piece, where]) => {
       const { material, shades } = suit.pieces[piece], mesh = new T.Mesh(nets[name], material);
@@ -61,8 +62,9 @@ export async function createPeople({ renderer, rest, star, stagedAt = () => ({ p
     const straps = createStraps(stuff.cloth, stuff.metal, 2.4*n);
     root.add(straps.root);
     const torch = createTorch({ renderer });
-    root.add(torch.root);
-    return { n, suit, pieces, straps, torch };
+    const jets = createThrusters();
+    root.add(torch.root, jets.root);
+    return { n, suit, pieces, straps, torch, jets };
   });
   await Promise.all(both.map(({ torch }) => torch.ready));
   root.name = 'people';
@@ -74,14 +76,16 @@ export async function createPeople({ renderer, rest, star, stagedAt = () => ({ p
       const pixels = camera.projectionMatrix.elements[5]*renderer.getDrawingBufferSize(size).y/2;
       const now = posesAt(seconds), gold = star?.goldAt(seconds) ?? 0, place = stagedAt(seconds).place, outside = ['ground', 'case'].includes(place), flying = place === 'hall', before = flying && trail.before(seconds);
       part.poses = now.map(({ pose }) => pose);
-      both.forEach(({ n, suit, pieces, straps, torch }) => {
+      both.forEach(({ n, suit, pieces, straps, torch, jets }) => {
         const { pose, wears } = now[n], far = eye.distanceTo(at.set(pose.chest[0], pose.chest[1], -pose.chest[2])), grade = Math.max(2-frame.fineness, enoughFor.filter(many => pixels/far < many).length);
+        jets.live(seconds, n, pose);
         suit.wear(pose, wears, before ? before.map(two => two[n]) : undefined, trail.every);
         suit.soils(soilOf(n, begins+seconds));
         // Beside the gold the glass of a lamp does not blind us any more, and a lamp that is turned down only glows.
         suit.lit(gold, nightInHall(seconds, gold), +outside, flying ? dazzledAt(seconds) : 0);
         torch.shines(26*(1-.8*gold)*(pose.lamp?.power ?? 1)**1.25);
-        const lies = placeOfLamp(pose);
+        // Both standing lamps already belong to the padded case.
+        const lies = place !== 'case' && placeOfLamp(pose);
         torch.root.visible = Boolean(lies);
         if (lies) torch.lies(lies);
         torch.grade?.(grade);
@@ -104,7 +108,8 @@ export async function createPeople({ renderer, rest, star, stagedAt = () => ({ p
     },
 
     dispose() {
-      for (const { suit, straps, torch } of both) {
+      for (const { suit, straps, torch, jets } of both) {
+        jets.dispose();
         suit.dispose();
         torch.dispose();
         straps.dispose();

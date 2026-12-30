@@ -5,19 +5,24 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { calledName } from '../../js/voidbound/film-in-words.mjs';
 
-const stamp = ms => new Date(ms).toISOString().slice(11,23).replace('.',',');
+const stamp = (ms, point) => new Date(ms).toISOString().slice(11,23).replace('.',point);
 const sampleRate = 48000;
 
-export function captions(film,{from,duration}) {
+// MP4 text uses the unpositioned SRT cues. A companion WebVTT also lets
+// players move lines away from the drawings at the bottom of the frame.
+export function captions(film,{from,duration},format='srt') {
+  const web = format === 'vtt', point = web ? '.' : ',';
   const cues = [];
-  for (const {at,until,speaker,words} of film.englishCaptions ?? film.lines) {
+  for (const {at,until,speaker,words,above} of film.englishCaptions ?? film.lines) {
     const start = Math.round(1000*Math.max(0,at-from));
     const end = Math.round(1000*Math.min(duration,until-from));
     if (end<=start) continue;
     const name = speaker ? calledName(speaker)+': ' : '';
-    cues.push([cues.length+1, stamp(start)+' --> '+stamp(end), name+words, ''].join('\n'));
+    const timing = stamp(start,point)+' --> '+stamp(end,point)+(web && above ? ' line:6%' : '');
+    const text = web ? (name+words).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;') : name+words;
+    cues.push([cues.length+1, timing, text, ''].join('\n'));
   }
-  return cues.join('\n');
+  return (web ? 'WEBVTT\n\n' : '')+cues.join('\n');
 }
 
 // Evaluate the film's gain automation at 100 Hz, interpolating every audio

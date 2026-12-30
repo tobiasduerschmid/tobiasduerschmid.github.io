@@ -1,5 +1,7 @@
-// Made by live/tools/export.mjs from the storyboard. Seconds from the beginning of clip 3.
-export const length = 504.4;
+// The storyboard times from live/tools/export.mjs, mapped to the longer cut of the archive.
+import { inFilm } from './glass-edit.mjs';
+
+export const length = inFilm(504.4);
 /** Before this second there is no music. */
 export const musicStarts = 0;
 export const plan = [
@@ -31,8 +33,8 @@ export const plan = [
   {"name":"16-the-first-word-we-use","from":325.58,"to":329.95,"melts":false,"lines":[]},
   {"name":"17-down","from":329.95,"to":336.25,"melts":false,"lines":[]},
   {"name":"17b-under-the-floor","from":336.25,"to":345.883,"melts":false,"lines":[61]},
-  {"name":"17c-the-door","from":345.883,"to":357.498,"melts":false,"lines":[62,63]},
-  {"name":"17d-the-lock","from":357.498,"to":368.4,"melts":false,"lines":[64,65]},
+  {"name":"17c-the-door","from":345.883,"to":358.10,"melts":false,"lines":[62,63]},
+  {"name":"17d-the-lock","from":358.10,"to":368.4,"melts":false,"lines":[64,65]},
   {"name":"17e-into-the-dark","from":368.4,"to":377.9,"melts":false,"lines":[66]},
   {"name":"17f-the-light-comes","from":377.9,"to":398.9,"melts":false,"lines":[67]},
   {"name":"17f-the-whole-hall","from":398.9,"to":430.64,"melts":false,"lines":[68,69,70]},
@@ -40,7 +42,7 @@ export const plan = [
   {"name":"17h-half-an-hour","from":441.02,"to":479.22,"melts":false,"lines":[72,73,74,75]},
   {"name":"18-the-last-burst","from":479.22,"to":495.64,"melts":false,"lines":[76,77,78]},
   {"name":"19-architect","from":495.64,"to":503.8,"melts":false,"lines":[79,80]},
-];
+].map(shot => ({ ...shot, from:inFilm(shot.from), to:inFilm(shot.to) }));
 /** WORDS is what one says, AT when each of its words begins, counted from the beginning of the line. */
 export const spoken = [
   {"n":0,"who":"pilot","begins":2.164,"lasts":4.82,"words":"We’re through the rubble, Captain. The library is right below us.","at":[0.04,0.2,0.4,0.58,1,2.27,2.38,3,3.48,3.86,4.18]},
@@ -124,7 +126,7 @@ export const spoken = [
   {"n":78,"who":"engineer","begins":491.42,"lasts":3.92,"words":"The breaker tripped! The radio’s been running on the same line as the lamp.","at":[0.04,0.12,0.38,1.06,1.38,1.8,1.92,2.2,2.36,2.48,2.76,3.06,3.26,3.36]},
   {"n":79,"who":"captain","begins":495.74,"lasts":1.62,"words":"Sophia, say again?","at":[0.03,0.88,1.02]},
   {"n":80,"who":"captain","begins":498.26,"lasts":3.64,"words":"Architect, I promised her an open channel.","at":[0.03,1.42,1.52,2.08,2.34,2.54,2.92]},
-];
+].map(line => ({ ...line, begins:inFilm(line.begins) }));
 /** The one line that contains PART. Lines are found by their words, because numbers shift with every change of the script. */
 export function line(part) {
   const found = spoken.filter(({ words }) => words.includes(part));

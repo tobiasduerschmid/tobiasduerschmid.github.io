@@ -19,10 +19,10 @@ export function createFan(shared) {
       float reaches(vec3 p) {
         float r=length(p.xz), around=atan(-p.z,p.x)/sector, off=(fract(around)-.5)*sector, turn=turns[int(mod(floor(around)+${real(lock.stems)},${real(lock.stems)})+.5)%${lock.stems}], falls=p.y-${real(from)}, soft_=.03+.05*max(-p.y,0.);
         // Through the opening of the floor, and past the lower edge of the ring.
-        float atFloor=r*${real(from)}/-falls, atEdge=r*(${real(from)}+.50)/-falls, through=smoothstep(inner+soft_,inner-soft_,atFloor)*smoothstep(1.20+soft_,1.20-soft_,atEdge);
+        float atFloor=r*${real(from)}/-falls, atEdge=r*(${real(from)}+.50)/-falls, through=(1.-smoothstep(inner-soft_,inner+soft_,atFloor))*(1.-smoothstep(1.20-soft_,1.20+soft_,atEdge));
         // Where the way from the lamp to here crosses the plane of its petal, and whether it hits it there: BACK from the hinge, and ASIDE of its middle line.
         vec2 n=vec2(-sin(turn),cos(turn)), d=vec2(r*cos(off),falls); float t=dot(n,vec2(inner,-${real(from)}))/dot(n,d), back=dot(vec2(inner,-${real(from)})-t*d,vec2(cos(turn),sin(turn))), aside=abs(t*r*sin(off)), half_=(inner-back)*slope;
-        float hits=step(0.,t)*step(t,1.)*step(-.02,back)*smoothstep(half_+soft_,half_,aside)*step(back,inner);
+        float hits=step(0.,t)*step(t,1.)*step(-.02,back)*(1.-smoothstep(half_,half_+soft_,aside))*step(back,inner);
         // While it is shut there is no gap, however soft its edge is.
         return through*(1.-hits)*smoothstep(.01,.20,turn);
       }

@@ -1,15 +1,14 @@
-// The light that goes from the wall that burns up to the vault. Every ground edge of a plate there throws one narrow patch of the star's light, and together they are the word, see archive-word-patches.mjs. In the haze one sees their way. Hundreds of single rays would be a bunch of straws,
-// so the rays whose patches lie beside each other are taken together as one broad, soft bundle: it is as wide at each place as those rays are apart there, and as bright as their light is dense.
-//
+// The ground edges at the mouth of the cleft send light back into
+// the mist. Nearby rays are integrated as a single soft bundle.
 // The bundles are light in the gas like the shaft. So archive-air.mjs draws them with it, each worked out at one stroke for a whole look: how near the look comes to the middle of the bundle, and how much of it lies before whatever stands there.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { writtenAt } from './archive-word-patches.mjs';
+import { reflectedAt } from './archive-hall-writers.mjs';
 import { real } from './hall-measures.mjs';
 
 /** So many numbers tell of a ray: from where, the length of its edge, to where, half its width there, its strength, and three that do not matter here. */
 const ofEach = 12, many = 8;
 /** How bright the bundles are beside the star, and how fast their front climbs beside the plates that flare: above 1 it is at the vault before the last of them. */
-const bright = .078, climbs = 1.6;
+const bright = .055, climbs = 1.6;
 
 /** For archive-air.mjs, after fogLook: `throughBundles` is the light that a look from EYE_ in the way V meets in them, as far as FAR. */
 export const bundlesLook = `
@@ -72,9 +71,9 @@ export function createRays() {
       });
     })(),
     live(after, gold, bodies) {
-      const written = writtenAt(after);
+      const written = reflectedAt(after);
       inputs.raysRisen = Math.min(1, climbs*written);
-      inputs.rayLight.setRGB(1, .76, .43).multiplyScalar(written > 0 ? bright*gold : 0);
+      inputs.rayLight.setRGB(1, .66, .30).multiplyScalar(written > 0 ? bright*gold : 0);
       bodies.forEach((body, n) => inputs.rayBodies[n].set(...body));
     },
   };

@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { swimmingSince } from './glass-scenes.mjs';
 import { cross, long as far, mixed, plus, scaled, unit } from './glass-vectors.mjs';
 
 // The loose ends of two straps, at the belt and at the pack of each of the two. The gas in the archive does not move, and such an end is light and soft: it leaves its buckle along the body, and then bends to where its owner has come from.
@@ -22,13 +23,13 @@ export function createTrail(posesAt, every = 1/15, many = 14) {
     every, many,
     /** The poses of the last moments before a SECOND, the latest first. */
     before(second) {
-      const last = Math.ceil(second/every)-1;
+      const last = Math.ceil(second/every)-1, from = swimmingSince(second);
       const all = Array.from({ length:many }, (_, i) => {
-        const n = last-i;
-        if (!kept.has(n)) kept.set(n, posesAt(n*every).map(({ pose }) => pose));
-        return kept.get(n);
+        const at = Math.max(from, (last-i)*every);
+        if (!kept.has(at)) kept.set(at, posesAt(at).map(({ pose }) => pose));
+        return kept.get(at);
       });
-      for (const n of kept.keys()) if (n > last || n < last-2*many) kept.delete(n);
+      for (const at of kept.keys()) if (at > second || at < second-2*many*every) kept.delete(at);
       return all;
     },
   };

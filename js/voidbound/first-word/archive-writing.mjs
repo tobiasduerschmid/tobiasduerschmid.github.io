@@ -24,6 +24,19 @@ function drawSign(pen, name, x, y, size) {
 
 /** The page of the plate that she takes: a heading, HEAD high, whose middle is AT over the middle of the page, and numbers whose lines are HIGH. */
 export const herWriting = { heading:['comes back'], head:.052, at:.0945, high:.0056, seed:900 };
+/** Give each record its own digits. The same id travels from the
+ * shelf to the carrier to the padded slot in the return case. */
+export const writingFor = (id, original) => id === original ? herWriting :
+  { ...herWriting, heading:[], seed:[311, 523, 747][id%3]+Math.floor(id/3)*997 };
+
+// The narrow strip of reflected sky crosses the top edges on either
+// side of the cut. Both meshes use metres along the rim, in the same sense.
+export const rimReflection = `uniform float acrossRims;
+  vec3 passesOver(float x) {
+    float d=abs(x-.60*(acrossRims-.07));
+    return vec3(1.,.74,.34)*(.94*exp(-138.*d)+.27*exp(-32.*d));
+  }`;
+
 /** The numbers of a page on one of its seven layers, four values for each digit: its place, how long its hand is, and to which of twelve hours it points. Where the heading stands there are none. */
 export function numbersOf({ heading, head, at, high, seed }, layer = 0) {
   const beside = heading.length*head*.75;

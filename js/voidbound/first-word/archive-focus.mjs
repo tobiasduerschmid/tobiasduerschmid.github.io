@@ -6,7 +6,7 @@ import { soft } from '../cold-plates-cameras.mjs';
 import { doorFocus } from './glass-door.mjs';
 import { moments } from './glass-light-steps.mjs';
 import { begins, when } from './glass-scenes.mjs';
-import { long, plus } from './glass-vectors.mjs';
+import { dot, long, mixed, plus } from './glass-vectors.mjs';
 
 const { found, door, lock, dark, herFace, flies, parts, drawsBack, speaks, leaves, dimsAgain, swims, atShelf, half, faces, writes, goes, home } = when, mix = (a, b, share) => a+(b-a)*share, far = (a, b) => long(plus(a, b, -1));
 /** What is sharp in a VIEW of our camera: the distance to what one shall look at, and how wide the lens is open: 0 is sharp everywhere, 1 an ordinary cinema lens wide open, up to 3 for things close by. */
@@ -25,6 +25,13 @@ export function sharpAt(after, view) {
     const near = faceCamera(after), visor = soft(after, flies+.25, flies+.6)*(1-soft(after, flies+1.55, flies+1.80)), face = mix(near.focus+toHead-far(near.from, headOf(after)), toHead-.17, visor), toBoth = soft(after, flies+1.7, flies+5), back = soft(after, drawsBack, drawsBack+5);
     // The second gold is his, so the lens is sharp on his eyes, and she is soft behind him. Then he finds her, and our eye goes over to her with his.
     const onHim = soft(after, parts-.3, parts+.3), onHer = soft(after, drawsBack+.6, drawsBack+1.8), both = mix(mix(far(view.from, theTwo(after)), far(view.from, headOf(after, 1))-.10, onHim), toHead-.10, onHer);
+    const hand = soft(after, flies-.22, flies+.24)*(1-soft(after, flies+.41, flies+.87));
+    if (hand > 0) {
+      const { palms } = stagedAt(after).people[0].pose;
+      const glove = mixed(palms.slice(6, 9), palms.slice(9), .60);
+      const depth = dot(plus(glove, view.from, -1), view.look.slice(6));
+      return [mix(face, depth-.025, hand), mix(mix(near.aperture, .22, visor), .18, hand)];
+    }
     return [mix(face, both, toBoth), mix(mix(mix(mix(near.aperture, .22, visor), .34, toBoth), .22, onHim), .05, back)];
   }
   if (after < leaves) { const { focus, aperture } = speaksCamera(after); return [focus, aperture]; }

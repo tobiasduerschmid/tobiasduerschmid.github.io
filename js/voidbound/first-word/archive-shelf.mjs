@@ -6,19 +6,19 @@ import { bodiesLook, setBodies } from './archive-bodies.mjs';
 import { hallLight, inHall, lampLook } from './archive-hall-light.mjs';
 import { gleamLook } from './archive-hall-plates.mjs';
 import { nearby } from './archive-hall-walls.mjs';
-import { readWriters } from './archive-hall-writers.mjs';
+import { readWriters, reflectedAt } from './archive-hall-writers.mjs';
 import { writingLook } from './archive-pages.mjs';
 import { readStuff, wearsStuff } from './archive-stuff.mjs';
 import { soft } from '../cold-plates-cameras.mjs';
 import { there } from './archive-staging.mjs';
-import { writtenAt } from './archive-word-patches.mjs';
 import { herBay, inBay, when } from './glass-scenes.mjs';
 import { taken } from './glass-shelf.mjs';
+import { reserved, shelfPitch } from './glass-gather.mjs';
 import { cleft, plates, real, well } from './hall-measures.mjs';
 import { nacre } from '../other-astronomers/materials.mjs';
 import { sequence } from '../other-astronomers/sea.mjs';
 
-const { every, row, toPost, tall } = plates, section = every*toPost, slot = .042, inSection = Math.round(section/slot), thick = .0085, chamfer = .0011, deepest = .335;
+const { every, row, toPost, tall } = plates, section = every*toPost, slot = shelfPitch, inSection = Math.round(section/slot), thick = .0085, chamfer = .0011, deepest = .335;
 
 /**
  * The rail to hold on to, on both walls of her cleft, as inBay of glass-scenes.mjs has it: how far from the middle of the aisle it is, how HIGH, from where to where ahead, and its radius. Every third stem behind it is thick enough for a hand, too: they stand `apart`
@@ -165,7 +165,7 @@ float gleamOf(vec3 to_,vec3 toEye,float along,float soft_) { vec3 h=to_+toEye, t
 // What a face throws back at a slant: the shelves on the other side of the aisle, with the ground edges of their plates, as the way BACK meets them.
 float across(vec3 back) {
   float t=${(2*cleft.half).toFixed(2)}/max(-dot(back,vInto),.12); vec3 p=vPlace+back*t; vec2 q=vec2(dot(p,cross(vec3(0.,1.,0.),vInto))/${real(slot)},(p.y-(${real(well.top)}))/${real(row)}); float up=fract(q.y), wide=pixelWide*t/${real(slot)}*2.; vec4 r=fourOf(mixed(uvec3(uint(int(floor(q.x))+4096),uint(int(floor(q.y))+4096),7u)));
-  float edge=smoothstep(.10+wide,.10,abs(fract(q.x)-.5))*r.x*r.x*2.2; return mix(edge,.30,smoothstep(.2,1.2,wide))*smoothstep(.03,.07,up)*smoothstep(.93,.80,up)*step(.15,r.y);
+  float edge=smoothstep(.10+wide,.10,abs(fract(q.x)-.5))*r.x*r.x*2.2; return mix(edge,.30,smoothstep(.2,1.2,wide))*smoothstep(.03,.07,up)*(1.-smoothstep(.80,.93,up))*step(.15,r.y);
 }
 // The prints of three fingers beside each other: 1 where one is, with its fine lines. AT is the way from the middle one, as shares of a plate.
 float printOf(vec2 at) { float far=length(at/vec2(.030,.040)); return (1.-smoothstep(.75,1.,far))*(.72+.28*sin(far*30.+4.*sin(at.y*70.))); }
@@ -173,6 +173,9 @@ float fingers(vec2 at,float turned) { at.x+=at.y*(turned-.5)*.5; return max(prin
 void main() {
   vec3 toEye=normalize(cameraPosition-vPlace), n=normalize(vN), to0, to1; float far_=distance(vPlace,cameraPosition), deep=vAt.z+${(tall/2).toFixed(3)};
   vec3 lamp=lampLeft(lampOn(lampAt[0],lampAim[0],lampLight[0],lampCone[0],vPlace,to0),vPlace,lampAt[0])+lampLeft(lampOn(lampAt[1],lampAim[1],lampLight[1],lampCone[1],vPlace,to1),vPlace,lampAt[1]), falls=vCold+vWarm, seen; vec4 r=fourOf(vOwn*2654435761u);
+  // The ground glass scatters some of the narrow work beams. Keep the passing
+  // rows dimmer than the one plate she draws into the light.
+  lamp*=.72;
   // Into the first metres of the cleft the star itself shines, along the shelves: the borders of the plates that look to the mouth catch it, and the writing in their faces.
   float burning=starAt(vPlace); vec3 struck=starLight*burning*max(dot(n,toStar),0.)*vFree*.020*mix(.55,1.,glares)*vec3(1.,.86,.62);
   float steps=1.-.72*behindHer;
@@ -224,6 +227,7 @@ outgoingLight=inTheAir(`);
 export async function createShelf({ hall, renderer, rest, posesAt }) {
   const walls = hall.root.getObjectByName('walls'), flat = hall.root.getObjectByName('walls nearby'), { uniforms } = walls.material, root = new T.Group(), random = sequence(4242), things = [];
   const pearly = () => inHall(nacre({ roughness:.5, scale:.12 }), uniforms), metal = shelfBronze(uniforms, await readStuff(renderer)), pearl = pearly(), glass = new T.ShaderMaterial({ uniforms, vertexShader:glassVertex, fragmentShader:glassFragment });
+  glass.userData.shelf = walls.material.userData.shelf = true;
   const writers = await readWriters();
   uniforms.writers.value.dispose();
   uniforms.writers.value = writers.picture;
@@ -258,8 +262,8 @@ export async function createShelf({ hall, renderer, rest, posesAt }) {
       for (let i = 0; i < nearby.sections*inSection; i++) {
         const [chance, other, third] = [random(), random(), random()], along = (i+.5)*slot;
         if (left-- <= 0) { left = 3+Math.floor(7*chance); leans = other > .80 ? (third > .5 ? 1 : -1)*(.05+.12*chance) : 0; taller = .86+.14*third; if (other > .22 && i) i += other > .90 ? 3 : 1; continue; }
-        // Behind her glove the place of the plate that she takes stays free.
-        if (side < 0 && number === taken.row && Math.abs(along-(taken.inRow+.5)*every) < .030) continue;
+        // The movable panes are drawn separately, even before a hand reaches them.
+        if (side < 0 && number === taken.row && reserved(along)) continue;
         const out = other > .985 ? .05+.09*third : .010*third, size = taller*(1-.04*chance), stands = new T.Matrix4().makeRotationZ((leans+(third-.5)*.012)*goes).multiply(new T.Matrix4().makeRotationY((other-.5)*.02)).multiply(new T.Matrix4().makeScale(.75+.6*chance*chance, size, 1));
         panes.push({ along:i, matrix:place(along, high+.007+tall/2*size, .012+tall/2-out, stands), own:Math.floor(chance*65000) });
       }
@@ -288,9 +292,9 @@ export async function createShelf({ hall, renderer, rest, posesAt }) {
       // As long as the sign on a face is what counts, the edges beside the two glow, and hardly one of them glares. Then our lens comes to where they stand right for us, just as he sees that all of them burn. While the word is
       // written they step back again, and those that write it flare one after the other.
       uniforms.watched.value = after >= when.half ? 1 : 0;
-      uniforms.glares.value = after < when.half ? 1 : after < when.writes ? soft(after, when.answers+.25, when.answers+.47) : 0;
-      uniforms.written.value = writtenAt(after);
-      root.visible = after >= when.leaves && after < when.writes; flat.visible = !root.visible;
+      uniforms.glares.value = after < when.half ? 1 : after < when.gathers ? soft(after, when.answers+.25, when.answers+.47) : 0;
+      uniforms.written.value = reflectedAt(after);
+      root.visible = after >= when.leaves && after < when.crosses; flat.visible = !root.visible;
     },
     dispose() { for (const thing of [...things, bronzeShape, backShape, paneShape, toothShape, placeShape, bud, dead, lens, lensGlass, button, hand, metal, pearl, glass]) thing.dispose(); },
   };

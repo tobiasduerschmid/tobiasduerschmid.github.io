@@ -4,6 +4,9 @@ import { between, bevelled, straight, turn } from './glass-suit-surface.mjs';
 
 /** The lamp is a torch. The middle of its handle is its origin, it points along z, and its front glass lies so far ahead. */
 export const lampFront = .146;
+// The detailed archive lamp is mounted at three quarters of model size.
+// Its glass, light and the first visible gas in the beam must agree.
+export const lampSize = .75, glassAhead = lampFront*lampSize, lampGlass = .022;
 /** Where the handle lies in the closed hand. It comes out of the hand beside the little finger, so the lamp points down from it. */
 export const gripAt = [0, -.037, .096];
 const { metal, strap, lamp, ring, lens } = kinds;

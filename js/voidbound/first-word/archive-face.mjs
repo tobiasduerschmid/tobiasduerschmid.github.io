@@ -15,7 +15,8 @@ import { createFaces } from '../film-faces.mjs';
 import { bitmap } from '../other-astronomers/assets.mjs';
 import { hangs } from './glass-lock-measures.mjs';
 import { patchAt } from './archive-light.mjs';
-import { begins, flashAt, scenes, when } from './glass-scenes.mjs';
+import { larger, strokeTime } from './glass-swimmers.mjs';
+import { begins, flashAt, herBay, inBay, swimmerSeconds, onReturn, scenes, when } from './glass-scenes.mjs';
 import { podsInTheSky } from './archive-sky.mjs';
 import { film } from '../other-astronomers/light-fineness.mjs';
 
@@ -72,6 +73,7 @@ function createHead({ name, nth, middle, strands, covers }, { renderer, scene, s
   const root = new T.Group(), stands = new T.Matrix4(), eye = new T.Vector3(), eyes = new T.Vector3(), head = new T.Vector3(), eyesAt = new T.Vector3(), lamps = [0, 1].map(() => ({ at:new T.Vector3(), light:new T.Vector3() })), portrait = new T.CanvasTexture(document.createElement('canvas'));
   Object.assign(portrait, { colorSpace:T.SRGBColorSpace, generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter });
   const shared = {
+    skyLight:{ value:0 }, forelight:{ value:new T.Vector4() },
     portrait:{ value:portrait }, shown:{ value:1 }, relief:{ value:relief }, whose:{ value:nth }, ...around.shared, takenAt:{ value:new T.Vector4() }, gold:{ value:0 }, night:{ value:1 }, fogged:{ value:0 }, reached:{ value:1 }, place:{ value:2 }, stands:{ value:head }, bright:{ value:1.55 }, padding:{ value:.16 }, mouthAt:{ value:new T.Vector2(-.03, .072) },
     mirrored:{ value:0 }, veiled:{ value:0 }, lightSide:{ value:1 }, backlit:{ value:0 }, moonlit:{ value:0 }, hairFrom:{ value:.744 }, dim:{ value:0 }, closed:{ value:0 }, blinds:{ value:new T.Vector4() }, toBright:{ value:new T.Vector3(0, 1, 0) }, meets:{ value:0 }, ...other.uniforms, strands:{ value:+strands }, cardAt:{ value:new T.Vector3() }, cardWays:{ value:new T.Matrix3() }, toStar:{ value:star.way }, starLight:{ value:new T.Color(9, 5.6, 2.5) }, lampAt:{ value:lamps.map(({ at }) => at) }, lampLight:{ value:lamps.map(({ light }) => light) }, skyLamps:{ value:[new T.Vector4(), new T.Vector4()] }, spots:{ value:[new T.Vector4(), new T.Vector4()] },
   };
@@ -132,8 +134,9 @@ function createHead({ name, nth, middle, strands, covers }, { renderer, scene, s
       const swimsUp = seconds >= when.goes && seconds < when.home, opens = swimsUp ? 0 : (1-soft(far, ...near))*(1-soft(Math.abs(asideOf(from)), 78, 92));
       const inHall = seconds >= scenes.dark && staged.place !== 'case', gold = inHall ? star.goldAt(seconds) : 0;
       headAt = pose.head.origin;
-      helmets.live(nth, stands, { seconds, gold, place:staged.place, pixels:camera.projectionMatrix.elements[5]*renderer.domElement.height/2/far });
-      root.visible = inPicture(camera, far);
+      const inside = nth === 0 && Boolean(camera.userData.visor);
+      helmets.live(nth, stands, { seconds, gold, inside, place:staged.place, pixels:camera.projectionMatrix.elements[5]*renderer.domElement.height/2/far });
+      root.visible = !inside && inPicture(camera, far);
       if (!root.visible) return;
       face.visible = opens > 0;
       shared.closed.value = 1-opens;
@@ -149,6 +152,13 @@ function createHead({ name, nth, middle, strands, covers }, { renderer, scene, s
       face.material.depthWrite = next.material.depthWrite = !changes;
       eyes.copy(eyesAt).applyMatrix4(stands);
       head.set(...helmet.middle).applyMatrix4(stands);
+      shared.skyLight.value = inHall ? soft(seconds, when.inTheSky+.51, when.full) : 0;
+      const leading = swimmerSeconds(seconds);
+      const warmth = soft(leading, -1.96, -.21)*(1-soft(leading, 1.84, 3.13));
+      if (warmth > 0) {
+        const light = there(inBay(herBay, larger(strokeTime(leading)))).sub(head).normalize();
+        shared.forelight.value.set(light.x, light.y, light.z, warmth);
+      } else shared.forelight.value.w = 0;
       shining.slice(0, 2).forEach((one, n) => { const { at, light } = lamps[n]; at.copy(there(one.at)); light.set(.80, .91, 1).multiplyScalar(shinesOn(one, head)); });
       const now = {
         mirrored:+mirrored, veiled:.45*soft(far, ...clear)*(seconds < when.half || seconds >= when.faces), place:inHall ? 2 : seconds >= scenes.lock ? 1 : 0, reached:seconds > scenes.light && seconds < when.full+.3 ? gold : 1, gold, backlit:inHall ? gold*(seconds < when.half) : 1, hairFrom:seconds > scenes.half ? .712 : .744, moonlit:inHall ? soft(seconds, when.lampsDown, when.lampsDown+.4)*(1-gold)**2 : 0, night:.26+.34*soft(seconds-scenes.light, .12, .40), bright:inHall ? 1.55+(seconds < scenes.plate ? 1.62 : .29)*gold : 1.75, padding:inHall ? .16 : .34, fogged:Math.min(1, fogAt(name, time)), dim:underTheRim(Math.abs(Math.asin(from.y/from.length()))/degrees, far),
@@ -195,7 +205,7 @@ function createHead({ name, nth, middle, strands, covers }, { renderer, scene, s
 /** How much of a face lies in the shade of its helmet, 0 to 1, when we look into it from so many DEGREES above or below, from so FAR away. Near by it never goes dark before nobody could look in any more: a visor without a face is an empty one. */
 const underTheRim = (degrees, far) => Math.max(soft(degrees, 27, 41)*(.30+.70*soft(far, 1.7, 2.3)), soft(degrees, 47, 58));
 /** Which panorama is around the two: that of the cleft while they are between the shelves. */
-const aroundAt = seconds => seconds >= when.swims && seconds < when.writes ? 'cleft' : 'hall';
+const aroundAt = seconds => seconds >= when.swims && seconds < onReturn.free ? 'cleft' : 'hall';
 const crew = [{ name:'hana', nth:0, middle:[.545, .625], strands:true, covers:1.08 }, { name:'pilot', nth:1, middle:[.525, .62], strands:false, covers:.48 }];
 /** The suits still bring the old helmets with them, in the two pieces that have no name, see archive-people.mjs. Nobody draws those any more, not even for a shadow. */
 const withoutTheirs = people => people?.root.traverse(one => { if (one.isMesh && 'name' in one.userData && !one.userData.name) one.layers.disableAll(); });

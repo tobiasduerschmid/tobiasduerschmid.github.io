@@ -8,7 +8,7 @@ import { lampsAt } from './glass-visit.mjs';
 
 const degrees = Math.PI/180, plus = (a, b, k = 1) => a.map((v, i) => v+k*b[i]), asThree = ([x, y, z]) => [x, y, -z];
 /** From here on we see their small lights, and from here on their landing lamps, one after the other. */
-const appears = when.looksUp, turnsOn = [when.looksUp+.10, when.looksUp+.28], ends = when.end;
+const appears = when.looksUp+.32, turnsOn = [appears+.12, appears+.25], ends = when.end;
 /**
  * The way of each pod: how many degrees to the right of ahead and up its lamp stands at first, how far away it is in metres then and at the end, how far it swings aside on its way, in metres, how many degrees its nose points to the right of us at first and at the end, how many degrees it leans over in the turn, and when its two small lights burn, in
  * seconds of their own beat.
@@ -65,7 +65,7 @@ const hull = windows => new T.ShaderMaterial({
   side:T.DoubleSide, uniforms:{ windows:{ value:windows }, burns:{ value:0 }, near:{ value:0 } },
   vertexShader:'varying vec3 aboard, faces, toUs; varying vec2 on; void main(){ aboard=position; on=uv; faces=mat3(modelMatrix)*normal; vec4 w=modelMatrix*vec4(position,1.); toUs=cameraPosition-w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
   fragmentShader:`varying vec3 aboard, faces, toUs; varying vec2 on; uniform sampler2D windows; uniform float burns, near; void main(){
-    vec3 n=normalize(faces), v=normalize(toUs), lamp=vec3(0.,3.5,.85)-aboard; float rim=pow(1.-abs(dot(n,v)),3.), under=max(-n.y,0.);
+    vec3 n=normalize(faces), v=normalize(toUs), lamp=vec3(0.,3.5,.85)-aboard; float rim=pow(max(1.-abs(dot(n,v)),0.),3.), under=max(-n.y,0.);
     vec3 light=vec3(.0030,.0050,.0130)*(.35+.65*max(n.y,0.))+vec3(.020,.032,.070)*rim+burns*vec3(.80,.90,1.)*(.010*under+.030*exp(-dot(lamp,lamp)*.8));
     gl_FragColor=vec4(light+vec3(1.,.66,.36)*.085*texture2D(windows,on).r*near,1.); }`,
 });
@@ -77,7 +77,7 @@ const createSpot = () => flat(new T.ShaderMaterial({
   ...added, uniforms:{ lamp:{ value:new T.Vector4() }, deep:{ value:1 } },
   vertexShader:'uniform vec4 lamp; uniform float deep; varying vec2 aside; void main(){ aside=position.xy*95.; vec2 at=vec2(lamp.x/800.-1.,1.-lamp.y/450.)+aside*lamp.z/vec2(960.,540.); gl_Position=vec4(at,deep,1.); }',
   fragmentShader:`uniform vec4 lamp; varying vec2 aside; void main(){
-    float r=length(aside), core=exp2(-r*r/(2.+1.6*lamp.w)), halo=.34*exp2(-r/(3.6+.8*lamp.w))+.10*exp2(-r/17.)/max(1.,lamp.z*lamp.z), edge=smoothstep(95.,60.,r), seen=1.-exp(-lamp.w*(2.4*core+halo)*edge);
+    float r=length(aside), core=exp2(-r*r/(2.+1.6*lamp.w)), halo=.34*exp2(-r/(3.6+.8*lamp.w))+.10*exp2(-r/17.)/max(1.,lamp.z*lamp.z), edge=(1.-smoothstep(60.,95.,r)), seen=1.-exp(-lamp.w*(2.4*core+halo)*edge);
     gl_FragColor=vec4(vec3(.85,.93,1.)*1.6*pow(seen,2.2),1.); }`,
 }));
 /** The light under the lamp, in what the jets stir up: short, soft, and gone after a few metres. FROM is the lamp, and WAY goes to where the light ends. */
@@ -85,7 +85,7 @@ const createCone = () => flat(new T.ShaderMaterial({
   ...added, uniforms:{ from:{ value:new T.Vector3() }, way:{ value:new T.Vector3() }, much:{ value:0 } },
   vertexShader:`uniform vec3 from, way; varying vec2 on; varying float wide; void main(){
     on=vec2(position.x,position.y*.5+.5); vec4 a=viewMatrix*vec4(from,1.), b=viewMatrix*vec4(from+way,1.); vec2 along=normalize(b.xy/-b.z-a.xy/-a.z); vec4 p=mix(a,b,on.y); wide=.03+on.y; on.x*=wide; p.xy+=vec2(along.y,-along.x)*on.x*length(way)*.62; gl_Position=projectionMatrix*p; }`,
-  fragmentShader:'varying vec2 on; varying float wide; uniform float much; void main(){ float off=on.x/wide*1.7; gl_FragColor=vec4(vec3(.62,.80,1.)*much*exp(-off*off*2.4)*exp(-3.4*on.y)*smoothstep(1.,.55,on.y)*smoothstep(1.,.7,abs(on.x/wide)),1.); }',
+  fragmentShader:'varying vec2 on; varying float wide; uniform float much; void main(){ float off=on.x/wide*1.7; gl_FragColor=vec4(vec3(.62,.80,1.)*much*exp(-off*off*2.4)*exp(-3.4*on.y)*(1.-smoothstep(.55,1.,on.y))*(1.-smoothstep(.7,1.,abs(on.x/wide))),1.); }',
 }));
 /** Its two small lights: amber, as on the pod in the hangar. */
 function createSmallLights() {
@@ -93,7 +93,7 @@ function createSmallLights() {
   return Object.assign(new T.Points(shape, new T.ShaderMaterial({
     ...added, uniforms:{ burns:{ value:0 }, high:{ value:1080 } },
     vertexShader:'uniform float high; void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); gl_PointSize=high*(.011+.30/gl_Position.w); }',
-    fragmentShader:'uniform float burns; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vec3(1.,.50,.15)*burns*(2.6*exp(-r*r*34.)+.22*exp(-r*r*5.)*smoothstep(1.,.6,r)),1.); }',
+    fragmentShader:'uniform float burns; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vec3(1.,.50,.15)*burns*(2.6*exp(-r*r*34.)+.22*exp(-r*r*5.)*(1.-smoothstep(.6,1.,r))),1.); }',
   })), { frustumCulled:false, renderOrder:31 });
 }
 

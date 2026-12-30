@@ -1,6 +1,6 @@
 // Letters of light in the library of glass. The star goes through the plate in her hands, and what is cut into it draws the light together like many small lenses: so its writing stands on whatever is behind it, "comes back" as bright lines, each between two thin dark borders. The
 // star is not a point but a quarter of a degree wide, so all of this is sharp close behind the plate and softer farther away. It falls straight behind the glass, see archive-sign.mjs: she moves the plate, and the sign goes from her cheek into her hand and over to him.
-// Later the ground edges of the plates beside them throw thin upright lines of light on both. And what a thousand of these edges write together, far up on the vault, is in archive-word-patches.mjs.
+// Later the ground edges of the plates beside them throw thin upright lines of light on both. Their reflected beams cross the mist in archive-rays.mjs.
 //
 //   const letters = await createLetters(kit);      a part of the archive like the others: it lays its letters on every material of three.js that is in the scene by then, and shows them at their time
 //   letters.on(material)                           for every material of three.js on which letters shall fall. It comes after any other onBeforeCompile
@@ -8,7 +8,6 @@
 //   letters.root                                   the fine rays in the dust, from the plate to her
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { herWriting, writePage } from './archive-writing.mjs';
-import { createWordPatches } from './archive-word-patches.mjs';
 import { plateAt, there } from './archive-staging.mjs';
 import { soft } from '../cold-plates-cameras.mjs';
 import { when } from './glass-scenes.mjs';
@@ -110,12 +109,11 @@ function raysOf(uniforms, rows) {
 }
 
 /** What the letters do at which second: the page of her plate is there from the stroke until he sees all the others and she takes the plate to her chest, and then the lines, until the great picture. The two never meet. */
-const seesThem = moments.sees+.15, pageAt = after => (after >= when.half)*(1-soft(after, seesThem-.20, seesThem)), linesAt = after => soft(after, seesThem, seesThem+1.15)*(after < when.writes);
+const seesThem = moments.sees+.15, pageAt = after => (after >= when.half)*(1-soft(after, seesThem-.20, seesThem)), linesAt = after => soft(after, seesThem, seesThem+1.15)*(after < when.gathers);
 
-export async function createLetters({ scene, star, hall, renderer, stagedAt, rest = async () => {} }) {
+export async function createLetters({ scene, star, stagedAt, rest = async () => {} }) {
   const page = pageOf(herWriting);
   await rest();
-  const word = hall?.word && await createWordPatches({ renderer, word:hall.word, star, rest });
   const uniforms = {
     letterPage:{ value:page }, letterPlate:{ value:new T.Matrix4() }, letterStar:{ value:star.way }, letterMiddle:{ value:new T.Vector3(0, 99, 0) }, letterLines:{ value:new T.Vector4() }, letterAcross:{ value:new T.Vector4() }, letterPower:{ value:new T.Vector2() },
   };
@@ -168,10 +166,9 @@ export async function createLetters({ scene, star, hall, renderer, stagedAt, res
     if (lines > 0) linesOver(after);
     rayInputs.rayLight.value.setRGB(.060, .042, .019).multiplyScalar(hers);
     rayInputs.time.value = after;
-    word?.live(after);
   }
   return {
     root, on, live, light, uniforms,
-    dispose() { word?.dispose(); for (const thing of [rays.geometry, rays.material, page]) thing.dispose(); },
+    dispose() { for (const thing of [rays.geometry, rays.material, page]) thing.dispose(); },
   };
 }

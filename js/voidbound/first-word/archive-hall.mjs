@@ -4,10 +4,9 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { forOthers, gold, inHall, moonSilver, netsOf, nightBlue } from './archive-hall-light.mjs';
 import { castMaterials } from './archive-hall-bronze.mjs';
 import { loadKit } from './archive-hall-kit.mjs';
-import { archesOf, cleftVaultsOf, eyeOf, galleriesOf, hoopsOf, piersOf, tracesOf, vaultOf, wordStands } from './archive-hall-plan.mjs';
+import { archesOf, cleftVaultsOf, eyeOf, galleriesOf, hoopsOf, piersOf, tracesOf, vaultOf } from './archive-hall-plan.mjs';
 import { curtainOf, curtainParts } from './archive-hall-curtain.mjs';
 import { createSet } from './archive-hall-set.mjs';
-import { createWord, wordUniforms } from './archive-hall-word.mjs';
 import { inThree, shapesOf } from './archive-hall-shapes.mjs';
 import { createVault } from './archive-hall-vault.mjs';
 import { createWalls } from './archive-hall-walls.mjs';
@@ -43,7 +42,7 @@ const glowsAt = after => [.50, .28, .22].reduce((sum, much, n) => sum+much*soft(
  * and the hall is only a faint blue under it.
  */
 export function eyesAt(after, gold) {
-  const before = 1-soft(after, when.light, when.light+flashes[0].comes), opens = soft(after, when.inTheSky, when.inTheSky+2.4), last = after >= when.home ? .25*soft(after, when.there-.1, when.there+.6) : 1, moonlit = soft(after, when.dims-.5, when.dims+1.5);
+  const before = 1-soft(after, when.light, when.light+flashes[0].comes), opens = soft(after, when.inTheSky, when.inTheSky+2.4), last = after >= when.home ? .25 : 1, moonlit = soft(after, when.dims-.5, when.dims+1.5);
   return { night:(before*(.010+.016*opens)+(1-before)*(1-.23*moonlit))*last, moon:(before*.009*opens+(1-before)*(1-gold)*moonlit)*last, glimmer:before*opens+(1-before)*.22*(1-gold)*moonlit*last };
 }
 /** Whoever is over the clear floor sees the hall only through its glass, aslant, dark and out of focus. A fifth of the pixels is enough to choose by, there. */
@@ -52,7 +51,7 @@ const throughGlass = .2;
 export async function createHall({ renderer, rest = async () => {}, star, lamps, scene }) {
   const root = new T.Group(), nets = netsOf(await read('light.bin')), colour = () => ({ value:new T.Color(0) }), middle = -16;
   const uniforms = {
-    goldNet:{ value:nets.gold.texture }, nightNet:{ value:nets.night.texture }, moonNet:{ value:nets.moon.texture }, hallNets:{ value:nets.all }, middles:{ value:new T.Vector3(nets.gold.at(middle), nets.night.at(middle), nets.moon.at(middle)) }, hallMirror:{ value:null }, pages:{ value:pagesOf(renderer) }, bays:{ value:null }, ...wordUniforms(), swingClock:{ value:0 }, glimmer:{ value:0 }, glows:{ value:0 }, clears:{ value:0 }, behindHer:{ value:0 }, pixelWide:{ value:.001 },
+    goldNet:{ value:nets.gold.texture }, nightNet:{ value:nets.night.texture }, moonNet:{ value:nets.moon.texture }, hallNets:{ value:nets.all }, middles:{ value:new T.Vector3(nets.gold.at(middle), nets.night.at(middle), nets.moon.at(middle)) }, hallMirror:{ value:null }, pages:{ value:pagesOf(renderer) }, bays:{ value:null }, skyLight:{ value:0 }, swingClock:{ value:0 }, glimmer:{ value:0 }, glows:{ value:0 }, clears:{ value:0 }, behindHer:{ value:0 }, pixelWide:{ value:.001 },
     goldLight:colour(), starLight:colour(), starColour:colour(), nightLight:colour(), moonLight:colour(), toStar:{ value:new T.Vector3(0, 1, 0) }, patchAt:{ value:new T.Vector3() }, sideways:{ value:new T.Vector2() },
     lampAt:{ value:[0, 1].map(() => new T.Vector3()) }, lampAim:{ value:[0, 1].map(() => new T.Vector3(0, -1, 0)) }, lampLight:{ value:[0, 1].map(() => new T.Color(0)) }, lampCone:{ value:[1, 1] },
   };
@@ -67,7 +66,6 @@ export async function createHall({ renderer, rest = async () => {}, star, lamps,
   for (const lay of [piersOf, hoopsOf, galleriesOf, curtainOf]) { lay(parts, storeys); await rest(); }
   const laid = parts.build();
   metals.add(laid.root);
-  const word = createWord(renderer, laid, uniforms);
   await rest();
   root.add(shadeOf(vault().tubes.filter(({ closed, path:[[x, , z]] }) => closed && Math.hypot(x, z) < 6)), ...[1, 3].map(n => shadeOf(hoopForms(false).tubes.filter(({ closed, path }) => closed && path.length > 100), storeyAt(n))));
 
@@ -122,6 +120,11 @@ export async function createHall({ renderer, rest = async () => {}, star, lamps,
     const gold = star.goldAt(after), strength = ours.gold*goesRound(after)*star.light.intensity;
     const { night, moon, glimmer } = eyesAt(after, gold);
     uniforms.glimmer.value = glimmer;
+    // The first points come up with her dark adaptation. Once our eyes
+    // have seen the vault they stay visible through the pulses of gold.
+    const reveal = soft(after, when.inTheSky+.4, when.full);
+    const lifted = soft(after, when.faces, when.crosses)*(1-soft(after, when.goes, when.goes+1.4));
+    uniforms.skyLight.value = (.21*glimmer + reveal*(.73+.14*gold+.37*lifted))*(after < when.home ? 1 : .12);
     uniforms.swingClock.value = after;
     uniforms.glows.value = glowsAt(after);
     uniforms.behindHer.value = soft(after, when.half-.05, when.half+.15)*(1-soft(after, when.spreads, when.spreads+1.2));
@@ -140,7 +143,7 @@ export async function createHall({ renderer, rest = async () => {}, star, lamps,
     // While they pass us in the half hour, the lit wall behind them draws a bright edge round them.
     star.bounce.intensity *= 1+ours.edges*soft(after, comesBack[1]-.3, comesBack[1])*(1-soft(after, when.goes-.3, when.goes+1));
     frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    laid.live(camera.position, frustum, (camera.position.y > 0 ? throughGlass : 1)/uniforms.pixelWide.value, after > when.writes-.1 && after < when.goes+.5 ? wordStands : undefined);
+    laid.live(camera.position, frustum, (camera.position.y > 0 ? throughGlass : 1)/uniforms.pixelWide.value);
   }
   // Nothing in the hall ever moves.
   root.updateMatrixWorld(true);
@@ -148,14 +151,13 @@ export async function createHall({ renderer, rest = async () => {}, star, lamps,
   // For whoever sets another camera after the stage has set its own.
   root.userData.again = live;
   return {
-    root, live, word,
+    root, live,
     dispose() {
       walls.dispose();
       above.dispose();
       loads.dispose();
       laid.dispose();
       kit.dispose();
-      word.dispose();
       golden.dispose();
       split.dispose();
       root.traverse(({ geometry }) => geometry?.dispose());

@@ -16,7 +16,7 @@ const looks = {
   6:{ colour:[.42, .085, .022], rough:.48, tile:'coat', lean:.04 }, 7:{ colour:[.70, .66, .60], rough:.5, tile:'coat', lean:.03 }, 8:{ colour:[1, 1, 1], rough:.46, tile:'coat', lean:.05 }, 9:{ colour:[.36, .016, .010], rough:.34, metal:.2, tile:'coat', lean:.03, under:1 },
 };
 /** The light of the band: a warm white, as people like it beside a blue night. */
-export const bandColour = new T.Color(1, .80, .58);
+export const bandColour = new T.Color(1, .80, .58).multiplyScalar(.54);
 /**
  * What the band throws on the case itself, worked out for each place: four lines of light under the lip of the rim, .178 high. Each counts from its nearest point. The band looks inwards, so what lies behind it gets nothing.
  */
@@ -24,7 +24,10 @@ const bandLight = `
   vec3 fromLine(vec3 at,vec3 way,vec3 a,vec3 b,vec3 looks) { vec3 ab=b-a, l=a+ab*clamp(dot(at-a,ab)/dot(ab,ab),0.,1.)-at; float d=max(length(l),.004); l/=d; return shining*max(dot(way,l),0.)*smoothstep(-.10,.55,-dot(l,looks))*min(.30,.10*length(ab))/d*.020; }
   vec3 moreLight(vec3 at,vec3 way) {
     const float x=.2170, z=.1710, y=.1785; vec3 a=vec3(-x,y,z), b=vec3(x,y,z), c=vec3(x,y,-z), d=vec3(-x,y,-z);
-    return fromLine(at,way,a,b,vec3(0.,-.25,-.97))+fromLine(at,way,b,c,vec3(-.97,-.25,0.))+fromLine(at,way,c,d,vec3(0.,-.25,.97))+fromLine(at,way,d,a,vec3(.97,-.25,0.));
+    // The glass floor reflects some of the warm light back up onto
+    // the front wall, including the strip below the latches.
+    float bounce=smoothstep(.153,.173,at.z)*max(way.z,0.)*(1.-smoothstep(.09,.21,at.y));
+    return shining*.12*bounce+fromLine(at,way,a,b,vec3(0.,-.25,-.97))+fromLine(at,way,b,c,vec3(-.97,-.25,0.))+fromLine(at,way,c,d,vec3(0.,-.25,.97))+fromLine(at,way,d,a,vec3(.97,-.25,0.));
   }`;
 
 /** Hers stands on the ground and his lies in the lid, both where the staging has them. */
@@ -40,7 +43,7 @@ function createBothLamps(renderer) {
  * The case as { root, ready, shines(much), dispose }. It is there at once and empty; `ready` is done when it has been loaded. With a RENDERER its pictures go to the graphics card then, and not only when one sees it for the first time.
  */
 export function createPaddedCase({ renderer } = {}) {
-  const root = new T.Group(), shining = new T.Color().copy(bandColour), lamps = createBothLamps(renderer), mine = [...lamps];
+  const root = new T.Group(), shining = bandColour.clone(), lamps = createBothLamps(renderer), mine = [...lamps];
   root.add(...lamps.map(lamp => lamp.root));
   async function load() {
     const [{ case:shape }, surfaces, sheet, signs] = await Promise.all([readNets('first-word-archive-case'), readSurfaces(), readSheet('first-word-archive-case-wear', renderer), readSheet('first-word-archive-case-signs', renderer, true)]);

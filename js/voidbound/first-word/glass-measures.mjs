@@ -3,6 +3,11 @@
 
 /** The records are plates of glass, all of one size: so `tall` and wide, and so `thick`. */
 export const record = { tall:.30, thick:.018 };
+/** The padded case takes the contents of two carriers. The clear part of a pane
+ * is thinner than the space allowed for the ground rim and its padding. */
+export const carrier = { capacity:6, spacing:.020, glass:.009 };
+/** The records in the case stand on padding, `low` over the ground. */
+export const slots = { many:2*carrier.capacity, every:.034, turned:-45*Math.PI/180, low:.030 };
 /** They stand on edge on shelves: one `every` so many metres, on a `board`, and a `row` is as high as a record, its board and the space over it. A post stands every `bay`. */
 export const shelves = { every:.105, row:.42, board:.022, bay:3.15 };
 /** The shaft: half its width, and its depth. Six rows line its walls. */

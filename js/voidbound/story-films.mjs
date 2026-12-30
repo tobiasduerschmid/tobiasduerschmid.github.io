@@ -179,8 +179,8 @@ export const storyFilms = {
   'keep-watching': {
     ...firstWord,
     sound: dialogue('first-word'),
-    music: file('first-word-music.m4a'),
-    effects: file('first-word-effects.m4a'),
+    music: file('first-word-music.m4a?mix=c81c2c15759c6ba0'),
+    effects: file('first-word-effects.m4a?mix=99c0ddc59a2c3d52'),
   },
   'last-light': {
     ...otherAstronomers,

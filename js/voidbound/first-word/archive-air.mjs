@@ -20,11 +20,12 @@ import { real, well, window_ } from './hall-measures.mjs';
 /** What the set says of the gas for every picture: how much of the NIGHT hangs in it and how strong the MOONLIGHT is, both 0 to 1, how much the gas in the small ROOM of the lock glows, and the two LAMPS, { at, aim, power }. */
 export const calmGas = () => ({ night:0, moonlight:0, clear:0, room:0, golden:0, lamps:[0, 1].map(() => ({ at:new T.Vector3(), aim:new T.Vector3(0, -1, 0), power:0 })), sharp:undefined, clock:0, fog:createFog(), rays:createRays() });
 /** While the two hang beside the wall that burns, the lit gas before it glows softly, 0 to 1. */
-const besideWallAt = after => soft(after, when.answers, when.answers+1.2)*+(after < when.writes);
+const besideWallAt = after => soft(after, when.answers, when.answers+1.2)*+(after < when.crosses);
 /** The fog that streams in with the gas and lies around the boots in the lock: how high it stands there, in metres, and how much of it there is. */
 const lowFogAt = after => after < when.gas || after > when.dark+.4 ? [.1, 0] : [.07+.34*soft(after, when.gas, when.gas+6), soft(after, when.gas, when.gas+1.2)*(1-.7*soft(after, when.gas+5, when.dark))*(1-soft(after, when.dark, when.dark+.4))];
 /** Half the angle of a lamp's cone, in degrees. */
 export const lampWide = 13;
+import { lampGlass } from './glass-suit-hands.mjs';
 
 const march = `
   precision highp sampler2DShadow;
@@ -68,9 +69,20 @@ const march = `
   vec2 inCone(vec3 o,vec3 d,vec3 aim,float c) {
     float da=dot(d,aim), oa=dot(o,aim), c2=c*c, a=da*da-c2, b=oa*da-c2*dot(o,d), e=b*b-a*(oa*oa-c2*dot(o,o));
     if (e < 0.) return a > 0. && da > 0. ? vec2(-1e4,1e4) : vec2(1.,-1.);
-    float s=sqrt(e), k=abs(a) < 1e-5 ? 1e-5 : a; vec2 t=vec2(-b-s,-b+s)/k; t=vec2(min(t.x,t.y),max(t.x,t.y));
+    float s=sqrt(e), k=abs(a) < 1e-5 ? (a<0.?-1e-5:1e-5) : a; vec2 t=vec2(-b-s,-b+s)/k; t=vec2(min(t.x,t.y),max(t.x,t.y));
     if (a > 0.) return da > 0. ? vec2(t.y,1e4) : vec2(-1e4,t.x);
     return oa+da*.5*(t.x+t.y) > 0. ? t : vec2(1.,-1.);
+  }
+  // The apparent apex is behind the emitting disc. Clip the intersection
+  // against the glass so no light starts in the handle or skips open air.
+  const float apex=${real(lampGlass/Math.tan(lampWide*Math.PI/180))};
+  vec2 inBeam(vec3 o,vec3 v,vec3 aim,float edge,float far) {
+    vec2 t=inCone(o+apex*aim,v,aim,edge);
+    float at=dot(o,aim), along=dot(v,aim);
+    if (along>1e-6) t.x=max(t.x,-at/along);
+    else if (along< -1e-6) t.y=min(t.y,-at/along);
+    else if (at<0.) return vec2(1.,0.);
+    return vec2(max(t.x,0.),min(t.y,far));
   }
   float round_(vec3 o,vec3 d,vec2 t) { if (t.y <= t.x) return 0.; float near=-dot(o,d), h=sqrt(max(dot(o,o)-near*near,0.)+.0025); return (atan((t.y-near)/h)-atan((t.x-near)/h))/h; }
   // How much light a look meets in the small round room of the lock: much near the two lamps, and what the glass throws around in there, which is strongest in the middle of the room and goes down to nothing at its wall.
@@ -126,9 +138,23 @@ const march = `
     float wisps(vec3 p) { return .62+.38*sin(p.x*7.+2.*sin(p.y*5.+clock*.31))*sin(p.y*9.-clock*.43+2.*sin(p.z*6.-clock*.2))+.25*sin(p.z*17.+3.*sin(p.x*11.+clock*.5))*sin(p.y*19.-clock*.7); }
     // How much light a look meets in the beam of the second lamp, with the shadows of whatever stands in it. The steps are equal as the lamp sees them, so most of them are where its light is strong.
     float sharpBeam(vec3 o,vec3 v,float far) {
-      const float edge=${Math.cos(lampWide*Math.PI/180).toFixed(6)}, core=${Math.cos(lampWide*.42*Math.PI/180).toFixed(6)}; vec2 t=inCone(o,v,lampAim[1],edge); t=vec2(max(t.x,0.),min(t.y,far)); if (t.y <= t.x) return 0.;
+      const float edge=${Math.cos(lampWide*Math.PI/180).toFixed(6)}, core=${Math.cos(lampWide*.42*Math.PI/180).toFixed(6)}; vec2 t=inBeam(o,v,lampAim[1],edge,far); if (t.y <= t.x) return 0.;
       float near=-dot(o,v), h=sqrt(max(dot(o,o)-near*near,0.)+.0009), a=atan((t.x-near)/h), each=(atan((t.y-near)/h)-a)/float(BEAM), first=still(gl_FragCoord.xy), sum=0.;
-      for (int i=0;i<BEAM;i++) { vec3 p=o+v*(near+h*tan(a+each*(float(i)+first))); vec4 q=lampToShadow*vec4(lampAt[1]+p,1.); q.xyz/=q.w; sum+=smoothstep(edge,core,dot(normalize(p),lampAim[1]))*texture(lampShadow,vec3(q.xy,q.z-.0008))*wisps(lampAt[1]+p); }
+      for (int i=0;i<BEAM;i++) {
+        vec3 p=o+v*(near+h*tan(a+each*(float(i)+first)));
+        vec4 q=lampToShadow*vec4(lampAt[1]+p,1.);
+        vec3 coord=q.xyz/max(q.w,.00001);
+        float visible=1.;
+        if (coord.z>0. && all(lessThan(abs(coord.xy-.5),vec2(.5)))) {
+          visible=texture(lampShadow,vec3(coord.xy,coord.z-.0008));
+        }
+        float spread=dot(normalize(p+apex*lampAim[1]),lampAim[1]);
+        // Scattering takes light out of the beam as well as into
+        // the eye. The far end thins before it can veil a helmet.
+        float travelled=length(p);
+        float gas=mix(.52,max(.08,wisps(lampAt[1]+p)),smoothstep(.045,.28,travelled));
+        sum+=smoothstep(edge,core,spread)*visible*gas*exp(-.86*travelled);
+      }
       return sum*each/h;
     }
   #endif
@@ -144,24 +170,24 @@ const march = `
       past*=each;
     }
     // A shadow that hangs in the gas is thin beside the shaft. Where we look towards the light our eyes find it all the same, so it counts more than twice.
-    float met=max(past.x-mix(1.,2.3,smoothstep(-.1,.5,dot(v,toSun)))*(past.x-past.y),0.);
+    float met=max(past.x-mix(.89,1.68,smoothstep(-.1,.5,dot(v,toSun)))*(past.x-past.y),0.);
     // Dust throws most light on, and little of it back.
     float gold=dot(sun,vec3(.30,.60,.10))*haze*thickness*.018*met*(.17+.22/pow(1.46-1.36*dot(v,toSun),1.5));
     // Where we look along the beam there is so much of it that one would see nothing else. It gets no brighter than the window behind it, so its bars stay visible.
     float strong=gold*gold/(gold+.014); strong/=1.+1.1*strong;
     // Its colour goes from pale at the edge of the beam over warm to white in its middle. Where we stand in the beam there is little gas, so that one sees the hall, but the colours stay, or all of it would be a brown veil.
-    float tone=gold*max(1.,.8/max(haze,.05)); vec3 pale=vec3(.80,.86,1.00), warm=vec3(1.10,.84,.52), white=vec3(1.06,.92,.70);
-    vec3 sum=strong*mix(mix(pale,warm,smoothstep(.006,.060,tone)),white,smoothstep(.10,.40,tone));
+    float tone=gold*max(1.,.8/max(haze,.05)); vec3 pale=vec3(.90,.83,.82), warm=vec3(1.24,.795,.36), white=vec3(1.17,.935,.63);
+    vec3 sum=strong*mix(mix(pale,warm,smoothstep(.004,.045,tone)),white,smoothstep(.10,.40,tone));
     // The night, more of it above us than below.
-    sum+=night*vec3(.0011,.0030,.0098)*(1.-exp(-.045*metres))*(.75+.55*v.y);
+    sum+=night*vec3(.0016,.0037,.0115)*(1.-exp(-.052*metres))*(.75+.55*v.y);
     // Far down in the well there is so much gas between us and the hoops that they stand in blue, each one deeper in it, until there is nothing else.
-    sum+=night*vec3(.0014,.0070,.0300)*smoothstep(-.55,-.95,v.y)*(1.-exp(-.016*max(metres-14.,0.)));
+    sum+=night*vec3(.0014,.0070,.0300)*(1.-smoothstep(-.95,-.55,v.y))*(1.-exp(-.016*max(metres-14.,0.)));
     if (moonlight > 0.) {
       // Where a look goes out through the window it may find the stars.
       vec2 out_=eye.xz-v.xz*(eye.y/max(v.y,.02)); float home=v.y > .02 ? clear*(1.-smoothstep(1.6,3.4,max(abs(out_.x),abs(out_.y)))) : 0.;
-      float silver=moonlight*(1.+.25*min(fogMuch,1.)*(1.-home))*(1.-.35*calm)*(1.-.80*home)*moonAlong(v,metres,first)*(.55+.45*pow(max(v.y,0.),2.)); sum+=silver*mix(vec3(.0036,.0100,.0310),vec3(.0190,.0300,.0440),smoothstep(1.,6.,silver)); }
+      float silver=moonlight*(1.04+.36*min(fogMuch,1.)*(1.-home))*(1.-.35*calm)*(1.-.80*home)*moonAlong(v,metres,first)*(.55+.45*pow(max(v.y,0.),2.)); sum+=silver*mix(vec3(.0036,.0100,.0310),vec3(.0190,.0300,.0440),smoothstep(1.,6.,silver)); }
     if (rayLight.r > 0.) sum+=throughBundles(eye,v,metres,cell);
-    if (fogMuch > 0.) sum+=fogMuch*inTheDeep(v,metres);
+    if (fogMuch > 0.) sum+=1.16*fogMuch*inTheDeep(v,metres);
     if (low.y > 0.) sum+=fogMuch*low.y*aroundTheBoots(v,metres,first);
     // The gas in the lock hangs in the light of both lamps, so from below its room is a bright round, and whoever comes down stands black before it.
     if (room > 0.) sum+=room*vec3(.70,.86,1.)*throughTheRoom(v,metres);
@@ -173,7 +199,7 @@ const march = `
       #ifdef SHARP
         if (n == 1) beam=9.*sharpBeam(o,v,metres); else
       #endif
-      for (int i=0;i<3;i++) { vec2 t=inCone(o,v,lampAim[n],mix(1.,${Math.cos(lampWide*Math.PI/180).toFixed(6)},float(i)*.28+.44)); beam+=round_(o,v,vec2(max(t.x,0.),min(t.y,metres))); }
+      for (int i=0;i<3;i++) { vec2 t=inBeam(o,v,lampAim[n],mix(1.,${Math.cos(lampWide*Math.PI/180).toFixed(6)},float(i)*.28+.44),metres); beam+=round_(o,v,t); }
       sum+=vec3(.80,.91,1.)*lampPower[n]*(.020*beam*(.35+.65*pow(max(dot(v,-lampAim[n]),0.),3.))+.00016*round_(o,v,vec2(0.,metres)));
     }
     light=vec4(sum,z);

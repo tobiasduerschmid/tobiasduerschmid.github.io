@@ -1,8 +1,9 @@
 import { soft } from '../cold-plates-cameras.mjs';
-import { said, shot } from './first-word-times.mjs';
+import { ends, said, shot } from './first-word-times.mjs';
 import { real, vector } from './glass-measures.mjs';
 import { smoothly } from './glass-curves.mjs';
 import { writing } from './glass-writing.mjs';
+import { mixed } from './glass-vectors.mjs';
 import { viewFrom } from '../orbit-camera.mjs';
 
 // The door of the archive: a thick pane of glass in the clear floor, seen from below. It has no handle. Its key is the drawing in the manual (reading-manual.mjs): light that comes in at one angle bends in the glass, goes
@@ -16,7 +17,7 @@ const pane = { from:[-.66, -.30, -.24], to:[.62, 0, .28] }, thick = pane.to[1]-p
 const key = 52*degrees, bent = angle => Math.asin(Math.sin(angle)/1.5);
 const depthOf = layer => thick*(layers.first+layers.apart*layer);
 /** Where the light has to come in, and the mark that it meets then. Her lamp is on the right, so the light goes to the left. */
-const enters = [.105, 0, -.150], mark = [enters[0]-Math.tan(bent(key))*depthOf(layers.marked), -depthOf(layers.marked), enters[2]];
+const enters = [.105, 0, .044], mark = [enters[0]-Math.tan(bent(key))*depthOf(layers.marked), -depthOf(layers.marked), enters[2]];
 /** How wide the bars of the bronze frame are, and how far they stand out before the pane. */
 const bar = .040, out = .030;
 /** So wide are the digits in the pane. They stand in three rows, one behind the other, on each side of the way that the light takes. */
@@ -28,13 +29,35 @@ export const doorSlab = { pane, thick, layers, pitch, depthOf };
 let times;
 /** The seconds of the film on which everything hangs. */
 export function doorTimes() {
-  const { from, to } = shot('17c-the-door'), meets = said('meets the mark')+.12;
-  return times ??= { from, to, sees:said('There’s a door'), knows:said('The manual is'), tilts:said('Tilt your lamp'), until:said('until the light'), meets, wakes:meets+.10, still:meets+1.12, sinks:meets+1.05, slides:meets+1.92, glares:to-.95 };
+  const { from, to } = shot('17c-the-door');
+  const tilts = ends('meets the mark')+.23, meets = tilts+.94;
+  return times ??= {
+    from, to, sees:said('There’s a door'), knows:said('The manual is'), tilts, meets,
+    wakes:meets+.06, still:meets+.77, sinks:meets+.75, slides:meets+1.18, glares:to-.77,
+  };
+}
+
+// The solved motion has its own clock. Let the two settle while they listen.
+// Her recoil starts when the seal actually parts. The camera, breathing and
+// speech run at their original speed. The transitions preserve velocity.
+export function doorGestureAt(time) {
+  const { knows, tilts, meets, sinks, to } = doorTimes();
+  if (time <= knows) return time;
+  const pause = 350.88, recoil = 354.88;
+  if (time < tilts) {
+    const t = (time-knows)/(tilts-knows);
+    const settle = 1-Math.exp(-7*t);
+    const drift = pause-knows-(tilts-knows)/7*(1-Math.exp(-7));
+    return knows+(tilts-knows)*settle/7+drift*soft(t, 0, 1);
+  }
+  if (time < meets) return pause+(353.99-pause)*soft(time, tilts, meets);
+  if (time < sinks) return 353.99+(recoil-353.99)*soft(time, meets, sinks);
+  return recoil+(357.48-recoil)*soft(time, sinks, to+.16);
 }
 /** How far the light has run around the frame, 0 to 1. */
 const runsAt = time => { const { wakes, still } = doorTimes(); return soft(time, wakes, still-.10); };
 /** Where on this way the lower and the upper bosses lie, and so when each hook turns away: as soon as the light has gone through its boss. */
-const bosses = [.40, .60], turning = .36;
+const bosses = [.40, .60], turning = .25;
 let opened;
 function hooksAt(time) {
   const { wakes, still } = doorTimes();
@@ -44,35 +67,56 @@ function hooksAt(time) {
 }
 /** Half a ton of glass: for a moment the old seal holds it, then it comes off with a jerk, sinks out of its bed, and lands on its rollers, which one sees by a small shudder. Then it goes aside, slowly at first. */
 function movedAt(time) {
-  const { sinks, slides } = doorTimes(), lands = sinks+.80, sunk = .07*soft(time, sinks, sinks+.09)+.93*soft(time, sinks+.12, lands), since = time-lands, shudder = since > 0 ? .0016*Math.exp(-since/.07)*Math.cos(since*75) : 0, t = Math.max(0, time-slides), aside = t < .95 ? .50*t*t : .45125+.95*(t-.95);
+  const { sinks, slides } = doorTimes();
+  const sunk = .07*soft(time, sinks, sinks+.065)+.93*soft(time, sinks+.09, slides);
+  const since = time-slides, shudder = since > 0 ? .0012*Math.exp(-since/.07)*Math.cos(since*67) : 0;
+  const t = Math.max(0, since), aside = t < .39 ? 2.8*t*t : 2.8*.39*(2*t-.39);
   return [-aside, -.115*sunk+shudder, 0];
 }
-let tilting;
-/** How her lamp is tilted, in degrees from straight down, and how far to the side of the right place its light comes in. She searches, then she tilts it slowly past the angle and comes back to it. */
+// A searching motion dies away as Kite starts speaking. Keep the beam
+// vertical until she has heard the entire instruction, then find the key
+// with one deliberate movement, with no spline anticipation or overshoot.
+let searching;
 function tiltAt(time) {
-  const { from, knows, tilts, until, meets } = doorTimes();
-  tilting ??= smoothly([[from-1, 26, .20], [from+1.6, 14, .14], [from+3.0, 24, .22], [knows+.4, 12, .10], [tilts, 14, .06], [until-.15, 38, .03], [until+.75, 63, -.012], [meets-.10, 52, 0], [meets+3, 52, 0]], ['first', 'last']);
-  return tilting(Math.min(time, meets-.10));
+  const { from, knows, tilts, meets } = doorTimes();
+  const rests = knows-.16;
+  searching ??= smoothly([[from-1, 26, .20], [from+1.6, 14, .14],
+    [from+2.82, 22, .19], [rests, 10, .106]], ['first', 'last']);
+  if (time < rests) return searching(time);
+  const finds = soft(time, tilts, meets);
+  return [10+42*finds, .106*(1-finds)];
 }
 /** Where the front glass of her lamp is while she looks for the key, and where it points, as the lamps of glass-visit.mjs. */
 export function doorLamp(time) {
-  const [angle, aside] = tiltAt(time), way = [Math.sin(angle*degrees), Math.cos(angle*degrees)], far = .345;
-  return { at:[enters[0]+aside+way[0]*far, way[1]*far, enters[2]+.03], aim:[-way[0], -way[1], 0] };
+  const [angle, aside] = tiltAt(time), way = [Math.sin(angle*degrees), Math.cos(angle*degrees)], far = .415;
+  return { at:[enters[0]+aside+way[0]*far, way[1]*far, enters[2]], aim:[-way[0], -way[1], 0] };
 }
-/** From where one sees the pane as in the drawing, from its side and a little from below, with her behind it. Slowly we go around it, so that the seven layers of digits slide against each other in the glass. */
+// Drift up to the mark during Kite's explanation. The first movement
+// of her lamp can then play in full. Rise with the light as the seal
+// breaks so that the glass, the gap and the two kneeling figures stay
+// in the same shot.
+function closeToGlass(time) {
+  const { tilts, sinks, to } = doorTimes();
+  return soft(time, tilts-3.96, tilts-.06)*(1-soft(time, sinks-.31, to+.16));
+}
 export function doorCamera(time) {
-  const { from, to } = doorTimes(), share = (time-from)/(to-from), around = (-18+17*share)*degrees, far = 1.07;
-  return viewFrom([far*Math.sin(around), -.45+.03*share, .05-far*Math.cos(around)], [-.030+.03*share, .155, .05], { focal:940 });
+  const { from, to, tilts, sinks } = doorTimes();
+  const share = (time-from)/(to-from), around = (-18+17*share)*degrees, far = 1.07;
+  const u = (time-tilts+.13)/(sinks-tilts+.15), close = closeToGlass(time);
+  const eye = mixed([far*Math.sin(around), -.45+.03*share, .05-far*Math.cos(around)], [-.18+.08*u, -.187, -.85], close);
+  const aim = mixed([-.030+.03*share, .155, .05], [.089-.097*u, -.184, .035], close);
+  return viewFrom(eye, aim, { focal:940+210*close });
 }
-/** What our lens is sharp for, as [metres, how wide it is open]: her face while she speaks, then the glass, and at last her again, as soon as the way is open. */
 export function doorFocus(time) {
-  const { knows, sinks, slides } = doorTimes(), glass = soft(time, knows-.7, knows+.7)*(1-soft(time, sinks+.35, slides+.6));
-  return [1.62+(.88-1.62)*glass, .42+(.20-.42)*glass];
+  const { sinks, slides, knows } = doorTimes();
+  const glass = soft(time, knows-.7, knows+.7)*(1-soft(time, sinks+.35, slides+.6));
+  const wide = 1-closeToGlass(time);
+  return [.773+wide*(.847-.74*glass), .088+wide*(.332-.22*glass)];
 }
 /** How strongly the mark glimmers by itself, 0 to 1. It begins when Kite has said what the key is, breathes, and gets stronger the nearer the light in its layer comes. So whoever watches knows before her where the light has to go. */
 function callsAt(time) {
   const { tilts, meets } = doorTimes(), [angle, aside] = tiltAt(time), off = enters[0]+aside-Math.tan(bent(angle*degrees))*depthOf(layers.marked)-mark[0];
-  return soft(time, tilts-1.1, tilts-.1)*(.30+.06*Math.sin(time*3.1)+.64*Math.exp(-((off/.075)**2)))*(1-soft(time, meets-.1, meets+.2));
+  return soft(time, tilts, tilts+.48)*(.30+.06*Math.sin(time*3.1)+.64*Math.exp(-((off/.075)**2)))*(1-soft(time, meets-.1, meets+.2));
 }
 /** What the painter has to know about a second of the film. */
 export function doorAt(time, camera) {
@@ -80,8 +124,8 @@ export function doorAt(time, camera) {
   return {
     camera,
     // The thread of light: where it comes in, and how far it goes aside for each metre into the glass.
-    enters:[enters[0]+aside, 0, enters[2]], goes:-Math.tan(inside), shines:soft(time, from+.4, sees+1.2)*(1-soft(time, sinks+.1, sinks+.6)),
-    met:soft(time, meets-.22, meets), calls:callsAt(time), runs:runsAt(time), hooks:hooksAt(time), wave:1.7*soft(time, meets-.25, still+.30), wake:Math.max(0, (time-wakes-.08)/(still-wakes-.12)),
+    enters:[enters[0]+aside, 0, enters[2]], goes:-Math.tan(inside), shines:soft(time, from+.4, sees+1.2)*(1-soft(time, sinks, sinks+.29)),
+    met:soft(time, meets-.025, meets+.045), calls:callsAt(time), runs:runsAt(time), hooks:hooksAt(time), wave:1.7*soft(time, meets, still+.30), wake:Math.max(0, (time-wakes-.08)/(still-wakes-.12)),
     // The light of the lock rises to them through the opening, and the gas with it, see archive-door-gas.mjs.
     moved:movedAt(time), lock:Math.min(1, Math.max(0, (time-glares)/(to-glares)))**2, glare:soft(time, glares+.25, to-.02)**2.6,
     lampAt:doorLamp(time).at,

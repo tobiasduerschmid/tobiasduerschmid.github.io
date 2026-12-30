@@ -39,11 +39,11 @@ export async function withStage(job,work,sink) {
         });
       }
       try {
-        const { width,height,trace,samples,id,gentle,shutter,fps } = job;
+        const { width,height,trace,samples,id,gentle,shutter,fps,from,duration,mode } = job;
         await page.evaluate(async options => {
           const { prepare } = await import('/scripts/stargazer-render/stage.mjs');
           globalThis.stage = await prepare(options);
-        },{ width,height,trace,samples,id,gentle,shutter,fps });
+        },{ width,height,trace,samples,id,gentle,shutter,fps,from,duration,mode });
         const check = () => {
           if (failures.length) throw Error(failures.slice(0,5).join('\n'));
         };

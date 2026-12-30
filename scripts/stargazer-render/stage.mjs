@@ -68,6 +68,30 @@ async function underwater(host,job) {
   }) };
 }
 
+// The glass library uses the same HDR lens as The Other Astronomers.
+// For an insert within it, sample the real poses before the lens pass.
+// A render spanning either cut still needs the whole film's layered stage.
+async function glassInsert(host,job) {
+  if (job.id!=='keep-watching' || job.mode==='shots') return;
+  const { archive } = await import('../../js/voidbound/first-word/glass-scenes.mjs');
+  if (job.from<archive.from || job.from>=archive.to ||
+      job.mode!=='png' && job.from+job.duration>archive.to+1e-8) return;
+  const { createArchiveStage } = await import('../../js/voidbound/first-word/archive-stage.mjs');
+  const { readHeads } = await import('../../js/voidbound/first-word/crew-heads.mjs');
+  const { exposure } = await import('./exposure.mjs');
+  await readHeads(['captain','engineer','hana','pilot']);
+  const capture = exposure(job);
+  const film = createArchiveStage(host,{ capture });
+  const { renderer } = film.lens;
+  await film.prepare();
+  async function draw(time) {
+    if (!film.show(time)) throw Error('Missing glass library frame at '+time);
+  }
+  return { film, image:renderer.domElement, draw, dispose:film.dispose,
+    ...job.gentle && lightCheckpoints(film.lens,draw),
+    report:()=>({ calls:renderer.info.render.calls, triangles:renderer.info.render.triangles }) };
+}
+
 export async function prepare(job) {
   setGentle(job.gentle);
   const host = document.createElement('main');
@@ -79,6 +103,7 @@ export async function prepare(job) {
   host.style.width = job.width*side+'px';
   host.style.height = job.height*side+'px';
   const stage = job.id === 'last-light' ? await underwater(host,job) :
+    await glassInsert(host,job) ??
     await (await import('./layers.mjs')).layers(host,{...job,samples:side*side});
   const { image } = stage;
   async function draw(time) {

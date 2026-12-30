@@ -122,6 +122,12 @@ const harness = { harness:[onChest, neckRing] }, gearOf = {
   pack:[onChest], folded:[folded], opened:[opened], belt:[onHips, carriers.leftThigh, carriers.rightThigh],
   leftLocks:[carriers.leftHand, carriers.leftArm, carriers.leftBearing], rightLocks:[carriers.rightHand, carriers.rightArm, carriers.rightBearing], leftBoot:[carriers.leftFoot, carriers.leftLeg], rightBoot:[carriers.rightFoot, carriers.rightLeg],
 };
+// Both the contact pass and the dressed actors need the very same palm
+// and finger meshes. Share within a set, never between renderer lifetimes.
+export function wardrobe(kit) {
+  return kit.wardrobe ??= suitNets();
+}
+
 /** All nets of the suit, by their names. */
 export async function suitNets() {
   const { chest:hard, torso, armholes, fingers:five, palm:hand, gear, hips, legholes } = await loadSuitModel('first-word-archive-suit-body'), holes = (list, i) => list.subarray(576*i, 576*(i+1));

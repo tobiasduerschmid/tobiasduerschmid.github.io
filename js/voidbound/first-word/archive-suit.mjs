@@ -14,6 +14,7 @@ import { frames as manyFrames } from './archive-suit-kinds.mjs';
  */
 export function createSuit(cloth, around, owner, person) {
   const uniforms = {
+    unfastened:{ value:0 },
     bones:{ value:Array.from({ length:8 }, () => new T.Matrix4()) }, limbs:{ value:Array.from({ length:16 }, () => new T.Vector3()) }, build:{ value:new T.Vector2(1, 1) }, late:{ value:new T.Vector3() }, fingers:{ value:Array.from({ length:10 }, () => new T.Vector4()) },
     owner:{ value:new T.Color(...owner) }, ...around.shared, lines:{ value:Array.from({ length:2*manyLines }, () => new T.Vector3()) }, tall:{ value:1 }, goldAround:{ value:0 }, dazzled:{ value:0 }, nightAround:{ value:.6 }, outside:{ value:0 }, thrownBack:{ value:new T.Color(0, 0, 0) }, nearLamp:{ value:0 },
     frames:{ value:Array.from({ length:manyFrames }, () => new T.Matrix4()) }, shifts:{ value:[new T.Vector3(), new T.Vector3()] }, fronts:{ value:Array.from({ length:4 }, () => new T.Vector3()) }, twists:{ value:[0, 0] }, opened:{ value:0 }, breath:{ value:0 }, bent:{ value:Array.from({ length:4 }, () => new T.Vector3()) }, swings:{ value:Array.from({ length:4 }, () => new T.Vector3()) }, worked:{ value:new T.Vector4() }, loose:{ value:new T.Vector4() }, tiles:{ value:cloth.tiles }, stuff:{ value:cloth.stuff }, labels:{ value:cloth.labels }, badges:{ value:cloth.badges }, person:{ value:person }, screen:{ value:.5 },
@@ -28,6 +29,7 @@ export function createSuit(cloth, around, owner, person) {
       fronts.forEach((way, i) => uniforms.fronts.value[i].set(...way));
       uniforms.twists.value = twists;
       uniforms.opened.value = pose.frame ?? 0;
+      uniforms.unfastened.value = pose.unfastened ?? 0;
       uniforms.breath.value = pose.breath ?? 0;
       foldsOf(pose, before, every).forEach((way, i) => uniforms.bent.value[i].set(...way));
       ['hoseLeft', 'hoseRight', 'frame', 'antenna'].forEach((name, i) => uniforms.swings.value[i].set(...pose.hangs?.[name] ?? [0, 0, 0]));

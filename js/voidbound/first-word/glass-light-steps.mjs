@@ -11,7 +11,7 @@ import { begins, when } from './glass-scenes.mjs';
 //
 // Both float here and weigh nothing: they have trimmed their suits, as divers do. Only their feet and his free hand scull a little.
 
-const { half, answers, faces, writes } = when;
+const { half, answers, faces, gathers:writes } = when;
 /** The seconds on which it hangs: he is beside her; she shifts her grip; her palm is in the light; she begins to move the plate; her palm lets the sign go; it is on his visor; he sees the shelves; she turns to them; they look up. */
 const at = second => second-begins;
 export const moments = {
@@ -99,9 +99,11 @@ export const near = {
 export const signFalls = smoothly([
   [half-.6, .110, -18.300, -21.670, .34, -10, 15], [half-.3, .135, -18.110, -21.700, .34, -10, 15], [half, 0.154, -17.899, -21.728, 0.36, -16, 36], [half+.2, 0.196, -17.892, -21.726, 0.36, -16, 36], [half+.6, 0.265, -17.886, -21.723, 0.36, -16, 36], [half+1.3, 0.297, -17.922, -21.715, 0.36, -16, 36], [half+2, 0.315, -17.931, -21.711, 0.36, -16, 36],
   [half+2.6, 0.326, -17.918, -21.724, 0.36, -16, 36], [half+3.6, 0.34, -17.909, -21.748, 0.36, -16, 36], [shifts, 0.337, -17.956, -21.726, 0.36, -16, 36],
-  [shifts+.40, 0.237, -18.015, -21.590, .32, -14, 33], [inHerPalm-.40, 0.115, -18.15, -21.45, 0.383, -13, 33], [inHerPalm+.3, 0.118, -18.154, -21.45, 0.383, -13, 33], [inHerPalm+1.0, 0.113, -18.148, -21.45, 0.383, -13, 33], [moves-.1, 0.115, -18.15, -21.45, 0.383, -13, 33], [moves+.40, .115, -18.215, -21.575, .27, -7, 14],
-  [onHim-.11, -0.173, -18.22, -21.788, 0.24, -19, 14], [onHim+.12, -0.213, -18.203, -21.85, 0.21, -21, 14], [onHim+.24, -0.24, -18.194, -21.861, 0.2, -21, 14], [onHim+.54, -0.27, -18.18, -21.888, 0.2, -20, 15], [onHim+.68, -0.258, -18.185, -21.88, 0.21, -18, 14],
-  [sees+.06, -.145, -18.155, -21.79, .24, -13, 14], [sees+.35, .03, -18.245, -21.58, .29, -4, 14], [turns+.2, .22, -18.20, -21.50, .24, 0, 14],
+  [shifts+.40, 0.237, -18.015, -21.590, .32, -14, 33], [inHerPalm-.40, .165, -18.118, -21.470, .348, -13, 33],
+  [inHerPalm+.3, .168, -18.122, -21.470, .348, -13, 33], [inHerPalm+1.0, .163, -18.116, -21.470, .348, -13, 33],
+  [moves-.1, .165, -18.118, -21.470, .348, -13, 33], [moves+.40, .115, -18.215, -21.575, .27, -7, 14],
+  [onHim-.11, -0.173, -18.22, -21.788, 0.274, -26, 14], [onHim+.12, -0.213, -18.203, -21.85, 0.272, -34, 14], [onHim+.24, -0.24, -18.194, -21.861, 0.262, -34, 14], [onHim+.54, -0.27, -18.18, -21.888, 0.262, -33, 15], [onHim+.68, -0.258, -18.185, -21.88, 0.272, -31, 14],
+  [sees+.06, -.145, -18.155, -21.79, .291, -23, 14], [sees+.35, .03, -18.245, -21.58, .30, -6, 14], [turns+.2, .22, -18.20, -21.50, .24, 0, 14],
   [faces, .30, -18.16, -21.45, .24, 0, 14],
 ], ['first', 'last']);
 /**
@@ -119,10 +121,10 @@ const untilTheCut = curve => after => after < faces ? curve(after) : [0];
 
 export const hisHands = {
   onHerPack:smoothly([[half+1.0, 0], [beside+.1, 1], [shifts+.2, 1], [inHerPalm+.05, 0], [faces, 0]], ['first', 'last']),
-  points:untilTheCut(smoothly([[sees, 0], [turns+.30, 1], [turns+1.2, 1], [faces, 1]], ['first', 'last'])),
+  points:untilTheCut(smoothly([[sees, 0], [turns+.30, 1], [turns+1.2, 1], [faces-2.1, 1], [faces-1.25, 0], [faces, 0]], ['first', 'last'])),
 };
-/** Whether he has taken her hand: so much of the way both hands have gone to each other, and so far the fingers have closed. The cut to both faces leaves out how he took it. */
-export const joined = after => after < faces ? [0, 0] : [1, 1];
+/** His pointing hand relaxes and their gloves turn towards one another before the close shot. */
+export const joined = smoothly([[faces-1.25, 0, 0], [faces-.55, .86, .22], [faces, 1, 1]], ['first', 'last']);
 /**
  * Our lens, as it goes with them: its place, the place that it looks at, and its length. Through the plate we are near before her, a little above her, and see him come in on the right. When she finds it out we draw back until the two are side by side,
  * and with his words our picture opens, back into the hall, round to its other side, until the burning shelves on our left stand in the picture. The star comes in from the side and reaches only those.

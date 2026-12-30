@@ -6,8 +6,8 @@ import { ceilingPanes, dustSheet, floorPanes, plateStands, seen, wallPanes } fro
 import { pagesOf } from './archive-pages.mjs';
 import { there } from './archive-staging.mjs';
 import { soft } from '../cold-plates-cameras.mjs';
-import { fullyOpen, hangs, lock, ring } from './glass-lock-measures.mjs';
-import { gloveInTheRoom, lockTimes } from './glass-lock.mjs';
+import { hangs, lock, ring } from './glass-lock-measures.mjs';
+import { gloveInTheRoom, lockTimes, turnOfPetal } from './glass-lock.mjs';
 import { real } from './glass-measures.mjs';
 import { begins, when } from './glass-scenes.mjs';
 
@@ -24,7 +24,7 @@ const dustLies = `
   { vec2 p=vFlat.xy; float r=length(p), pixel=length(fwidth(p)), here=heap(p);
     // The gas runs in from the slots along the floor and takes the dust with it. A little stays in the corners.
     float front=${real(ring.inner)}-1.35*(1.-exp(-max(after,0.)*1.25))-.16*max(after,0.), gone=smoothstep(-.06,.09,r+.22*(here-.5)-front)*step(0.,after), covers=(1.-gone*.985)*smoothstep(.22,.46,here);
-    vec2 e=vec2(.0016,0.), rises=vec2(heap(p+e.xy)-here,heap(p+e.yx)-here)/e.x*.010*covers*smoothstep(.012,.002,pixel); normal=normalize(normal-(viewMatrix*vec4(rises.x,0.,rises.y,0.)).xyz);
+    vec2 e=vec2(.0016,0.), rises=vec2(heap(p+e.xy)-here,heap(p+e.yx)-here)/e.x*.010*covers*(1.-smoothstep(.002,.012,pixel)); normal=normalize(normal-(viewMatrix*vec4(rises.x,0.,rises.y,0.)).xyz);
     // Where it lies thin one sees single grains.
     float grain=mix(chance_(floor(p*1300.)),.5,smoothstep(.0005,.0014,pixel)); diffuseColor=vec4(vec3(.33,.31,.285)*(.6+.7*here),smoothstep(-.10,.14,covers-.10-.80*grain)); if (diffuseColor.a < .01) discard; }`;
 /** The dust that has come in with them, on every petal of the floor. SHARED has `turns`, how far each petal hangs down, and `after`, for how long the gas has been streaming in. */
@@ -66,16 +66,6 @@ function surroundings(renderer, under = false) {
   return target;
 }
 
-/** The first petal gives way where she goes through, and the others follow round the ring, each so many seconds later. So long takes the fall of one, in seconds, and so fast it still is, as a share of its way in that time, when it meets its stop. */
-const firstPetal = 7, later = .033, falls = 1.15, meets = .5;
-/** How far a petal hangs down, in radians, so many SECONDS after it has been let go. It is of bronze: it starts slowly, gets heavy, meets its stop, gives a little and comes to rest. */
-function hangsAfter(seconds) {
-  const x = seconds/falls;
-  if (x <= 0) return 0;
-  if (x < 1) return fullyOpen*x*x*(3-meets+(meets-2)*x);
-  const since = seconds-falls, sways = 16.3;
-  return fullyOpen*(1+meets/falls/sways*Math.exp(-7*since)*Math.sin(sways*since));
-}
 /** How strong a lamp of archive-light.mjs is when nothing dims it. */
 const lampFull = 46, mix = (a, b, share) => a+(b-a)*share;
 /** The lock, as a part of the archive. KIT is that of archive-set.mjs. */
@@ -96,23 +86,30 @@ export async function createLock(kit) {
       const time = begins+seconds, after = time-gas;
       shared.after.value = after;
       // The first petals have begun to move before we see them from below.
-      const under = time >= opens, shines = under ? 1-soft(seconds, when.lampsDown-.3, when.lampsDown+.3) : 0;
-      shared.turns.value.forEach((_, n, turns) => { turns[n] = hangsAfter(time-opens+.22-later*((n-firstPetal+lock.stems)%lock.stems)); });
+      const under = time >= opens, returning = seconds >= when.inTheSky;
+      const shines = returning ? soft(seconds, when.home-4.4, when.home-2.65) : under ? 1-soft(seconds, when.lampsDown-.3, when.lampsDown+.3) : 0;
+      shared.turns.value.forEach((_, n, turns) => { turns[n] = turnOfPetal(seconds, n); });
       cast.live({ turns:shared.turns.value, whole:under });
       // While they sink away from it their lamps and its own light still show us from where they have come.
       shared.glows.value = under ? 1 : 0;
       shared.fromRoom.value.w = 1.1*shines;
       // The gas in the room glows only so much that one still sees its walls through it.
-      if (under && air) air.room = .030*shines;
+      if (!returning && under && air) air.room = .030*shines;
       cast.mirrors(around.inRoom.texture, (under ? around.under : around.inRoom).texture);
       // What stands where our camera is comes last in every list.
       plates.count = under ? stands.length : seenPlates;
       walls.geometry.setDrawRange(0, under ? Infinity : corners*seen.length/lock.stems);
       dust.visible = !under;
       // At first our eyes are used to the dark, and the star of light is all there is. Then they get used to it, and the hall around it is black again. The light in the room goes out with their lamps.
-      fan.shines(mix(.78, .20, soft(time, opens+.95, opens+2.4))*shines);
+      fan.shines((returning ? .30 : mix(.78, .20, soft(time, opens+.95, opens+2.4)))*shines);
       // The one light that is in the room then hangs in its middle.
-      if (under && lantern) { lantern.position.set(0, -1.32, 0); lantern.intensity *= 2.2; }
+      if (under && lantern) {
+        lantern.position.set(0, -1.32, 0);
+        if (returning) {
+          lantern.color.setRGB(1, .78, .46);
+          lantern.intensity = 7.8*shines;
+        } else lantern.intensity *= 2.2;
+      }
       lamps.forEach(({ light }, n) => { shared.lampsAt.value[n].copy(light.position); shared.lampsAim.value[n].copy(light.target.position).sub(light.position).normalize(); shared.lampsOn.value[n] = light.intensity/lampFull; });
       // This room has no lights of its own, or everything would have to be built anew when it appears. The spill of her lamp stands for what comes back: from the lit dust on the floor, and then from her palm in his beam. That of his lamp draws a
       // thin line around him, whom one would not see in the dark behind it.
@@ -124,6 +121,7 @@ export async function createLock(kit) {
         spill.intensity = .06*shut;
       }
       // One sees the shadows of her fingers in his beam.
+      if (returning) return;
       if (air && after > 0) air.sharp = lamps[1].light;
       // Her lamp has just shone into our lens. So the first thing we see is too bright, and then our eyes find their way.
       const dazzled = 1-soft(time, from, clears);

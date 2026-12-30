@@ -27,7 +27,7 @@ function sendAhead(renderer, shapes, material) {
   renderer.setRenderTarget(before);
   target.dispose();
 }
-/** Loads them: { root, live(nth, stands, { seconds, gold, place, pixels }), dispose }. STANDS is the matrix of a neck, see `neckOf` in archive-face.mjs, and PIXELS how many of them a metre of this helmet has in the picture. */
+/** Loads them: { root, live(nth, stands, { seconds, gold, inside, place, pixels }), dispose }. STANDS is the matrix of a neck, see `neckOf` in archive-face.mjs, and PIXELS how many of them a metre of this helmet has in the picture. */
 export async function createHelmets(kit, around) {
   const [model, stuff] = await Promise.all([loadHelmet(kit, film.fineness), readStuff(kit.renderer)]), root = new T.Group(), onlyShade = new T.MeshBasicMaterial({ colorWrite:false, depthWrite:false }), best = film.fineness;
   sendAhead(kit.renderer, model.shapes, onlyShade);
@@ -40,8 +40,11 @@ export async function createHelmets(kit, around) {
   });
   return {
     root,
-    live(nth, stands, { seconds, gold, place, pixels }) {
+    live(nth, stands, { seconds, gold, inside, place, pixels }) {
       const { look, mesh, shade } = both[nth], outside = place === 'ground' || place === 'case';
+      // The lining and inner glass fill her periphery in first person.
+      // The same shell still casts its shadow on her suit.
+      mesh.visible = !inside;
       mesh.matrix.copy(stands);
       mesh.matrixWorldNeedsUpdate = shade.matrixWorldNeedsUpdate = true;
       const grade = Math.max(2-best, enoughFor.filter(many => pixels < many).length);

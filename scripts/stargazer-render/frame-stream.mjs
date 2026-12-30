@@ -1,3 +1,5 @@
+import { frameTime } from './shutter.mjs';
+
 // Send raw, unpremultiplied pixels over loopback. There is no 8-bit video
 // compression between the linear-light resolve and the final encoder.
 // A pair of pixel buffers lets the GPU work on frame N+1 while the previous
@@ -76,7 +78,7 @@ export async function captureStill(image) {
 /** Rendering time is independent of the wall clock, including on resume. */
 export async function streamFrames(stage,{ from, fps, start, end, address }) {
   // The lens allocates its full drawing buffer on its first exposure.
-  await stage.draw(from+start/fps);
+  await stage.draw(frameTime(from,start,fps));
   const reader = pixelReader(stage.image);
   async function send(index,pixels) {
     // Blob uploads stream separately. With a BufferSource, Chromium also
@@ -88,7 +90,7 @@ export async function streamFrames(stage,{ from, fps, start, end, address }) {
   try {
     let pending;
     for (let index=start; index<end; index++) {
-      if (index>start) await stage.draw(from+index/fps);
+      if (index>start) await stage.draw(frameTime(from,index,fps));
       const read = reader.read(index);
       if (pending) await send(index-1,await pending());
       if (reader.buffered) pending = read;

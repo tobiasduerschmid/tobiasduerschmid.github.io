@@ -1,4 +1,9 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { soft } from '../cold-plates-cameras.mjs';
+import { smoothly } from './glass-curves.mjs';
+import { bones } from './glass-suit-kinds.mjs';
+import { plus } from './glass-vectors.mjs';
+import { lockTimes } from './glass-lock.mjs';
 import { madeFrom, unpacked } from './archive-dust-lock-store.mjs';
 import { dustWays, fine, keys } from './glass-lock-dust.mjs';
 import { hangs } from './glass-lock-measures.mjs';
@@ -8,6 +13,41 @@ import { hangs } from './glass-lock-measures.mjs';
 
 const wide = 4096, rowsOfAKey = 2;
 export const grains = wide*rowsOfAKey;
+
+/** The one silver flake she follows. Let it coast to a stop over the
+ * cupped hand, then take the current as the glove rolls underneath.
+ * It has its own facets and depth even on the lowest particle setting. */
+export function floatingFlake(stagedAt, begins) {
+  const pause = lockTimes().lifts+1.66-begins;
+  const { pose } = stagedAt(pause).people[0], start = 12*bones.rightHand;
+  const axis = off => pose.bones.slice(start+off, start+off+3);
+  const above = plus(plus(axis(9), axis(6), .092), axis(3), -.079);
+  const drift = smoothly([
+    [-1.68, .13, .40, -.08], [-.73, .048, .112, -.05], [-.17, -.006, .016, -.01],
+    [0, 0, 0, 0], [.29, .021, .004, .013], [.73, .054, .089, .009],
+    [1.45, .098, .254, -.076], [2.55, .25, .59, -.15],
+  ]);
+  const flake = new T.Mesh(new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({
+    color:0xd9b97e, roughness:.38, metalness:.34, emissive:0xffe4b4,
+  }));
+  flake.scale.set(.006, .004, .0011);
+  return {
+    flake,
+    live(after) {
+      const t = after-pause;
+      flake.visible = t > -1.68 && t < 2.55;
+      if (!flake.visible) return;
+      const [x, y, z] = plus(above, drift(t)), beam = soft(t, -1.5, -.42)*(1-soft(t, .74, 1.96));
+      flake.position.set(x, y, -z);
+      flake.rotation.set(.65*Math.sin(4.1*t), .54*Math.sin(3*t+.3), 1.9*t);
+      flake.material.emissiveIntensity = beam*(.55+.62*Math.cos(t*5.3)**4);
+    },
+    dispose() {
+      flake.geometry.dispose();
+      flake.material.dispose();
+    },
+  };
+}
 
 /** The ways as they were kept, or nothing if they were made for another scene. */
 async function kept(from) {

@@ -36,7 +36,7 @@ const layer = n => `
       float digit=digitAt((vec2(inGroup,cell.y)-at_-.5)*vec2(${real(.62/.44)},${real(1/.44)}),int(own%12u),min(wide_,vec2(1.4)))*small*step(at_.x,3.5)*step(mod(at_.y,9.),7.5)*step(${real(.30)},float(block&255u)/255.)*step(${real(.28)},float(mixedUp(uvec2(uint(group+640.),${n*16+5}u))&255u)/255.)*(.45+.55*float((own>>16)&255u)/255.);
       light+=left*(digit*(${n === layers.marked ? '.030' : '.014'}*over+shines*(7.*exp(-near_*near_/.0016)+2.*exp(-near_*near_/.0095)+.14*exp(-near_/.060))+1.5*woken)*vec3(.80,.93,1.)+(digit*(lit*${n === layers.marked ? '1.7' : '.95'}+4.2*head)+.012*head)*mix(vec3(.36,.66,1.),vec3(.80,.92,1.),head)
         +shines*step(${real(depthOf(n))},mix(9.,${real(depthOf(layers.marked)+.001)},met))*(5.*exp(-near_*near_/.000014)+.14*exp(-near_/.008))*vec3(.90,.97,1.));
-      ${n === layers.marked ? `vec2 m=q-${vector([mark[0], mark[2]])}; float r=length(m), disc=smoothstep(.0205,.0192,r), ring=smoothstep(.0026,.0012,abs(r-.0232)), sheen=cloudy(m*vec2(150.,230.)+3.)+.55*cloudy(m*410.); vec3 pearl=mix(vec3(.42,.78,.80),vec3(1.,.70,.74),smoothstep(.45,1.05,sheen));
+      ${n === layers.marked ? `vec2 m=q-${vector([mark[0], mark[2]])}; float r=length(m), disc=(1.-smoothstep(.0192,.0205,r)), ring=(1.-smoothstep(.0012,.0026,abs(r-.0232))), sheen=cloudy(m*vec2(150.,230.)+3.)+.55*cloudy(m*410.); vec3 pearl=mix(vec3(.42,.78,.80),vec3(1.,.70,.74),smoothstep(.45,1.05,sheen));
       light=mix(light,left*(pearl*(.05+.14*over+1.2*met+2.2*calls)),disc*.92)+left*(ring*vec3(.20,.105,.040)*(.4+over+6.*met+4.*calls)+calls*(1.7*exp(-r/.013)+.20*exp(-r/.050))*vec3(1.,.86,.70)+met*(14.*exp(-r*r/.000030)+.9*exp(-r/.011)+.10*exp(-r/.055))*vec3(1.,.94,.84)); left*=1.-.92*disc;` : ''}
     }
   }`;

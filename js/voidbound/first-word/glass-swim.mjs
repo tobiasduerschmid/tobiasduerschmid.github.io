@@ -134,7 +134,13 @@ export function swimmer({ who = 'sophia', at, frame:lies, heading = 0, pitch = 0
   const inside = way => inFrame(frame, way), placeInside = place => plus(hips, inside(plus(place, middle, -1)));
   const outside = way => through(frame, way), placeOutside = place => plus(middle, outside(plus(place, hips, -1)));
 
-    const hands = [-1, 1].map((side, i) => {
+  const hands = [-1, 1].map((side, i) => {
+    if (holds.sweeps) {
+      const grip = i ? holds.clasp : holds.cups;
+      return { sweep:holds.sweeps[i], contact:grip && {
+        at:placeInside(grip.at), share:grip.share, ahead:inside(grip.ahead), back:inside(grip.back),
+      } };
+    }
     const free = freeHand(side, one, both[i], time, alive), share = holds.strokes?.share[i] ?? 0;
     return share > 0 ? towardsHand(free, freeHand(side, one, holds.strokes.at, time, .5*alive, strokes_[holds.strokes.kind]), share) : free;
   });
@@ -154,14 +160,14 @@ export function swimmer({ who = 'sophia', at, frame:lies, heading = 0, pitch = 0
     const shoulder = [shoulderAside*broad, shoulderHigh, 0], way = unit(plus(scaled(placeInside(holds.points.to), 1/size), shoulder, -1)), there = { at:plus(shoulder, way, .50), ahead:way, back:unit(cross(way, [1, 0, .2])), pole:[.6, -.8, -.2] };
     hands[1] = towardsHand(hands[1], there, holds.points.share);
   }
-  if (holds.clasp) {
-    const { at:wrist, ahead, back:backwards, share } = holds.clasp, there = { at:scaled(placeInside(wrist), 1/size), ahead:inside(ahead), back:inside(backwards), pole:[.72, -.62, -.42] };
-        
+  if (!holds.sweeps && holds.clasp) {
+    const { at:wrist, ahead, back:backwards, share, pole = [.72, -.62, -.42] } = holds.clasp, there = { at:scaled(placeInside(wrist), 1/size), ahead:inside(ahead), back:inside(backwards), pole };
     hands[1] = towardsHand(hands[1], there, share);
+    hands[1].relax = holds.clasp.relax;
   }
-  if (holds.cups) {
-    const { at:wrist, ahead, back:backwards, share } = holds.cups;
-    hands[0] = towardsHand(hands[0], { at:scaled(placeInside(wrist), 1/size), ahead:inside(ahead), back:inside(backwards), pole:[-.72, -.62, -.42] }, share);
+  if (!holds.sweeps && holds.cups) {
+    const { at:wrist, ahead, back:backwards, share, pole = [-.72, -.62, -.42] } = holds.cups;
+    hands[0] = towardsHand(hands[0], { at:scaled(placeInside(wrist), 1/size), ahead:inside(ahead), back:inside(backwards), pole }, share);
   }
 
   // A helmet turns only so far on its shoulders. What lies farther aside they look at from the corner of their eyes.

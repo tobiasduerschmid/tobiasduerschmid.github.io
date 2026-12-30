@@ -2,6 +2,7 @@
 // tools/crater_around.mjs, so every direction in it is the true one, and the cuts to the library fit. The nearest stones stand more than two kilometres away: nothing in it shifts when our camera moves by a few metres.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { soft } from '../cold-plates-cameras.mjs';
+import { afterglow } from './glass-scenes.mjs';
 import { real, shaft } from './glass-measures.mjs';
 import { answer, bitmap } from '../other-astronomers/assets.mjs';
 
@@ -18,8 +19,8 @@ function lightsAt(after, { scenes, when }) {
   // While the two are in the hall this light dies away. From there one sees stones and sky through dust and through gas that shines itself, so both have to be strong.
   if (after < when.home) return { stored:mix(1, .68, soft(after, scenes.lock, when.there)), sky:12, land:1 };
   // Beside the bright case we see less of the sky. At the end it is the night in which the last burst begins: the light of the stones is gone, and the land is black.
-  const ending = soft(after, when.called, when.end);
-  return { stored:mix(.36, .02, soft(after, when.there+.8, when.end)), sky:mix(.75, .55, ending), land:mix(1, .08, ending) };
+  const ending = 1-afterglow(after);
+  return { stored:mix(.48, .009, ending), sky:mix(.75, .55, ending), land:mix(1, .08, ending) };
 }
 
 /** For shaders: inRim(way) says where somebody at cameraPosition, under the clear floor, looks through it: 0 as far as the pane is flat, and 1 where it ends. AT is the place, from the middle of the pane. */
@@ -39,7 +40,7 @@ function createPicture(byStars, blue) {
         vec3 look=normalize(way), d=look; float open_=1., under=step(cameraPosition.y,0.);
         if (under>0.) {
           // Under the floor one looks out only through its clear pane, and that lets less and less through the flatter one looks along it.
-          vec2 at; float r=inRim(d,at); open_=step(0.,d.y)*smoothstep(1.,.96,r)*(1.-pow(1.-max(d.y,0.),4.)); r=min(r,1.);
+          vec2 at; float r=inRim(d,at); open_=step(0.,d.y)*(1.-smoothstep(.96,1.,r))*(1.-pow(1.-max(d.y,0.),4.)); r=min(r,1.);
           // Towards its rim it is ground like the lens in a door, which bends the look outwards down to the horizon. So whoever is in the hall sees the blue stones of the crater stand all around the window.
           d=normalize(mix(d,vec3(at.x,.02*length(at),at.y)/max(length(at),1e-3),r*sqrt(r)));
         }
@@ -70,7 +71,7 @@ function createStars(numbers) {
     vertexShader:`attribute vec3 light; uniform float sheet; varying vec3 much; varying float wide; uniform float sky; ${paneLook} void main(){
       float across=.5*projectionMatrix[1][1]*sheet/1000.; vec2 at; wide=.72*max(1.,sheet/1080.);
       // From below one sees those that stand over the flat part of the pane.
-      much=light*sky*(cameraPosition.y<0. ? .6*step(0.,position.y)*smoothstep(.25,0.,inRim(position,at)) : 1.)*across*across/(6.2832*wide*wide); gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww; gl_PointSize=6.*wide+1.; }`,
+      much=light*sky*(cameraPosition.y<0. ? .6*step(0.,position.y)*(1.-smoothstep(0.,.25,inRim(position,at))) : 1.)*across*across/(6.2832*wide*wide); gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww; gl_PointSize=6.*wide+1.; }`,
     fragmentShader:'varying vec3 much; varying float wide; void main(){ vec2 q=(gl_PointCoord-.5)*(6.*wide+1.); gl_FragColor=vec4(much*exp(-.5*dot(q,q)/(wide*wide)),1.); }',
   });
   return Object.assign(new T.Points(shape, material), { frustumCulled:false, renderOrder:-99 });

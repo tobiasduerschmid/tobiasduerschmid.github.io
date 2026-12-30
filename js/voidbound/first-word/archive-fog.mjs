@@ -70,7 +70,7 @@ export const fogLook = `
     float sheet_=4.*textureLod(fogVeils,on,cells).r, thread=4.*textureLod(fogVeils,on.yzx*3.1+.035*sheet_+vec3(.011,-.007,.004)*fogClock,cells+1.6).r, veil=.36+.64*sheet_*mix(.50+.50*thread,1.,calm); veil=mix(veil,1.+.60*(veil-1.),calm);
     // A sheet of mist, thicker here and thinner there, with holes.
     float high=(q.y-(${real(layers.sheet)})-.55*drift.w)/.42, sheet=exp(-high*high)*mix(.25+1.1*veil,8.*smoothstep(.7,2.3,.5*(sheet_+thread)),fogDive);
-    sheet*=1.-.67*calm; float deep=smoothstep(-6.,-24.,p.y);
+    sheet*=1.-.67*calm; float deep=(1.-smoothstep(-24.,-6.,p.y));
     return max(0.,mix(1.,veil*(.85+.5*deep)+2.2*sheet,min(fogMuch,1.))+max(fogMuch-1.,0.)*(.35*(veil-1.)+1.4*sheet))*taken.w;
   }
   float fogAt(vec3 p,float fine) { return fogAt(p,fine,0.); }

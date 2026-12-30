@@ -75,7 +75,12 @@ function inHerHand(after) {
   return key ? { at:mixed(own.at, key.at, share), aim:unit(mixed(own.aim, key.aim, share)) } : own;
 }
 // Before and after them the pods carry lamps: first they land beside the place, see glass-landing.mjs, and in the end they come past us and go up, and we after them.
-const goUp = [[[.08, 2.4, 13, 3.6], [.40, 1.6, 6.3, 6.4], [.90, 1.5, 6.5, 6.9], [1.40, 1.9, 11.5, 7.5], [1.75, 5, 34, 13], [2.15, 17, 118, 36], [2.7, 44, 340, 92], [3.4, 90, 760, 205]], [[.12, -6.2, 15, 3.4], [.55, -4.7, 6.8, 6.6], [1.05, -4.4, 7.6, 7.2], [1.52, -4.5, 14.5, 7.8], [1.9, -7, 42, 14], [2.25, -17, 122, 38], [2.7, -36, 290, 82], [3.4, -72, 690, 190]]];
+// Hold the approach below the top of the frame until we start to follow them.
+// These same paths locate the landing lights across the cut to the crater.
+const goUp = [
+  [[.08, 2.4, 13, 3.6], [.40, 1.6, 6.3, 6.4], [.90, 1.5, 6.5, 6.9], [1.40, 1.9, 8.3, 7.5], [1.75, 5, 34, 13], [2.15, 17, 118, 36], [2.7, 44, 340, 92], [3.4, 90, 760, 205]],
+  [[.12, -6.2, 15, 3.4], [.55, -4.7, 6.8, 6.6], [1.05, -4.4, 7.2, 7.2], [1.52, -4.5, 9.7, 7.8], [1.9, -7, 42, 14], [2.25, -17, 122, 38], [2.7, -36, 290, 82], [3.4, -72, 690, 190]],
+];
 const [herWayUp, hisWayUp] = goUp.map(marks => { const way = smoothly(marks.map(([at, ...place]) => [at, ...place.map(Math.asinh)])); return after => way(after-visit.looksUp).map(Math.sinh); });
 /** From here on we see the lamps of the pods, and no more the two on the floor. */
 const pods = visit.looksUp+.10;

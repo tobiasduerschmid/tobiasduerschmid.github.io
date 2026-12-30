@@ -19,18 +19,35 @@ const parts = {
   ground:{ load:async () => (await import('./archive-ground.mjs')).createGround },
   sky:{ load:async () => (await import('./archive-sky.mjs')).createSky, from:when.looksUp },
   door:{ load:async () => (await import('./archive-door.mjs')).createDoor, from:scenes.door, to:scenes.lock },
-  lock:{ load:async () => (await import('./archive-lock.mjs')).createLock, from:scenes.lock, to:when.inTheSky },
+  lock:{ load:async () => (await import('./archive-lock.mjs')).createLock, from:scenes.lock, to:when.home },
   hall:{ load:async () => (await import('./archive-hall.mjs')).createHall, from:scenes.dark-.05 },
   shelf:{ load:async () => (await import('./archive-shelf.mjs')).createShelf, from:scenes.dark },
   people:{ load:async () => (await import('./archive-people.mjs')).createPeople },
   face:{ load:async () => (await import('./archive-face.mjs')).createFace, rarely:4 },
   dust:{ load:async () => (await import('./archive-dust.mjs')).createDust, from:scenes.lock },
   case:{ load:async () => (await import('./archive-case.mjs')).createCase, from:scenes.plate },
+  echoes:{ load:async () => (await import('./archive-echoes.mjs')).createEchoes, from:times.onReturn.opens, to:times.onReturn.beyond },
   letters:{ load:async () => (await import('./archive-letters.mjs')).createLetters, from:scenes.plate, dark:scenes.plate },
 };
+// The shell is hidden at the eyes. Keep the near plane close so it
+// cannot slice through a sleeve when Sophia looks straight down.
+const makeEye = () => new T.PerspectiveCamera(50, 16/9, .03, 420);
+
+export function archiveCameraAt(after, eye = makeEye()) {
+  const { from, look, focal, focus, aperture, visor } = cameraAt(after), [right, up, ahead] = [0, 3, 6].map(i => there(look.slice(i, i+3)));
+  eye.position.copy(there(from));
+  eye.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right, up, ahead.negate()));
+  eye.fov = 2*Math.atan(450/focal)*180/Math.PI;
+  eye.userData.visor = visor;
+  eye.updateProjectionMatrix();
+  eye.updateMatrixWorld();
+  Object.assign(eye.userData, { focus, aperture });
+  return eye;
+}
+
 /** RENDERER, REST and FINENESS as clip 4 gives them to its sets, and the GAS of archive-air.mjs. TOLD hears after each part which share of them is there. */
 export async function createArchiveSet({ renderer, rest, fineness, gas, last, told }) {
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(50, 16/9, .03, 420), star = createStar(scene), lamps = createLamps(scene), night = createNight(scene), shine = createShine(renderer, [{ light:star.light, radius:starWide }, ...lamps.lamps.map(({ light }) => ({ light, radius:lampGlass }))]), built = [];
+  const scene = new T.Scene(), camera = makeEye(), star = createStar(scene), lamps = createLamps(scene), night = createNight(scene), shine = createShine(renderer, [{ light:star.light, radius:starWide }, ...lamps.lamps.map(({ light }) => ({ light, radius:lampGlass }))]), built = [];
   // The lens fills the empty space with this colour, see archive-soft.mjs.
   scene.userData.behind = new T.Color(.0011, .0022, .0068);
   const kit = { gas, last, renderer, rest, fineness, times, star, lamps:lamps.lamps, scene, camera, stagedAt, plateAt, posesAt:after => stagedAt(after).people, around:await hallAround() };
@@ -49,23 +66,22 @@ export async function createArchiveSet({ renderer, rest, fineness, gas, last, to
   }
   await startThings(kit, teach);
   await programsReady(renderer);
-  function aim(after) {
-    const { from, look, focal, focus, aperture } = cameraAt(after), [right, up, ahead] = [0, 3, 6].map(i => there(look.slice(i, i+3)));
-    camera.position.copy(there(from));
-    camera.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right, up, ahead.negate()));
-    camera.fov = 2*Math.atan(450/focal)*180/Math.PI;
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-    Object.assign(camera.userData, { focus, aperture });
+  // A second projection for the fixed shelves. Only the main view is drawn.
+  const other = camera.clone(), through = new T.Matrix4();
+  function sweep(after) {
+    const at = times.shelfExposure(after);
+    if (at === undefined) return null;
+    archiveCameraAt(at, other);
+    return through.multiplyMatrices(other.projectionMatrix, other.matrixWorldInverse);
   }
   let lately;
   return {
     scene, camera, parts:Object.fromEntries(built.map(({ name, one }) => [name, one])),
-    /** FRAME.after are the seconds after the first of these shots begins. REHEARSAL is the number of a moment that is only drawn to have everything ready. Whoever prepares asks for the same moment several times. */
+    /** FRAME.time is the film clock, including any shutter offset. REHEARSAL is the number of a moment that is only drawn to have everything ready. Whoever prepares asks for the same moment several times. */
     update(frame) {
       if (frame === lately) return;
       lately = frame;
-      const { after, rehearsal = 0 } = frame, { share, haze } = gasAt(after);
+      const { time, rehearsal = 0 } = frame, after = time-times.begins, { share, haze } = gasAt(after);
       Object.assign(gas, { night:share*blueAt(after), sharp:undefined, clock:after });
       gas.moonlight = moonAt(after);
       gas.room = roomAt(after);
@@ -74,7 +90,8 @@ export async function createArchiveSet({ renderer, rest, fineness, gas, last, to
       star.live(after);
       lamps.live(after, gas, share);
       night.live(after);
-      aim(after);
+      camera.userData.sweep = sweep(after);
+      archiveCameraAt(after, camera);
       shine.show(surfacesAt(after), leadsAt(after), { star:starOnPeople(after), lamps:lampsOnPeople(after) }, camera);
       // Only the hall says what metal mirrors, and only while one sees it.
       scene.environmentIntensity = 0;

@@ -1,10 +1,14 @@
-import { plan, length, spoken } from './first-word-times.mjs';
+import { archive, begins, cameraCuts, onDescent, onReturn } from './glass-scenes.mjs';
+import { doorTimes } from './glass-door.mjs';
+import { cross, fingertips, gather, inFilm, reopen, riseTime } from './glass-edit.mjs';
+import { plan, length, said, spoken } from './first-word-times.mjs';
 import { astrophysicist, captain, engineer, pilot } from '../voyage.mjs';
 
 // The story clip after Keep Watching the Star, for the player of the story films. The other files of this folder draw it, and they load only when it is about to play.
 const file = name => new URL('../../../assets/voidbound/film/first-word-'+name, import.meta.url).href;
 
 // The scenes in the order of the plan: [shot, the second whose picture stands for it, title, what one sees]. A long shot has several: { the name of its still, how many seconds AFTER its beginning the scene begins }.
+const door = doorTimes();
 const told = [
   ['01-rim', 12, 'Above the library', 'The Stargazer fills the black sky, golden in the light of the star, with hundreds of lit windows. The view draws back from her, over the crest of a crater, until she is small. In the dark below stand thousands of stone monoliths.'],
   ['09-library-at-dawn', 26.4, 'Dawn in the library', 'The view has come down to the ground, and the monoliths rise above it like towers. The star begins to count. Golden light touches their tops and sinks slowly down over the carved stone.'],
@@ -34,23 +38,50 @@ const told = [
   ['16-the-first-word-we-use', 327.7, 'A sign in chalk', 'Somebody has drawn a sign on the door of the pod in chalk, the line that bends back: “comes back”. Sophia sees it and turns round to him.'],
   ['17-down', 331, 'Down', 'Two small pods sink past a being that is carved into a tower of golden stone. Its hand is larger than both of them. Below, in the dark, lies the place where no monolith stands.'],
   ['17b-under-the-floor', 343, 'Under the floor', 'Seen from below, through clear glass: Sophia, in her space suit, has wiped the dust off the ground. Under her glove stand glass plates, one beside the other, full of fine white digits.'],
-  ['17c-the-door', 354.4, 'A door without a handle', 'Sophia and Malik kneel at a thick pane of glass in a frame of bronze. A thread of light from her lamp goes into the glass, bends, and meets a small mark deep in it. Around the frame twelve digits light up.'],
-  ['17d-the-lock', 361.5, 'Gas', 'The two stand in a small room of glass. Dust floats around them and glitters, and for the first time the beams of their lamps can be seen. Sophia lifts her glove into it.'],
-  ['17e-into-the-dark', 376.4, 'Into the dark', 'They have sunk out of the little room into the dark. Their lamps are off. All around them, far away, thousands of fine silver lines glimmer like stars. Then Sophia’s helmet, close and nearly black.'],
+  ['17c-the-door', 349.4, 'A door without a handle', 'Sophia and Malik kneel at a thick pane of glass in a bronze frame. Sophia feels along the edge. She holds her lamp still as Kite speaks.'],
+  ['17c-the-door', door.still-.05, 'The mark', 'Sophia tilts her lamp. A thread of light bends through the glass and meets a mark inside it. Twelve digits around the frame light up.', { still:'17c-the-mark', at:door.tilts }],
+  ['17d-the-lock', 361.5, 'Gas', 'The two float in a small room of glass. Dust floats around them and glitters, and for the first time the beams of their lamps can be seen. Sophia lifts her glove into it.'],
+  ['17e-into-the-dark', 370.8, 'Below the lock', 'The bronze leaves of the floor part. As the two sink below the lock, the light from their lamps dwindles in the darkness.'],
+  ['17e-into-the-dark', 375.46, 'Into the dark', 'The lamps are off. Thousands of fine silver lines glimmer like stars all around them.', { still:'17e-silver', at:372.94 }],
   ['17f-the-light-comes', 380.6, 'The light', 'Golden light falls on Sophia’s face behind the glass of her helmet, and on ribs of bronze far behind her. Her eyes grow wide, and then she smiles.'],
-  ['17f-the-light-comes', 396.4, 'Hand in hand', 'The gold has gone, and blue light like moonlight falls through the round window in the ceiling. Sophia and Malik float under it and hold each other by the hand.', { still:'17f-hand-in-hand', after:9.6 }],
-  ['17f-the-whole-hall', 410.2, 'The hall of glass', 'The gold is back. A round hall, as high as a cathedral: a ceiling set with stars, pillars of bronze that open like fans, and glass plates on every wall, down to where no light arrives. In the beam of light float the two, very small.'],
-  ['17f-the-whole-hall', 416.6, 'She tells him', 'Sophia, close, with the light of the star behind her helmet. She looks along the walls while she speaks to the Captain.', { still:'17f-she-tells-him', after:16.05 }],
-  ['17f-the-whole-hall', 426, 'Into the deep', 'Sophia and Malik turn over and dive, straight into the deep, along shelves that burn gold in the light of the star. Below them it is dark blue, and no floor can be seen.', { still:'17f-into-the-deep', after:21.4 }],
-  ['17g-a-plate', 440, 'A plate', 'Blue light again, between two walls full of glass plates. Sophia and Malik swim along the shelves in the light of a lamp. At one of them she stops and draws out a plate. The sign for “comes back” is cut into it.'],
-  ['17h-half-an-hour', 443.4, 'Letters of light', 'Sophia holds the plate up into the golden light. It falls through the glass, and the sign for “comes back” lies on her cheek, bright. She cannot see it, but Malik can. She moves the plate, and the sign glides over to him.'],
-  ['17h-half-an-hour', 459.5, 'The hall answers', 'All the shelves around the two burn gold, and fine rays rise from the plates. Then the whole hall: high on its dark ceiling, put together out of patches of light, stands one great sign, “comes back”.', { still:'17h-the-hall-answers', after:8.3 }],
-  ['17h-half-an-hour', 465.6, 'Up in the moonlight', 'Blue light. The two swim up towards the window with glass plates strapped to their backs, like the beings on the monoliths.', { still:'17h-up-in-the-moonlight', after:20.42 }],
-  ['17h-half-an-hour', 473.6, 'Twelve plates', 'Sophia and Malik kneel on the clear floor beside a padded case with twelve plates. Her glove lies flat on the glass, and she looks down once more.', { still:'17h-twelve-plates', after:29.2 }],
-  ['18-the-last-burst', 488.2, 'All the light we have', 'Two small lamps rise in complete darkness. All the lamps of the Stargazer come on, and the crater lies in white light. A photograph begins to build up on the screen, line by line. Then the lamps go out and the picture stops. The library shines blue.'],
-  ['19-architect', 501, 'Your task', 'The Captain, lit only by the library. He presses the key of the intercom, and nothing happens. He turns to you.'],
+  ['17f-the-light-comes', 389.38, 'Hand in hand', 'Sophia and Malik take each other by the hand. The gold fades to blue.', { still:'17f-hand-in-hand', after:9.6 }],
+  ['17f-the-light-comes', 396.96, 'In the moonlight', 'Two small figures float hand in hand in a column of blue light. Shelves curve away on either side of them.', { still:'17f-in-the-moonlight', at:begins+onDescent.hall }],
+  ['17f-the-whole-hall', 412.6, 'The hall of glass', 'Gold streams between two tiny white figures. Above them, a spiral of stars shines through the ribs of a bronze vault. Glass plates line every wall.'],
+  ['17f-the-whole-hall', 415.76, 'No floor in sight', 'Through Sophia’s visor we follow her glove down the shaft. The shelves disappear into the dark. She sweeps her hand along the walls.', { still:'17f-down-the-well', at:begins+onDescent.depth }],
+  ['17f-the-whole-hall', 421.15, 'She listens', 'Sophia smiles as she listens to the Captain. The round window shines behind her helmet.', { still:'17f-she-tells-him', at:begins+onDescent.reports }],
+  ['17f-the-whole-hall', 424.25, 'Into the deep', 'Sophia and Malik turn over and dive, straight into the deep, along shelves that burn gold in the light of the star. Below them it is dark blue, and no floor can be seen.', { still:'17f-into-the-deep', at:423.2 }],
+  ['17g-a-plate', 438.32, 'Between the shelves', 'Their lamps come on. Sophia and Malik swim down a narrow aisle. One glass edge catches the light.'],
+  ['17g-a-plate', 440, 'A plate', 'Sophia draws out the plate. Cut into the glass is the same sign as the chalk mark on her pod.', { still:'17g-chalk', at:439.2 }],
+  ['17h-half-an-hour', 443.4, 'Letters of light', 'Starlight shines through the plate. The sign for “comes back” appears on Sophia’s cheek, where only Malik can see it.'],
+  ['17h-half-an-hour', 448.97, 'On his helmet', 'Sophia tips the glass. The sign slides over her glove and onto Malik’s helmet.', { still:'17h-on-his-helmet', at:said('Look, now') }],
+  ['17h-half-an-hour', 452.95, 'A wall of light', 'Malik points down the aisle. Light streams from the edges of the plates, row after row. The two turn to each other.', { still:'17h-a-wall-of-light', after:9.22 }],
+  ['17h-half-an-hour', gather+.22, 'The first plate', 'Sophia slips the marked plate into the empty carrier on Malik’s back. She takes five more from the shelf, one at a time.', { still:'17h-the-first-plate', at:gather }],
+  ['17h-half-an-hour', cross+.71, 'Six each', 'Six bright edges on Malik’s back give way to six on Sophia’s. A puff of gas from her pack sends her gliding up the aisle.', { still:'17h-six-each', at:cross }],
+  ['17h-half-an-hour', begins+onReturn.inside+5.98, 'Through her visor', 'We see through Sophia’s helmet. Her breath clouds the glass. Beyond the shelves, a sky of stars opens up.', { still:'17h-through-her-visor', at:begins+onReturn.inside }],
+  ['17h-half-an-hour', riseTime(1.32), 'Above the well', 'Seen from high above, the two rise out of a blue well. Sophia is ahead. She turns and reaches back.', { still:'17h-above-the-well', at:begins+onReturn.free }],
+  ['17h-half-an-hour', riseTime(6.02), 'She waits', 'Malik takes her hand. For a moment they rise together in gold.', { still:'17h-she-waits', at:begins+onReturn.hands }],
+  ['17h-half-an-hour', begins+onReturn.opens-.33, 'A reflection', 'Sophia turns toward a gleam in the dark. A speck of gold moves across her visor.', { still:'17h-a-reflection', at:begins+onReturn.sees }],
+  ['17h-half-an-hour', riseTime(12.48), 'The hall answers', 'Light gathers in the dust. Two swimmers with long tails take shape. The larger one turns back for the smaller one, just as in the carving.', { still:'17h-the-hall-answers', at:begins+onReturn.opens }],
+  ['17h-half-an-hour', riseTime(fingertips), 'Fingertips', 'A spark shines between their outstretched fingers. They swim up together, trailing gold.', { still:'17h-fingertips', at:begins+onReturn.answers }],
+  ['17h-half-an-hour', inFilm(463.59), 'Up in the moonlight', 'The swimmers dissolve into dust. Sophia and Malik follow their path up toward the round window.', { still:'17h-up-in-the-moonlight', at:inFilm(461.44) }],
+  ['17h-half-an-hour', inFilm(468.48), 'Through the lock', 'The bronze leaves of the lock part above their heads. They swim through, one behind the other.', { still:'17h-through-the-lock', at:reopen+.43 }],
+  ['17h-half-an-hour', inFilm(471.60), 'The last slot', 'On the surface, Malik holds open the lid of a padded case. Eleven glass plates stand inside. Sophia lowers the marked one into the last slot.', { still:'17h-the-last-slot', at:inFilm(469.45) }],
+  ['17h-half-an-hour', inFilm(475.09), 'Twelve plates', 'The case is full. Sophia rests her glove on the glass as the last blue light fades. Malik rests his hand on her shoulder.', { still:'17h-twelve-plates', at:inFilm(473.99) }],
+  ['17h-half-an-hour', inFilm(479.19), 'Above them', 'Sophia closes her hand and looks up. Two little pods shine in the dark.', { still:'17h-above-them', at:said('Come back') }],
+  ['18-the-last-burst', inFilm(488.2), 'All the light we have', 'Two small lamps rise in complete darkness. All the lamps of the Stargazer come on, and the crater lies in white light. A photograph begins to build up on the screen, line by line. Then the lamps go out and the picture stops. The library shines blue.'],
+  ['19-architect', inFilm(501), 'Your task', 'The Captain, lit only by the library. He presses the key of the intercom, and nothing happens. He turns to you.'],
 ];
-const scenes = told.map(([shot, held, title, picture, { still = shot, after = 0 } = {}]) => ({ at:plan.find(({ name }) => name === shot).from+after, title, picture, held, still:file(still+'.webp') }));
+const scenes = told.map(([shot, held, title, picture, { still = shot, after = 0, at } = {}]) => ({
+  at:at ?? plan.find(({ name }) => name === shot).from+after, title, picture, held, still:file(still+'.webp'),
+}));
+
+// One description can span more than one camera angle. Exposures made
+// for the full film must stop at the same cuts as the stand-alone clip.
+for (const [i, scene] of scenes.entries()) {
+  const until = scenes[i+1]?.at ?? length;
+  const inside = [archive.from, ...cameraCuts].filter(t => t > scene.at+1e-8 && t < until-1e-8);
+  if (inside.length) scene.innerCuts = inside;
+}
 
 // Kite is the ship’s software, and is only heard.
 const kite = { name:'Kite', role:'Coding agent' };
@@ -58,7 +89,9 @@ const people = { captain, hana:astrophysicist, engineer, pilot, kite };
 // The recordings were written in British English. What one reads on the site is American.
 const written = words => words.replaceAll('kilometre', 'kilometer');
 // Where the lower edge of the picture is what one reads or counts, the words stand at the top.
-const readBelow = [[52.4, 60.39], [126.2, 142.2], [161.7, 169.3], [199.8, 206.9], [261.4, 266.8]];
+const readBelow = [[52.4, 60.39], [126.2, 142.2], [161.7, 169.3], [199.8, 206.9], [261.4, 266.8], [349.7, 355], [414.95, 419.7], [442.6, 449.25], [said('Come back'), inFilm(479.22)]];
+// Keep the pause before the call, and let the light reach him before she names it.
+const onTheirOwn = new Set([said('Come back'), said('Look, now')]);
 /** As many letters as fit into two rows. */
 const twoRows = 78;
 /** A line as captions that fit in two rows: whole sentences as long as they fit together, each with the second of its first word. */
@@ -67,14 +100,36 @@ function captionsOf({ who, words, begins, at, lasts }, n) {
   let count = 0;
   for (const sentence of words.match(/[^.!?…]+[.!?…]+[”’]*\s*/g) ?? [words]) {
     const text = sentence.trim(), last = pieces.at(-1);
-    if (last && (last.words+' '+text).length <= twoRows) last.words += ' '+text;
-    else pieces.push({ at:count ? begins+at[count] : begins, words:text });
+    const start = count ? begins+at[count] : begins;
+    if (last && !onTheirOwn.has(start) && (last.words+' '+text).length <= twoRows) last.words += ' '+text;
+    else pieces.push({ at:start, words:text });
     count += text.split(/\s+/).length;
   }
   // The last words stay a moment longer, unless somebody else begins.
   const over = Math.min(begins+lasts+.25, spoken[n+1]?.begins ?? length);
   return pieces.map((piece, i) => ({ ...piece, words:written(piece.words), until:pieces[i+1]?.at ?? over, speaker:people[who], above:readBelow.some(([from, to]) => piece.at >= from-.5 && piece.at < to) }));
 }
+
+// Keep the spoken text separate for dubbing. These cues describe the
+// English mix, leaving room to hear the pause before the Captain calls.
+const lines = spoken.flatMap(captionsOf);
+const sounds = [
+  [door.glares+.18, door.to+.80, 'Gas hisses'],
+  [372.45, 374, 'Two clicks'],
+  [377.9, 380.45, 'Strings swell over a deep bass note'],
+  [398.9, 401.1, 'The music swells again'],
+  [begins+onDescent.depth, begins+onDescent.depth+1.57, 'A breath inside the helmet', true],
+  [430.82, 432.32, 'Two clicks'],
+  [439.94, 441.67, 'Glass rings softly', true],
+  [gather+1.14, gather+3.94, 'Glass clicks, one plate at a time'],
+  [cross+.48, begins+onReturn.inside, 'Two soft puffs of gas'],
+  [begins+onReturn.inside+.31, begins+onReturn.inside+2.53, 'A breath inside the helmet'],
+  [begins+onReturn.inside+4.8, begins+onReturn.inside+6.87, 'A softer breath'],
+  [riseTime(5.3), riseTime(7.3), 'Gloves rustle'],
+  [inFilm(457.1), inFilm(459.7), 'Glass rings as the music swells'],
+  [reopen, reopen+2, 'Low rumbling'],
+  [inFilm(472.55), inFilm(474.15), 'One last click', true],
+].map(([at, until, sound, above = false]) => ({ at, until, words:'['+sound+']', above }));
 
 export const firstWord = {
   title:'The First Word',
@@ -83,7 +138,8 @@ export const firstWord = {
   length,
   scenes,
   cover:27,
-  lines:spoken.flatMap(captionsOf),
+  lines,
+  englishCaptions:[...lines, ...sounds].sort((a, b) => a.at-b.at),
   gentle:true,
   /** Draws the clip live into HOST with the game's CAMERA, see vista.mjs. */
   async live(host, camera) {

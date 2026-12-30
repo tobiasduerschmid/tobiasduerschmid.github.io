@@ -1,11 +1,12 @@
-// Which plates of the curtain beside the mouth of her cleft throw the word on the vault, and when each of them begins. The table first-word-archive-rays.bin (see archive-word-patches.mjs) has their places; here it becomes a small picture for the shader of the walls, a point for each place on
-// the shelves, so that the plates that one sees flare are just those whose patches come up on the vault.
+// Which plate edges catch the star, and when. The same timing and row
+// positions drive the glints on the shelves and the light in the air.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
-import { herBay } from './glass-scenes.mjs';
+import { herBay, when } from './glass-scenes.mjs';
 import { inThree } from './archive-hall-shapes.mjs';
-import { softly } from './archive-word-patches.mjs';
 import { around, bayAt, cleft, plates, real, well } from './hall-measures.mjs';
 
+const softly = .40;
+export const reflectedAt = after => Math.min(1, Math.max(0, (after-when.writes-.62)/1.17));
 const table = new URL('../../../assets/voidbound/film/first-word-archive-rays.bin', import.meta.url), numbers = 12, begins = 9;
 /** So far apart the plates stand; so many places a shelf has there, from the mouth of the cleft to the pier; and these rows, counted from the first storey, take part. */
 const slot = .042;

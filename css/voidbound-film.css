@@ -257,7 +257,16 @@
   .film-bar { grid-row: 1; flex-wrap: nowrap; }
   .film-bar h2 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .film-controls { grid-row: 3; }
-  #story-film:not(.is-quiet) .film-caption { margin-bottom: 4em; }
+  /* Keep the full height for the picture when a bar reappears. Only
+     the captions move, using the actual rows occupied by the controls. */
+  #story-film[open]:not(.is-covered) { container: film-stage / size; }
+  #story-film:not(.is-covered) .film-stage { container: none; grid-template-rows: subgrid; }
+  #story-film:not(.is-covered) .film-stage > * { grid-row: 1 / -1; }
+  #story-film:not(.is-covered):is(:not(.is-quiet), :has(.film-bar:focus-within, .film-controls:focus-within)) .film-caption {
+    grid-row: 2;
+    width: min(92cqw, 36em);
+    margin-block: .5em;
+  }
 }
 /* Hardly any room at all: the page scrolls, and the picture keeps its width. */
 @media (max-height: 30em) and (max-width: 36em) {

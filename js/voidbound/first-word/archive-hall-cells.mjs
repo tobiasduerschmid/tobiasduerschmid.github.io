@@ -76,7 +76,7 @@ vec3 inGlass(uint own,vec2 on,vec3 burns) {
 }
 // AT is the place on the front: along the shelf, and down from the first storey. SEEN is how one looks: along the shelf, up, and into it. FOOT is how much of the front a pixel covers. ONE, TWO and THREE are the bright things in the hall.
 vec3 cells(vec2 at,vec3 seen,vec2 foot,int wall,Falls light,Bright one,Bright two,Bright three) {
-  vec2 wide=1.2*foot; Cell c=cellAt(at,wall); float a=max(abs(seen.x),.004), u=seen.y, i=clamp(seen.z,.02,1.), s=seen.x < 0. ? -1. : 1., up=c.up, ceiling=c.high-lip, off=seen.x < 0. ? -a : a;
+  vec2 wide=1.2*foot; Cell c=cellAt(at,wall); float a=clamp(abs(seen.x),.004,1.), u=seen.y, i=clamp(seen.z,.02,1.), s=seen.x < 0. ? -1. : 1., up=c.up, ceiling=c.high-lip, off=seen.x < 0. ? -a : a;
   int sort=c.high < .30 ? 0 : c.high < .42 ? 1 : c.high < .60 ? 2 : 3; float slot=sort == 0 ? ${real(sorts[0].slot)} : sort == 3 ? ${real(sorts[3].slot)} : ${real(sorts[1].slot)}, thick=sort == 0 ? ${real(sorts[0].thick)} : sort == 1 ? ${real(sorts[1].thick)} : sort == 2 ? ${real(sorts[2].thick)} : ${real(sorts[3].thick)}, all_=floor(c.run/slot+.5), depth=c.arched ? .335 : .50;
   // How far plates, groups and cells can still be told apart.
   float single=1.-smoothstep(.30,.80,foot.x/slot), groups=1.-smoothstep(.10,.28,foot.x/c.run);
@@ -138,7 +138,7 @@ vec3 cells(vec2 at,vec3 seen,vec2 foot,int wall,Falls light,Bright one,Bright tw
   else if (c.kind == ${kinds.door}) {
     float tDoor=.05/i, x=at.x+off*tDoor-c.from, y=up+u*tDoor, w=c.to-c.from, half_=.5*w; if (y > 0. && y < ceiling && x > .014 && x < w-.014) {
       vec2 q=vec2(x > half_ ? w-x : x,y), m=vec2(.5*half_,.5*ceiling), d=m-vec2(.055,.055)-abs(q-m); float edge=min(d.x,d.y), pixel=max(wide.x,wide.y), slope=(smoothstep(-.012-pixel,.0,edge)-smoothstep(.0,.012+pixel,edge)); vec3 n=vec3(0.,0.,1.); vec2 out_=d.x < d.y ? vec2(-sign(q.x-m.x),0.) : vec2(0.,-sign(q.y-m.y)); n.xy+=out_*slope*.9*(x > half_ ? vec2(-1.,1.) : vec2(1.));
-      vec2 b=q-vec2(half_-.085,m.y); float boss=length(b)/.026; if (boss < 1.) n.xy+=b/.026*vec2(x > half_ ? -1. : 1.,1.); float ring=abs(length(q-m)-.10); n.xy+=normalize(q-m+1e-4)*(smoothstep(.012+pixel,0.,ring))*sign(length(q-m)-.10)*.7*step(.0,edge);
+      vec2 b=q-vec2(half_-.085,m.y); float boss=length(b)/.026; if (boss < 1.) n.xy+=b/.026*vec2(x > half_ ? -1. : 1.,1.); float ring=abs(length(q-m)-.10); n.xy+=normalize(q-m+1e-4)*(1.-smoothstep(0.,.012+pixel,ring))*sign(length(q-m)-.10)*.7*step(.0,edge);
       float old=.5+.25*sin(x*31.+3.*sin(y*23.+r.x*9.))+.25*sin(y*41.+2.*sin(x*19.)), shade=min(1.,.25+6.*min(min(x,w-x),min(y*2.,ceiling-y)))*(1.-.75*(1.-smoothstep(.0,.004+pixel*.5,abs(x-half_)))); all=bronzeLit(normalize(n),seen,light,.10+.5*exp(-boss*boss*.12)+.12*old)*shade*(.7+.5*old)*vec3(.46,.50,.54);
       all+=light.edges*vec3(.05,.085,.08)*smoothstep(.55,.9,old)*.25;
     }
@@ -146,7 +146,19 @@ vec3 cells(vec2 at,vec3 seen,vec2 foot,int wall,Falls light,Bright one,Bright tw
   // --- One plate that is shown: it leans in a stand and turns its face to the hall, so one sees what is written in it, and through it into the dark.
   else if (c.kind == ${kinds.shown}) {
     float tall=min(.66,ceiling-.10), lean=.16, tP=(.12+lean*up)/max(i-lean*u,.05); vec2 q=vec2(at.x+off*tP-.5*(c.from+c.to),up+u*tP-.05); vec2 on=q/tall+vec2(.5,0.);
-    if (on.x > 0. && on.x < 1. && on.y > 0. && on.y < 1.) { vec2 rim=min(on,1.-on)*tall; float border=1.-smoothstep(.006,.008+wide.x,min(rim.x,rim.y)), ink=writingIn(c.own,on,vec2(.02),wide/tall*.62); vec3 falls=light.edges*.8+light.led*.3; all=mix(all*.8+inked(falls)*ink*.55+falls*.012+(one.light*shows(one,vec2(0.,-.08),vec2(.02,.03))+two.light*shows(two,vec2(0.,-.08),vec2(.02,.03)))*.25,light.edges*vec3(.8,.95,1.)*.7,border); }
+    if (on.x > 0. && on.x < 1. && on.y > 0. && on.y < 1.) {
+      vec2 rim=min(on,1.-on)*tall;
+      float border=1.-smoothstep(.006,.008+wide.x,min(rim.x,rim.y)), ink=writingIn(c.own,on,vec2(.02),wide/tall*.62);
+      // The light of the window is scaled for the very narrow ground
+      // edges. A broad, transparent face only returns a faint reflection.
+      // Each plate leans on its own stand, with a slight bow across it.
+      vec2 tilt=vec2(0.,-lean)+(r.xy-.5)*.09+(on-.5)*.045, rough=vec2(.055,.080);
+      float facing=clamp((i-u*lean)*inversesqrt(1.+lean*lean),0.,1.);
+      float reflection=.05+.95*pow(1.-facing,5.);
+      vec3 reflected=one.light*shows(one,tilt,rough)+two.light*shows(two,tilt,rough);
+      vec3 falls=light.edges*.8+light.led*.3, pane=all*.8+inked(falls)*ink*.55+falls*.012;
+      all=mix(pane+reflected*.25*reflection,light.edges*vec3(.8,.95,1.)*.7,border);
+    }
     if (q.y < .035 && q.y > -.05 && abs(q.x) < tall*.5+.03) all=bronzeLit(vec3(0.,clamp(q.y*20.,-1.,1.),.8),seen,light,.5);
   }
   // --- Plates that lie on each other, in stacks of different height.

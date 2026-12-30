@@ -1,9 +1,10 @@
 // What closes the hall above and behind: the dark blue rock of the vault with its stars of nacre, the rock around the clear floor, the ends of the clefts and the core of each pier.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { createDeep } from './archive-hall-deep.mjs';
-import { hallLight, inHall, wordLook } from './archive-hall-light.mjs';
+import { hallLight, inHall } from './archive-hall-light.mjs';
 import { inThree, netsOf } from './archive-hall-shapes.mjs';
-import { aroundPanes, lunettePanes, onField } from './archive-hall-plan.mjs';
+import { aroundPanes, lunettePanes } from './archive-hall-plan.mjs';
+import { starFragment, starShape, starVertex } from './archive-vault-sky.mjs';
 import { herBay } from './glass-scenes.mjs';
 import { archAt, around, bayAt, behindFans, cleft, eye, fanAt, meets, mouthAt, opened, pier, pierAt, real, well, window_ } from './hall-measures.mjs';
 import { bronze, rock } from '../other-astronomers/materials.mjs';
@@ -21,47 +22,6 @@ function ceilingNets() {
 }
 const beside = (far, turn, aside, y) => around(far, turn, y).map((v, i) => v+(i === 1 ? 0 : around(aside, turn+round/4, 0)[i]));
 const upright = (far, turn, half, high, low) => [high, low].map(y => [-half, half].map(aside => beside(far, turn, aside, y)));
-
-// --- The stars -------------------------------------------------------------------------------------------------------------------
-const chance = seed => { let a = seed >>> 0; return () => { a = a+0x6D2B79F5 >>> 0; let t = a; t = Math.imul(t^t >>> 15, t|1); t ^= t+Math.imul(t^t >>> 7, t|61); return ((t^t >>> 14) >>> 0)/4294967296; }; };
-/** Small polished domes in the enamel of the fields, denser towards the eye and along one band, their Milky Way. */
-function starShape(many) {
-  const next = chance(157), places = [], looks = [], made = [];
-  while (made.length < 4*many) {
-    const far = eye.ring+.5+(well.radius-eye.ring-1.2)*Math.sqrt(next()), turn = round*next(), [x, z] = [far*Math.cos(turn), far*Math.sin(turn)];
-    // The band is uneven and torn as the real one.
-    const [along, across] = [.77*x-.64*z, .64*x+.77*z], off = Math.abs(across-3+1.5*Math.sin(along*.31)+.7*Math.sin(along*.83+1)), band = Math.exp(-((off/1.9)**2)), close = Math.max(0, 1-(far-eye.ring)/9);
-    if (next() > .16+.84*band+.25*close) continue;
-    const star = onField([x, z]), large = next();
-    if (!star) continue;
-    places.push(...star.place);
-    looks.push(...star.look);
-    made.push(.006+.004*next()+.036*large**8, next(), next(), next());
-  }
-  const shape = new T.BufferGeometry();
-  shape.setAttribute('position', new T.Float32BufferAttribute(places, 3));
-  shape.setAttribute('look', new T.Float32BufferAttribute(looks, 3));
-  shape.setAttribute('made', new T.Float32BufferAttribute(made, 4));
-  return shape;
-}
-const starVertex = `
-attribute vec3 look; attribute vec4 made; uniform float pixels, glimmer; varying vec3 vLight; varying float vSharp;
-${hallLight}
-${wordLook}
-void main() {
-  vec4 seen=viewMatrix*vec4(position,1.); float size=2.*made.x*pixels/-seen.z, drawn=max(size,1.7); vec3 way=normalize(cameraPosition-position);
-  gl_Position=projectionMatrix*seen; gl_PointSize=drawn+1.; vSharp=drawn;
-  // A dome mirrors every light somewhere on its round, so from afar it gives a share of all that falls on it. None is set quite true: as we go by, each gets a little brighter and darker, slowly.
-  float turns=.55+.45*sin(dot(way,vec3(9.,13.,11.))*(1.+made.y)+made.z*40.); vec3 tint=made.w > .72 ? vec3(1.,.72,.40) : mix(vec3(.78,.95,1.),vec3(1.,.90,.88),made.y);
-  vLight=(hallFalls(position,look)+.12*nightLight*.06)*tint*(.7+60.*pow(made.z,11.)*turns)*min(size*size/(drawn*drawn),1.)*step(0.,dot(way,look));
-  // Where the great word lies on them, each throws a spark of it to us.
-  vec3 toWord; vLight+=wordFalls(position,look,toWord)*tint*step(0.,dot(way,look))*(.12+2.3*made.z*made.z)*min(size*size/(drawn*drawn),1.);
-  // In the dark they come out as the edges of the plates do, see archive-hall-walls.mjs.
-  vLight+=tint*vec3(.66,.83,1.)*(smoothstep(made.y*.75,made.y*.75+.25,glimmer)*turns*step(0.,dot(way,look))*(.054+4.*pow(made.z,12.))*min(size*size/(drawn*drawn)*3.,1.));
-}`;
-const starFragment = `
-varying vec3 vLight; varying float vSharp;
-void main() { vec2 p=(gl_PointCoord-.5)*(vSharp+1.); float inside=smoothstep(.5*vSharp+.5,.5*vSharp-.5,length(p)); gl_FragColor=vec4(vLight*inside,0.); }`;
 
 /** The nine panes of the clear floor from below. Dust lies on them, and it glows where the star comes through, most of all for whoever looks along its light. */
 const spots = `float spots(vec2 p) { vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5453); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }`;
@@ -177,7 +137,7 @@ export function createVault(uniforms, metal, storeys) {
     Object.assign(bar, { name:'bar', castShadow:true });
     root.add(bar);
   }
-  const stars = new T.Points(starShape(5200), new T.ShaderMaterial({ uniforms:{ ...uniforms, ...own }, vertexShader:starVertex, fragmentShader:starFragment, transparent:true, depthWrite:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneFactor }));
+  const stars = new T.Points(starShape(), new T.ShaderMaterial({ uniforms:{ ...uniforms, ...own }, vertexShader:starVertex, fragmentShader:starFragment, transparent:true, depthWrite:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneFactor }));
   stars.name = 'stars';
   root.add(stars);
   return { root, uniforms:own, dispose() { for (const { material } of root.children) material.dispose(); } };

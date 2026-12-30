@@ -47,10 +47,12 @@ const helmetWide = .158;
  */
 export function speaksCamera(after) {
   const { frame:[, up], size, middle } = headAt(after), star = toStar(flashAt(after).rises), upright = unit(plus(up, [0, 1, 0]));
-  const [out, leftOfUp] = alongTheEdge(after), away = 1.20-.06*soft(after, speaksFrom, speaksFrom+4.5)-.22*soft(after, answered-.7, when.leaves+.3), off = out*Math.asin(helmetWide*size/away), across = unit(cross(upright, star)), over = cross(star, across);
+  // Give her pointing hand the lower third until the Captain answers.
+  const shows = 1-soft(after, speaksFrom+3.16, answered+1.34);
+  const [out, leftOfUp] = alongTheEdge(after), away = 1.20+.386*shows-.06*soft(after, speaksFrom, speaksFrom+4.5)-.22*soft(after, answered-.7, when.leaves+.3), off = out*Math.asin(helmetWide*size/away), across = unit(cross(upright, star)), over = cross(star, across);
   // The way from us to her: so much to the right of the star and below it that the star stands where it shall.
   const toHer = unit(plus(plus(star, across, Math.tan(off)*Math.sin(leftOfUp*degrees)), over, -Math.tan(off)*Math.cos(leftOfUp*degrees))), from = plus(middle, toHer, -away), level = unit(cross(upright, toHer));
-  const way = unit(plus(plus(plus(middle, level, .155), cross(toHer, level), -.050), from, -1)), square = unit(plus(level, way, -dot(level, way))), eyes = plus(middle, up, .034*size), lens = { focal:1560, focus:Math.hypot(...plus(eyes, from, -1)), aperture:.45 };
+  const way = unit(plus(plus(plus(middle, level, .155+.054*shows), cross(toHer, level), -.050-.10*shows), from, -1)), square = unit(plus(level, way, -dot(level, way))), eyes = plus(middle, up, .034*size), lens = { focal:1560, focus:Math.hypot(...plus(eyes, from, -1)), aperture:.45 };
   return looking(from, way, square, lens);
 }
 /**
@@ -58,9 +60,9 @@ export function speaksCamera(after) {
  * that the light glides over the glass. The horizon stays level.
  */
 export function bothCamera(after) {
-  const [her, him] = [0, 1].map(who => headAt(after, who)), share = soft(after, when.faces-.6, when.writes+.6), middle = her.middle.map((v, i) => .5*(v+him.middle[i])), beside_ = unit([him.middle[0]-her.middle[0], 0, him.middle[2]-her.middle[2]]);
+  const [her, him] = [0, 1].map(who => headAt(after, who)), share = soft(after, when.faces-.6, when.gathers+.6), middle = her.middle.map((v, i) => .5*(v+him.middle[i])), beside_ = unit([him.middle[0]-her.middle[0], 0, him.middle[2]-her.middle[2]]);
   // In front is where both helmets are open to: across the line between them, on the side to which they look.
-  const across = [beside_[2], 0, -beside_[0]], front = dot(across, plus(her.frame[2], him.frame[2])) < 0 ? across.map(v => -v) : across, turn = (-5+9*share)*degrees, away = 1.02-.05*share;
-  const from = plus(plus(plus(middle, front, away*Math.cos(turn)), beside_, away*Math.sin(turn)), [0, 1, 0], -.035), to = plus(middle, [0, 1, 0], -.012), way = unit(plus(to, from, -1)), level = unit(cross([0, 1, 0], way));
-  return looking(from, way, level, { focal:1500, focus:Math.min(...[her, him].map(({ middle:place, frame }) => Math.hypot(...plus(plus(place, frame[2], .06), from, -1)))), aperture:.20 });
+  const across = [beside_[2], 0, -beside_[0]], front = dot(across, plus(her.frame[2], him.frame[2])) < 0 ? across.map(v => -v) : across, turn = (-5+9*share)*degrees, away = 1.47-.05*share;
+  const from = plus(plus(plus(middle, front, away*Math.cos(turn)), beside_, away*Math.sin(turn)), [0, 1, 0], -.116), to = plus(middle, [0, 1, 0], -.171), way = unit(plus(to, from, -1)), level = unit(cross([0, 1, 0], way));
+  return looking(from, way, level, { focal:1260, focus:Math.min(...[her, him].map(({ middle:place, frame }) => Math.hypot(...plus(plus(place, frame[2], .06), from, -1)))), aperture:.08 });
 }

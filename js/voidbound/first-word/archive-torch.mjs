@@ -4,12 +4,10 @@ import { mirroredByMetal } from './archive-crater.mjs';
 import { madeOf } from './archive-made.mjs';
 import { readNets, readSheet, readSurfaces } from './archive-net.mjs';
 
-/** It has been built larger than it is: its head is 7 centimetres wide. */
-export const lampSize = .75;
-/** So many metres of the model ahead of the middle of its handle: its glass, the end of the handle, and the hinge of the bow on which it stands. And how thick the end of the handle is, how long the bow, and how thick its foot. */
-const [glass, end, hinge, thick, bow, foot] = [.146, -.092, .064, .0205, .098, .0052];
-/** How far its glass is ahead of the middle of its handle, in metres. */
-export const glassAhead = lampSize*glass;
+import { glassAhead, lampFront as glass, lampSize } from './glass-suit-hands.mjs';
+export { glassAhead, lampSize };
+// Dimensions in model space, before the fitting scale is applied.
+const [end, hinge, thick, bow, foot] = [-.092, .064, .0205, .098, .0052];
 const looks = {
   2:{ colour:[.56, .575, .60], rough:.36, metal:1, tile:'brushed', lean:.05, tone:.18, under:.5 }, 4:{ colour:[.62, .62, .63], rough:.27, metal:1, tile:'brushed', lean:.03, under:.3 }, 5:{ colour:[.020, .020, .021], rough:.76, tile:'coat', lean:.10 },
   7:{ colour:[.80, .82, .86], rough:.2, tile:'coat' }, 9:{ colour:[.42, .090, .012], rough:.42, tile:'coat', lean:.03 }, 10:{ colour:[.026, .027, .030], rough:.36, metal:.3, tile:'coat', lean:.05, under:1 }, 11:{ colour:[.78, .80, .82], rough:.14, metal:1, tile:'coat', lean:.01 },
@@ -50,7 +48,9 @@ export function createTorch({ renderer } = {}) {
       root.position.set(at.x, standsHigh(rises), at.z).addScaledVector(aim, -glassAhead);
       const high = thick*Math.cos(rises)+(hinge-end)*Math.sin(rises)-foot, leans = Math.acos(Math.min(1, high/bow));
       // The bow points along its y. It goes down and a little ahead, so that the lamp cannot fall on its face.
-      leg.rotation.x = Math.PI-rises-leans;
+      // In world space the bow has to descend by bow*cos(leans).
+      // Cancel the root's pitch before leaning it forward from vertical.
+      leg.rotation.x = Math.PI+rises-leans;
     },
     /** Lies where a MATRIX says. The size of the lamp has to be in it, see lampSize. */
     lies(matrix) { matrix.decompose(root.position, root.quaternion, root.scale); },

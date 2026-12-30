@@ -40,13 +40,13 @@ export function createLockGas({ begins, ends, edgeAt, right, back, front }) {
       float torn(vec2 q) { q=q*1.7+vec2(is.y,is.y*.7+is.x*1.6); return .52*cloudy(q)+.28*cloudy(q*2.3+4.)+.14*cloudy(q*5.1+9.)+.06*cloudy(q*11.); }
       void main() {
         float r=length(on);
-        float here=torn(on), body=1.-r+(here-.5)*1.5, thick=smoothstep(.12,.85,body)*is.z*smoothstep(1.,.80,r);
+        float here=torn(on), body=1.-r+(here-.5)*1.5, thick=smoothstep(.12,.85,body)*is.z*(1.-smoothstep(.80,1.,r));
         // Its form: a ball with the bumps of the rags, in the axes of our picture and then in those of the world.
         vec2 bumps=vec2(torn(on+vec2(.05,0.))-here,torn(on+vec2(0.,.05))-here)*9.; vec3 n=normalize(vec3(on*.9-bumps,sqrt(max(.05,1.-r*r)))); n=normalize((vec4(n,0.)*viewMatrix).xyz);
         vec3 there=middle+n*wide*.6, toLamp=lampAt-there, toBelow=belowAt-there; float far1=dot(toLamp,toLamp), far2=dot(toBelow,toBelow);
         // Gas is no wall: some of the light goes round it, and through its thin border.
-        float one=.10+.90*smoothstep(-.10,.95,dot(n,normalize(toLamp))), two=.05+.95*smoothstep(-.10,1.,dot(n,normalize(toBelow))), hides=1.-exp(-2.0*thick*left);
-        gl_FragColor=vec4((vec3(1.,.965,.90)*below*two/(.3+far2)*.034+vec3(.80,.91,1.)*lamp*one/(.10+far1)*.0038+vec3(.006,.012,.034))*hides,hides);
+        float one=.10+.90*smoothstep(-.10,.95,dot(n,normalize(toLamp))), two=.05+.95*smoothstep(-.10,1.,dot(n,normalize(toBelow))), hides=1.-exp(-1.18*thick*left);
+        gl_FragColor=vec4((vec3(1.,.965,.90)*below*two/(.3+far2)*.025+vec3(.80,.91,1.)*lamp*one/(.10+far1)*.0023+vec3(.006,.012,.034))*hides,hides);
       }`,
   });
   return Object.assign(new T.Mesh(shape, material), {

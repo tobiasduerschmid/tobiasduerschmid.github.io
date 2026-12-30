@@ -32,7 +32,7 @@ uniform vec4 worked, loose; // the dust of the moon in the weave, and what lies 
 uniform vec3 bent[4];     // how each limb was bent a moment before: the cloth follows late, see foldsOf
 uniform float breath;     // 0 empty, 1 full
 uniform vec3 swings[4];   // how far the middles of the left and the right hose, the frame on the back and the tip of the rod on the pack are from their places, in the axes of the chest
-uniform float opened;    // whether the frame for the plates on the back is open, 0 or 1
+uniform float opened, unfastened;
 #ifdef CLOTH
 uniform highp sampler2DArray folds; // how the cloth of this part has fallen, step by step
 #endif
@@ -51,15 +51,15 @@ float highAt(vec2 sheet,float steps) { float low=floor(min(steps,4.)); return ${
 // The ring at the neck tips, and whatever lies under it gives way.
 void underTheRing(inout vec3 at) {
   vec3 up=frames[0][1].xyz; float size=length(up); up/=size; vec3 d=at-frames[0][3].xyz; float high=dot(d,up)/size, wide=length(d-up*dot(d,up))/size;
-  at-=up*size*max(0.,high+.0195)*smoothstep(.142,.120,wide);
+  at-=up*size*max(0.,high+.0195)*(1.-smoothstep(.120,.142,wide));
 }
 Dressed onTheChest(vec3 p,vec3 n,float follows) {
   mat4x3 chest=boneAt(1); int side=p.x < 0. ? 0 : 1; vec3 from=vec3(side == 0 ? -.174 : .174,.420,-.006);
   // They breathe: the front of the chest comes forward by a few millimetres, and the straps with it.
-  p.z+=.0055*breath*smoothstep(.02,.11,p.z)*smoothstep(.20,.33,p.y)*smoothstep(.50,.42,p.y); p.y+=.0020*breath*smoothstep(.30,.44,p.y)*smoothstep(-.12,.02,p.z);
+  p.z+=.0055*breath*smoothstep(.02,.11,p.z)*smoothstep(.20,.33,p.y)*(1.-smoothstep(.42,.50,p.y)); p.y+=.0020*breath*smoothstep(.30,.44,p.y)*smoothstep(-.12,.02,p.z);
   vec3 at=chest*vec4(p,1.);
   // A shoulder takes the cloth around it along.
-  at+=shifts[side]*.62*smoothstep(.150,.055,length((p-from)*vec3(.6,1.,1.)))*smoothstep(.02,.09,abs(p.x));
+  at+=shifts[side]*.62*(1.-smoothstep(.055,.150,length((p-from)*vec3(.6,1.,1.))))*smoothstep(.02,.09,abs(p.x));
   // The collar goes with the ring, the more the higher up. A strap goes as far as the cloth under it, or it would sink into the cloth where the ring dips.
   vec3 above=(frames[0]*vec4(p-vec3(0.,.505,0.),1.)).xyz; float level=p.y-(surface.x == ofWebbing ? .0050*max(n.y,0.) : 0.), rides=follows*smoothstep(.4655,.4860,level); at=mix(at,above,rides);
   underTheRing(at);
@@ -75,7 +75,7 @@ Dressed onTheHips(vec3 p,vec3 n) {
 Dressed roundTheWaist() {
   Dressed one=onTheHips(position,normal); vec3 leans=normalize(boneAt(1)[1])-normalize(boneAt(0)[1]);
   // Where somebody bows to, the cloth between belt and chest is pushed together.
-  float steps=stepFor(spareFor(dot(leans,one.facing)*.125/.085*smoothstep(.075,.10,position.y)*smoothstep(.20,.17,position.y)*1.3)); one.at+=one.facing*(highAt(moved.xy,steps)-.0025)*build.x; one.sheet=moved.xy; one.steps=steps;
+  float steps=stepFor(spareFor(dot(leans,one.facing)*.125/.085*smoothstep(.075,.10,position.y)*(1.-smoothstep(.17,.20,position.y))*1.3)); one.at+=one.facing*(highAt(moved.xy,steps)-.0025)*build.x; one.sheet=moved.xy; one.steps=steps;
   // The net was made from above to below.
   one.along=-one.along; return one;
 }
@@ -106,9 +106,9 @@ Dressed onALimb(int limb,bool leg) {
     vec3 gathers=leg ? vec3(position.x-.110,position.x-.418,position.x-.745)/vec3(.045,.095,.055) : vec3(position.x-.075,position.x-.284,position.x-.500)/vec3(.040,.085,.040); float calm=1.-min(1.,dot(exp(-gathers*gathers),vec3(1.)));
     steps=stepFor(spareFor(2.*asin(min(1.,.5*bends))*radius*towards*exp(-near_*near_)/.142)-calm*(leg ? .042 : .014));
     // The pad before the knee and the one behind the elbow hold it down.
-    vec2 off=vec2(position.x-(leg ? .418 : .284),(abs(abs(position.y-3.14159265)-(leg ? 3.14159265 : 0.)))*(leg ? .080 : .060))/(leg ? vec2(.084,.075) : vec2(.056,.052)); float under=smoothstep(1.05,.80,max(abs(off.x),abs(off.y))); steps*=1.-.85*under;
+    vec2 off=vec2(position.x-(leg ? .418 : .284),(abs(abs(position.y-3.14159265)-(leg ? 3.14159265 : 0.)))*(leg ? .080 : .060))/(leg ? vec2(.084,.075) : vec2(.056,.052)); float under=(1.-smoothstep(.80,1.05,max(abs(off.x),abs(off.y)))); steps*=1.-.85*under;
     // Rings, pads and the lock at its end press it in, so that no fold comes through them.
-    float pressed=max(.006*under,leg ? .005*max(smoothstep(.112,.104,position.x),smoothstep(.680,.700,position.x)) : .0045*max(smoothstep(.068,.060,position.x),smoothstep(.470,.484,position.x)));
+    float pressed=max(.006*under,leg ? .005*max((1.-smoothstep(.104,.112,position.x)),smoothstep(.680,.700,position.x)) : .0045*max((1.-smoothstep(.060,.068,position.x)),smoothstep(.470,.484,position.x)));
     vec2 sheet=vec2(position.y/6.2831853,(position.x-(leg ? ${real(shown.leg[0])} : ${real(shown.arm[0])}))/(leg ? ${real(shown.leg[1]-shown.leg[0])} : ${real(shown.arm[1]-shown.arm[0])}));
     return Dressed(middle+facing*(radius*build.y+highAt(sheet,steps)-.0035-pressed)*build.x,facing,along,around,vec3(position.x,position.y*radius,radius),sheet,steps,1.);
   #else
@@ -125,7 +125,7 @@ mat4x3 bentWith(int limb,float share) {
 // What a hand does with a place of its glove and a way there, both as they were made. NUMBER is a fingerNumber.
 void held(int hand,inout vec3 at,inout vec3 way,float number,float along) { if (number < 0.) bendFinger(at,way,hand,number,along); }
 Dressed onAHand(int hand) {
-  float side=hand == 0 ? 1. : -1., number=surface.z; mat4x3 bone=bentWith(hand,smoothstep(.012,-.034,position.z)); vec3 at=position, facing=normal, along=vec3(0.,0.,1.), spare_=position; vec2 sheet=moved.xy; float steps=0.;
+  float side=hand == 0 ? 1. : -1., number=surface.z; mat4x3 bone=bentWith(hand,(1.-smoothstep(-.034,.012,position.z))); vec3 at=position, facing=normal, along=vec3(0.,0.,1.), spare_=position; vec2 sheet=moved.xy; float steps=0.;
   #ifdef FINGER
     int finger=int(floor(-number))-1; float far=3.*moved.z; vec4 bends=fingers[5*hand+finger]; int first=3*finger+(far < 1. ? 0 : 1);
     along=normalize(joints[first+1]-joints[first]); along.x*=side;
@@ -167,7 +167,7 @@ Dressed dressed() {
   if (place == 21 && opened > .5 || place == 22 && opened < .5) return Dressed(boneAt(1)[3],vec3(0.,0.,1.),vec3(0.,1.,0.),vec3(1.,0.,0.),vec3(0.),vec2(0.),0.,1.);
   if (place == 0) { Dressed one=onTheHips(position,normal); one.sheet=moved.xy; return one; }
   if (place < 8 && place > 1) {
-    mat4x3 bone=place < 5 ? bentWith(place-3,smoothstep(.012,-.034,position.z)) : place < 7 ? bentWith(place-3,smoothstep(.015,.085,position.y)) : boneAt(place); vec3 facing=normalize(mat3(bone)*normal), up=normalize(bone[1]); up=normalize(up-facing*dot(up,facing)+1e-5);
+    mat4x3 bone=place < 5 ? bentWith(place-3,(1.-smoothstep(-.034,.012,position.z))) : place < 7 ? bentWith(place-3,smoothstep(.015,.085,position.y)) : boneAt(place); vec3 facing=normalize(mat3(bone)*normal), up=normalize(bone[1]); up=normalize(up-facing*dot(up,facing)+1e-5);
     return Dressed(bone*vec4(position,1.),facing,up,cross(up,facing),position,moved.xy,0.,surface.w);
   }
   if (place >= 14 && place < 19) {
@@ -176,13 +176,26 @@ Dressed dressed() {
   }
   // The straps lie on the collar and go where it goes, and a little higher, so that no cloth comes through them.
   vec3 p=position; float collar=surface.x == ofWebbing && position.z > -.12 ? 1. : 0.; p+=normal*.0016*collar*smoothstep(.44,.47,position.y);
+  if (place == 22) {
+    // A single size of guide fits both suits. Only its mounting follows the pack.
+    if (surface.x == ofWebbing || surface.x == ofBuckle) {
+      // The retaining straps reel down the back of the carrier. Retract
+      // the top loop behind the last slot before lowering it. A strap
+      // pulled out to the side would cut through the loading wrist.
+      if (p.y > .31) p.z=mix(p.z,-.465+.027*(p.z+.465),smoothstep(0.,.46,unfastened));
+      p.y-=.114*smoothstep(.46,1.,unfastened)*smoothstep(.048,.183,p.y);
+    }
+    mat4x3 chest_=boneAt(1);
+    vec3 mount=vec3(0.,.185,-.295);
+    p=mount+(p-mount)/vec3(length(chest_[0]),length(chest_[1]),length(chest_[2]));
+  }
   #ifdef TORSO
     collar=1.; p+=normal*${real(highest.torso)}*textureLod(folds,vec3(moved.xy,0.),0.).b;
   #endif
   Dressed one=onTheChest(p,normal,collar); 
   // What hangs loosely lags behind and swings.
   if (surface.x == ofHose) one.at+=late*surface.z+mat3(boneAt(1))*(position.x < 0. ? swings[0] : swings[1])*surface.z;
-  if (place == 21 || place == 22) one.at+=mat3(boneAt(1))*swings[2]*clamp((-.29-position.z)/.16,0.,1.);
+  if (place == 21) one.at+=mat3(boneAt(1))*swings[2]*clamp((-.29-position.z)/.16,0.,1.);
   if (surface.x == ofRubber && position.y > .497 && position.x < -.10) { float up_=(position.y-.497)/.058; one.at+=mat3(boneAt(1))*swings[3]*up_*up_; }
   one.sheet=moved.xy; return one;
 }`;

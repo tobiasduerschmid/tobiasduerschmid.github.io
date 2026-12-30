@@ -123,6 +123,28 @@ node scripts/stargazer-render/record.mjs --film opening --width 3840 --samples 4
 node scripts/stargazer-render/inspect.mjs --film opening --width 3840 --fps 60 --input /tmp/opening.mp4
 ```
 
+For the glass library in Clip 3, [the edit](../js/voidbound/first-word/glass-edit.mjs) restores 30.76 seconds of the recorded score and repeats a 10.16-second phrase during the ascent. The camera, poses and effects use the same timing curve. The music plays at its original speed. [The scene clock](../js/voidbound/first-word/glass-scenes.mjs) puts the insert between 338.4 and 520.14 seconds of The First Word. Give the recorder the exact interval so it uses the archive camera. At 30 fps the last exposure brings the standalone movie to 5,453 frames, or about 181.767 seconds.
+
+[The plate inventory](../js/voidbound/first-word/glass-gather.mjs) identifies all twelve panes. The camera follows six into Malik’s carrier and cuts to the same six edges on Sophia’s pack, 10.24 seconds after the collection starts. The cut stands for the time it took to fill her pack. Keep both stacks in register if you change [the camera path](../js/voidbound/first-word/archive-gather-camera.mjs). The ascent then lasts 43.85 seconds.
+
+[The helmet camera](../js/voidbound/first-word/archive-helmet-camera.mjs) follows Sophia’s head twice. After the Captain’s question, she looks down the shaft and along the walls. On the return she looks up through the arch. [The scene clock](../js/voidbound/first-word/glass-scenes.mjs) gives both views their boundaries. Change exposure and the density of distant dust at those boundaries so neither jumps in the middle of her answer. [The gas pulses](../js/voidbound/first-word/glass-glide.mjs) drive the valves, the glides and the sound edit. The breaths follow the two shots. The [swimmers’ motion](../js/voidbound/first-word/glass-swimmers.mjs), their reflection, the corresponding light and the sound at contact share a single clock. Run `node --test scripts/tests/stargazer-glass-library.test.js` to check the timing, poses and framing.
+
+The following commands use the local Clip 3 recording workshop on macOS. [The audio export](../scripts/stargazer-render/glass-audio.py) reads the original takes, prepares the game tracks and gives the standalone insert short fades and a silent end to the last frame. To render from the game's existing tracks alone, omit the workshop step and `--mix`, then inspect `picture.mp4` directly.
+
+```sh
+take=$(mktemp -d)
+uv run scripts/stargazer-render/glass-audio.py tmp/stargazer-interludes/clip-3 "$take"
+node scripts/stargazer-render/record.mjs --film keep-watching --from 338.4 --duration 181.74 \
+  --width 3840 --fps 30 --samples 1 --shutter 0 --no-rays --mix "$take/whole.wav" --output "$take/picture.mp4"
+"${FFMPEG:-ffmpeg}" -n -i "$take/picture.mp4" -i "$take/glass.wav" \
+  -map 0:v:0 -map 1:a:0 -map 0:s:0 -c copy -c:a aac -b:a 256k -metadata:s:a:0 language=eng \
+  -write_btrt 0 -movflags +faststart "$take/glass.mp4"
+node scripts/stargazer-render/inspect.mjs --film keep-watching --from 338.4 --duration 181.74 \
+  --width 3840 --fps 30 --stereo --input "$take/glass.mp4"
+```
+
+Keep `glass.en.vtt` beside the movie. It carries the same cues as the English track inside the MP4 and positions the captions above the marks on the glass. To change just the music, line up `glass-dialogue-effects.wav` and the replacement for `glass-music.wav` at frame zero. The original two tracks sum to `glass.wav` at unity gain. Export the new mix as 48 kHz stereo with exactly 8,724,800 samples per channel. Repeat the last two commands with that mix and a fresh movie name to keep the picture and caption streams intact.
+
 [The flight hull](../js/voidbound/wanderer-geometry.mjs) sets the silhouette for every film. [The shared dimensions](../js/voidbound/wanderer-fit.mjs) keep the closed door, the opening in Clip 4 and the shuttle approach aligned. The approach still aims for the original mark in the hall. The 34 × 15 m door follows the point where that oblique path crosses the skin. [The boarding loader](../js/voidbound/other-astronomers/ship-fittings.mjs) fits the glazed bridge and recessed hall to both versions. The earlier close-ups use the Blender tracks and coil mounts in `ship-berth.bin` with the pressure doors shut. Compact flight draws the simpler closed frame. Compact boarding combines the flight hull with `ship-berth.bin`, while the high detail boarding camera uses the complete Blender exterior in `ship-exterior.bin`.
 
 To rebuild the Blender scene and both models, run these commands at the repository root with Blender on the path. If the original Clip 4 bridge or hall sculpt changes, first run `node scripts/voidbound-other-astronomers/flight-bridge.mjs` to extract those sections again.

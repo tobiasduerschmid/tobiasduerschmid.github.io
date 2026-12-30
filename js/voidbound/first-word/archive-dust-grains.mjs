@@ -99,12 +99,10 @@ const pushedAside = ({ lands, at:[x, z], wide }, n) => Array.from({ length:500 }
   const own = 9001+3001*n+i, turn = 6.2832*chance(own), goes = .05+.36*chance(own+.4)**2, [c, s] = [Math.cos(turn), Math.sin(turn)];
   return { from:[x+wide*c, .004+.006*chance(own+.3), z+wide*s], way:[goes*c, .05+.55*goes*chance(own+.6), goes*s], leaves:lands+.05*chance(own+.9), size:.00014+.00130*chance(own+.5)**4 };
 });
-/** What the glove throws up while it wipes. STROKES are lists of moments { time, edge, way, speed } of the edge that goes ahead. And what flies when somebody kneels down, KNEES as `pushedAside` has them. */
-export function createFlyingGrains(strokes, knees) {
-  return createGrains([...knees.flatMap(pushedAside), ...strokes.filter(moments => moments.length > 2).flatMap((moments, n) => Array.from({ length:1500 }, (_, i) => {
-    const own = 3001*n+i, { time, edge:[x0, z0, x1, z1], way:[wx, wz], speed } = moments[Math.floor(chance(own)*moments.length)], t = chance(own+.2), high = chance(own+.6), goes = speed*(.25+1.30*chance(own+.4)**1.4), aside = ((2*t-1)*.30+.35*(chance(own+.8)-.5))*speed;
-    return { from:[x0+(x1-x0)*t+wx*.012, .004+.010*chance(own+.3), z0+(z1-z0)*t+wz*.012], way:[wx*goes-wz*aside, .06+.62*high*high*Math.min(1, speed), wz*goes+wx*aside], leaves:time+chance(own+.9)/60, size:.00014+.00120*chance(own+.5)**4 };
-  }))]);
+// Only the kneeling impact throws grains free. A slow sweep compresses
+// and rolls the powder in the contact simulation, even over bare glass.
+export function createFlyingGrains(knees) {
+  return createGrains(knees.flatMap(pushedAside));
 }
 /**
  * What falls when the pane of the door comes out of its bed: the dust that has lain in the gap for all the time, first a breath of it that the seal throws out before the glass, then a thin curtain, and some more when the pane lands and when it goes aside. FROM and

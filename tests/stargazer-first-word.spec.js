@@ -59,6 +59,25 @@ test('The First Word plays with its captions, and they leave what one reads free
   expect(await middle(caption(page))).toBeLessThan(picture);
 });
 
+test('the Captain’s call stays clear of the controls on a paused landscape phone', async ({ page }) => {
+  const { said } = await import('../js/voidbound/first-word/first-word-times.mjs');
+  await button(page, 'Reduce motion').click();
+  await button(page, 'Play clip').click();
+  await expect.poll(() => heard(page), { timeout: 60000 }).toBeGreaterThan(.5);
+  await button(page, 'Pause').click();
+  await page.setViewportSize({ width: 780, height: 390 });
+  const top = button(page, 'Read the scene');
+  const bottom = button(page, 'Captions');
+  for (const [time, words] of [[said('That was one fifty-seven')+.2, 'That was one fifty-seven'], [said('Come back')+.2, 'Come back.']]) {
+    await jumpTo(page, time);
+    await expect(caption(page)).toContainText(words);
+    const text = await caption(page).boundingBox();
+    const above = await top.boundingBox();
+    expect(text.y).toBeGreaterThan(above.y + above.height);
+    expect(text.y + text.height).toBeLessThan((await bottom.boundingBox()).y);
+  }
+});
+
 test('whoever jumps into the glass library sees it, and the clip goes on from there to its last scene', async ({ page }) => {
   test.setTimeout(400000);
   await button(page, 'Play clip').click();
@@ -69,9 +88,30 @@ test('whoever jumps into the glass library sees it, and the clip goes on from th
   const { mean, contrast } = await lightOf(page);
   expect(mean).toBeGreaterThan(.02);
   expect(contrast).toBeGreaterThan(.3);
-  await jumpTo(page, 477.5);
+  const { said } = await import('../js/voidbound/first-word/first-word-times.mjs');
+  const { cross, riseTime } = await import('../js/voidbound/first-word/glass-edit.mjs');
+  const { begins, onDescent, onReturn } = await import('../js/voidbound/first-word/glass-scenes.mjs');
+  const position = film(page).getByRole('slider');
+  await jumpTo(page, begins + onDescent.depth + .2);
+  await expect(position).toHaveAttribute('aria-valuetext', /No floor in sight/, patient);
+  await expect(caption(page)).toContainText('A breath inside the helmet', patient);
+  await jumpTo(page, cross + .5);
+  await expect(position).toHaveAttribute('aria-valuetext', /Six each/, patient);
+  await expect(caption(page)).toContainText('Two soft puffs of gas', patient);
+  await jumpTo(page, begins + onReturn.inside + .68);
+  await expect(position).toHaveAttribute('aria-valuetext', /Through her visor/, patient);
+  await expect(caption(page)).toContainText('A breath inside the helmet', patient);
+  await jumpTo(page, begins + onReturn.inside + 5.2);
+  await expect(position).toHaveAttribute('aria-valuetext', /Through her visor/, patient);
+  await expect(caption(page)).toContainText('A softer breath', patient);
+  await jumpTo(page, riseTime(5.4));
+  await expect(position).toHaveAttribute('aria-valuetext', /She waits/, patient);
+  await expect(caption(page)).toContainText('Gloves rustle', patient);
+  await jumpTo(page, said('Come back') - 1.2);
+  await expect(caption(page)).toHaveText('Captain: That was one fifty-seven, Sophia.', patient);
+  await expect(caption(page)).toHaveText('Captain: Come back.', patient);
   await expect(caption(page)).toContainText('Captain: Mara, give them all the light we have.', patient);
-  await expect.poll(() => heard(page), patient).toBeGreaterThan(482);
+  await expect.poll(() => heard(page), patient).toBeGreaterThan(said('Mara, give them') + 1.5);
 });
 
 test('the clip plays from the landing into the glass library', async ({ page }) => {

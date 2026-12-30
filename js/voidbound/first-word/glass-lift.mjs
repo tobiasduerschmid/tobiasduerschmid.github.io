@@ -1,11 +1,10 @@
 // How a record comes out of the clear floor and goes into the padded case: the way of the plate, where both hands hold it, and how many are packed. Metres and radians, as in glass-measures.mjs.
 import { soft } from '../cold-plates-cameras.mjs';
-import { caseAt, firstRecord, lastRecord, record } from './glass-measures.mjs';
+import { caseAt, firstRecord, lastRecord, record, slots } from './glass-measures.mjs';
 import { smoothly } from './glass-path.mjs';
 
 const plus = (a, b, k = 1) => a.map((v, i) => v+k*b[i]), unit = a => a.map(v => v/Math.hypot(...a));
-/** The case has so many slots, one `every` so many metres, and stands turned by so much. The records in it stand on its padding, `low` over the ground. */
-export const slots = { many:12, every:.034, turned:-45*Math.PI/180, low:.030 };
+export { slots };
 const [c, s] = [Math.cos(slots.turned), Math.sin(slots.turned)];
 /** The case as a frame: along the row of slots, up, and across it, and the middle of its bottom. */
 export const caseFrame = [[c, 0, s], [0, 1, 0], [-s, 0, c], [caseAt[0], 0, caseAt[1]]];

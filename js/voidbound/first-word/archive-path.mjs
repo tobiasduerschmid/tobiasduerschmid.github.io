@@ -3,9 +3,12 @@
 // It is as few ways as possible, and each of them is one curve. Cuts are only where we look at somebody or come to another place: from her glove to under the glass, to the door, into the lock (in the glare of her lamp), under the opening floor, to
 // her face in the dark, to her when she speaks, over her shoulder into the deep, to the two in the dark cleft, to the plate, to both their faces, to the great picture again, and from the window home to the case.
 import { bothAt, headOf, herHead, inTheCleft, inTheDark, inTheFlight, inTheMoonlight, theTwo } from './archive-calm.mjs';
+import { stagedAt } from './archive-staging.mjs';
 import { around, beside, byHand, holding, looking, over, upright } from './archive-cameras.mjs';
 import { bothCamera, faceCamera, speaksCamera } from './archive-face-camera.mjs';
+import { helmetCamera } from './archive-helmet-camera.mjs';
 import { sharpAt } from './archive-focus.mjs';
+import { gatheringCamera, returnCamera } from './archive-gather-camera.mjs';
 import { soft } from '../cold-plates-cameras.mjs';
 import { glide, smoothly } from './glass-curves.mjs';
 import { doorCamera } from './glass-door.mjs';
@@ -14,7 +17,7 @@ import { hangs } from './glass-lock-measures.mjs';
 import { moments } from './glass-light-steps.mjs';
 import { lockCamera } from './glass-lock.mjs';
 import { cameraAt as wayBefore } from './glass-path.mjs';
-import { archive, begins, herBay, inBay, levelAxes, when } from './glass-scenes.mjs';
+import { archive, begins, herBay, inBay, inHelmet, levelAxes, onDescent, onReturn, when } from './glass-scenes.mjs';
 import { cross, dot, long, mixed, plus, unit } from './glass-vectors.mjs';
 import { bayAt } from './hall-measures.mjs';
 
@@ -22,7 +25,12 @@ const degrees = Math.PI/180, { found, door, lock, dark, lampsDown, herFace, flie
 
 // --- The glove on the dust, and from below ----------------------------------------------------------------------------------------------
 /** Close to the ground, before her glove, while it wipes the dust away. Then a cut on this movement: from below, through the glass, we see the same glove, her lamp and her face, and stay with her until she looks for the door. We look along the panes, so that they and she stand upright in the picture. */
-const byTheGlove = smoothly([[archive.from-begins, -.44, .34, -.52, -.09, .02, .15], [found, -.33, .29, -.44, -.11, .01, .20]], ['last']), fromBelow = after => { const aside = -.04+.05*(after-found); return looking([aside, -.90+.033*(after-found), -.14], [aside, .42, .10], 1000); };
+const byTheGlove = smoothly([[archive.from-begins, -.44, .34, -.52, -.09, .02, .15], [found, -.33, .29, -.44, -.11, .01, .20]], ['last']);
+function fromBelow(after) {
+  const t = after-found;
+  const aside = -.128+.038*t;
+  return looking([aside, -.88+.022*t, -.14], [aside+.016, .42, .067], 1205);
+}
 function finding(after) {
   if (after >= found) return fromBelow(after);
   const [x, y, z, ...to] = byTheGlove(after);
@@ -63,7 +71,7 @@ const inFlight = after => beside(inTheFlight(after), besideThem(after));
 /** Beside the shaft, before the wall: from here one sees all of it, from the eye of the vault down to the wall that burns. We float there and drift on, a hand's breadth a second, up and to the side, so the arches near us go by before the far wall. */
 const place = (bay, away, high) => [away*Math.cos(bayAt(bay)), high, away*Math.sin(bayAt(bay))], besideTheShaft = after => {
   const since = after < half ? after-stands : after-writes;
-  return looking(place(6.5+.007*since, 18.6-.03*since, -20+.10*since), place(5.23, 12.5, -12.4), 450/Math.tan(33*degrees));
+  return looking(place(6.5+.007*since, 18.6-.03*since, -20+.10*since), place(5.23, 12.5, -11.12), 450/Math.tan(36.5*degrees));
 };
 const turnsToHim = flies-2, leavesFace = flies+.2;
 let last;
@@ -75,7 +83,11 @@ function fromHerFace(after) {
 /** From her face to the two, with them, and back from them until one sees all of the hall. */
 function withThem(after) {
   const share = glide(after, leavesFace, together+.4, 1.3, 1.3), back = glide(after, drawsBack, stands, 3, 3), flying = inFlight(after);
-  return back > 0 ? around(flying, besideTheShaft(after), theTwo(after), theTwo(after), back) : around(fromHerFace(after), flying, headOf(after), inTheFlight(after), share);
+  if (back > 0) return around(flying, besideTheShaft(after), theTwo(after), theTwo(after), back);
+  // Give the shielding hand room to cross the lens before it reaches for him.
+  const view = around(fromHerFace(after), flying, headOf(after), inTheFlight(after), share);
+  const away = .202*soft(after, flies-1.48, flies+.46)*(1-soft(after, flies+.46, flies+2.78));
+  return { ...view, from:plus(view.from, view.look.slice(6), -away) };
 }
 
 // --- Over her shoulder, and down along the wall ---------------------------------------------------------------------------------------------
@@ -106,7 +118,15 @@ const afterHer = smoothly([
 ]);
 function intoTheDeep(after) {
   const [x, y, z, heading, rises, focal] = afterHer(after);
-  return over(overHerShoulder(after), { from:[x, y, z], look:levelAxes(heading, rises).flat(), focal }, glide(after, leaves+.7, leaves+3.68, 1.7, 1.24));
+  const view = over(overHerShoulder(after), { from:[x, y, z], look:levelAxes(heading, rises).flat(), focal }, glide(after, leaves+.7, leaves+3.68, 1.7, 1.24));
+  // Bank around the nearer swimmer, keeping the far swimmer in the shaft
+  // of gold as she passes below him. Keep the horizon continuous at nadir.
+  const bank = soft(after, leaves+1.85, leaves+3.88)*(1-soft(after, leaves+4.1, leaves+6.58));
+  const wide = soft(after, leaves+1.55, leaves+3.12);
+  const up = view.look.slice(3, 6), ahead = view.look.slice(6), high = 1.91*bank;
+  const from = plus(plus(view.from, up, high), ahead, -.49*wide);
+  const look = upright([...view.look.slice(0, 6), ...plus(ahead, up, -high/3.96)]);
+  return { from, look, focal:view.focal*(1-.063*wide) };
 }
 
 // --- In the cleft, at the shelf, through the plate -------------------------------------------------------------------------------------------
@@ -127,40 +147,39 @@ function beforeThem(after) {
  * cleft they are a thin strip. So we glide round to the right as we go back, until the burning wall stands left of the middle, with its rays going up over us, and the two are small beside it.
  */
 const beforeTheTwo = smoothly([
-  [half-4.2, -.35, -17.900, -19.900, -.980, -18.030, -21.60, 1120], [half-2.4, -.62, -17.860, -20.130, -1.080, -18.040, -21.55, 1240], [half-1.55, -.60, -17.830, -20.210, -.960, -18.030, -21.56, 1290], [half-.6, -.230, -17.715, -20.540, -.300, -17.900, -21.69, 1480],
-  [half+.3, .030, -17.700, -20.760, .080, -17.812, -21.73, 1650], [half+2.4, -.180, -17.945, -20.950, .115, -17.825, -21.75, 1500],
-  [moments.shifts-.2, -.180, -17.945, -20.970, .145, -17.845, -21.75, 1500], [moments.inHerPalm-.3, -.170, -18.050, -20.580, .090, -17.985, -21.60, 1450], [moments.moves-.6, -.170, -18.050, -20.580, .090, -17.985, -21.60, 1450],
-  [moments.onHim, -.159, -17.836, -20.131, -.042, -17.915, -21.74, 1640], [moments.sees-.05, -.049, -17.840, -19.709, .201, -17.860, -21.70, 1430],
-  [moments.sees+.45, .106, -17.876, -19.076, .538, -17.780, -21.65, 1100], [moments.sees+1.05, -.103, -17.958, -18.426, .633, -17.620, -21.55, 940], [moments.sees+1.85, -.588, -18.163, -17.807, .658, -17.400, -21.40, 920], [faces-1.14, -.923, -18.384, -17.344, .942, -17.260, -21.30, 965],
+  [half-4.2, -.35, -17.900, -19.900, -.980, -18.030, -21.60, 1120], [half-2.4, -.62, -17.860, -20.130, -1.080, -18.040, -21.55, 1240], [half-1.55, -.60, -17.860, -20.150, -.960, -18.060, -21.56, 1230],
+  // Look down the edge as the second glove takes the weight, before rising with it into the light.
+  [half-1.06, -.48, -17.82, -20.04, -.72, -18.11, -21.62, 1210], [half-.55, -.215, -17.78, -20.11, -.275, -18.18, -21.65, 1200],
+  [half-.24, -.050, -17.78, -20.19, -.065, -18.045, -21.70, 1270], [half+.23, .051, -17.83, -20.47, .115, -17.836, -21.73, 1450],
+  [half+1.36, -.080, -17.980, -20.804, .197, -17.81, -21.75, 1380], [half+2.4, -.180, -18.044, -20.848, .276, -17.815, -21.75, 1370],
+  [moments.shifts-.2, -.19, -18.043, -20.850, .252, -17.835, -21.75, 1370], [moments.inHerPalm-.3, -.205, -18.163, -20.443, .125, -17.985, -21.60, 1440], [moments.moves-.6, -.205, -18.170, -20.45, .127, -17.985, -21.60, 1440],
+  // Let the pointing gesture lead a gradual pullback. Keep both
+  // figures in the frame as the gold spreads along the left wall.
+  [moments.onHim, -.196, -17.972, -20.183, -.042, -18.035, -21.74, 1570],
+  [moments.sees-.05, -.214, -17.938, -19.741, .124, -17.993, -21.70, 1400],
+  [moments.sees+.45, -.273, -17.913, -19.272, .313, -17.837, -21.65, 1250],
+  [moments.sees+1.05, -.408, -17.995, -18.714, .518, -17.642, -21.55, 1090],
+  [moments.sees+1.85, -.637, -18.163, -18.02, .689, -17.400, -21.40, 967],
+  [faces-1.14, -.923, -18.384, -17.344, .942, -17.260, -21.30, 965],
   [faces, -1.400, -18.520, -16.550, 1.070, -17.200, -21.20, 1000],
 ]);
 function inTheLight(after) {
   const place = beforeTheTwo(after);
-  return looking(inHers(place.slice(0, 3)), inHers(place.slice(3, 6)), place[6]);
+  // Widen as he coasts into profile. Leave the projected word clear
+  // of the rim, then follow it from her cheek to her palm.
+  const u = soft(after, half-1.12, moments.beside-.43)*(1-soft(after, moments.shifts-.94, moments.moves-.49));
+  const from = plus(place.slice(0, 3), [.17, -.065, .615], u);
+  const aim = plus(place.slice(3, 6), [-.261, -.042, .084], u);
+  return looking(inHers(from), inHers(aim), place[6]-78*u);
 }
 
 // --- And up again ------------------------------------------------------------------------------------------------------------------------------
 /** With the two on their way up, on the side from which we come: so near that one sees how they swim, and a face. The window grows behind them, and at last they go over us towards it, and through it one sees home. */
-const nearThemUp = smoothly([[goes, -146, -16, 5.4, 40, -20, 960], [goes+2.6, -136, -20, 4.2, 20, -20, 1000], [goes+4.8, -124, -37, 3.6, 0, -10, 980], [goes+6.8, -108, -57, 3.1, 0, 40, 940], [home, -100, -70, 3.0, 0, 150, 930]]);
-/** The same VIEW with its horizon turned by so many DEGREES, against the clock. */
-function rolled({ look, ...view }, turned) {
-  const [c, s] = [Math.cos(turned*degrees), Math.sin(turned*degrees)], right = look.slice(0, 3), up = look.slice(3, 6);
-  return { ...view, look:[...plus(right.map(v => c*v), up, s), ...plus(up.map(v => c*v), right, -s), ...look.slice(6)] };
-}
-/**
- * Low before the wall that burns, close to it: on the left its shelves, over the depth of the hall the vault, and between them the haze. So one sees that these plates throw the great word up there. We rise a little all the time. When it has been read, we rise and draw
- * back, in one move, until the whole hall is there with the shaft and the window.
- */
-function belowTheWord(after) {
-  const since = after-writes, near = rolled(looking([-17.6, -21+.07*since, 2.6-.03*since], [-15.3, -12.3, 9.2], 715), -20);
-  return over(near, besideTheShaft(after), glide(after, writes+2.3, writes+5.4, 1.4, 1.4));
-}
-/** Then we leave that place, slowly at first, and with the end of the gold we glide through the dark hall up to the two, on one curve. */
-function upToThem(after) {
-  const heads = inTheMoonlight(after), share = glide(after, goes-0.8, goes+4.9, 2.4, 2.4);
-  return over(belowTheWord(after), beside(heads, nearThemUp(after)), share);
-}
-
+const nearThemUp = smoothly([
+  [goes, -146, -16, 5.4, 40, -20, 960], [goes+2.6, -136, -20, 4.2, 20, -20, 1000],
+  [goes+4.8, -122, -33, 3.94, -51, 151, 924], [goes+6.8, -118, -41, 4.06, -45, 131, 864],
+  [home, -122, -54, 3.48, -5, 22, 856],
+]);
 // --- All of it --------------------------------------------------------------------------------------------------------------
 function wayAt(after) {
   if (after < door) return finding(after);
@@ -176,13 +195,34 @@ function wayAt(after) {
     return over(beforeThem(after), inTheLight(after), soft(after, half-4.6, half-2.4));
   }
   if (after < writes) return bothCamera(after);
-  if (after < home) return upToThem(after);
+  if (after < home) return beside(inTheMoonlight(after), nearThemUp(after));
   // Half an hour is over, and we are beside the case on the clear floor.
   const byTheCase = farewellCamera(after, bothAt(after));
   return { ...over(byTheCase, wayBefore(begins+after), risesAgain(after)), focus:byTheCase.focus, aperture:byTheCase.aperture };
 }
+// Cut across the raised hand. We see the same movement over Malik's
+// shoulder, and his helmet gives way to her outstretched glove.
+function behindHim(after) {
+  const [her, him] = stagedAt(after).people.map(({ pose }) => pose.trunk.slice(6));
+  const ease = soft(after, onDescent.shoulder-.35, onDescent.offered+.42);
+  const from = plus(him, [.96-.11*ease, .37-.43*ease, -.33+.06*ease]);
+  const target = plus(mixed(her, him, .18+.13*ease), [0, -.12-.15*ease, .035]);
+  return { ...looking(from, target, 1480-160*ease), focus:long(plus(her, from, -1))-.26*ease, aperture:.64 };
+}
+
+// Hold the full sentence and the silence after it from the gallery.
+function gallery(after) {
+  const t = after-onDescent.hall;
+  return { ...looking([-14.14-.063*t, -8.16+.01*t, 6.36], [0, -9.55, -1.44], 584), focus:11, aperture:.065 };
+}
+
 /** Our camera: { from, look, focal, focus, aperture }. */
 export function cameraAt(after) {
+  if (after >= onDescent.shoulder && after < onDescent.offered) return behindHim(after);
+  if (after >= onDescent.hall && after < onDescent.light) return gallery(after);
+  if (inHelmet(after)) return helmetCamera(after, stagedAt(after).people[0].pose);
+  if (after >= when.gathers && after < when.crosses) return gatheringCamera(after);
+  if (after >= when.crosses && after < onReturn.lock) return returnCamera(after);
   const way = wayAt(after), near = long(plus(way.from, headOf(after), -1));
   // One sees the hand that guides it only near somebody. In the great picture every fine line would tremble by it, and at the end our way goes on into the next scene.
   const view = byHand(way, after, Math.min(1, 2.2/near)*(1-risesAgain(after))), [focus, aperture] = sharpAt(after, view);

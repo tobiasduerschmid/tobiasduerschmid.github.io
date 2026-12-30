@@ -3,7 +3,7 @@ import { calmGas, hallAir } from './archive-air.mjs';
 import { lens } from './archive-lens.mjs';
 import { createArchiveSet } from './archive-set.mjs';
 import { startPasses } from './archive-programs.mjs';
-import { archive, begins, scenes, when } from './glass-scenes.mjs';
+import { archive, begins, cameraCuts, scenes, when } from './glass-scenes.mjs';
 import { rests } from '../other-astronomers/light-prepare.mjs';
 
 const { from, to } = archive;
@@ -12,7 +12,7 @@ const shots = [['find', from], ...Object.entries(scenes).map(([name, after]) => 
 /** A second of the clip as the lens and the set want it. */
 function frameAt(time) {
   const shot = shots.findLast(one => time >= one.from) ?? shots[0], seconds = time-shot.from;
-  return { ...shot, time, seconds, progress:seconds/shot.duration, after:time-begins };
+  return { ...shot, time, seconds, progress:seconds/shot.duration, innerCuts:cameraCuts };
 }
 
 /**
@@ -28,8 +28,10 @@ const whole = [from+1, begins+when.gas+2, begins+when.smiles, begins+when.moonli
 const building = .5;
 
 /** The stage in HOST. TOLD hears which share of the preparation is done, 0 to 1. */
-export function createArchiveStage(host, { told = () => {} } = {}) {
-  const gas = calmGas(), lensOf = lens(host, undefined, shots, () => hallAir(gas));
+export function createArchiveStage(host, { told = () => {}, capture } = {}) {
+  const gas = calmGas(), lensOf = lens(host, capture, shots, () => hallAir(gas));
+  const behind = { value:null };
+  let previous;
   let set, making, ready = false, gone = false, lost = false;
   lensOf.renderer.domElement.addEventListener('webglcontextlost', () => { lost = !gone; });
   /**
@@ -41,7 +43,7 @@ export function createArchiveStage(host, { told = () => {} } = {}) {
       const rest = rests();
       // While the film runs the lens gets finer or coarser as this computer can follow, and then it takes other programs at once. So those for every fineness are started now.
       startPasses(lensOf.renderer, lensOf.passes());
-      set = await createArchiveSet({ renderer:lensOf.renderer, rest, fineness:lensOf.best, gas, last:lensOf.last, told:share => told(building*share) });
+      set = await createArchiveSet({ renderer:lensOf.renderer, rest, fineness:lensOf.best, gas, last:behind, told:share => told(building*share) });
       // Whoever has left meanwhile did not find the set.
       if (gone) return set.dispose();
       // A name of its own for each, because the lens draws a whole picture only once for each name.
@@ -67,7 +69,13 @@ export function createArchiveStage(host, { told = () => {} } = {}) {
       // The system takes a graphics card back, for instance after sleep. The player builds the film anew then.
       if (lost) throw Object.assign(new Error('The graphics card was taken away'), { again:true });
       if (!ready) return false;
+      // A rounded glass edge may borrow light from the last picture of
+      // the same shot. Never put another set in it after a cut or a seek.
+      const continuous = time >= previous && time-previous <= .08 &&
+        !cameraCuts.some(cut => previous < cut && cut <= time);
+      behind.value = continuous ? lensOf.last.value : null;
       lensOf.project(set, frameAt(Math.min(to-.001, Math.max(from, time))), 1, undefined, time);
+      previous = time;
       return true;
     },
     dispose() {

@@ -7,6 +7,7 @@
 //
 // Near and far are gathered apart: what is sharp never bleeds into the blur behind it, and what is near and soft lies over what is sharp.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { throughVisor } from './archive-visor-interior.mjs';
 import { takesLight } from './archive-shine.mjs';
 import { darkened } from '../other-astronomers/light-corners.mjs';
 import { canvas, pass, recoverLight, still } from '../other-astronomers/light-pass.mjs';
@@ -19,6 +20,7 @@ export const disc = `
 /** The number beside the light: 4 for what is sharp, 1.5 more for what is as soft as can be and far, and 1.5 less for what is near. Whoever says nothing leaves a 1 there, and then its distance has to do. */
 const told = { sharp:4, most:1.5, from:2 };
 const lensNow = { value:new T.Vector3(1, 0, .036) }, rangeNow = { value:new T.Vector2(.03, 420) }, known = new WeakSet();
+const firstEye = { value:new T.Matrix4() }, lastEye = { value:new T.Matrix4() }, inMotion = { value:false };
 const opaque = ({ transparent, blending }) => !transparent && (blending === T.NormalBlending || blending === T.NoBlending);
 /** The factors for the light of a material that lies over others, as three.js has them. */
 function factorsOf({ blending, blendSrc, blendDst, premultipliedAlpha }) {
@@ -33,8 +35,10 @@ function endsWith(material, last) {
   material.onBeforeCompile = (shader, renderer) => {
     own?.call(material, shader, renderer);
     Object.assign(shader.uniforms, { lensNow, rangeNow });
+    if (material.userData.shelf) Object.assign(shader.uniforms, { firstEye, lastEye, inMotion });
     shader.fragmentShader = shader.fragmentShader.replace(/void\s+main\s*\(\s*(void)?\s*\)/, 'void drawn_()')+`
       uniform vec3 lensNow; uniform vec2 rangeNow;
+      ${material.userData.shelf ? 'uniform mat4 firstEye, lastEye; uniform bool inMotion;' : ''}
       ${disc}
       void main() {
         drawn_();
@@ -43,10 +47,27 @@ function endsWith(material, last) {
   };
   material.needsUpdate = true;
 }
-/**
- * The line in which a material tells it. Usually it goes by its distance. One that has a painted face before it, which is glass and says nothing, gives in userData.metres how far away that is, as GLSL.
- */
-const tells = ({ userData:{ metres = 'rangeNow.x*rangeNow.y/(rangeNow.y-gl_FragCoord.z*(rangeNow.y-rangeNow.x))' } }) => `gl_FragColor.a=${told.sharp.toFixed(1)}+${told.most.toFixed(1)}*disc(${metres},lensNow)/lensNow.z;`;
+// A row of bright spines can travel by a whole slot between frames.
+// Ease the brightest glints and widen their discs with projected travel,
+// in fractions of picture height. Neither the gloves nor the lifted plates
+// use this material. A sharply defocused foreground keeps its own radius.
+const shelfMotion = `
+  if (inMotion) {
+    vec4 a=firstEye*vec4(vPlace,1.), b=lastEye*vec4(vPlace,1.);
+    vec2 travel=(a.xy/max(a.w,.001)-b.xy/max(b.w,.001))*vec2(8./9.,.5);
+    float run=length(travel), spread=min(.0022,.32*run);
+    float shine=max(0.,dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722)));
+    gl_FragColor.rgb*=1.-.65*shine/(.18+shine)*smoothstep(0.,.002,run);
+    radius=mix(radius,max(radius,spread),smoothstep(-.003,0.,radius));
+  }`;
+
+// Most surfaces use the depth buffer. A surface behind clear glass can
+// supply the distance to the glass instead, as a GLSL expression.
+function tells({ userData:{ shelf, metres = 'rangeNow.x*rangeNow.y/(rangeNow.y-gl_FragCoord.z*(rangeNow.y-rangeNow.x))' } }) {
+  return `float radius=disc(${metres},lensNow);
+    ${shelf ? shelfMotion : ''}
+    gl_FragColor.a=${told.sharp.toFixed(1)}+${told.most.toFixed(1)}*radius/lensNow.z;`;
+}
 /**
  * Has a MATERIAL say how soft it will be. What lies over others, as glass and light do, leaves what they have said. Only a light that is added to them and has a place of its own, because it writes its distance, says it for itself. It may stop to do so at any
  * time, so that is asked anew for every picture.
@@ -63,7 +84,12 @@ function tellsHowSoft(material) {
   }
   if (material.blending !== T.CustomBlending) return;
   const itself = material.userData.addsLight && material.depthWrite;
-  Object.assign(material, { blendSrcAlpha:itself ? T.OneFactor : T.ZeroFactor, blendDstAlpha:itself ? T.ZeroFactor : T.OneFactor });
+  // Etched glass needs alpha for its transmission, so it cannot write
+  // a disc radius there as well. Clear the previous surface's radius
+  // and let the lens read the plate's own depth, keeping RGB blended.
+  const fromDepth = material.userData.focusFromDepth && material.depthWrite;
+  material.blendSrcAlpha = itself ? T.OneFactor : T.ZeroFactor;
+  material.blendDstAlpha = itself || fromDepth ? T.ZeroFactor : T.OneFactor;
 }
 /** Has everything that one sees in a SCENE take the light as archive-shine.mjs lets it fall, and say how soft it is. To be called whenever the scene has been set for a picture, because its things may have got other materials. */
 export const learn = scene => scene.traverseVisible(teach);
@@ -75,9 +101,16 @@ export function teach({ material }) {
   }
 }
 /** Tells them the LENS, as above, before the scene is drawn, and gives the empty space behind them its colour, scene.userData.behind, and its number. */
+const helmets = new WeakMap();
 export function tell(renderer, scene, camera, lens) {
+  helmets.set(renderer, camera.userData.visor);
   lensNow.value.copy(lens);
   rangeNow.value.set(camera.near, camera.far);
+  inMotion.value = !!camera.userData.sweep;
+  if (inMotion.value) {
+    firstEye.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    lastEye.value.copy(camera.userData.sweep);
+  }
   renderer.setClearColor(scene.userData.behind, told.sharp+told.most*Math.min(1, lens.y/lens.z));
 }
 
@@ -228,13 +261,21 @@ const join = `
 /** The passes in clip 4's form, for lens.mjs. */
 export function blur() {
   const whole = canvas(), done = canvas(), halved = canvas(), cells = canvas({ format:T.RedFormat, minFilter:T.NearestFilter, magFilter:T.NearestFilter }), most = canvas({ format:T.RedFormat }), rough = canvas({ count:2 }), smooth = canvas({ count:2 });
+  const inner = canvas();
   const passes = {
+    visor:pass(throughVisor, { world:null, elapsed:0, turn:0, lift:0, returnTrip:0 }),
     finish:pass(finish, { picture:null, corners_:null, air_:null, depth:null, range:null, size:null, lens:null, shade:0, watery:0, haze:0, exposure:1 }), halve:pass(halve, { whole:whole.texture }),
     largest:pass(largest, { halved:halved.texture }), spread:pass(spread, { cells:cells.texture }),
     gather:[22, 32, 44].map(TAPS => pass(gather, { halved:halved.texture, most:most.texture, grain:null }, { TAPS })),
     settle:pass(settle, { a:rough.textures[0], b:rough.textures[1], halved:halved.texture, most:most.texture, grain:null }),
     join:pass(join, { whole:whole.texture, far:smooth.textures[0], near:smooth.textures[1], most:most.texture, size:null }),
   };
+  function throughHelmet(renderer, world) {
+    const visor = helmets.get(renderer);
+    if (!visor) return world;
+    passes.visor.draw(renderer, inner, { ...visor, world });
+    return inner.texture;
+  }
   const size = new T.Vector2(), grain = new T.Vector2();
   return {
     /** The last picture before anything in it got soft. It stays while the next one is drawn, so that glass can show what stands behind it. */
@@ -243,7 +284,7 @@ export function blur() {
     passes:() => Object.values(passes).flat(),
     resize(width, height) {
       const w = width >> 1, h = height >> 1;
-      for (const target of [whole, done]) target.setSize(width, height);
+      for (const target of [whole, done, inner]) target.setSize(width, height);
       for (const target of [halved, rough, smooth]) target.setSize(w, h);
       for (const target of [cells, most]) target.setSize(Math.ceil(w/8), Math.ceil(h/8));
       size.set(width, height);
@@ -252,15 +293,15 @@ export function blur() {
     /** Answers the picture with its dark corners and the light of the gas, and, if anything is BLURRED, with all of that soft that is out of focus. */
     draw(renderer, level, blurred, values) {
       passes.finish.draw(renderer, whole, { ...values, size });
-      if (!blurred) return whole.texture;
+      if (!blurred) return throughHelmet(renderer, whole.texture);
       passes.halve.draw(renderer, halved);
       passes.largest.draw(renderer, cells);
       passes.spread.draw(renderer, most);
       passes.gather[level].draw(renderer, rough, { grain });
       passes.settle.draw(renderer, smooth, { grain });
       passes.join.draw(renderer, done, { size });
-      return done.texture;
+      return throughHelmet(renderer, done.texture);
     },
-    dispose() { for (const thing of [whole, done, halved, cells, most, rough, smooth, ...Object.values(passes).flat()]) thing.dispose(); },
+    dispose() { for (const thing of [whole, done, inner, halved, cells, most, rough, smooth, ...Object.values(passes).flat()]) thing.dispose(); },
   };
 }

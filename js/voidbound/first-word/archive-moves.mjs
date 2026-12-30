@@ -1,9 +1,22 @@
 // How the two really move. The poses that `stagedAt` puts together say what they do; here bodies do it that weigh something and push the gas away. Their movement was found once, by tools/solve.py: the splines of all joints that
 // carry them along the staged way with the least force that nobody gives them. archive-moves-table.mjs has those splines, and this file makes poses of them that look like the staged ones from outside, for any second in any order.
-import { begins } from './glass-scenes.mjs';
+import { followGlove } from './archive-helmet-camera.mjs';
+import { glideAt } from './glass-glide.mjs';
+import { archive, begins, herBay, inBay, onReturn, when } from './glass-scenes.mjs';
+import { smoothly } from './glass-curves.mjs';
+import { doorGestureAt, doorLamp, doorTimes } from './glass-door.mjs';
+import { inTake } from './glass-edit.mjs';
+import { aimThroughGlass, balanceLamp, braceDoor, elbowAround, followFlake, lowerGlass, pin, takeGlass, touchFloor, wipeGlass } from './archive-grip.mjs';
+import { takeHerHand } from './archive-handholds.mjs';
+import { kneelOnGlass } from './archive-boots.mjs';
+import { holds } from './glass-dark-steps.mjs';
+import { gripsAt, moments } from './glass-light-steps.mjs';
+import { plateInRightHand } from './glass-plate-hold.mjs';
+import { soft } from '../cold-plates-cameras.mjs';
+import { farewellMoments } from './glass-farewell.mjs';
 import { bones } from './glass-suit-kinds.mjs';
 import { hipAt, shoulderAt, waist } from './glass-suit-shape.mjs';
-import { cross, inFrame, plus, scaled, through, unit } from './glass-vectors.mjs';
+import { cross, dot, inFrame, plus, scaled, through, unit } from './glass-vectors.mjs';
 import { hanging, passages, perSecond, table } from './archive-moves-table.mjs';
 
 // The same body as in tools/body.py, for somebody 1.75 m tall.
@@ -39,11 +52,19 @@ const place = (from, frame, at_) => plus(from, through(frame, at_));
 
 // --- A body ----------------------------------------------------------------------------------------------------------------------------------
 /** The arm and the leg of a SIDE, 0 for the left one, for a trunk whose hips and chest are given as { frame, origin }. */
-function limbsOf(all, side, hips, chest, size, wide) {
+function limbsOf(all, side, hips, chest, size, wide, comfort) {
   const from = sideAt[side], out = side ? 1 : -1, own = k => all[from+k], bone = [out*collar[0]*wide, collar[1]*size, collar[2]*size];
   const level = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], blade = through(aroundUp(aroundAhead(level, out*own(joint.collar)), -out*own(joint.collar+1)), bone).map((v, i) => v-bone[i]);
   const shoulder = place(chest.origin, chest.frame, plus([out*shoulderAt[0]*wide, shoulderAt[1]*size, shoulderAt[2]*size], blade));
-  const upper = on(chest.frame, turnOf(all, from+joint.arm)), elbow = plus(shoulder, upper[1], -long.upperArm*size), fore = aroundRight(upper, -own(joint.elbow)), wrist = plus(elbow, fore[1], -long.forearm*size);
+  // Let his glove cup the outside of her shoulder, clear of the helmet.
+  // Rotate the entire chain from the shoulder so no joint stretches.
+  const arm = on(chest.frame, turnOf(all, from+joint.arm));
+  const upper = side && comfort ? on(aroundUp(level, -.23*comfort), arm) : arm;
+  // Let the suit resist the last few degrees of extension on a free
+  // stroke, just as it does when the wrist is pinned to the glass.
+  const angle = own(joint.elbow);
+  const bend = angle < .18 ? .18-.03*Math.tanh((.18-angle)/.03) : angle;
+  const elbow = plus(shoulder, upper[1], -long.upperArm*size), fore = aroundRight(upper, -bend), wrist = plus(elbow, fore[1], -long.forearm*size);
   const [r, u, a] = aroundAhead(aroundRight(aroundUp(fore, own(joint.hand)), own(joint.hand+1)), own(joint.hand+2)), hand = [scaled(a, -out), scaled(r, out), scaled(u, -1)];
   const thigh = on(hips.frame, turnOf(all, from+joint.leg)), hip = place(hips.origin, hips.frame, [out*hipAt[0]*wide, hipAt[1]*size, 0]), knee = plus(hip, thigh[1], -long.thigh*size), shin = aroundRight(thigh, own(joint.knee)), ankle = plus(knee, shin[1], -long.shin*size);
   const foot = aroundAhead(aroundRight(aroundUp(shin, own(joint.foot)), own(joint.foot+1)), own(joint.foot+2));
@@ -52,11 +73,15 @@ function limbsOf(all, side, hips, chest, size, wide) {
     hand:{ frame:hand, origin:wrist }, foot:{ frame:foot, origin:ankle }, upper, fore, twist:own(joint.hand),
   };
 }
-/** All bones of somebody as { frame, origin }, in the order of glass-suit-kinds.mjs without the lamp, and both sides as `limbsOf` gives them. */
-function bodyOf(all, size, wide) {
+function trunkOf(all, size) {
   const hips = { frame:turnOf(all, at.pelvis), origin:all.slice(at.place, at.place+3) }, chest = { frame:on(hips.frame, turnOf(all, at.chest)) };
   chest.origin = plus(place(hips.origin, hips.frame, [0, waist*size, 0]), chest.frame[1], -waist*size);
-  const head = { frame:on(chest.frame, turnOf(all, at.head)), origin:plus(chest.origin, chest.frame[1], neckAt*size) }, sides = [0, 1].map(side => limbsOf(all, side, hips, chest, size, wide)), placed = [];
+  const head = { frame:on(chest.frame, turnOf(all, at.head)), origin:plus(chest.origin, chest.frame[1], neckAt*size) };
+  return { hips, chest, head };
+}
+/** All bones of somebody as { frame, origin }, in the order of glass-suit-kinds.mjs without the lamp, and both sides as `limbsOf` gives them. */
+function bodyOf(all, size, wide, comfort) {
+  const { hips, chest, head } = trunkOf(all, size), sides = [0, 1].map(side => limbsOf(all, side, hips, chest, size, wide, comfort)), placed = [];
   Object.assign(placed, { [bones.hips]:hips, [bones.chest]:chest, [bones.head]:head, [bones.leftHand]:sides[0].hand, [bones.rightHand]:sides[1].hand, [bones.leftFoot]:sides[0].foot, [bones.rightFoot]:sides[1].foot });
   return { placed, sides };
 }
@@ -82,9 +107,97 @@ const named = row => ({ breath:Math.min(1, Math.max(0, row[0])), hangs:Object.fr
 /** The fingers follow the hand one after the other, first the index and last the little finger, and the outer joints more than the inner ones. */
 const degrees = Math.PI/180, late = [.09, .10, .13, .16, .19], bends = [[.3, .4, .3], [.8, 1, .7], [.9, 1.1, .8], [1, 1.2, .8], [1.1, 1.2, .8]];
 const curled = (fingers, followsAt, time) => { const rows = late.map(by => followsAt(time-by)); return fingers.map((hand, i) => hand && hand.map((finger, n) => finger.map((angle, k) => angle+(k < 3 ? degrees*rows[n][1+i]*bends[n][k] : 0)))); };
+// Let his fingers settle over the curved shoulder seam, outside her
+// helmet. Roll the palm with the reach so the little finger is not the
+// only point of contact with the suit.
+function onHerShoulder(side, fingers, share) {
+  const { frame:[, back, ahead], origin } = side.hand;
+  const axis = aroundUp(aroundAhead(aroundUp([[1, 0, 0], [0, 1, 0], [0, 0, 1]], .067), -.683), .067);
+  const around = [[17, -12.8, 8.3, -4.9], [15, 23.4, 10.5, 1.1], [21.8, 23.1, 14.6, .2],
+    [7, 45.9, 17.5, .1], [30, 22.4, 19.4, 3.1]];
+  pin(side, fingers, {
+    at:plus(origin, [.009, -.004, .045]), ahead:through(axis, ahead), back:through(axis, back), around,
+  }, share, share);
+}
+
+// Bring him to the lit side of her visor before he speaks. Take a
+// little more room as her left glove rises between them. Finish in
+// his original pose in time to intercept the same beam himself.
+const across = p => inBay(herBay, p);
+function seeTheMark(joints, sophia, size, after) {
+  const { beside, shifts, moves } = moments;
+  if (after <= beside-3.28 || after >= moves-.17) return;
+  const drift = soft(after, beside-3.28, beside-.38)*(1-soft(after, shifts-.72, moves-.17));
+  const chest = trunkOf(joints, size).chest.frame[2];
+  const yaw = Math.atan2(dot(chest, across([1, 0, 0])), dot(chest, across([0, 0, 1])));
+  const half = (1.23-yaw)*drift/2, c = Math.cos(half), s = Math.sin(half);
+  const [w, x, y, z] = joints.slice(at.pelvis, at.pelvis+4);
+  joints.splice(at.pelvis, 4, c*w-s*y, c*x+s*z, c*y+s*w, c*z-s*x);
+
+  const { head } = trunkOf(joints, size);
+  const centre = plus(head.origin, head.frame[1], .128*size);
+  const slow = soft(after, beside-.76, shifts+.24);
+  const place = plus(sophia.trunk.slice(6), across([-.896+.083*slow, .083-.055*slow, .365-.031*slow]));
+  const away = soft(after, shifts-1.35, shifts+1.14)*(1-soft(after, shifts+1.28, moves-.17));
+  const width = across([-.118*away, 0, 0]);
+  for (let i = 0; i < 3; ++i) joints[i] += (place[i]-centre[i])*drift+width[i];
+
+  // Coast with bent elbows. Upper-arm quaternion, elbow flexion and
+  // the three wrist angles. Blend on the shorter arc of the shoulder.
+  const coast = soft(after, beside-2.69, beside-.97)*(1-soft(after, shifts+.6, moves-.26));
+  for (const [side, start] of sideAt.entries()) {
+    const arm = start+joint.arm, loose = side
+      ? [1, .168-.062*slow, -.13, .24, 1.06+.14*slow, .12, .14, .08]
+      : [1, .109+.074*slow, .11, -.195, .92+.073*slow, -.22, .13, -.055];
+    const sign = loose.slice(0, 4).reduce((sum, v, i) => sum+v*joints[arm+i], 0) < 0 ? -1 : 1;
+    for (let i = 0; i < loose.length; ++i) {
+      const target = loose[i]*(i < 4 ? sign : 1);
+      joints[arm+i] += (target-joints[arm+i])*coast;
+    }
+  }
+}
+
+function followMark(head, size, sophia, after) {
+  const { beside, shifts, moves } = moments;
+  const turns = soft(after, beside-2.6, beside-.44)*(1-soft(after, shifts-.40, moves-.15));
+  if (!turns) return;
+  const cheek = plus(sophia.trunk.slice(6), across([-.054, .039, .152]));
+  const centre = plus(head.origin, head.frame[1], .128*size);
+  const [r, u, f] = inFrame(head.frame, plus(cheek, centre, -1));
+  head.frame = aroundRight(aroundUp(head.frame, turns*Math.atan2(r, f)), -turns*Math.atan2(u, Math.hypot(r, f)));
+}
+
 /** A STAGED pose whose body has moved to where ALL its joints say. CARRIES is the bone on which its lamp hangs, or null for a lamp that stands somewhere by itself. */
-function posedAs(staged, all, carries, followsAt, time) {
-  const { size, wide } = staged, broad = wide/size, { placed, sides } = bodyOf(all, size, wide), [hips, chest, head] = [bones.hips, bones.chest, bones.head].map(n => placed[n]);
+function posedAs(staged, all, carries, followsAt, time, { after, comfort, frame, last, sophia }) {
+  const { size, wide } = staged, broad = wide/size, { placed, sides } = bodyOf(all, size, wide, comfort), [hips, chest, head] = [bones.hips, bones.chest, bones.head].map(n => placed[n]);
+  if (sophia) followMark(head, size, sophia, after);
+  else head.frame = followGlove(after, head.frame);
+  const fingers = staged.fingers && curled(staged.fingers, followsAt, time);
+  if (after < when.lock || after >= when.home) kneelOnGlass(sides, size, after < when.lock);
+  if (!sophia && after < when.door) wipeGlass(sides[1], fingers[1], size);
+  if (!sophia && after >= when.door && after < when.lock) {
+    const { frame, origin } = stagedBone(staged, bones.leftHand);
+    const lens = inFrame(frame, plus(staged.lamp.at, origin, -1));
+    const now = begins+after, { sinks, slides } = doorTimes();
+    braceDoor(sides[1], fingers[1], size, now >= sinks);
+    aimThroughGlass(sides[0], doorLamp(now), lens, 1-soft(now, sinks, slides+.24));
+  }
+  if (sophia && carries === bones.leftHand && after >= when.lock && after < when.dark) {
+    const grip = goesAlong(stagedBone(staged, carries), placed[carries]);
+    followFlake(sides[0], grip.way(staged.lamp.aim), after-when.gas+.4);
+  }
+  if (carries === bones.leftHand && after >= when.lock) balanceLamp(sides[0]);
+  takeHerHand(after, sides, fingers, sophia);
+  if (comfort) {
+    onHerShoulder(sides[1], fingers[1], soft(comfort, 0, .72));
+    // Let the elbow lead the turn as his palm comes over her shoulder.
+    elbowAround(sides[1], .63*comfort*(1-comfort));
+  }
+  if (frame) takeGlass(after, sides, fingers, frame);
+  if (last) {
+    lowerGlass(after-farewellMoments.placed, sides, fingers, last);
+    touchFloor(after, farewellMoments, sides[1], fingers[1]);
+  }
   const row = placed.flatMap(({ frame:[r, u, a], origin }, n) => { const b = n === bones.hips || n === bones.chest ? broad : 1; return [...scaled(r, size*b), ...scaled(u, size), ...scaled(a, size*b), ...origin]; });
   const { breath, hangs } = named(followsAt(time)), along = lampAlong(staged, carries, placed, hangs), lamp = [0, 3, 6, 9].flatMap(i => { const v = three(staged.bones, 12*bones.lamp+i); return i === 9 ? along.place(v) : scaled(unit(along.way(v)), Math.hypot(...v)); });
   const above = height => plus(hips.origin, hips.frame[1], height*size);
@@ -96,16 +209,141 @@ function posedAs(staged, all, carries, followsAt, time) {
     /** For the cloth of the left and the right arm: the frame of the upper arm and of the forearm before it is twisted, and how far the wrist is twisted against the elbow, in radians, thumb ahead at 0. */
     arms:sides.map(({ upper, fore, twist }) => ({ upper, fore, twist })),
     /** How full the chest is, 0 to 1, and how far the end of each hanging thing is off its rest place, in metres, as its bone has it. See tools/hangs.py. */
-    breath, hangs, ...staged.fingers && { fingers:curled(staged.fingers, followsAt, time) },
+    breath, hangs, ...fingers && { fingers },
   };
+}
+
+// A hand on the rim gives each swimmer an inward push. Keep the free
+// hand and the helmet inside the tips until the last finger has passed.
+const throughLock = [
+  smoothly([[0, 0, 0], [.44, .066, .09], [1.01, .146, .076],
+    [1.83, .322, .018], [2.52, .262, -.02], [4.30, 0, 0]], ['first', 'last']),
+  smoothly([[0, 0, 0], [.50, -.036, -.212], [1.03, -.083, -.224],
+    [2.09, -.235, -.328], [2.75, -.207, -.292], [4.54, 0, 0]], ['first', 'last']),
+];
+
+// Let their strokes carry them to the *bottom* of the open lock. They
+// enter in single file with enough room for each pack to clear the petals.
+const drift = smoothly([
+  [-7.6, 0, 0, 0], [-6.3, 0, -.40, 0], [-5.2, .05, -.92, .0],
+  [-4.2, .21, -1.47, .16], [-3.2, .74, -1.85, .22],
+  [-2.2, 1.50, -2.43, .25], [-1.2, 1.81, -2.60, .50], [0, 1.77, -1.64, .63],
+], ['first']);
+
+// The wide and the close shot were solved apart. Finish his pointing gesture
+// and let them drift together in the wide. Interpolate joints before forward
+// kinematics so the shoulders, elbows and wrists stay connected. Opposite
+// quaternions describe the same rotation, so take the shorter arc for each.
+const aboveGlass = passages.find(({ from }) => from === archive.from);
+const throughGlass = passages.find(({ from }) => from === begins+when.found);
+const closeShot = passages.find(({ from }) => from === begins+when.faces);
+const rotations = [at.pelvis, at.chest, at.head, ...sideAt.flatMap(from => [from+joint.arm, from+joint.leg])];
+function meetPose(joints, who, share, target) {
+  const end = numbersAt(target.joints, who, target.from, target.from, perSecond.joints);
+  for (const from of rotations) {
+    let same = 0;
+    for (let i = from; i < from+4; i++) same += joints[i]*end[i];
+    if (same < 0) for (let i = from; i < from+4; i++) end[i] *= -1;
+  }
+  for (let i = 0; i < end.length; i++) joints[i] += (end[i]-joints[i])*share;
 }
 
 /** What `stagedAt` answers for a second AFTER the first shot of the archive, with both bodies as they really move. STAGED is what has been put together for that second. Between the passages that have been solved it stays as it is. */
 export function moved(after, staged) {
-  const time = begins+after, passage = passages.find(({ from, to }) => time >= from && time < to);
+  if (after >= when.crosses && after < onReturn.beyond) return staged;
+  const time = inTake(begins+after);
+  if (time === undefined || time < archive.from || begins+after >= archive.to) return staged;
+  // The solve rounded cuts to hundredths. Select the body on the actual cut, including
+  // the last frame of the case. The spline evaluator clamps to its own end knots.
+  const passage = passages.findLast(({ from }) => {
+    if (from === 345.88) return after >= when.door;
+    if (from === 357.50) return after >= when.lock;
+    return time >= from;
+  });
   if (!passage) return staged;
-  const people = staged.people.map((one, who) => ({ ...one, pose:posedAs(one.pose, numbersAt(passage.joints, who, time, passage.from, perSecond.joints), passage.belted && time >= passage.belted ? bones.hips : passage.lamp[who], after => numbersAt(passage.follows, who, after, passage.from, perSecond.follows), time) }));
+  const { comforts, closes } = farewellMoments;
+  const comfort = soft(after, comforts+.1, comforts+.95)*(1-soft(after, closes+.35, when.looksUp+.2));
+  const join = after < when.faces ? soft(after, when.faces-2.15, when.faces) : 0;
+  const people = [];
+  for (const [who, one] of staged.people.entries()) {
+    // Her hands lead as she lowers the glass. Lean after them once the
+    // bottom edge is over the slot, with room for both elbows to fold.
+    const lowers = after-farewellMoments.placed;
+    const delay = who ? 0 : .28*soft(lowers, -2.91, -1.15)*(1-soft(lowers, -1.07, .08));
+    const atDoor = after >= when.door && after < when.lock;
+    const motion = atDoor ? doorGestureAt(time) : time-delay;
+    const joints = numbersAt(passage.joints, who, motion, passage.from, perSecond.joints);
+    const { lead } = glideAt(after, who);
+    if (lead) {
+      const ahead = numbersAt(passage.joints, who, motion+lead, passage.from, perSecond.joints);
+      for (let i = 0; i < 3; i++) joints[i] = ahead[i];
+    }
+    // The two solves meet behind the lock petals. Carry her lamp arm
+    // through the quick change of direction, letting the light turn
+    // with the wrist before she takes the ring with her free hand.
+    if (!who && after >= when.dark && after < holds.sophia.from) {
+      const advance = .115*(1-soft(after, when.dark, holds.sophia.from));
+      const raises = numbersAt(passage.joints, who, motion+advance, passage.from, perSecond.joints);
+      for (let i = sideAt[0]; i < sideAt[0]+joint.leg; ++i) joints[i] = raises[i];
+    }
+    if (who && atDoor && motion > doorTimes().knows) {
+      // Kite gives the instruction over the radio. Malik keeps his glove
+      // on his thigh, moving naturally with the rest of his body.
+      const since = motion-doorTimes().knows;
+      const rest = doorTimes().knows+.32*Math.tanh(since/.32);
+      const idle = numbersAt(passage.joints, who, rest, passage.from, perSecond.joints);
+      const start = sideAt[1];
+      for (let i = start; i < start+joint.leg; ++i) joints[i] = idle[i];
+    }
+    if (who) seeTheMark(joints, people[0].pose, one.pose.size, after);
+    if (join) meetPose(joints, who, join, closeShot);
+    // Two camera angles were solved separately. Carry both shoulders,
+    // elbows and the path of the wiping glove through the change of lens.
+    if (passage === aboveGlass && after > when.found-.26) {
+      meetPose(joints, who, soft(after, when.found-.26, when.found), throughGlass);
+    }
+    const release = (who ? holds.malik : holds.sophia).to;
+    if (after > release && after < release+4.54) {
+      const [x, z] = throughLock[who](after-release);
+      joints[0] += x;
+      joints[2] += z;
+    }
+    // While she traces the two walls, he coasts out past the sweep of
+    // her glove. He is already coming back toward her as she turns.
+    if (who && after >= when.asks && after < when.leaves) {
+      const aside = soft(after, when.asks, when.speaks+2.6)*(1-soft(after, when.speaks+4.5, when.leaves));
+      joints[0] -= .35*aside;
+      joints[1] -= .07*aside;
+      joints[2] -= .52*aside;
+    }
+    // As he points past her, leave an open strip of wall between
+    // the silhouette of his glove and the edge of her helmet.
+    if (who && after > moments.sees-.15 && after < moments.turns+1.31) {
+      const clear = soft(after, moments.sees-.15, moments.turns+.22)*(1-soft(after, moments.turns+.22, moments.turns+1.31));
+      const shift = across([-.182*clear, 0, 0]);
+      for (let k = 0; k < 3; ++k) joints[k] += shift[k];
+    }
+    if (after >= when.goes && after < when.home) {
+      const t = after-when.home, through = soft(t, -2.95, -.84);
+      const side = who ? [-.42, -.78, -.05] : [.28, .08, .097];
+      const shift = plus(drift(t), side, through);
+      for (let k = 0; k < 3; k++) joints[k] += shift[k];
+    }
+    const carries = passage.belted && time >= passage.belted ? bones.hips : passage.lamp[who];
+    const follow = t => numbersAt(passage.follows, who, t, passage.from, perSecond.follows);
+    const frame = !who && after < when.faces-2.2 && staged.held?.frame;
+    const last = !who && staged.packs?.records.at(-1);
+    const actions = { after, comfort:who ? comfort : 0, frame, last, sophia:people[0]?.pose };
+    people.push({ ...one, pose:posedAs(one.pose, joints, carries, follow, time, actions) });
+  }
   // A lamp lights from where it hangs now.
   const lamps = staged.lamps?.map((lamp, who) => { const own = people[who].pose.lamp; return own ? { ...lamp, at:own.at, aim:own.aim } : lamp; });
-  return { ...staged, people, lamps };
+  // Once she draws the plate to her chest it is constrained to her right
+  // glove, including during the turn and across the cut.
+  let held = staged.held;
+  if (held && after >= when.faces-2.2 && after < when.gathers) {
+    const [right, up, front, grip] = plateInRightHand(people[0].pose);
+    held = { ...held, frame:[right, up, front, plus(grip, up, -gripsAt(after)[0])] };
+  }
+  return { ...staged, people, lamps, held };
 }

@@ -5,10 +5,13 @@ import { moved } from './archive-moves.mjs';
 import { lowered } from './archive-poses.mjs';
 import { soft } from '../cold-plates-cameras.mjs';
 import { kneelingAt } from './glass-kneeling.mjs';
+import { gatheringAt } from './glass-gather.mjs';
+import { returningAt } from './glass-return.mjs';
 import { hangs } from './glass-lock-measures.mjs';
 import { lockAt } from './glass-lock.mjs';
-import { begins, flashAt, scenes } from './glass-scenes.mjs';
+import { begins, flashAt, onReturn, scenes, when } from './glass-scenes.mjs';
 import { plateInHall } from './glass-shelf.mjs';
+import { glassAhead } from './glass-suit-hands.mjs';
 import { bones, lampFront } from './glass-suit-shape.mjs';
 import { plus, unit } from './glass-vectors.mjs';
 import { visitAt } from './glass-visit.mjs';
@@ -23,6 +26,13 @@ function inTheLock(after) {
   return { place:'lock', people:people.map(({ pose, wears }) => ({ pose:lowered(pose, hangs), wears })), lamps:lamps.map(({ at, ...lamp }) => ({ ...lamp, at:deeper(at) })), ...flashAt(after) };
 }
 function everywhereElse(after) {
+  if (after >= when.gathers && after < onReturn.beyond) {
+    const { two, panes } = after < when.crosses ? gatheringAt(after) : { two:returningAt(after) };
+    const people = two.map((pose, n) => ({
+      pose:{ ...pose, frame:1 }, wears:{ ...swimming[n], left:'rest' },
+    }));
+    return { place:'hall', people, panes, lamps:two.map(pose => ({ ...pose.lamp, power:0 })), ...flashAt(after) };
+  }
   const { people, lamps, held, packs } = visitAt(after), place = after < lock ? 'ground' : packs ? 'case' : 'hall', wears = place === 'hall' && (held ? atTheShelf(held) : swimming);
   // On the clear floor they kneel as glass-kneeling.mjs has them, and his lamp hangs switched off at his belt.
   const kneeling = place === 'ground' && kneelingAt(begins+after, lamps[0]);
@@ -32,15 +42,15 @@ function everywhereElse(after) {
   };
 }
 /** The light of the lamp that one sees with a pose: from the middle of its glass, along its axis. */
-function lightOf({ bones:all }) {
+function lightOf({ bones:all }, standing) {
   const [ahead, from] = [6, 9].map(i => all.slice(12*bones.lamp+i, 12*bones.lamp+i+3));
-  return { at:plus(from, ahead, lampFront), aim:unit(ahead) };
+  return { at:plus(from, ahead, standing ? lampFront : glassAhead), aim:unit(ahead) };
 }
 /**
  * Every pose has its own lamp with it, so that `moved` can take the light along with whatever carries it. A lamp that is turned down still blinds whoever looks into it: only one that is off is dark.
  */
 function withTheirLamps({ people, lamps, ...rest }) {
-  const lights = people.map(({ pose }) => lightOf(pose));
+  const lights = people.map(({ pose }) => lightOf(pose, rest.place === 'case'));
   return {
     ...rest, lamps:lamps.map((lamp, n) => ({ ...lamp, ...lights[n] })),
     people:people.map(({ pose, ...one }, n) => ({ ...one, pose:{ ...pose, lamp:{ power:Math.min(1, 8*lamps[n].power), ...pose.lamp, ...lights[n] } } })),

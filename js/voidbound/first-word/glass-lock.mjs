@@ -2,7 +2,8 @@ import { soft } from '../cold-plates-cameras.mjs';
 import { said, shot } from './first-word-times.mjs';
 import { smoothly } from './glass-curves.mjs';
 import { lampsInTheLock, peopleInTheLock } from './glass-lock-people.mjs';
-import { gas as gasComes } from './glass-scenes.mjs';
+import { fullyOpen, lock } from './glass-lock-measures.mjs';
+import { gas as gasComes, when } from './glass-scenes.mjs';
 import { viewFrom } from '../orbit-camera.mjs';
 
 // What happens in the lock, at any second of the film. The two stand in a small round room of glass between two clear floors. First it is empty: the light is hard, no beam can be seen, and the dust that has come in with them lies on
@@ -15,6 +16,26 @@ let times;
 export function lockTimes() {
   const { from, to } = shot('17d-the-lock');
   return times ??= { from, to, clears:from+.60, gas:gasComes, lifts:said('dust is floating')-.55, knows:said('gas in here'), opens:to };
+}
+
+// The first petal gives way under Sophia, then the other eleven follow
+// round the ring. Each hinge settles after a slight recoil at its stop.
+const firstPetal = 5, later = .033, falls = 1.15, meets = .5;
+function hangsAfter(seconds) {
+  const x = seconds/falls;
+  if (x <= 0) return 0;
+  if (x < 1) return fullyOpen*x*x*(3-meets+(meets-2)*x);
+  const since = seconds-falls, sways = 16.3;
+  return fullyOpen*(1+meets/falls/sways*Math.exp(-7*since)*Math.sin(sways*since));
+}
+
+/** Angle from the closed floor, in radians, on the archive clock.
+ * Advancing, replaying and seeking all give the same hinge positions. */
+export function turnOfPetal(after, n) {
+  const delay = later*((n-firstPetal+lock.stems)%lock.stems);
+  if (after >= when.writes) return hangsAfter(after-when.opensAgain-delay);
+  const closes = soft(after, when.herFace-.28, when.herFace+1.45);
+  return (1-closes)*hangsAfter(after-when.dark+.56-delay);
 }
 
 // --- Where we are --------------------------------------------------------------------------------------------------------------------

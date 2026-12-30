@@ -1,6 +1,7 @@
 // When and where the parts of their way into the hall of glass are, for everybody who builds one of them. Metres, in the same places as glass-measures.mjs and hall-measures.mjs, and seconds after the first of these shots begins.
 import { soft } from '../cold-plates-cameras.mjs';
 import { ends, said, shot } from './first-word-times.mjs';
+import { apparition, cross, gather, inFilm, reopen, restored, rendezvous, riseBeat, riseTime } from './glass-edit.mjs';
 import { bayAt } from './hall-measures.mjs';
 
 const degrees = Math.PI/180;
@@ -16,7 +17,9 @@ const { door, lock, dark, light, plate, half } = scenes, at = second => second-b
  */
 export const when = {
   // The glove on the dust; from below we see her through the glass that it has wiped; the door; the lock, and the first note of the music with the gas.
-  found:at(340.95), door, lock, gas:lock+.40,
+  // The rush already lifts dust inside the chamber under the opening
+  // pane. Its simulation and Foley run across the cut to the two boots.
+  found:at(340.95), door, lock, gas:at(357.898),
   // The floor opens. She asks him to turn off his lamp, they do it, and it is black. Then our eyes get used to the dark, and the two hang in a sky of fine silver lines. A cut to her face, near. GLIMMER is the older name of the sky.
   dark, lampsDown, inTheSky:at(372.9), glimmer:at(372.9), herFace:at(376.1),
   // The first gold: with the strings it begins as a gleam on the rim of her helmet, and with the deep bass it stands at its height and dazzles her. She smiles. We come around from her to both of them in flight. Their hands meet. The gold goes, and moonlight stays.
@@ -29,26 +32,74 @@ export const when = {
   plate, swims:plate, atShelf:at(437.8), glove:at(438.6), drawn:at(439.2),
   // A cut to the plate, and the third gold goes through it. She knows the sign that falls on her cheek. She lowers the plate, and the gold spreads into the hall.
   half, knows:at(444.2), spreads:at(446.5), backs:at(447.4),
-  // The hall answers with writing of light. On the bars two cuts: to both their faces, and to the great picture, which is now written on. Then the music drops: moonlight, and we swim up with them towards the window, and with a cut we are HOME over it, beside the case. The Captain calls, and they look up.
-  answers:at(449.32), faces:at(453.74), writes:at(456.28), goes:at(461.44), home:at(469.45), there:at(470.2), called, looksUp:at(said('Come back')), end,
+  // The two carriers match across a time cut. First we see the open
+  // well through her visor, then look down as she turns back for him.
+  answers:at(449.32), faces:at(453.74), gathers:at(gather), crosses:at(cross), rendezvous:at(rendezvous),
+  writes:at(inFilm(gather)), goes:at(inFilm(461.44)), opensAgain:at(reopen), home:at(inFilm(469.45)), there:at(inFilm(470.2)), called, looksUp:at(said('Come back')), end,
 };
+// As her palm settles on the glass, the blue light stored in the stones
+// dies around her. The Captain speaks into the darkness left behind.
+export const afterglow = after => 1-soft(after, when.called-1.83, when.called+.15);
+
 /** The seconds at which the gold comes back while the whole hall answers. */
-export const comesBack = [449.32, 451.18, 453.74, 456.28, 458.82].map(at);
+export const comesBack = [when.answers, at(451.18), when.faces, when.writes, when.writes+2.54];
+// Lens cuts include changes of angle while the swimmers themselves move
+// continuously. No exposure or reflection can straddle one of these.
+export const closerAt = 5.1;
+export const onDescent = {
+  shoulder:when.flies-.13, offered:when.together-.64,
+  hall:at(said('They wanted somebody'))-1.22, light:when.again+.03,
+  depth:at(ends('Sophia, what do you see')+.50), reports:at(ends('every wall')+.31),
+};
+export const riseAt = beat => at(riseTime(beat));
+export const risingBeat = after => riseBeat(begins+after);
+export const swimmerSeconds = after => risingBeat(after)-apparition;
+export const onReturn = {
+  inside:riseAt(-3.20), free:riseAt(.65), hands:riseAt(4.89), sees:riseAt(6.99),
+  opens:riseAt(apparition), answers:riseAt(14.28), together:when.writes+1.35,
+  beyond:when.goes+.75, lock:when.home-3.53,
+};
+export const inHelmet = after => after >= onDescent.depth && after < onDescent.reports
+  || after >= onReturn.inside && after < onReturn.free;
+// Do not carry momentum, cloth or particles between discontinuous positions.
+const swimCuts = [when.dark, when.herFace, when.leaves, when.swims, when.faces, when.gathers, when.crosses, onReturn.beyond];
+export const swimmingSince = after => swimCuts.findLast(cut => cut <= after) ?? -Infinity;
+export const cameraCuts = [...new Set([
+  when.found, when.door, when.lock, when.herFace, ...Object.values(onDescent), ...swimCuts,
+  when.gathers+closerAt, ...Object.values(onReturn), when.home,
+])].sort((a, b) => a-b).map(after => begins+after);
+
+// Measure the apparent motion of the shelves from the camera path, even
+// after a seek. Near the end of a shot look back along the same path.
+export function shelfExposure(after) {
+  const aisle = after >= when.swims && after < when.faces;
+  const rising = after >= when.crosses && after < when.writes;
+  if (!aisle && !rising) return;
+  const step = 1/60;
+  const cutAhead = cameraCuts.some(cut => after < cut-begins && after+step >= cut-begins);
+  return after+(cutAhead ? -step : step);
+}
 /**
  * The gold, one flash in a line: AT which second it begins, how many seconds it takes until it has COME (none after a cut), how long it LASTS in all, how long before its end it begins to GO, and FROM how many degrees over the horizon it shines and TO how many it goes,
  * because the plates around the star swing. The last one begins with the plate that she holds against it, CALM, and stays: each bar of the music LIFTS it, and between two bars it SINKS to a part of its strength: only a little while the lens goes back and shows more and more of the wall that burns, and further beside their faces, from the last of these bars on. With the cut to the great picture, half an hour later,
- * there is ANOTHER flash from another height. It WAITS for a moment, in which one sees by the moonlight that time has passed, and SWELLS like every flash. The word comes with it as a whole, stands with all its strength, and goes as every flash does, in the second in which the music drops.
+ * there is ANOTHER flash from another height. It WAITS for a moment, in which one sees by the moonlight that time has passed, and SWELLS like every flash. Light gathers in the dust just as the music rises, then dies away with it.
  */
 export const flashes = [
   { at:when.light, comes:when.full-when.light, lasts:when.moonlit-when.light, goes:when.moonlit-when.dims, from:52, to:47.5 },
   { at:when.again, comes:when.fullAgain-when.again, lasts:at(428.7)-when.again, goes:at(428.7)-when.dimsAgain, from:47.5, to:42.5 },
-  { at:when.half, comes:.40, lasts:when.goes+.60-when.half, goes:.80, from:40.4, to:40.6, another:{ at:when.writes, lasts:when.goes+.60-when.writes, from:43.27, to:43.33, waits:.62, swells:.40 }, calm:.85, lifts:comesBack.slice(0, 3), sinksTo:[.90, .60] },
+  { at:when.half, comes:.40, lasts:when.goes-when.half, goes:1.30, from:40.4, to:40.6, another:{ at:when.writes, lasts:when.goes-when.writes, from:43.27, to:43.33, waits:.28, swells:.76 }, calm:.85, lifts:comesBack.slice(0, 3), sinksTo:[.90, .60] },
 ];
 /** How far the bars of the music have lifted the light, 0 to 1: up at once, and slowly down again. */
 const lifted = (after, bars) => Math.max(...bars.map(bar => after < bar ? 0 : soft(after, bar, bar+.14)*(1-soft(after, bar+.40, bar+2.20))));
 /** The strength of a flash between its beginning and its end, 0 to 1. */
 function strength(after, { calm = 1, lifts, sinksTo, another }) {
   if (after >= another?.at) return soft(after, another.at+another.waits, another.at+another.waits+another.swells);
+  if (after >= when.gathers) {
+    // When she turns back for him, the gold travels up with them. As their
+    // gloves meet it stands at its height. Night returns as the glints begin to take shape.
+    const warmth = .60-.38*soft(after, when.gathers, when.crosses)+.72*soft(after, onReturn.free, riseAt(5.34));
+    return warmth*(1-soft(after, riseAt(6.0), when.writes-.28));
+  }
   if (!lifts) return calm;
   const [first, last] = [lifts[0], lifts.at(-1)].map(bar => soft(after, bar, bar+.14)), stays = calm+(sinksTo[0]-calm)*first+(sinksTo[1]-sinksTo[0])*last;
   return stays+(1-stays)*lifted(after, lifts);
@@ -61,7 +112,8 @@ function heightIn({ at:first, lasts, from, to }, after) {
 /** How strong the gold is, 0 to 1, and from how many degrees over the horizon it comes. In the dark after a flash the star stays where it was. */
 export function flashAt(after) {
   const flash = flashes.findLast(one => one.at <= after) ?? flashes[0], { at:first, comes, lasts, goes, another } = flash, since = Math.min(lasts, Math.max(0, after-first));
-  return { gold:(comes ? soft(since, 0, comes)**1.5 : 1)*(1-soft(since, lasts-goes, lasts))*strength(after, flash), rises:heightIn(after >= another?.at ? another : flash, after) };
+  const arc = after >= another?.at ? another : another ? { ...flash, lasts:lasts-restored } : flash;
+  return { gold:(comes ? soft(since, 0, comes)**1.5 : 1)*(1-soft(since, lasts-goes, lasts))*strength(after, flash), rises:heightIn(arc, after) };
 }
 
 /** The seconds of the clip that the sound waits for: the gas streams into the lock, its floor opens, her glove comes to rest on the edge of a plate, and she begins to draw it out. */
