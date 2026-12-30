@@ -45,7 +45,7 @@ function contactSheet() {
   return { lay, sheet };
 }
 
-/** Write nine JPEGs through the recording page's savePhotograph binding. */
+/** Write the photographs through the recording page's savePhotograph binding. */
 export async function printArchive(film,captureStill) {
   const { lens } = film, image = lens.renderer.domElement;
   const { lay, sheet } = contactSheet();

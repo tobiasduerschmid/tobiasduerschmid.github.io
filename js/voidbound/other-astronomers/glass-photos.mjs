@@ -1,9 +1,16 @@
-// Photographs that the builders have taken of their own world, for the archive in `library`. Each is a small scene with a light and a camera of its own. lab/glass-photos.html takes them, once, into assets/photos.
+// Photographs the builders took of their world. print-archive.mjs exposes each
+// sitting once with the film lens, for the prints in the library.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { model, picture } from './assets.mjs';
 import { calm } from './builder-acting.mjs';
 import { worn } from './glass-metal.mjs';
 import { bronze, nacre, rock, sand } from './materials.mjs';
+import { planetarium } from './planetarium.mjs';
+import { carrier, starRadius, worlds } from './orrery-planets.mjs';
+import { porcelain } from './orrery.mjs';
+import { patched } from './reef-surface.mjs';
+import { engrave, finishFor } from './surface-detail.mjs';
+import { monument } from './glass-monument.mjs';
 import { sequence } from './sea.mjs';
 import { view } from './set.mjs';
 import { createSwimmer } from './swimmer.mjs';
@@ -200,23 +207,47 @@ async function music(scene, camera) {
 }
 
 // ---------------------------------------------------------------- 4. children with their star
+function orrery(scene, star, mounting) {
+  const model = new T.Group(), scale = 1.30/worlds.at(-1).radius;
+  model.position.set(...star);
+  model.scale.setScalar(scale);
+  scene.add(model);
+  // The same fired enamel as the model behind the observatory window.
+  const enamel = (color,light,kind) => patched(new T.MeshStandardMaterial({color,roughness:.32,emissive:light}), 'planet '+kind, {
+    declare:'varying vec3 vStuffAt;\n', vertex:{ begin_vertex:'vStuffAt=position;' },
+    fragmentDeclare:finishFor(),
+    fragment:{ emissivemap_fragment:`
+      vec2 inlay=vec2(0.,${kind.toFixed(3)});
+      vec3 tint=vec3(0.);
+      ${engrave(porcelain)}
+      totalEmissiveRadiance+=.19*tint;` },
+  });
+  const materials = {
+    metal:bronze(), light:new T.MeshBasicMaterial({color:0xffc264}),
+    green:enamel(0x218880,0x032d2a,2/3), ringed:enamel(0xb58b55,0x271202,1),
+    moon:new T.MeshStandardMaterial({color:0xd3ccc4,emissive:0x535252}),
+    ring:new T.MeshStandardMaterial({color:0xeac383,side:T.DoubleSide,roughness:.45,transparent:true,opacity:.86}),
+  };
+  // Leave space for the halo of the central lamp in this scale model.
+  solid(model,new T.SphereGeometry(starRadius*.68,64,40),new T.MeshBasicMaterial({color:new T.Color(9,5.4,2.1)}));
+  lampAt(scene,star,new T.Color(1,.62,.28),15,{size:.14});
+  const great = new T.Vector3();
+  for (const world of worlds) {
+    const holder = new T.Group();
+    holder.rotation.y = world.body.name === 'ringed' ? .85 : -1.24;
+    model.add(holder);
+    for (const {shape,finish} of carrier(world,mounting)) solid(holder,shape,materials[finish]);
+    if (world.body.name === 'ringed') holder.localToWorld(great.set(0,0,world.radius));
+  }
+  return great;
+}
 async function children(scene, camera) {
-  const { metal } = await grownThings(), sea = underWater(scene, { density:.034, snow:.25 });
+  const sea = underWater(scene, { density:.034, snow:.25 });
   scene.userData.sun.position.set(6, 14, -8);
-  const star = [0, 1.55, 0], hoop = (r, tilt, turn, w = .008) => { const one = solid(scene, new T.TorusGeometry(r, w, 10, 160), bronze()); one.position.set(...star); one.rotation.set(Math.PI/2+tilt, 0, turn, 'YXZ'); return one; };
-  const world = (r, a, size, colour, tilt = .10) => { const ball = solid(scene, new T.SphereGeometry(size, 48, 32), new T.MeshStandardMaterial({ color:colour, roughness:.4 }), [star[0]+r*Math.cos(a), star[1]+r*Math.sin(a)*Math.sin(tilt)*-1, star[2]+r*Math.sin(a)*Math.cos(tilt)]); return ball; };
-  const sun = new T.Mesh(new T.SphereGeometry(.135, 48, 32), new T.MeshBasicMaterial({ color:new T.Color(9, 5.4, 2.1) }));
-  sun.position.set(...star);
-  scene.add(sun);
-  lampAt(scene, star, new T.Color(1, .62, .28), 15, { size:.14, shadow:false });
-  [.36, .52, .72, .98, 1.30].forEach((r, i) => hoop(r, .10, 0, .006+.001*i));
-  world(.36, 2.2, .022, 0x8a7a66); world(.52, .4, .034, 0xb0622e); world(.72, 2.75, .046, 0x1f7f68); world(.98, 5.6, .040, 0x9a8f84);
-  const great = world(1.30, .95, .105, 0xb58b55), rings = solid(scene, new T.RingGeometry(.145, .235, 96), new T.MeshStandardMaterial({ color:0xcdb088, side:T.DoubleSide, roughness:.5, transparent:true, opacity:.85 }));
-  rings.position.copy(great.position);
-  rings.rotation.set(-1.15, .25, 0);
+  const star = [0, 1.55, 0], great = orrery(scene, star, 'stand');
   solid(scene, new T.CylinderGeometry(.012, .030, 1.35, 20), bronze(), [0, .72, 0]);
   ground(scene, 21, [[-4.8, -3, 1.1], [5, -4.5, 1.8], [-7, -9, 3]]);
-  somebody(scene, { at:[1.15, 2.15, -1.55], ahead:[-.45, .35, .55], back:[.4, 1, -.75], seed:80, reach:.9, left:.1, right:.96, point:.6, look:.7, glide:.8, speak:.9, face:{ lookAt:great.position } });
+  somebody(scene, { at:[1.15, 2.15, -1.55], ahead:[-.45, .35, .55], back:[.4, 1, -.75], seed:80, reach:.9, left:.1, right:.96, point:.6, look:.7, glide:.8, speak:.9, face:{ lookAt:great } });
   const plate = new T.BoxGeometry(.20, .20, .012), clear = new T.MeshStandardMaterial({ color:0x0b2a28, roughness:.08, metalness:0, transparent:true, opacity:.55, emissive:0x16443c, emissiveIntensity:.5 });
   [[-1.95, 1.35, .75, 0], [-1.0, .95, 1.75, 1], [.45, .98, 2.05, 2], [1.85, 1.30, 1.15, 3], [-2.1, 1.75, -.75, 4]].forEach(([x, y, z, i]) => {
     somebody(scene, { at:[x, y, z], ahead:[-x*.9, 1.75-y+.75, -z*.9], back:[x*.8, 1.1, z*.8], seed:90+i, young:1, size:.60, look:[1, .3, .35, 1, 1][i], reach:i%2 ? .85 : .3, glide:.75, speak:i === 3 ? .9 : 0, marked:i === 2, face:{ lookAt:star } });
@@ -241,6 +272,7 @@ async function children(scene, camera) {
 /** Both partners repeat the same two crests in their own colors. Use their actual
  * light organs so the pattern bends with the ribs and breaks around pigment. */
 function vows(material) {
+  material.defines.IRIS_TINT = 'vec3(3.16, .22, 1.31)';
   const prepare = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key + ' vows';
   material.onBeforeCompile = function(shader, renderer) {
@@ -255,42 +287,77 @@ function vows(material) {
   };
 }
 
-/** From here their snouts just touch, and nothing else does. */
-const coupleAt = 1.182;
+/** The couple meet nose to nose and fingertip to fingertip. */
+const coupleAt = 1.173;
+
+// The water displaced by the joined hands carries plankton out in two
+// curls. Most of the light sits behind the couple, with a few flecks in
+// the plane of the hands and soft, nearer sparks at the edge of the lens.
+function weddingPlankton(scene) {
+  const random = sequence(235), drift = () => random()+random()-1;
+  const gold = [], hearts = [], haze = [];
+  function flash(x,y,z,size,power) {
+    gold.push([x,y,z,size,power]);
+    if (power>2) {
+      hearts.push([x,y,z,size*.45,power*1.5]);
+      haze.push([x,y,z,size*3.4,power*.024]);
+    }
+  }
+  for (const side of [-1,1]) {
+    for (let i=0; i<760; i++) {
+      const t=random(), angle=t*5.2+side*.5, spread=.042+.18*t;
+      const x=side*(1.95*t+.06*Math.sin(7*t))+spread*drift();
+      const y=3.20+(i%2 ? 1 : -1)*(.58+.26*Math.sin(angle)+.075*Math.sin(t*11))+spread*drift();
+      const z=-.03-.68*t+.087*Math.sin(angle)+.32*drift();
+      flash(x,y,z,.0022+.010*random()**4,.36+7*random()**4);
+    }
+  }
+  for (let i=0; i<530; i++) {
+    const x=3.6*(random()-.5), y=3.2+2.4*(random()-.5);
+    const near=Math.abs(x)>.77 && random()<.13;
+    flash(x,y,near ? .78+.58*random() : -.23-1.18*random(),.003+.013*random()**4,.24+4*random()**4);
+  }
+  // The freshest sparks sit close to the plane of the fingers.
+  for (let i=0; i<395; i++) {
+    const x = 2.8*(random()-.5), side=i%2 ? 1 : -1;
+    const y=3.21+side*(.49+.14*Math.cos(5*x+.6)+.12*Math.sin(8*x)+.18*drift());
+    flash(x,y,.27+.12*drift(),.0016+.0047*random()**2,1.6+10*random()**2);
+  }
+  glints(scene,haze,[1,.31,.026]);
+  glints(scene,gold,[1,.51,.052]);
+  glints(scene,hearts,[1,.79,.32]);
+}
 function wedding(scene, camera) {
   const sea = underWater(scene, { density:.032, snow:.23 });
+  const lens = [-.21, 2.82, 2.81];
   scene.userData.sun.position.set(-6, 13, -7);
-  // A crescent of witnesses beyond the couple.
-  for (let i = -4; i <= 4; i++) {
-    const a = .35*i;
-    somebody(scene, { at:[5.5*Math.sin(a), 3.14+2.68*Math.cos(a), -5-2*Math.cos(a)],
-      ahead:[-.65*Math.sin(a), -.38, 1], back:[0, 1, .25], seed:147+i, size:.66,
+  // Leave open water behind the joined hands.
+  for (const i of [-3,-2,-1,1,2,3]) {
+    const a = .325*i;
+    somebody(scene, { at:[3.7*Math.sin(a), 3.95+1.53*Math.cos(a), -3-1.2*Math.cos(a)],
+      ahead:[-.65*Math.sin(a), -.38, 1], back:[0, 1, .25], seed:147+i, size:.59,
       glide:.8, speak:1, tone:1, phraseTime:.83 });
   }
   for (const side of [-1, 1]) {
     const partner = somebody(scene, { at:[side*coupleAt, 3, 0], ahead:[-side, .32, 0],
-      back:[0, .62, 1], size:1.23, braced:true, face:{ love:.3, open:-.45, lift:-.52, tilt:-.35*side }, seed:63+side, seconds:1.8, energy:.25, glide:.95,
+      back:[0, .62, 1], size:1.23, braced:true, seed:63+side, seconds:1.8, energy:.25, glide:.95,
+      face:{ love:.4, joy:.9, excite:.52, open:.5, smile:.48, gape:.32,
+        lift:-.51, tilt:side < 0 ? .32 : .07, posture:0, toward:lens, show:.53,
+        lookAt:[-.16*side, 3.28, .17], head:false, weight:.35 },
       look:.38, right:side < 0 ? .40 : .59, left:side < 0 ? .59 : .40, spread:.57, palm:.6, speak:1, tone:side < 0 ? 1 : 0 });
     vows(partner.mesh.material);
   }
-  const random = sequence(235), fire = [];
-  for (let i = 0; i < 1150; i++) {
-    const a = tau*random(), r = 1.6+.24*(random()-.5)+.5*random()**4;
-    fire.push([1.85*r*Math.cos(a), 3+r*Math.sin(a), -1.8+.4*Math.cos(2*a)+random()-.5, .002+.013*random()**3, .2+2*random()**3]);
-  }
-  glints(scene, fire, [1, .58, .16]);
-  // The tiny flare at the instant they touch.
-  glints(scene, [[.027, 3.30, .24, .026, 3.6], [.027, 3.30, .24, .113, .34],
-    [.027, 3.30, .24, .34, .062]], [1, .77, .39]);
+  weddingPlankton(scene);
   lampAt(scene, [-1.7, 3.6, -.7], new T.Color(1, .29, .06), 10);
   lampAt(scene, [1.7, 3.7, -.7], new T.Color(.03, .7, 1), 10);
-  lampAt(scene, [0, 3.44, .125], new T.Color(1, .77, .43), 1.1);
+  lampAt(scene, [0, 3.39, .46], new T.Color(1, .76, .63), .68, { size:.055 });
+  lampAt(scene, [0, 2.85, .48], new T.Color(1, .53, .31), .42, { size:.15 });
   lampAt(scene, [0, 5, 2.6], new T.Color(.53, .69, 1), 10);
   sea(13, { hour:.845, light:1.3 });
   camera.fov = 32;
-  view(camera, [0, 3.02, 5.55], [0, 3.02, 0]);
-  Object.assign(camera.userData, { focus:5.55, aperture:.42 });
+  view(camera, lens, [0, 3.17, .17], .09);
   scene.userData.look = { exposure:1.4, bloom:1.2, lampHaze:.13, shade:.62 };
+  return { aperture:.33 };
 }
 
 // ---------------------------------------------------------------- 6. The art of temporary sculpture
@@ -352,15 +419,80 @@ function sculpture(scene, camera) {
   scene.userData.look = { exposure:1.55, bloom:1.3, lampHaze:.11, shade:.66 };
 }
 
+/** The teaching model has grown into an exhibition under the public star dome. */
+function starHall(scene, camera) {
+  const sea = underWater(scene, { density:.026, snow:.18 });
+  scene.userData.sun.position.set(-8, 12, 4);
+  planetarium(scene).show(.64);
+  const sky = new T.Group(), metal = bronze();
+  scene.add(sky);
+  sky.position.y = 3.45;
+  sky.rotation.set(-.12,0,-.06);
+  sky.scale.setScalar(2.4);
+  const rings = orrery(sky, [0, 0, 0], 'ceiling');
+  const star = sky.position;
+  for (const [r,y] of [[.52,5.77],[.68,5.74],[6.52,3.85],[6.65,3.7],[6.65,3.5]]) {
+    solid(scene, new T.TorusGeometry(r,.043,12,192), metal, [0,y,0]).rotation.x = Math.PI/2;
+  }
+  const lights = [];
+  for (let i = 0; i < 144; i++) {
+    const a = i*tau/144, x = Math.sin(a), z = Math.cos(a);
+    lights.push([6.59*x,3.6,6.59*z,.046,3.6]);
+    if (i%12) continue;
+    solid(scene, new T.CylinderGeometry(.075,.17,4,18), metal, [6.65*x,1.75,6.65*z]);
+    const arch = solid(scene, new T.TorusGeometry(1,.009,8,64,Math.PI/2), metal, [0,3.75,0]);
+    arch.scale.set(6.67,2.13,3);
+    arch.rotation.y = a;
+  }
+  glints(scene, lights, [1,.58,.22]);
+  solid(scene, new T.CylinderGeometry(.03,.016,2.35,18), metal, [0,4.62,0]);
+  const classAt = [[-2.58,2.12,.9],[-1.45,1.3,2.25],[.25,1.48,2.26],[3.06,1.89,1.77],[-.46,2.39,-1.93]];
+  classAt.forEach(([x,y,z],i) => {
+    const reaching = i === 2, target = reaching ? rings : star;
+    somebody(scene, { at:[x,y,z], ahead:[target.x-x,target.y-y,target.z-z], back:[x*.65,1,z],
+      seed:101+i, size:reaching ? .75 : .64, young:1, glide:.9, reach:reaching ? .92 : .23,
+      point:reaching ? .9 : 0, speak:.7, face:{ lookAt:target, wonder:.88 } });
+  });
+  lampAt(scene, [-1.8,2.3,3.6], new T.Color(.24,.66,1), 12);
+  lampAt(scene, [2.1,3.35,3.37], new T.Color(1,.56,.2), 15);
+  sea(12, { hour:.91, light:.78 });
+  camera.fov = 40;
+  view(camera, [-.85, .24, 6.6], [0, 2.96, 0], -.045);
+  scene.userData.look = { exposure:1.42, bloom:1.2, lampHaze:.22 };
+  return { aperture:.15 };
+}
+
+/** A gathering place large enough to swim through. */
+async function pearlHall(scene, camera) {
+  const sea = underWater(scene, { density:.021, snow:.17, surface:42 });
+  scene.userData.sun.position.set(-14,32,-24);
+  const pearl = await monument(scene);
+  lampAt(scene, pearl, new T.Color(.3,.88,1), 74, { size:1.45 });
+  lampAt(scene, [-4,6,12], new T.Color(.18,.64,1), 142, { size:2 });
+  lampAt(scene, [6,5,8], new T.Color(1,.34,.095), 44);
+  const visitors = [[-11,8,8],[-8.6,6.4,6],[-4.6,3.15,7],[-3,2.6,6],[3.3,5,9],
+    [11.8,10,5],[13,9,4],[8.8,4,7],[-5.35,4.35,21],[3.7,6.3,20],[-14,12,-6],[2.7,9,5]];
+  visitors.forEach(([x,y,z],i) => {
+    somebody(scene, { at:[x,y,z], ahead:[1-x,7-y,-z], seed:182+i, glide:.76,
+      size:i===3 || i===6 ? .36 : .66, speak:.91, tone:i%2, face:{lookAt:pearl, wonder:.67} });
+  });
+  sea(8, { hour:.804, light:1.46 });
+  camera.fov = 41;
+  view(camera, [-4.5,3.6,32.5], [0,8.67,0]);
+  scene.userData.look = { exposure:1.46, bloom:1.24, lampHaze:.09 };
+  return { aperture:.12 };
+}
+
 export const photographers = {
   'glass-flame':flame, 'glass-house':house, 'glass-strings':music, 'glass-children':children,
   'glass-wedding':wedding, 'glass-sculpture':sculpture,
+  'glass-planetarium':starHall, 'glass-monument':pearlHall,
 };
 
 /** The scene of one photograph, ready for the lens. */
 export async function sitting(name) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(35, 16/9, .05, 160);
-  await photographers[name](scene, camera);
+  const { aperture = 0 } = await photographers[name](scene, camera) ?? {};
   camera.updateProjectionMatrix();
-  return { scene, camera, update() {} };
+  return { scene, camera, update() { camera.userData.aperture = aperture; } };
 }

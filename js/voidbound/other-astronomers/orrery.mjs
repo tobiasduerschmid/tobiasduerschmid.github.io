@@ -1,12 +1,13 @@
 // The same model of the builders' planetary system from either side of the glass.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { film } from './light-fineness.mjs';
+import { worlds } from './orrery-planets.mjs';
 
-const phases = [.35, 1.75, 2.1, 4, .6];
-const rates = [.006, -.004, .020, .034, .066];
+const phases = [.35, 1.75, 1.55, 4];
+const rates = [.006, -.004, ...worlds.map(world => world.rate)];
 
 /** The meridians turn about a common spindle. The planet carriers below
- * them move independently. A seek always recovers all five angles. */
+ * them move independently. A seek always recovers all four angles. */
 export function orrery(instrument, hoops, axes) {
   if (film.ultra) fitBearings(instrument);
   return time => {
@@ -60,7 +61,7 @@ export const graduations = /* glsl */`
   }`;
 
 // Fired enamel. The green world has branching shallow banks and a clear
-// glaze, the outer one has bands. Both retain their original inlay masks.
+// glaze, the inner one has bands. Both retain their original inlay masks.
 export const porcelain = /* glsl */`
   {
     vec3 local = vStuffAt;
@@ -68,10 +69,13 @@ export const porcelain = /* glsl */`
     float bank = mineral(20.*local + .61*fleck);
     float clouds = smoothstep(.45,.69,bank+.13*(fleck-.5));
     float bands = lineAt(226.*local.y+4.5*fleck);
+    float moon = 1.-smoothstep(.02,.07,abs(inlay.y-.20));
     float planet = smoothstep(.24,.31,inlay.y);
     float sea = planet * (1.-smoothstep(.10,.18,abs(inlay.y-.667)));
-    float outer = smoothstep(.82,.94,inlay.y);
-    vec3 porcelain = mix(vec3(.58,.23,.061),vec3(.68,.46,.235)*(1.+.26*bands),outer);
+    vec3 porcelain = vec3(.68,.46,.235)*(1.+.26*bands);
+    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.42,.45,.51)*(.65+.48*fleck),moon);
+    tint = mix(tint,vec3(.65,.74,.86),moon);
+    totalEmissiveRadiance += vec3(.17,.21,.29)*moon;
     porcelain = mix(porcelain,mix(vec3(.009,.19,.24),vec3(.29,.62,.49),clouds),sea);
     diffuseColor.rgb = mix(diffuseColor.rgb,porcelain*(.78+.45*fleck),planet);
     roughnessFactor = mix(roughnessFactor,.21+.13*fleck,planet);

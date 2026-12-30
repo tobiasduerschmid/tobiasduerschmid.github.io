@@ -28,9 +28,9 @@ const old = `
   roughnessFactor=clamp(mix(.56+.16*skin,.24+.10*t.r,bare)+rust*.3-t.b*.06,.18,1.);
   totalEmissiveRadiance+=vMask.z*sources[0]*5.;
   if (vMask.w>.1) {
-    // The little planets of the instrument: grey moons, the burnt one, their own green world, the ringed one.
+    // The grey moon, the green world and the ringed one.
     float kind=vMask.w, band=.5+.5*sin(vPlace.y*190.+t.r*3.);
-    diffuseColor.rgb=kind<.28?vec3(.30,.29,.27):kind<.5?vec3(.42,.20,.09):kind<.8?mix(vec3(.05,.34,.24),vec3(.55,.66,.56),smoothstep(.45,.75,wide.r)):mix(vec3(.62,.48,.29),vec3(.42,.30,.17),band);
+    diffuseColor.rgb=kind<.28?vec3(.30,.29,.27):kind<.8?mix(vec3(.05,.34,.24),vec3(.55,.66,.56),smoothstep(.45,.75,wide.r)):mix(vec3(.62,.48,.29),vec3(.42,.30,.17),band);
     metalnessFactor=0.; roughnessFactor=.25;
   }`;
 

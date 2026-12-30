@@ -29,8 +29,8 @@ export const moonVisible = time => time >= moon.light && time < clear;
 // leaves the last engraving. The moving photograph takes over.
 export const engravingLight = time => 1-ease(second.leave-.24, second.leave+.066, time);
 const large = [
-  { name:'glass-flame', at:[1.32, .18], layer:first },
-  { name:'glass-house', at:[-1.32, .04], layer:first },
+  { name:'glass-monument', at:[1.32, .18], layer:first },
+  { name:'glass-planetarium', at:[-1.32, .04], layer:first },
   { name:'glass-sculpture', at:[1.32, .04], layer:second },
   { name:'glass-wedding', at:[-1.32, .18], layer:second },
   { name:'moving', at:[.12, .15], layer:moon },
@@ -130,9 +130,21 @@ function hundreds(sheet) {
   const random = sequence(77), places = [], add = (i, at, z, high) => {
     // Each shows a piece of its picture, a little away from the border to the next one on the sheet.
     const zoom = .55+.42*random(), k = i%16;
-    places.push({ at:inGlass(at, z), high:high*unit, piece:[(k%4+.01+(.98-zoom)*random())/4, (Math.floor(k/4)+.01+(.98-zoom)*random())/4, zoom/4], bright:.45+.55*random() });
+    const piece = [(k%4+.01+(.98-zoom)*random())/4, (Math.floor(k/4)+.01+(.98-zoom)*random())/4, zoom/4];
+    const print = { at:inGlass(at, z), high:high*unit, piece, bright:.45+.55*random() };
+    places.push(print);
+    return print;
   };
-  for (let row = -6; row <= 6; row++) for (let column = -8; column <= 8; column++) if (row || column) add(column+17+5*(row+7), [column*1.90, row*1.10], last.z-(.02+.5*random())*mm, 1);
+  for (let row = -6; row <= 6; row++) for (let column = -8; column <= 8; column++) {
+    if (!row && !column) continue;
+    const print = add(column+17+5*(row+7), [column*1.90, row*1.10], last.z-(.02+.5*random())*mm, 1);
+    if (row === -1 && column === 1) {
+      // Flame, first column of the third row on the contact sheet. Keep the
+      // burner inside the frame as the camera crops the lower-right print.
+      print.piece = [.24/4, 1.02/4, .73/4];
+      print.bright = 1;
+    }
+  }
   for (let i = 0; i < 90; i++) {
     const a = i*2.39996, r = 3.1+3.4*random();
     add(i*3, [r*1.5*Math.cos(a), r*.8*Math.sin(a)], (1.2-6.4*i/90)*mm, .8+.5*random());

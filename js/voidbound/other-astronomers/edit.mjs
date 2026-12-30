@@ -6,7 +6,7 @@ const cuts = [
   ['return',1,-3.4,'Back aboard','Two survey pods climb from the library to the Stargazer.'],
   ['sophia',1,3.7,'All eight','Sophia studies a plate in the reflected light of the scanner.'],
   ['glass',2,0,'Through the glass','A narrow beam crosses twelve transparent plates. Their inscriptions separate into layers.'],
-  ['library',4,-.55,'The archive','A sea of writing gives way to photographs. At a wedding, matching waves of gold and turquoise meet across two swimmers’ wings. Two artists shape a flower from glowing plankton as the current carries it away. In a moving picture a suited swimmer cuts lunar rock with a glowing wire.'],
+  ['library',4,-.55,'The archive','A sea of writing gives way to photographs. Children reach for planets in a star dome. Swimmers glide beneath two immense shell galleries that curve around a luminous pearl. Golden plankton sparkles around two pink-eyed newlyweds. They smile and touch noses, their wings glowing gold and turquoise. Two artists shape a flower from glowing plankton as the current carries it away. In a moving picture a suited swimmer cuts lunar rock with a glowing wire.'],
   ['reef',5,-2+extraOnMoon,'Their home','Winged swimmers glide through shafts of sunlight toward a golden observatory. Blue towers stretch away into the depths.'],
   ['mind',6,-.4,'The city thinks','A builder reaches out and touches the stone. Light branches through the whole city. Swimmers follow a tunnel of hoops as it bends around a rock.'],
   ['spots',7,-.7,'Three spots','The small swimmer banks. Focus shifts from its bright yellow eyes to three white spots on its left wing.'],

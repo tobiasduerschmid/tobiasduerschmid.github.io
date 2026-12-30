@@ -3,10 +3,37 @@
 import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { masterModel, sculptFor } from './assets.mjs';
+import { carrier, worlds } from './orrery-planets.mjs';
 
 let loaded;
 /** { outside, inside }: the meshes of both by their names, and as "about" what their makers wrote down. REST lets the film go on between two steps. */
-export const lanternShapes = rest => loaded ??= load(rest).catch(error => { loaded = undefined; throw error; });
+export const lanternShapes = rest => loaded ??= load(rest).then(fitPlanets).catch(error => { loaded = undefined; throw error; });
+
+// Keep the two Blender meridians and their bearings. Replace the three
+// old carriers in both editions of the room, before either camera sees it.
+async function fitPlanets({ outside, inside }) {
+  const room = { ...outside };
+  for (const old of ['rings-3','rings-4','rings-5']) delete room[old];
+  const { rings } = room.about;
+  room.about = { ...room.about, rings:{ ...rings, turnOn:rings.turnOn.slice(0,2).concat(worlds.map(()=>'y')) } };
+  const scale = 1.048/worlds.at(-1).radius;
+  const inlay = { metal:0, light:0, ring:0, moon:51, green:170, ringed:255 };
+  for (const [i,world] of worlds.entries()) {
+    const fittings = carrier(world,'clockwork').map(({shape,finish}) => {
+      shape.scale(scale,scale,scale);
+      const {position,normal,uv} = shape.attributes, count = position.count;
+      const kinds = new Uint8Array(count*4);
+      for (let j=0; j<count; ++j) {
+        kinds[j*4+2] = finish==='light' ? 255 : 0;
+        kinds[j*4+3] = inlay[finish];
+      }
+      return { group:{ count, at:position.array, out:normal.array, along:uv.array, kinds,
+        corners:shape.index.array, grades:Array(3).fill(shape.index.count) } };
+    });
+    room['rings-'+(3+i)] = await assembled(fittings,0);
+  }
+  return { outside:room, inside };
+}
 
 async function load(rest = async () => {}) {
   const outside = masterModel('lantern-outside');
@@ -45,7 +72,7 @@ function unpacked({ count, low, span, uvLow, uvSpan, grades, place, normal, uv, 
   return { count, at, out, along, kinds, corners, grades, light:light === undefined ? undefined : new Uint16Array(bytes, start + light, 2*count) };
 }
 
-async function assembled(copies, size, rest) {
+async function assembled(copies, size, rest = async () => {}) {
   const count = copies.reduce((sum, { group }) => sum + group.count, 0), many = copies.reduce((sum, { group }) => sum + group.grades[2], 0), lit = copies.some(({ group }) => group.light);
   const at = new Float32Array(3*count), out = new Int8Array(4*count), along = new Float32Array(2*count), kinds = new Uint8Array(4*count), light = lit && new Uint16Array(2*count), corners = new Uint32Array(many);
   let first = 0;
