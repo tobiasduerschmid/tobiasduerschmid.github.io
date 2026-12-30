@@ -81,6 +81,14 @@ export async function streamFrames(stage,{ from, fps, start, end, address }) {
   await stage.draw(frameTime(from,start,fps));
   const reader = pixelReader(stage.image);
   async function send(index,pixels) {
+    if (stage.checkReadback) {
+      pixels = await stage.checkReadback(index,pixels,async () => {
+        // Reuse the buffer just consumed. The following frame may
+        // already be waiting in the other pixel buffer.
+        await stage.draw(frameTime(from,index,fps));
+        return reader.read(index)();
+      });
+    }
     // Blob uploads stream separately. With a BufferSource, Chromium also
     // serialises each frame into its debugging events and the browser driver
     // can retain gigabytes of base64 payloads throughout a long recording.

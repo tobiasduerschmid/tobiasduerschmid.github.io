@@ -1,6 +1,7 @@
 // The recorder drives the same show/open lifecycle as the film player.
 // Imported only in the isolated Chromium process.
 import { captureStill } from './frame-stream.mjs';
+import { readbackCheck } from './readback-check.mjs';
 import { setGentle } from '../../js/voidbound/gentle-light.mjs';
 
 // A 32×18 RGBA16F map carries the limiter across frames. Save the exact
@@ -87,8 +88,11 @@ async function glassInsert(host,job) {
   async function draw(time) {
     if (!film.show(time)) throw Error('Missing glass library frame at '+time);
   }
-  return { film, image:renderer.domElement, draw, dispose:film.dispose,
-    ...job.gentle && lightCheckpoints(film.lens,draw),
+  // Only fixed-time draws can be replayed. A second exposure would
+  // advance the optional brightness limiter's history twice.
+  const captureState = job.gentle ? lightCheckpoints(film.lens,draw)
+    : { checkReadback:readbackCheck(job.width,job.height) };
+  return { film, image:renderer.domElement, draw, dispose:film.dispose, ...captureState,
     report:()=>({ calls:renderer.info.render.calls, triangles:renderer.info.render.triangles }) };
 }
 

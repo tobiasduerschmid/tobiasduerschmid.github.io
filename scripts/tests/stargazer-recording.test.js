@@ -8,6 +8,44 @@ const { tmpdir } = require('node:os');
 
 const moduleFor = name => import('../stargazer-render/'+name+'.mjs');
 
+test('The archive recorder confirms a changed view at its own time, even when the pixel buffer is reused', async () => {
+  const { readbackCheck } = await moduleFor('readback-check');
+  const width=320, height=180, pixels=new Uint8Array(width*height*4);
+  const verify=readbackCheck(width,height);
+  const picture = (left,right) => {
+    for (let y=0;y<height;y++) {
+      const row=y*width*4;
+      pixels.fill(left,row,row+width*2);
+      pixels.fill(right,row+width*2,row+width*4);
+    }
+    return pixels;
+  };
+  const initial=()=>picture(52,10);
+  await verify(0,initial(),initial);
+  // The change has zero mean brightness shift. A whole-image average
+  // alone would miss that the two halves of the frame traded places.
+  const dive=()=>picture(50,12);
+  const rescued=await verify(1,picture(10,52),dive);
+  assert.deepEqual([rescued[0],rescued[width*2]],[50,12]);
+  const moves=await verify(2,picture(47,14),()=>assert.fail('ordinary motion should not be redrawn'));
+  assert.deepEqual([moves[0],moves[width*2]],[47,14]);
+  // A genuine one-frame light pulse must survive, including when only
+  // the second readback was damaged.
+  let tries=0;
+  const pulse=await verify(3,picture(224,234),()=>++tries===1 ? picture(0,0) : picture(224,234));
+  assert.deepEqual([pulse[0],pulse[width*2]],[224,234]);
+  const cut=await verify(4,picture(9,14),()=>picture(9,14));
+  assert.deepEqual([cut[0],cut[width*2]],[9,14]);
+});
+
+test('A checkpoint cannot accept a picture when no two captures agree', async () => {
+  const { readbackCheck } = await moduleFor('readback-check');
+  const verify=readbackCheck(320,180);
+  const pixels=new Uint8Array(320*180*4);
+  let value=40;
+  await assert.rejects(verify(57,pixels.fill(value),()=>pixels.fill(value+=70)),/frame 57/);
+});
+
 test('The recorder rejects a black photograph or one blank tile anywhere in the sixteen-picture archive', async () => {
   const { checkPrint } = await import('../voidbound-other-astronomers/archive-check.mjs');
   const width = 64, height = 36;
