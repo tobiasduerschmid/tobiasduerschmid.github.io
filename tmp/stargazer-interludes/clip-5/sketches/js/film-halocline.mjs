@@ -1,7 +1,7 @@
 // A density boundary. The camera and the spectators are underwater.
 // This is an artistic two-layer approximation. The small index difference, reduced
 // restoring force and scattered light at a mixing edge distinguish it from the open sea.
-const currents=`
+export const currents=`
   uniform float brineTime;
   uniform vec3 spring;
   uniform float flux;
