@@ -3,6 +3,7 @@ import * as T from '/three/three.module.js';
 import { put } from './film-forms.mjs';
 import { ease, mix, travel, world, local } from './film-garden-camera.mjs';
 import { shoal, scraps } from './film-garden-shoals.mjs';
+import { yearMarks } from './film-garden-count.mjs';
 
 function fixedRows(root,library){
   const seven=put(root,new T.Group()), thirteen=put(root,new T.Group());
@@ -32,8 +33,8 @@ function calendar(rows,passes,camera,frame){
   for(const stalk of rows.stalks)stalk.visible=true;
   rows.eaten.visible=time>=cues.eat+.025;
   rows.sixth.mesh.visible=!rows.eaten.visible;
-  rows.sixth.pose(t,ease(.57,2.82,t)*(1.-.56*ease(cues.eat-.19,cues.eat+.07,time)));
-  const seventh=ease(cues.seventh-.17,cues.seventh+1.81,time);
+  rows.sixth.pose(t,T.MathUtils.smoothstep(t,.57,2.82)*(1.-.56*ease(cues.eat-.19,cues.eat+.07,time)));
+  const seventh=T.MathUtils.smoothstep(time,cues.seventh-.17,cues.seventh+1.81);
   rows.preserved.pose(t,seventh,seventh*.22);
   rows.early.at=cues.eat;
   rows.broken(time);
@@ -71,7 +72,10 @@ function sieve(rows,passes,camera,frame){
     const {n,flower,empty,at}=site;
     const safe=ease(cues.left-.41,cues.left+.34,time);
     const light=empty||n===1 ? 0 : safe*(1.+.14*Math.sin(n+t));
-    flower.pose(t,ease(-1.1,1.24,t)*(empty ? 1.-.63*ease(at-.19,at+.06,time) : 1),light);
+    // A small ripple along the bed, fully open before the first fish arrives.
+    const delay=.033*(n-2)+.11*Math.sin(n*2.4);
+    const opening=T.MathUtils.smoothstep(t-delay,-.48,1.39);
+    flower.pose(t,opening*(empty ? 1.-.63*ease(at-.19,at+.06,time) : 1),light);
     if(!empty)continue;
     empty.pose(t);
     empty.mesh.visible=time>=at+.019;
@@ -90,6 +94,7 @@ function sieve(rows,passes,camera,frame){
 
 export function years(set,library){
   const rows=fixedRows(set.root,library);
+  const marks=yearMarks(set.root,rows);
   const passes=[[2,shoal(set.root,'Cold flank',2)],[3,shoal(set.root,'Honey flank',3)]];
   const slit=set.lamps.find(l=>l.name.includes('Gap in the canopy'));
   return (frame,camera)=>{
@@ -97,6 +102,7 @@ export function years(set,library){
     rows.seven.visible=!long;
     rows.thirteen.visible=long;
     const {x,power,width}=(long?sieve:calendar)(rows,passes,camera,frame);
+    marks(frame,camera);
     slit.position.fromArray(world([x+1.92,5.56,-2.75]));
     slit.target.position.fromArray(world([x,.34,.03]));
     slit.intensity=power;

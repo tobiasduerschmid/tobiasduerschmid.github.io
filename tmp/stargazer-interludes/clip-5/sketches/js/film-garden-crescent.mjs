@@ -4,6 +4,7 @@ import { put } from './film-forms.mjs';
 import { guests } from './film-garden-guests.mjs';
 import { lanterns } from './film-garden-lanterns.mjs';
 import { orchard } from './film-garden-bloom.mjs';
+import { intervalMarks } from './film-garden-count.mjs';
 import { travel, ease } from './film-garden-camera.mjs';
 
 function arrival(camera,frame){
@@ -53,6 +54,7 @@ export async function crescent(set,library,live){
   pair.name='Garden | Two plants';
   const early=library.specimen(pair,35,'White seven');
   const late=library.specimen(pair,35,'Copper eleven');
+  const intervals=intervalMarks(pair,early,late);
   return (frame,camera)=>{
     const {seconds:t,time,cues,number}=frame;
     const evening=number===44;
@@ -64,11 +66,12 @@ export async function crescent(set,library,live){
       lastMeal(camera,frame);
       return;
     }
-    const seven=number===39 ? 1:ease(cues.seven-.37,cues.seven+1.65,time);
-    const eleven=number===39 ? 1:ease(cues.eleven-.29,cues.eleven+1.88,time);
+    const seven=number===39 ? 1:T.MathUtils.smoothstep(time,cues.seven-.37,cues.seven+1.65);
+    const eleven=number===39 ? 1:T.MathUtils.smoothstep(time,cues.eleven-.29,cues.eleven+1.88);
     early.pose(t,seven,seven*.16);
     late.pose(t,eleven,eleven*.046);
     if(number===39)heavens(camera,frame);
     else arrival(camera,frame);
+    intervals(frame,camera);
   };
 }

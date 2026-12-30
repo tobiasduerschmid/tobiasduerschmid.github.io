@@ -175,7 +175,7 @@ class Lotus:
         dyes = mix(dyes, film, edge)
         self.body.surface(self.head(p), dyes, mask=SILK)
 
-    def feelers(self):
+    def feelers(self, opened):
         """Seven branching stamens bend back over the rim and carry pearl-like droplets."""
         if self.detail == FAR:
             return
@@ -186,22 +186,37 @@ class Lotus:
             t = np.linspace(0,1,steps)
             r = .032+.118*t**1.56
             z = .072+rise*(t+.31*sin(pi*t))
-            curve = self.head(axis(a-.77*t)*r[:,None]+xyz(0.,0.,z))
+            # The long styles fit inside the closed bud by curling over the
+            # cup. They lift before their ends spread over the petal rim.
+            spread = opened**(1.74+.44*sin(a*2.+.47))
+            lift = opened**(.83+.24*cos(a*3.))
+            if opened < 1.:
+                furled = .032+.017*sin(pi*t)+.004*t
+                r = furled + spread*(r-furled)
+                tucked = .072+(.059+.009*cos(a*3.))*t+.009*sin(pi*t)
+                z = tucked + lift*(z-tucked)
+            curve = self.head(axis(a-(.77+.71*(1.-spread))*t)*r[:,None]+xyz(0.,0.,z))
             shaft = mix((.87,.52,.155),(.38,.88,.91),t)[:,None,:]
             self.body.tube(curve,.0035-.0013*t,shaft,sides=sides,mask=GOLD)
-            self.body.bead(curve[-1],(.0087,.0087,.0134),(.43,.91,.86),
+            pearl = np.array((.0087,.0087,.0134))*(.74+.26*lift)
+            self.body.bead(curve[-1],pearl,(.43,.91,.86),
                            tilt=.87,roll=a+1.05,sides=sides,steps=max(3,sides-2),mask=GOLD)
             if self.detail == BED:
                 continue
             branch = curve[int(.71*steps)]
             run = np.linspace(0.,1.,steps//2)
             arm = axis(a+.18-.88*run)*(.060*run)[:,None]+xyz(0.,0.,.049*run**1.6)
+            if opened < 1.:
+                folded = axis(a+.12)*(.009*run)[:,None]+xyz(0.,0.,.014*run)
+                arm = folded+spread*(arm-folded)
             twig = branch+rotate(arm,self.pitch,self.spin)
             self.body.tube(twig,.00253-.00115*run,(.52,.86,.81),sides=sides,mask=GOLD)
             self.body.bead(twig[-1],(.0059,.0059,.0098),(.85,1.,.83),
                            tilt=.58,roll=a+.57,sides=sides,steps=max(3,sides-2),mask=GOLD)
 
-    def corona(self):
+    def corona(self, opened):
+        # The receptacle is already present in the bud. Keep the filament
+        # roots seated in it while the outer ranks uncurl ahead of the inner.
         sides = 22 if self.detail == HERO else 9
         self.body.bead(self.head([0.,0.,.069]), (.054,.054,.040), (.83,.274,.027),
                        tilt=self.pitch, roll=self.spin, sides=sides, steps=sides//2, mask=GOLD)
@@ -210,12 +225,21 @@ class Lotus:
             t = np.linspace(0, 1, 14 if self.detail == HERO else 6)
             layer = np.sqrt((j+1)/self.detail.threads)
             r = layer*(.035+.061*t**1.6)
-            z = .063 + (.156-.069*layer + self.random.uniform(0.,.028))*t
-            curve = self.head(axis(a+.35*t)*r[:,None]+xyz(0.,0.,z))
+            variation = self.random.uniform(0.,.028)
+            z = .063 + (.156-.069*layer + variation)*t
+            spread = opened**(2.32-1.26*layer+.32*sin(a+self.phase))
+            if opened < 1.:
+                lift = opened**(1.22-.56*layer+.19*cos(a*2.))
+                rest = layer*(.035+.007*t+.004*sin(pi*t))
+                r = rest+spread*(r-rest)
+                tucked = .063+(.078-.042*layer+.48*variation)*t
+                z = tucked+lift*(z-tucked)
+            curve = self.head(axis(a+(.35+.44*(1.-spread))*t)*r[:,None]+xyz(0.,0.,z))
             self.body.tube(curve, .002+.0014*(1.-t), (.89,.391,.047), sides=7, mask=GOLD)
             sides = 10 if self.detail == HERO else 6
-            self.body.bead(curve[-1], (.0071, .0061, .0128), (1., .562, .094),
-                           tilt=layer, roll=a+pi/2, sides=sides, steps=sides//2, mask=GOLD)
+            anther = np.array((.0071, .0061, .0128))*(.8+.2*opened)
+            self.body.bead(curve[-1], anther, (1., .562, .094),
+                           tilt=layer*(.21+.79*spread), roll=a+pi/2, sides=sides, steps=sides//2, mask=GOLD)
 
     def crown(self, opening=None):
         opened = 1. if self.age == self.kind else .007+.011*self.age/self.kind
@@ -226,14 +250,16 @@ class Lotus:
         whorls = 3 if self.detail in (HERO, NEAR) else 2 if self.detail == BED else 1
         for whorl in range(whorls):
             for j in range(self.kind):
-                self.petal(j, whorl, opened)
+                # Give the outer petals room to roll back first. At both
+                # ends of the motion keep the original folded and open poses.
+                phase = opened
+                if opening is not None and .017 < opened < 1.:
+                    wave = sin(self.phase+j*2*pi/self.kind+.52*whorl)
+                    phase += (opened-.017)*(1.-opened)*(.88-.61*whorl+.29*wave)
+                self.petal(j, whorl, phase)
         if opened > .9 or opening is not None:
-            mark = len(self.body.positions)
-            self.corona()
-            self.feelers()
-            if opened<1.:
-                for part in self.body.positions[mark:]:
-                    part[:] = self.tip+(part-self.tip)*(.23+.77*opened)
+            self.corona(opened)
+            self.feelers(opened)
 
     def grow(self):
         self.stem()
