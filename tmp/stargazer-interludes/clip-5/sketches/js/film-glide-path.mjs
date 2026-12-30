@@ -13,13 +13,14 @@ export function flightPath(t) {
   const v=1-2*progress;
   const opening=smooth(lift-.03,lift+.61,t)*(1-smooth(splash-.64,splash+.06,t));
   const air=4*progress*(1-progress);
-  const altitude=1.041*air+.136*sin(2*Math.PI*progress);
-  const pitch=1.041*v+.205*cos(2*Math.PI*progress)+.17;
+  const height=1.263, duration=splash-lift;
+  const altitude=height*air+.154*sin(2*Math.PI*progress);
+  const pitch=(4*height*v+.308*Math.PI*cos(2*Math.PI*progress))/duration+.148*opening;
   const turn= .52-.442*t;
-  const bank=.51+.42*sin(5.31*u+.32)+.061*sin(t*4);
+  const bank=.48+.41*sin(5.31*u+.32)+.047*sin(t*4)-.14*smooth(.69,.97,u);
   return {
     position:[X(t),max(-.7,altitude),Z(t)],nose:[2.08,pitch,turn],up:[.031,1,-bank],
-    length:1.21, fold:1-opening,flex:1.12-.93*opening,phase:7.43*t-1.26,
+    length:1.21, fold:1-opening,flex:1.19-1.01*opening,phase:7.43*t-1.26,
     visible:t>lift-.47&&t<splash+.51
   };
 }

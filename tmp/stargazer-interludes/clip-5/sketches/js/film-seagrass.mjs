@@ -33,12 +33,11 @@ function fineLeaf(clock,meadow=false){
       '#include <begin_vertex>',`
       #include <begin_vertex>
       bladeUv=uv;
-      float t=growthClock;
       #ifdef USE_INSTANCING
-        t+=.69*instanceMatrix[3].x+.54*instanceMatrix[3].z;
-      #endif
-      transformed.x+=uv.x*uv.x*(.077*sin(7.7*uv.x-t*1.6)+.089*sin(.97*t));
-      transformed.z+=.064*uv.x*sin(.81*t+3.43*uv.x);`);
+        float t=growthClock+.69*instanceMatrix[3].x+.54*instanceMatrix[3].z;
+        transformed.x+=uv.x*uv.x*(.077*sin(7.7*uv.x-t*1.6)+.089*sin(.97*t));
+        transformed.z+=.064*uv.x*sin(.81*t+3.43*uv.x);
+      #endif`);
     shader.fragmentShader='varying vec2 bladeUv;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float mid=abs(bladeUv.y*2.-1.);
@@ -54,22 +53,55 @@ function fineLeaf(clock,meadow=false){
   };
   return material;
 }
+// Use real moving vertices near the fingers. The blades keep the distant
+// meadow's phase but now bend their normals and cast the same curved shadow
+// as the visible leaf. Read from rest on every seek, even on reverse playback.
+function cuttingBlade(g) {
+  const {position,uv}=g.attributes;
+  const rest=position.array.slice();
+  position.setUsage(T.DynamicDrawUsage);
+  g.attributes.normal.setUsage(T.DynamicDrawUsage);
+  return t=>{
+    const sway=.089*Math.sin(.97*t);
+    let row=-1,dx,dz;
+    for(let i=0;i<position.count;i++) {
+      const u=uv.getX(i);
+      if(u!==row){
+        row=u;
+        dx=u*u*(.077*Math.sin(7.7*u-t*1.6)+sway);
+        dz=.064*u*Math.sin(.81*t+3.43*u);
+      }
+      position.setX(i,rest[3*i]+dx);
+      position.setZ(i,rest[3*i+2]+dz);
+    }
+    position.needsUpdate=true;
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+  };
+}
+
 export function sprig(scene) {
   const root=put(scene,new T.Group());
   root.name='A cutting from home';
-  const clock={value:0},leaf=fineLeaf(clock);
+  const blades=[],leaf=fineLeaf({value:0});
   const white=new T.MeshStandardMaterial({color:0xb1d88b,roughness:.67,emissive:0x25410f});
   for(let k=0;k<6;k++) {
     const length=[.76,.54,.67,.43,.53,.31][k];
     const bladeMesh=form(root,blade(k),leaf,[.016*Math.cos(k*2.4),.069-.009*k,.015*Math.sin(k*2.4)]);
+    bladeMesh.name='Blade '+(k+1);
+    blades.push(cuttingBlade(bladeMesh.geometry));
     bladeMesh.scale.set(.67,length,length*.81);
     bladeMesh.rotation.set(-.015+.053*k,2.4*k,.19*Math.cos(k),'YXZ');
     const turn=k*tau/6;
-    grow(root,white,[[0,.041,0],[.009,-.069,.01],[.048*Math.sin(turn),-.127,.031*Math.cos(turn)],
-      [.083*Math.sin(turn+.24),-.194+.025*Math.sin(k),.052*Math.cos(turn)]],s=>.0088*(1-.88*s));
+    // The rootlets gather in the cleft between the two pads. The fine
+    // ends stream in the wake of the cutting as it leaves the hand.
+    const x=Math.sin(turn), z=Math.cos(turn);
+    grow(root,white,[[0,.041,0],[.0008*z,-.069,-.004],[.002*x,-.101,-.008],
+      [.006*x,-.145,-.008+.012*z],[.014*x,-.19+.027*x,-.014+.02*z]],
+      s=>.0088*(1-.88*s)).name='Rootlet '+(k+1);
   }
-  oval(root,white,[0,.021,0],[.033,.089,.032],28);
-  return {root,clock};
+  oval(root,white,[0,.021,0],[.033,.089,.032],28).name='Stalk';
+  return {root,sway(t){for(const bend of blades)bend(t);}};
 }
 
 export function forest(scene){

@@ -21,7 +21,7 @@ uniform mat4 bonesOf[50];
   uniform vec2 laid;      // left and right wing laid flat against a pane ahead
   uniform vec4 build;     // size of the head, length of the tail, depth of the wings, thickness of the limbs
   uniform vec4 nicks;     // two old notches in the rear edge: how far out, with the sign of the side, and how deep
-  uniform vec4 cradle;    // left and right wing bent round something before the breast (or, above 0, behind the back)
+  uniform vec4 cradle;    // xy cup the wings, zw turn and raise the crown about the nape
   uniform float child;    // 1: the form of a child
 #endif
 attribute vec4 bones;
@@ -157,7 +157,7 @@ float breathPhase() { return 2.16*ownTime + .24*sin(.83*ownTime); }
 // The five pairs of gills lie underneath the breast, from z=-.545 to -.321.
 // The first opens a little before the last. Neither shoulder moves with them.
 void breathe(inout vec3 p, inout vec3 n) {
-  if (abs(p.x) >= .16 || p.z >= -.12) return;
+  if (abs(p.x) >= .23 || p.z >= -.12) return;
   float centre = 1. - smoothstep(.105, .16, abs(p.x));
   float chest = centre*smoothstep(-.69, -.53, p.z)*(1. - smoothstep(-.33, -.12, p.z));
   float phase = breathPhase() - .72*smoothstep(-.545, -.321, p.z);
@@ -166,13 +166,20 @@ void breathe(inout vec3 p, inout vec3 n) {
   p.xy *= swell;
   n.xy /= swell;
 
-  // In a glide the crown samples the current. Keep the head steady at the pane.
-  float neck = centre*(1. - smoothstep(-.79, -.52, p.z))*(1. - max(laid.x, laid.y))*mix(1., 1.9, child);
-  vec2 tilt = neck*vec2(.019*sin(1.09*ownTime + .38*sin(.57*ownTime)), .013*sin(phase - .42));
-  p.xy -= tilt*(p.z + .52);
-  p.z += dot(p.xy, tilt);
-  n.xy -= tilt*n.z;
-  n.z += dot(n.xy, tilt);
+  // The crown leads changes of attention. Pivot at the collar, easing
+  // the rotation into the neck so the badge stays seated. Suppress the
+  // idle sampling motion at the glass. The same deformation moves the
+  // luminous organs, the shaded skin and the shadow geometry.
+  float neck = (1.-smoothstep(.145,.23,abs(p.x)))*(1.-smoothstep(-.811,-.603,p.z));
+  float free = 1.-clamp(max(laid.x,laid.y),0.,1.);
+  vec2 drift=vec2(.026*sin(1.09*ownTime + .38*sin(.57*ownTime)),.017*sin(phase-.42));
+  vec2 tilt=neck*(clamp(cradle.zw,vec2(-.29),vec2(.29))+free*mix(1.,1.8,child)*drift);
+  vec2 c=cos(tilt),s=sin(tilt);
+  mat2 turn=mat2(c.x,s.x,-s.x,c.x),lift=mat2(c.y,s.y,-s.y,c.y);
+  p.z+=.67;
+  p.xz=turn*p.xz; p.yz=lift*p.yz;
+  p.z-=.67;
+  n.xz=turn*n.xz; n.yz=lift*n.yz;
   n = normalize(n);
 }
 
@@ -220,7 +227,10 @@ void pose(vec3 rest, vec3 straight, out vec3 place, out vec3 facing) {
     #ifdef BRACED_WRISTS
       // When holding the camera or operating the glass, let the stroke
       // move the shoulder without prying the fingertips off the surface.
-      float brace = smoothstep(.14, .59, length(p-o));
+      // The end of a curled finger can be closer to the shoulder than
+      // the wrist. Keep it locked by bone weight as the elbow flexes.
+      vec4 link = mod(floor(bones*255.+.5),25.);
+      float brace = max(smoothstep(.14,.59,length(p-o)),dot(held,smoothstep(2.,5.,link)));
       hung = mix(hung, p, brace);
       stiff = stiff*(1.-brace) + mat3(brace);
     #endif

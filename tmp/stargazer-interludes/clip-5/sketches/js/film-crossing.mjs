@@ -40,6 +40,9 @@ function build(scene, models, finishes) {
     if(!shape)throw Error("Missing sail mesh "+part);
     const body=assembly(shape,finishes[data.material],data.poses);
     body.name=part;
+    // These shaders colour the real hull and panes. Position is already
+    // the physical vertex, including for the translucent pressure vessel.
+    if(body.material.isShaderMaterial)shape.userData.solid=true;
     const frame=!data.squadron && shape.boundingBox.max.y<150 && body.material.isMeshStandardMaterial;
     body.castShadow=frame;
     body.receiveShadow=frame;
@@ -76,8 +79,10 @@ export async function crossing({renderer,capture,story=false}) {
   const fly=story?sailFlight(scene,camera,main,finishes):null;
   return {
     camera,scene,flight:fly,
-    update(frame){
+    update(frame,adjustCamera){
       if(fly)fly(frame);
+      // Paint the sky from the final lens, including any move into the hull.
+      adjustCamera?.();
       sky.paint(camera,fly?3.5+.31*(frame.time-325.32):3.5);
     },
     dispose(){sky.dispose();key.shadow.dispose();}

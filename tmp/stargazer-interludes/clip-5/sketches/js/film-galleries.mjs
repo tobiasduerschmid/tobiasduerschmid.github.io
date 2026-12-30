@@ -59,8 +59,10 @@ export function galleries(scene,{spectators=0,illumination=.06,low=false,pool=fa
     if(spectators)for(let j=0;j<seats;j++) {
       const a=(j+.22)*tau/seats;
       if(Math.cos(a)>.90||rnd()>.90||Math.abs(a-Math.PI)<.505)continue;
-      const p=polar(r-.62,a,y+1.98+.15*rnd());
-      hands.push(facing(p,[-.22*Math.sin(a),1,-.23*Math.cos(a)-.1],[-Math.sin(a),0,-Math.cos(a)],.99+.16*rnd()));
+      // Hover in front of the sill. As they lean toward the light their
+      // long tails sweep backwards past the balusters and the lamp hoods.
+      const p=polar(r-1.73,a,y+3.06+.15*rnd());
+      hands.push(facing(p,[-.157*Math.sin(a),1,-.164*Math.cos(a)-.063],[-Math.sin(a),0,-Math.cos(a)],.99+.16*rnd()));
     }
   }
   scatter(root,new T.CylinderGeometry(.035,.069,.91,7),strip,balusters);

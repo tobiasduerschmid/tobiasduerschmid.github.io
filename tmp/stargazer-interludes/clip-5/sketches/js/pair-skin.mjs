@@ -95,6 +95,12 @@ vec3 readSkin(vec3 eye, vec3 n) {
   vec3 breast = mix(vec3(.330,.285,.225), vec3(.105,.115,.135), smoothstep(.35, .95, dark + .55*wing*smoothstep(.55, 1., u)));
   skin.colour = mix(back*mix(vec3(1), vec3(1.35,1.02,.78), own.w), breast, belly*(1. - .72*limb));
   skin.colour = mix(skin.colour, vec3(.190,.180,.150), .45*tip);
+  // Round fingers carry thicker tissue around the bone than the broad
+  // translucent web. Retain a thin warm edge under strong backlighting
+  // without letting the whole hand turn red against a cool sky.
+  float pad = limb*mix(.57,1.,smoothstep(.06,.57,towards));
+  skin.through *= mix(vec3(1.),vec3(.43,.78,.94),pad);
+  skin.colour += limb*vec3(.009,.019,.029)*(.47+.53*layers.g);
 
   // An old scar: smooth, paler, without pigment cells, and thinner than the flesh round it.
   vec2 s = mat2(scar.z, -scar.w, scar.w, scar.z)*(vRest.xz - scar.xy);
@@ -118,11 +124,16 @@ vec3 readSkin(vec3 eye, vec3 n) {
   vec3 sheen = mix(vec3(.006,.075,.093), vec3(.105,.038,.17), pearl);
   skin.colour += sheen*scales*(.10 + .45*grazing);
   skin.reflection = sheen*scales*(.08 + .18*grazing);
+  // A thin film breaks into short glints over the ridges. Fade the
+  // fine lobe with footprint just as the underlying relief fades.
+  float ridge=clear*mix(.49,1.,near)*smoothstep(.28,.84,layers.g+.18*drift);
+  skin.rough-=ridge*(.064+.047*wing);
+  skin.reflection+=ridge*mix(vec3(.004,.008,.012),sheen*.084,wing);
   // The cups of the lamps are dark, their lenses clear. What shines in them is drawn by pair-lamps.mjs.
   float profile = dyes.a > .99 ? 0. : (255.*dyes.a - 160.)/90., cup = max(-profile, 0.)*(1. - wing), lens = max(profile, 0.)*(1. - wing);
   skin.colour *= 1. - .92*cup;
   skin.colour += vec3(.020,.075,.095)*lens*clear;
-  skin.rough -= .17*lens*clear;
+  skin.rough = clamp(skin.rough-.17*lens*clear,.22,.75);
 
   vec3 turned = n + across*slope.x + up*slope.y;
   // The relief of the wings is measured along the wing itself: x outwards, z to the rear.

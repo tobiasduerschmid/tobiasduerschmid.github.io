@@ -3,7 +3,8 @@
 import * as T from '/three/three.module.js';
 import {createWhirl} from './whirl.mjs';
 import {school} from './whirl-scene.mjs';
-import {mark} from './film-swimmers.mjs';
+import {stand} from './pair.mjs';
+import {mark,youngSkin} from './film-swimmers.mjs';
 import {dolly, fade, pulse} from './film-architect-camera.mjs';
 
 function flight(camera,{from,cues,duration}) {
@@ -33,35 +34,47 @@ function flight(camera,{from,cues,duration}) {
   ],[0,0,1]);
 }
 
-function breathing(t,look,close){
+function breathing(t,look,close,first,drop){
+  const {at,fingers,palm}=stand.hands, child=stand.little.at;
   const crest=Math.sin(t*.79), roll=Math.cos(.49*t), young=Math.sin(1.23*t+2.2);
+  // The child flinches at the first eclipse. The adult turns and cups
+  // the near wing in answer. At the second eclipse the child leads.
+  const startle=pulse(.055,.34,.53,1.58,first);
+  const shelter=pulse(.29,1.1,2.8,5.34,first)+pulse(-.06,.82,1.41,4.43,drop);
+  const answer=fade(.42,1.98,drop);
   // One wrist is still resting on the pane. Both joined hands use the
   // same moving frame, so the small hand never slides out of the large one.
   return {
     big:{
       at:[-.62+.026*roll+.034*look,.98+.059*crest,-.02+.034*roll],
       lean:.13+.046*Math.cos(.77*t)-.081*look,forward:.05+.045*roll,
-      look:.14+.37*look,energy:.24
+      gaze:[-.18*shelter,.095*look-.073*shelter],
+      cradle:{left:-.30-.14*shelter,right:-.12+.061*answer},
+      look:.14+.37*look+.16*shelter,energy:.24-.12*shelter
     },
     little:{
-      at:[.88+.013*young,.37+.023*Math.cos(.97*t),-.74+.018*young],
+      at:[child[0]+.013*young,child[1]+.023*Math.cos(.97*t),child[2]+.018*young],
       lean:-.2+.056*Math.cos(.92*t)+.1*close,forward:.03+.053*young-.055*look,
-      look:.2+.49*close,energy:.31
+      gaze:[.197*startle+.104*shelter,-.094*look+.167*startle+.084*answer],
+      cradle:{left:-.08-.17*startle+.153*answer,right:-.08-.116*startle+.117*answer},
+      look:.2+.49*close,energy:.31+.17*startle-.13*answer
     },
     hands:{
-      at:[.3+.012*roll,.46+.021*crest-.016*close,-.16+.014*young+.042*look],
-      fingers:[.70,-.1+.072*roll,-.55+.04*young],palm:[-.45,.40+.046*crest,-.75]
+      at:[at[0]+.012*roll,at[1]+.021*crest-.016*close,at[2]+.014*young+.042*look],
+      fingers:[fingers[0],fingers[1]+.072*roll,fingers[2]+.04*young],
+      palm:[palm[0],palm[1]+.046*crest,palm[2]]
     }
   };
 }
 
-function choreography({scene,camera,crew,pair,ship,night}) {
+export function choreography({scene,camera,crew,pair,ship,night}) {
   scene.userData.onStage=async()=>{
     const {fullCabin}=await import('./film-architect-native.mjs');
     return fullCabin({scene,camera,crew,pair,ship,night});
   };
   for(const {builder} of crew.members)mark(builder.mesh.material,'listeners',.64,1.15);
   mark(pair.big.mesh.material,'listeners',.82,1.08);
+  youngSkin(pair.little.mesh.material);
   // Reflected from the gold frame, and the child's scattered lamps.
   const warm=new T.PointLight(0xffaf60,1.5,5.8), blue=new T.PointLight(0x5fd4ff,.74,3.9);
   warm.position.set(-.13,1.91,.48);
@@ -98,7 +111,7 @@ function choreography({scene,camera,crew,pair,ship,night}) {
     eye.copy(camera.position).sub(crew.root.position);
     const look=pulse(-1,1.87,5.12,10.55,time-cues.pair)+pulse(-3,.12,4,7,time-cues.little);
     const close=pulse(-.14,1.3,3.54,7.13,first)+fade(-.4,1.3,drop);
-    return {dark,eye,swim,pair:{gesture:breathing(t,look,close)},rippleAt:cues.drop-from+.72};
+    return {dark,eye,swim,pair:{gesture:breathing(t,look,close,first,drop)},rippleAt:cues.drop-from+.72};
   };
 }
 

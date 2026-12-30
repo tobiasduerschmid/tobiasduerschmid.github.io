@@ -2,6 +2,8 @@
 // spark, pressure shell, particles, pulse meter and workers, all seekable.
 import { shaft } from './film-flash.mjs';
 import { receiver } from './film-lab-optics.mjs';
+import { touchControl } from './film-swimmers.mjs';
+import { vec } from './film-forms.mjs';
 import { burst } from './film-lab.mjs';
 import { specimens } from './film-lab-glass.mjs';
 import { dolly, fade, pulse } from './film-architect-camera.mjs';
@@ -31,18 +33,35 @@ function strikes(frame) {
     }
   }
   const held=frame.number===12 ? fade(frame.cues.breakthrough-.06,frame.cues.breakthrough+1.42,frame.time):0;
-  return {charge,blast,pressure,since,reach:reach+.88*held,held};
+  return {charge,blast,pressure,since,reach:Math.min(1,reach+held),held};
 }
 
 function recoil(kit,time,{reach,pressure,blast,since}) {
-  for(const [i,{body,at}] of kit.cast.entries()){
-    const fore=i<2, phase=8.72+7*i+(time-113.3)*(fore?.55:.86);
-    const open=fore?.56+.44*reach:1.;
-    body.swim(phase,{energy:.28+.23*pressure,left:(i?.67:.88)*open,right:.69*open,
-      point:i?0:.52*reach,spread:.8+.085*blast,look:.32+.31*reach,bank:.061*Math.sin(phase)});
-    const push=pressure*.061*(1-Math.cos(8.1*since));
+  for(const [i,{body,at,control}] of kit.cast.entries()){
+    const fore=!!control, phase=8.72+7*i+(time-113.3)*(fore?.55:.86);
+    // The hands let go before the pressure front catches the chest.
+    // The rear row recoils a fraction later. All timings are seekable.
+    const delay=fore?.044:.14+.024*(i-2);
+    const wave=pressure*fade(delay,delay+.16,since);
+    const push=wave*.059*(1-Math.cos(8.1*(since-delay)));
+    const attend=Math.min(1,reach)*(1-.69*wave);
     body.root.position.copy(at).lerp(kit.anchor,-push);
     body.root.position.y+=(fore?.019:.082)*Math.sin(phase);
+    const held={};
+    if(control){
+      const {arm,pad,palm}=control;
+      control.reflection.intensity=.083+.174*attend+.112*blast;
+      const hold=touchControl(body,arm,pad,palm,attend);
+      // Flare the elbow to keep the back of the wrist clear as the pad presses.
+      hold.out=[1,-.237,.625];
+      hold.wrist.lerp(vec(.54,-.372,-.575),1-attend);
+      held[arm>0?'right':'left']=hold;
+    }
+    const open=fore?.63+.37*attend:1.;
+    body.swim(phase,{held,energy:.24+.32*wave,left:(i===1?.735:.67)*open,right:.69*open,
+      gaze:[(i%2?-.072:.072)*attend,.125*attend-.23*wave],
+      cradle:{left:-.19*wave,right:-.19*wave},
+      point:0,spread:.72+.19*blast,look:.39+.39*attend-.23*wave,bank:.061*Math.sin(phase)});
   }
   kit.meter.lever.rotation.x=-.119*(1-reach)+.036*pressure;
   kit.meter.arm.rotation.z=-.82+1.29*reach+.39*blast+.19*pressure*Math.sin(21*since);

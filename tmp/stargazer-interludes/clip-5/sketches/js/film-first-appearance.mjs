@@ -19,11 +19,20 @@ export function rows(scene){
     const seats=[];
     const count=31+n*5;
     for(let i=0;i<count;i++){
-      const a=tau*(i+.5*(n%2))/count;
-      if(rnd()<.16||Math.abs(a-Math.PI)<.24)continue;
-      const p=shore(a,2.94+2.72*n,1.24+.31*n+.69*rnd());
-      const nose=[-Math.cos(a),-.49-.42*rnd(),Math.sin(a)];
-      seats.push(facing(p,nose,[0,1,.29*rnd()],.87+.35*rnd()));
+      const place=tau*(i+.5*(n%2))/count;
+      if(rnd()<.16||Math.abs(place-Math.PI)<.24)continue;
+      // The nearest onlooker at the mouth of the channel hovers on
+      // the open side of the standing lamp, clear of its nacre shade.
+      const side=Math.PI-place;
+      const a=place+(n===0&&side>0&&side<.42?.103:0);
+      // The oval bank approaches the circular gallery at its long ends.
+      // Ease both outer rows inward so the tails pass under the front rail.
+      const spacing=2.68-.99*Math.cos(a)**4;
+      // Pitch down to see the pool past the next row. The tail then
+      // rises above the shoulders behind, including during the reply.
+      const p=shore(a,2.94+spacing*n,1.79+.14*n+.53*rnd());
+      const nose=[-Math.cos(a),-.89-.35*rnd(),Math.sin(a)];
+      seats.push(facing(p,nose,[0,1,.29*rnd()],.84+.33*rnd()));
     }
     company(tiers,'architects',seats,{level:1,seed:11+17*n,energy:.14,spread:.77,
       strength:.84,phase:4+n,left:.56+n*.08,right:.72,look:.58});
@@ -185,8 +194,11 @@ export async function firstAppearance(tools){
     const t=frame.time-130.8;
     watch(t,strength);
     const lift=fade(126.31,129.7,frame.time);
+    const awe=pulse(129.53,130.39,133.3,137.54,frame.time);
+    const consider=pulse(136.38,138.39,140.14,142.82,frame.time);
     const beat=13.48+.48*t;
     guide.swim(beat,{glide:.66,energy:.38,left:.25+.48*lift,right:.36+.54*lift,
+      gaze:[-.16*consider,.186*awe-.108*consider],cradle:{left:.21*awe,right:.14*awe-.11*consider},
       spread:.81+.08*lift,look:.53+.21*strength,bank:-.25+.046*Math.sin(.51*t)});
     guide.root.position.copy(place);
     guide.root.position.y+=.07*Math.sin(beat)+.56*(lift-1);

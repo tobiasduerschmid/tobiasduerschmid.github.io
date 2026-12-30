@@ -133,7 +133,18 @@ export function createGlass({ renderer, about, wall:radius }) {
   const heights = Array.from({ length:74 }, (_, i) => i < 22 ? .35 + i*.33 : i < 40 ? 7.3 + (i - 21)*3.55 : 71 + 58.9*Math.sin((i - 39)/34*Math.PI/2));
   const hull = new T.Mesh(new T.LatheGeometry(heights.map(y => new T.Vector2(Math.max(radius(y), .01) + .02, y)), 144), wall({ ...uniforms, sizes:{ value:new T.Vector4(about.pane, about.rim, about.nave, 0) } }));
   lenses.renderOrder = -20; pane.renderOrder = 2; hull.renderOrder = -30;
-  for (const mesh of [lenses, pane, hull]) { mesh.frustumCulled = false; root.add(mesh); }
+  for (const mesh of [lenses, pane, hull]) {
+    mesh.frustumCulled = false;
+    mesh.userData.solid = true;
+    root.add(mesh);
+  }
+  // Only the bevel is drawn. The child rests on the clear centre at
+  // y = 0 in ship space. Supply that surface without adding a draw call.
+  root.userData.contactSurface = () => {
+    const glass = new T.Mesh(new T.CircleGeometry(about.pane,256).rotateX(-Math.PI/2));
+    glass.name = 'Window under the child’s palm';
+    return glass;
+  };
   let night, painted;
   /** The star straight ahead, with the whole of its shell in the picture. */
   const ahead = new T.PerspectiveCamera(46, 16/9, .1, 10);

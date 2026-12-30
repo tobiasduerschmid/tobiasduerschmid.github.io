@@ -7,7 +7,32 @@ import { createLamps } from './pair-lamps.mjs';
 import { livingSkin } from './pair-skin.mjs';
 import { ROUND } from './pair-stroke.mjs';
 
-export const shape = await model('builder');
+// On the intermediate mesh two narrow faces at each wing root fold
+// across the trunk on a strong stroke. Spread the vertex along its
+// existing edge by 2.4 mm, carrying pigment and normal with the skin.
+// Keep the shared builder mesh intact for the other films.
+function wingRoots(body) {
+  const {position}=body.attributes;
+  const seams=[[4808,4810],[11267,11268]];
+  if(position.count!==12846||seams.some(([i,j])=>
+    Math.abs(Math.abs(position.getX(i))-.18619)>.001||
+    Math.abs(position.getZ(i)+.53890)>.001||Math.abs(position.getZ(j)+.52041)>.001))return body;
+  const fitted=body.clone();
+  for(const [from,to] of seams) {
+    for(const key of ['position','normal','uv']) {
+      const attr=fitted.attributes[key];
+      const vector=key==='uv'?new T.Vector2():new T.Vector3();
+      vector.fromBufferAttribute(attr,from).lerp(vector.clone().fromBufferAttribute(attr,to),.12);
+      if(key==='normal')vector.normalize();
+      if(key==='uv')attr.setXY(from,vector.x,vector.y);
+      else attr.setXYZ(from,vector.x,vector.y,vector.z);
+    }
+  }
+  return fitted;
+}
+
+const builder=await model('builder');
+export const shape={...builder,near1:wingRoots(builder.near1)};
 const { at:wrist, axes:[, , along], long } = shape.about.bones[2];
 export const palm = new T.Vector3(...wrist).addScaledVector(new T.Vector3(...along), long);
 const reaches = new T.Sphere(new T.Vector3(0, 0, .75), 2.3);
@@ -30,6 +55,7 @@ export function being(number, young = 0) {
 }
 
 /** HELD: { left, right }: a hand at a given place, see held() in pair-arms.mjs. CRADLE: { left, right }: a wing bent round somebody, below 0 towards the belly.
+ *  GAZE: [turn toward +X, lift toward +Y] in radians around the nape.
  *  SHAPES: the body from coarse to fine, for the levels 0, 1 and 2 (and 3, the recorder's own, if it is given).
  *  Half a wing span is 1, forward is -z, up is +y. swim() takes what swim() of clip 4's js/swimmer.mjs takes. */
 export function createBuilder({ number = 1, young = 0, shapes, braced = false, count = 0 }) {
@@ -44,11 +70,11 @@ export function createBuilder({ number = 1, young = 0, shapes, braced = false, c
   if (braced) for (const material of [skin.material, skin.depth, skin.distance]) material.defines = { ...material.defines, BRACED_WRISTS:1 };
   skin.moving.child.value = young;
   const start = ROUND*self.lot(20), pace = .94 + .12*self.lot(21), { swim:moves, laid } = Object.fromEntries(['swim', 'laid'].map(key => [key, skin.moving[key].value])), both = value => typeof value === 'object' ? { left:0, right:0, ...value } : { left:value, right:value };
-  function swim(seconds, { energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, cradle, held = {}, grip, touch } = {}) {
+  function swim(seconds, { energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, cradle, gaze, held = {}, grip, touch } = {}) {
     const own = start + pace*seconds, against = both(lean);
     moves.set(own, energy*(1 - glide), bank, look);
     laid.set(against.left, against.right);
-    skin.moving.cradle.value.set(cradle?.left ?? 0, cradle?.right ?? 0, 0, 0);
+    skin.moving.cradle.value.set(cradle?.left ?? 0, cradle?.right ?? 0, gaze?.[0] ?? 0, gaze?.[1] ?? 0);
     limbs.pose(own, { reach:right, spread, point, palm, held:held.right }, { reach:left, spread, point, palm, touch, held:held.left }, grip);
   }
   /** 0, 1 or 2, as in frame.fineness; the recorder gets the last one. */

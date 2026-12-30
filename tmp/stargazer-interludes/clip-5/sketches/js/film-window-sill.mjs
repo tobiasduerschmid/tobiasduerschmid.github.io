@@ -5,6 +5,7 @@ import {bronze,nacre} from '/js/materials.mjs';
 import {grow,oval,form,put,scatter,pose,skin,tau} from './film-forms.mjs';
 import {crookedLamp} from './film-lamp.mjs';
 import {lots} from './draft-kit.mjs';
+import {crust} from './film-window-age.mjs';
 import {chasing,centre,copperLine} from './film-window-chasing.mjs';
 
 export const lampAt=[.765,-1.206,7.408];
@@ -117,7 +118,7 @@ export function sill(parent,{fine,worn=false,lamp=false,lit=false}) {
   const bronze=form(story,chasing(fine,worn),cutMetal(worn));
   bronze.name=worn?'Weathered grooves':'Fresh cuts';
   if(lamp){
-    const fixture=crookedLamp(story,lampAt,lit?2.9:0);
+    const fixture=crookedLamp(story,lampAt,lit?2.9:0,worn);
     fixture.name='The crooked lamp';
     fixture.rotation.y=.29;
     if(!lit){
@@ -131,6 +132,6 @@ export function sill(parent,{fine,worn=false,lamp=false,lit=false}) {
       }
     }
   }
-  if(worn)silt(story);
+  if(worn){silt(story);crust(story);}
   return story;
 }

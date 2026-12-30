@@ -3,7 +3,8 @@
 // enter the calculation, so the pose is equally useful from the reverse angle.
 import { swimming } from '/js/pair-stroke.mjs';
 
-const gl=new OffscreenCanvas(1,1).getContext('webgl2');
+// Reading a vertex attribute alone needs no browser or graphics context.
+let gl;
 export function components(attr,width=attr.itemSize) {
   if(attr.array instanceof Float32Array && attr.itemSize===width && !attr.isInterleavedBufferAttribute) return attr.array;
   const result=new Float32Array(attr.count*width);
@@ -25,6 +26,7 @@ function compile(type,source){
 }
 
 function feedback({source,outputs,count,inputs={},setup}) {
+  gl??=new OffscreenCanvas(1,1).getContext('webgl2');
   const vs=compile(gl.VERTEX_SHADER,source), fs=compile(gl.FRAGMENT_SHADER,'out vec4 result;void main(){result=vec4(0.);}');
   const program=gl.createProgram(), arrays=[], returns=[];
   gl.attachShader(program,vs);

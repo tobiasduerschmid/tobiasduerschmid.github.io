@@ -10,7 +10,8 @@ import {roomSeenInTime} from '/js/glass-mirror.mjs';
 import {question} from '/js/glass-question.mjs';
 import {rotunda} from '/js/rotunda.mjs';
 import {createSwimmer} from '/js/swimmer.mjs';
-import {inGlass,recordingMirror} from '/js/recording-mirror.mjs';
+import {inGlass} from '/js/recording-mirror.mjs';
+import {operatorInGlass} from './film-operator.mjs';
 import {lots} from './draft-kit.mjs';
 
 function machining(glass){
@@ -67,7 +68,7 @@ export async function lastPage({renderer,rest=async()=>{},capture}){
   const camera=new T.PerspectiveCamera(34,16/9,.02,40);
   const ahead=[];
   const lens=macroLens({world,panes,sparks,camera,before:r=>ahead.forEach(draw=>draw(r))});
-  const operator=await recordingMirror(renderer,{close:true});
+  const operator=await operatorInGlass(renderer);
   lens.medium=1.333;
   lens.operator={inGlass,uniforms:operator.uniforms};
   world.background=new T.Color(.0006,.0016,.0018);
@@ -82,18 +83,32 @@ export async function lastPage({renderer,rest=async()=>{},capture}){
   room.shafts(0,0);
   world.background=backdrop.texture;
   room.root.visible=false;
-  const swimmer=createSwimmer({seed:5});
+  // Keep the free elbow away from the tail. Once the pads have
+  // lifted off the plate, fold the reaching arm on the return stroke.
+  const reader=createSwimmer({seed:5});
+  let released=0;
+  const swimmer={...reader,swim(seconds,pose){
+    reader.swim(seconds,{...pose,left:.14,right:pose.right-.24*released});
+  }};
   world.add(swimmer.root);
   const shot=await question({renderer,room,world,panes,sparks,camera,lens,grown,glass,
     touched,bronze:stand(metal,capture),swimmer,ahead});
-  if(capture)panes.traverse(o=>{
+  // The macro lens draws glass and solid matter in two passes, but the
+  // hand and both faces of the plate occupy one physical space.
+  swimmer.root.name='Archive reader';
+  lens.scene.userData.contactLayers=()=>[world,panes];
+  panes.traverse(o=>{
     const polish=o.material?.uniforms?.polish;
-    if(polish&&!polish.value)polish.value=machining(true);
+    if(!polish)return;
+    o.name='Engraved plate';
+    o.userData.solid=true;
+    if(capture&&!polish.value)polish.value=machining(true);
   });
   shot.show(true);
   lens.scene.userData.look={shade:0,haze:0,lampHaze:0,exposure:1.24,clarity:.94,bloom:1.18};
   return {scene:lens.scene,inner:lens.inner,camera,swimmer,update(frame){
     lens.fineness(frame.fineness??2);
+    released=T.MathUtils.smoothstep(frame.progress,.632,.68);
     world.backgroundIntensity=shot.update(frame);
     const {strength,span}=shot.reflection();
     operator.update(camera,frame.time,strength,camera.userData.focus,{span});

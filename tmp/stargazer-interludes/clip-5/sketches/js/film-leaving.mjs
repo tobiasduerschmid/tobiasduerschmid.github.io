@@ -62,7 +62,7 @@ async function nearFamily(scene,renderer) {
   const group=put(scene,new T.Group(),[3.90,3.26,4.73]);
   group.name='A hand in a hand';
   group.rotateY(-.4).rotateX(1.7).rotateY(Math.PI);
-  const pair=await createPair({renderer});
+  const pair=await createPair({renderer,atPane:false});
   group.add(pair.root);
   pair.draw(1);
   pair.pose(2.75,{lamps:.48});
@@ -82,12 +82,17 @@ function families(scene){
       const near=j===0;
       const family=Math.floor(i/3);
       const gaps=near?.44*random():.54*Math.sin(7*family+.42*j)+.44*random()-.18*(i%3);
-      const a=tau*(i+.129*j+gaps)/(42+6*j);
-      if(Math.sin(a)<-.57||random()<.116)continue;
+      const arc=tau*(i+.129*j+gaps)/(42+6*j);
+      if(Math.sin(arc)<-.57||random()<.116)continue;
+      // Leave the near pair their own lane to the pool. Spread the
+      // returning arc around the back, where it clears the brass gallery.
+      const azimuth=arc>Math.PI*1.5?arc-tau:arc;
+      const a=azimuth+.56*(1-T.MathUtils.smoothstep(azimuth,-.61,1.72));
       const small=(j>0&&random()<.26)||(near&&i%5===3);
-      const d=(near?-.60:-.73+1.93*j)+.8*(random()-.5);
+      const step=1.93-.76*Math.cos(a)**4;
+      const d=(near?-.60:-.73+step*j)+.8*(random()-.5);
       const size=(small?.64:1.)*(.82+.31*random());
-      const level=near?1.36+.38*Math.sin(5.9*i)+.26*Math.cos(i*2.3):1.63+j*.76+.67*Math.sin(9*family+3.57*j);
+      const level=near?1.94+.38*Math.sin(5.9*i)+.26*Math.cos(i*2.3):1.86+j*.92+.67*Math.sin(9*family+3.57*j);
       const point=shore(a,d,level+(small?-.53:.14)+(near?.45:1.06)*(random()-.5));
       const glance=a+(random()-.5)*(near?.86:1.21);
       const incline=.45+random()*1.4;
@@ -99,7 +104,7 @@ function families(scene){
   }
   for(let i=0;i<7;i++){
     company(crowd,'architects',lanes[i],{level:i%2,seed:18+20*i,ordered:false,energy:.28+.04*i,phase:i*1.2,
-      spread:.1+i*.129,strength:1.09+.19*i,left:.31+.09*i,right:.9-i*.08,look:.62});
+      spread:.1+i*.129,strength:1.09+.19*i,left:.31+.07*i,right:.9-i*.08,look:.62});
   }
   return crowd;
 }
@@ -108,7 +113,7 @@ export function reaching() {
   // In a moment the Skeptic will lift the lamp. Start curling the four long
   // fingers towards the hoop and leave both opposing thumbs open.
   return {
-    wrist:vec(.67,-.18,-1.075),
+    wrist:vec(.611,-.227,-.83),
     turn:new T.Quaternion().setFromEuler(new T.Euler(Math.PI-.145,.17,-.04,'YXZ')),
     out:[.52,-.73,.26],
     fingers:[

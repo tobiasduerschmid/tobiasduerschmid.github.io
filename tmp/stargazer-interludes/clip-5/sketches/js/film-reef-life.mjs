@@ -65,6 +65,10 @@ function skin(kind, maps, mineral) {
   // The local recorder has no separate archive of basalt measurements.
   const stone = kind==='boulder' && mineral?.declaration ? mineral : null;
   if (colonies) material.defines.COLONIES=1;
+  if (sway) material.userData.contactMotion={
+    seconds:shared.seconds, code:moves, inputs:['position','normal','life'],
+    localMargin:.051*sway, worldMargin:swellReach(sway)
+  };
   patched(material, 'living ' + kind, {
     uniforms:stone ? { ...maps, ...stone.uniforms } : maps, declare:'varying vec3 livesAt,livesUp;centroid varying vec4 lives;flat varying float own;\n'+engrave('varying vec3 rooted;\n'), vertexDeclare,
     vertex:{ begin_vertex:moves, project_vertex:`
@@ -127,13 +131,30 @@ function skin(kind, maps, mineral) {
   return { material, depth };
 }
 
-function plantings(places) {
+// The road took a different course after the reef was planted. Limit the
+// fronds' height once, in the same fully diverted current as the passengers.
+// The bend in swell() is in world metres even for the smaller plants.
+function swellReach(sway) {
+  const drift = sway*Math.hypot(1.9,.45)*Math.hypot(.94,.34);
+  return Math.hypot(drift,.16*drift*drift);
+}
+function besideChannel(clearance) {
+  const margin = swellReach(kinds.kelp.sway)+.08;
+  return at => clearance(at)-margin;
+}
+
+function plantings(places, room, reach) {
   const up = new T.Vector3(0,1,0), grows = new T.Vector3(), turn = new T.Quaternion(), spin = new T.Quaternion(), size = new T.Vector3();
   return places.map(([x,y,z,a,b,c,angle,scale]) => {
     turn.setFromUnitVectors(up, grows.set(a,b,c).normalize()).multiply(spin.setFromAxisAngle(up, angle));
     const at = new T.Vector3(x,y,z);
+    if (room) {
+      const allowed = room(at)/reach;
+      if (allowed < .45*scale) return null;
+      scale = Math.min(scale, allowed);
+    }
     return { at, scale, fine:false, matrix:new T.Matrix4().compose(at, turn, size.setScalar(scale)) };
-  });
+  }).filter(Boolean);
 }
 
 /** Choose the plants and their size once along the entire camera path. Only visibility depends on the current frame. */
@@ -143,6 +164,9 @@ function bed(scene, shapes, { material, depth }, plants, [near, last], shadows) 
     const mesh = new T.InstancedMesh(shape, material, plants.length);
     mesh.frustumCulled = false;
     mesh.userData.throwsShadow = shadows && i === 1;
+    // Camera culling packs visible plants into new slots. Preserve the
+    // identity of each stem when following its motion between exposures.
+    mesh.userData.instanceKeys = [];
     if (i === 1) castsForAll(mesh);
     if (depth) mesh.customDepthMaterial = depth;
     scene.add(mesh);
@@ -155,7 +179,7 @@ function bed(scene, shapes, { material, depth }, plants, [near, last], shadows) 
     const filled = [0,0], sees = last*[.45,.7,1][fineness], whole = near*[0,.55,film.ultra ? 2.2 : 1][fineness];
     if (decided !== way || detail !== fineness) {
       garden.length = 0;
-      for (const plant of plants) {
+      for (const [id, plant] of plants.entries()) {
         let nearest = Infinity;
         for (const point of way) nearest = Math.min(nearest, point.distanceToSquared(plant.at));
         if (nearest >= sees*sees) continue;
@@ -164,12 +188,12 @@ function bed(scene, shapes, { material, depth }, plants, [near, last], shadows) 
         plant.fine = distance < whole*Math.max(1, plant.scale*.8);
         // Scale from the original transform, including when seeking back from another shot.
         plant.pose = fade === 1 ? plant.matrix : plant.matrix.clone().scale(size.setScalar(Math.max(.01, fade)));
-        garden.push(plant);
+        garden.push({id, plant});
       }
       decided = way;
       detail = fineness;
     }
-    for (const { at, scale, pose:matrix, fine } of garden) {
+    for (const { id, plant:{ at, scale, pose:matrix, fine } } of garden) {
       const far = eye.distanceTo(at);
       ball.center.copy(at);
       ball.radius = reach*scale+2.5+.06*far;
@@ -179,7 +203,9 @@ function bed(scene, shapes, { material, depth }, plants, [near, last], shadows) 
       if (shadows && (!visible || fine)) shadowOnly.push(matrix);
       if (!visible) continue;
       const level = fine ? 0 : 1;
-      drawn[level].setMatrixAt(filled[level]++, matrix);
+      const slot = filled[level]++;
+      drawn[level].userData.instanceKeys[slot] = id;
+      drawn[level].setMatrixAt(slot, matrix);
     }
     const all = filled[1]+shadowOnly.length;
     shadowOnly.forEach((matrix, i) => drawn[1].setMatrixAt(filled[1]+i, matrix));
@@ -357,16 +383,20 @@ function bells(scene, format) {
   };
 }
 
-export async function reefLife(scene, rest, format) {
+export async function reefLife(scene, rest, format, clearance) {
   const [made, rock, growth] = await Promise.all([shapes('reef-life', rest), picture('reef-rock'), picture('reef-growth')]), maps = { rockMap:{ value:rock }, growthMap:{ value:growth } };
   const calices=await masterTexture('reef-polyps');
   if (calices) maps.calices={ value:calices };
   const mineral = film.ultra && await import('/js/reef-minerals.mjs').then(m=>m.seabed(false));
   const skins = {};
+  const room = besideChannel(clearance);
   const beds = Object.entries(made.about.places).map(([name, places]) => {
     const kind = name.split('-')[0];
     skins[kind] ??= skin(kind, maps, mineral);
-    return bed(scene, [made[name+'-0'], made[name+'-1']], skins[kind], plantings(places), kinds[kind].far, kind !== 'tuft');
+    const levels = [made[name+'-0'], made[name+'-1']];
+    const reach = Math.max(...levels.map(({boundingSphere:b}) => b.center.length()+b.radius));
+    const plants = plantings(places, kind === 'kelp' && room, reach);
+    return bed(scene, levels, skins[kind], plants, kinds[kind].far, kind !== 'tuft');
   });
   // Low pockets along the outer terraces. Keep the wall behind the swimmers and the house foundations bare.
   // Each patch gives its centre in x, z and the two radii. Outer cups grow progressively smaller.

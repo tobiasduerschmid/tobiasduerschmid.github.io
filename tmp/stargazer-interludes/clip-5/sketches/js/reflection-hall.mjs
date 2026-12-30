@@ -141,6 +141,8 @@ export function greatRing(wide, lamps) {
   // Thin curved stays, like the rays of a fin.
   const stay = limb(curved([[wide - .12, 0, 0], [wide - .55, .10, 0], [wide - 1.0, .06, 0], [inner, 0, 0]]), { thick:t => .034 + .05*(1 - t)**3, towards:V(0, 0, 1), around:5, steps:10 });
   const stays = new T.InstancedMesh(stay, metal, bays), panes = new T.InstancedMesh(new T.SphereGeometry(1, 20, 12), thinGlass(lamps), bays), pose = new T.Object3D();
+  // Reflection is procedural, but each lens occupies the full curved pane.
+  panes.userData.solid = true;
   for (let i = 0; i < bays; i++) {
     const a = 2*Math.PI*i/bays, b = a + Math.PI/bays, lot = Math.sin(i*12.9898)*43758.5453 % 1;
     pose.position.set(0, 0, 0); pose.scale.setScalar(1); pose.rotation.set(0, 0, a); pose.updateMatrix(); stays.setMatrixAt(i, pose.matrix);

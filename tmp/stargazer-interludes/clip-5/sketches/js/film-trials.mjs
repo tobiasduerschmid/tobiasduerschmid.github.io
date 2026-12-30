@@ -26,6 +26,26 @@ function stations() {
   return list;
 }
 
+// Pick the closest free arc of this bench. Both the reaching hands and
+// the end of the tail must stay on this side of the honeycomb wall.
+function roomAtBench(x,z,start,p,nose,size,seats) {
+  const across=p[0]-x-1.94*Math.cos(start);
+  for(let i=0;i<32;i++){
+    const a=start+(i%2 ? 1 : -1)*Math.ceil(i/2)*tau/32;
+    const dx=Math.cos(a),dz=Math.sin(a);
+    const ax=x+1.94*dx+across,az=z+1.94*dz;
+    if(Math.hypot(ax,az)+size*1.28>36.6 ||
+       Math.hypot(ax+2.9*size*dx,az+2.9*size*dz)>36.1)continue;
+    if(seats.some(({elements:m})=>Math.hypot(m[12]-ax,m[14]-az)<2.21))continue;
+    p[0]=ax;
+    p[2]=az;
+    nose[0]=-dx;
+    nose[2]=-dz;
+    return;
+  }
+  throw Error('No working room at basin '+[x,z]);
+}
+
 async function benches(scene,positions,capture) {
   const shelf=bronze({scale:.63,silt:.33,roughness:.95,metalness:.61});
   const burnished=bronze({scale:.32,silt:.065,roughness:.58,metalness:.81,wear:1.14});
@@ -65,7 +85,13 @@ async function benches(scene,positions,capture) {
       if(Math.abs(p[0])<4 && z>=-8) {
         p[1]+=.235;
         nearby.push({at:p,nose,back,size});
-      } else fingers.push(facing(p,nose,back,size));
+      } else {
+        // Full reach is 1.2 half-spans. Leave room above the stops
+        // even when a neighbour leans over the next basin.
+        p[1]=Math.max(p[1],1.02+size*1.23);
+        roomAtBench(x,z,a,p,nose,size,fingers);
+        fingers.push(facing(p,nose,back,size));
+      }
     }
     for(let i=0;i<12;i++){
       const a=tau*i/12;
@@ -100,21 +126,23 @@ function measure(scene,body,mat) {
   const a=Math.atan2(where.z,where.x)+.089;
   const offset=Math.hypot(where.x,where.z)-.04;
   const h=Math.max(1.32,where.y+.33);
+  // Leave room for the upper stop, its crystal and the fingertip.
+  const top=Math.max(h,.69*h+.321+.159);
   const foot=(angle,y,r=offset)=>[Math.cos(angle)*r,y,Math.sin(angle)*r];
   for(const side of [-1,1]){
     const theta=a+.164+side*.357, start=foot(theta,0,1.821);
-    grow(scene,mat.burnished,[start,foot(theta,.22,1.82),foot(theta,.806*h),foot(theta*.99,h),foot(a+.164,h+.012)],
+    grow(scene,mat.burnished,[start,foot(theta,.22,1.82),foot(theta,.806*top),foot(theta*.99,top),foot(a+.164,top+.012)],
       t=>.018+.021*(1-t)**3);
     oval(scene,mat.shelf,start,[.087,.09,.082]);
   }
   color.forEach((rgb,i)=>{
     const theta=a+i*.211+.033;
     const height=[where.y+.125,.69*h,.504*h][i], at=foot(theta,height);
-    grow(scene,mat.burnished,[foot(theta,.03,1.72),foot(theta,.17),at,foot(theta,h)],.0042);
+    grow(scene,mat.burnished,[foot(theta,.03,1.72),foot(theta,.17),at,foot(theta,top)],.0042).name='Guide wire '+i;
     const index=scene.children.length;
     const seed=new T.MeshBasicMaterial({color:new T.Color(rgb).multiplyScalar(2.8)});
     oval(scene,seed,at,[.044,.047,.044]);
-    oval(scene,mat.quartz,at,[.072,.096,.072],48);
+    oval(scene,mat.quartz,at,[.072,.096,.072],48).name='Glass stop '+i;
     hoop(scene,mat.burnished,{radius:.073,at,gauge:.0032,segments:52}).rotation.x=Math.PI/2;
     put(scene,halo(new T.Color(rgb).multiplyScalar(.52),.61),at);
     put(scene,new T.PointLight(rgb,.41,.98),at).userData.size=.042;
@@ -131,14 +159,14 @@ export async function trials({renderer,capture,fineness,marks}) {
   put(scene,new T.PointLight(0x598cff,16.2,6),[0,.41,0]).userData.size=.41;
   put(scene,new T.PointLight(0x999efa,16.7,5),[1.97,2.86,-.67]).userData.size=.49;
   put(scene,new T.PointLight(0xff934e,27,8),[-2.17,.48,-3.81]).userData.size=.19;
-  put(scene,new T.PointLight(0xffd399,9.6,6),[-1.64,2.23,3.02]).userData.noHaze=true;
+  put(scene,new T.PointLight(0xffca82,13.4,6),[-1.64,2.23,3.02]).userData.noHaze=true;
   scene.userData.sun=beam(scene,{from:[-12,12,-8],to:[0,0,-4],tint:0xb6653d,power:366,wide:.86,shadow:2048});
   cells(scene,{radius:37,lit:.064,bays:36,layers:5});
   const mat=await benches(scene,views,capture);
   const specimens=await worlds(scene,views,capture?2:fineness);
   const body=await swimmer(scene,{number:3,kind:'architects',at:[2.11,1.28,1.033],size:1.13,
     nose:[-1,-.69,-.12],back:[.02,1,.93],strength:1.38,phase:4.2,transmission:.24,scattered:.17,
-    build:[1.07,1.04,.92,1],posture:{energy:.29,spread:.45,left:.82,right:.57,point:.67,look:.71}});
+    build:[1.07,1.04,.92,1],posture:{held:{},energy:.29,spread:.45,left:.82,right:.57,point:.67,look:.71}});
   const instrument=put(scene,new T.Group());
   instrument.name='Three measures';
   const gauge=measure(instrument,body,mat);

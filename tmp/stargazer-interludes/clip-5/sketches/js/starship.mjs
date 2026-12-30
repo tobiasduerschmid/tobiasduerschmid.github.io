@@ -37,6 +37,7 @@ function shadows(shape, places) {
   const mesh = new T.InstancedMesh(shape, new T.MeshBasicMaterial({ colorWrite:false, depthWrite:false }), places.length);
   places.forEach((place, i) => mesh.setMatrixAt(i, place));
   mesh.castShadow = true;
+  mesh.userData.solid = false; // duplicate geometry used only for shadow maps
   mesh.frustumCulled = false;
   mesh.onBeforeShadow = () => { mesh.count = places.length; };
   mesh.onBeforeRender = () => { mesh.count = 0; };
@@ -47,6 +48,7 @@ function shadows(shape, places) {
 function slices({ levels, faults, material, lifts = [0] }) {
   const places = lifts.flatMap(y => Array.from({ length:12 }, (_, k) => new T.Matrix4().makeRotationY(-k*turn).setPosition(0, y, 0))), root = new T.Group(), ball = new T.Sphere();
   const meshes = levels.map(shape => { const mesh = new T.InstancedMesh(shape, material, places.length); mesh.frustumCulled = false; mesh.receiveShadow = true; root.add(mesh); return mesh; });
+  for (const mesh of meshes) mesh.userData.fixedInstances = true;
   const round = levels.at(-1).boundingSphere, shade = shadows(levels[film.ultra ? Math.min(2, levels.length - 1) : 0], places.filter((_, i) => lifts[Math.floor(i/12)] < 34));
   root.add(shade);
   /** EYE stands in the axes of the ship. FINE: how many points of the picture one metre is wide at a distance of one metre, for each point that a fault may be large. */

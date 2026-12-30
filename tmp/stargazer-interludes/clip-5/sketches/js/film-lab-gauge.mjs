@@ -68,12 +68,13 @@ export function gauge(parent,mat) {
   oval(arm,mat.amber,[0,-.453,.007],[.011,.037,.008],20);
   arm.rotation.z=.431;
   put(dial,new T.PointLight(0xff9147,.73,1.32),[-.17,-.06,.23]).userData.size=.061;
-  // The stop is nested between the fingers at the exhibition pose.
-  const at=[-.622,-.239,1.398], joint=[-.45,-1.115,1.373];
+  // Keep the moving pointer inboard of the operator's free hand.
+  // The opposing hand makes contact with the ignition lens.
+  const at=[-.343,-.19,1.24], joint=[-.45,-1.115,1.373];
   const lever=put(parent,new T.Group(),joint);
   lever.name='Left trigger';
   const grip=at.map((v,i)=>v-joint[i]);
-  const path=[[0,0,0],[-.025,.089,0],[-.159,.375,.048],[-.173,.672,.059],grip];
+  const path=[[0,0,0],[.031,.089,0],[.082,.375,-.032],[.119,.672,-.087],grip];
   grow(lever,mat.dark,path,t=>.009+.013*(1-t)**4);
   grow(lever,mat.gold,path.map(([x,y,z],i)=>[x+.021*Math.sin(Math.PI*i/4),y,z]),.0045);
   oval(lever,mat.gold,[0,0,0],[.053,.061,.051],25);

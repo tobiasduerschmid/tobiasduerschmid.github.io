@@ -4,18 +4,19 @@ import * as T from '/three/three.module.js';
 import {makeFirst} from './film-hall.mjs';
 import {rows} from './film-first-appearance.mjs';
 import {markFor} from './film-blocking.mjs';
-import {grasp} from './film-lamp-passage.mjs';
 import {answerTo} from './film-company-motion.mjs';
 import {dolly,track,fade,pulse} from './film-architect-camera.mjs';
-import {swimmer,hand} from './film-swimmers.mjs';
+import {swimmer} from './film-swimmers.mjs';
 import {stands} from './draft-kit.mjs';
 import {vec,put} from './film-forms.mjs';
 import {seedWorld} from './film-seed-world.mjs';
 import {sprig} from './film-seagrass.mjs';
 import {beam} from './film-light.mjs';
 
+// Rise over the near row's trailing tails before banking down toward
+// the pool. The long tail follows the leading wing over the same crest.
 const enter=track([
-  [202.653,10.56,4.93,11.9],[204.81,8.89,5.36,10.18],[206.78,5.29,4.88,9.11],
+  [202.653,10.56,5.61,11.9],[204.81,8.89,6.78,10.18],[206.78,5.29,4.88,9.11],
   [209.52,1.25,4.06,7.41],[210.79,.81,3.88,6.86],[212.88,.34,3.76,6.32],
   [214.15,.17,3.58,5.96],[216.78,.17,3.91,5.66],[220,.12,4.09,5.84],
   [223.85,-.37,4.57,6.47],[226.8,-.238,4.31,6.15],[229.25,-.32,4.27,6.51]
@@ -26,8 +27,8 @@ const launch=track([
 ]);
 function lenses(camera){
   const approach=dolly(camera,[
-    [202.653,[.48,8.1,-1.26],[8.61,4.41,11.16],43.4,.74,.12,14.9],
-    [205.333,[.65,7.33,1.13],[7.89,4.83,9.44],42.3,1.51,.14,11.84],
+    [202.653,[.48,8.78,-1.26],[8.61,5.09,11.16],43.4,.74,.12,14.9],
+    [205.333,[.65,8.41,1.13],[7.89,6.01,9.44],42.3,1.51,.14,11.84],
     [207.39,[-.53,6.46,2.3],[4.08,4.36,8.4],44.74,1.08,.15,7.86],
     [209.52,[-1.68,5.12,3.88],[1.28,4.,7.18],40.44,.27,.128,4.61]
   ]);
@@ -50,10 +51,37 @@ function lenses(camera){
   return t=>(t<209.52?approach:t<223.85?sink:green)(t);
 }
 
+// Rest the pale node on the two middle pads with room for the roots
+// between them. The thumbs open before the cutting is carried away.
+const cupped=[
+  [.52,.436,1.08,.75,.59],[.46,.16,1.01,.82],[.095,.045,.96,.74],
+  [-.095,.05,.98,.8],[-.42,.2,1.1,.81],[.56,.47,1.13,.74,.56]
+];
+const offered=[
+  [1.06,.21,.7,.19,.12],[.16,.11,.26,.21],[.055,.08,.19,.065],
+  [-.055,.06,.21,.106],[-.18,.12,.28,.17],[1.11,.22,.62,.16,.14]
+];
+
+function offering(body,t,{present,show,talk,send}) {
+  const open=fade(211.91,212.58,t);
+  const fingers=cupped.map((row,i)=>{
+    const loose=i===0||i===5?fade(211.81,212.39,t):open;
+    return row.map((a,j)=>T.MathUtils.lerp(a,offered[i][j],loose));
+  });
+  const wrist=vec(.532-.137*present+.11*send,-.242+.135*talk-.093*send,
+    -.724-.157*present+.186*send);
+  const upright=new T.Quaternion().setFromAxisAngle(vec(0,1,0),.34-.47*show+.165*talk);
+  const turn=upright.clone().multiply(new T.Quaternion(1,0,0,0));
+  const seat=vec(0,-.071,.235).applyQuaternion(turn).add(wrist.clone().applyQuaternion(body.quaternion))
+    .multiply(body.scale).add(body.position);
+  turn.premultiply(body.quaternion.clone().invert());
+  return {seat,upright,wrist,turn,fingers,out:[.75,-1,.17]};
+}
+
 async function arrival(scene){
   const guest=await swimmer(scene,{kind:'skeptics',number:14,at:enter(203),size:1.26,
     strength:1.69,build:[1.06,.94,1.03,1],transmission:.61,
-    posture:{held:{right:grasp(1,0)}}});
+    posture:{held:{}}});
   const clipping=sprig(scene);
   const boundary=new T.Plane(vec(0,1,0),-1.58);
   clipping.root.traverse(mesh=>{if(mesh.material)mesh.material.clippingPlanes=[boundary];});
@@ -67,7 +95,7 @@ async function arrival(scene){
     const present=pulse(205.08,210.51,213.31,215.98,t);
     const talk=pulse(206.28,208.11,209.29,210.15,t);
     const swim=1-fade(207.62,210.73,t);
-    const show=fade(209.54,212.14,t),send=fade(212.34,213.38,t);
+    const show=fade(209.54,212.14,t),send=fade(212.67,213.43,t);
     const focus=pulse(211.14,213.32,214.08,216.57,t);
     const green=fade(223.72,224.5,t);
     const pos=enter(t),nose=[-.74+.52*show,-.2-.46*focus+.08*talk,-.93];
@@ -75,11 +103,11 @@ async function arrival(scene){
     const body=guest.root;
     body.rotateZ(-.23*present+.09*Math.sin(.63*t)+.38*green);
     body.position.y+=.061*Math.sin(1.39*t);
-    const withdraw=1-present;
-    const hold=grasp(1-send,.37*withdraw+.46*send,.78);
-    hold.wrist.x-=.262*present;hold.wrist.y+=.28*talk-.28*focus;
+    const hold=offering(body,t,{present,show,talk,send});
     guest.swim(.66*(t-197.54),{look:.72+.23*present,energy:.34+.31*swim,bank:.05,spread:.75,
-      left:.31+.43*talk+.18*green,right:.86,held:{right:hold}});
+      gaze:[-.185*talk+.16*present,.095*talk-.22*focus+.17*green],
+      cradle:{left:.185*talk-.093*focus,right:-.09*present+.145*send},
+      left:.31+.16*talk+.16*green,right:.86,held:{right:hold}});
     body.updateMatrixWorld(true);
     edge.position.copy(body.position).add(vec(-1.65,2.42,3.06));
     edge.target.position.copy(body.position);
@@ -87,12 +115,17 @@ async function arrival(scene){
     edge.intensity=(79+48*present)*dark;
     wash.position.copy(body.position).add(vec(-.13,1.04,-1.14));
     wash.intensity=2.83*dark;
-    const {root,clock}=clipping;
-    root.position.copy(hand(guest,1)).lerp(vec(...launch(t)),send);
-    root.rotation.set(.17*Math.cos(1.73*t)+.58*send,1.16*t,-.22-.24*Math.cos(t)-send*.73);
-    root.scale.setScalar((1+.34*present)*(1-.992*fade(214.18,217.43,t)));
+    const {root}=clipping;
+    root.position.copy(hold.seat).lerp(vec(...launch(t)),send);
+    // Lift clear of the opening pads before rolling down into the current.
+    root.position.y+=.291*pulse(212.08,212.71,212.94,213.37,t);
+    root.quaternion.copy(hold.upright);
+    root.rotateY(send*(.62+.73*(t-212.46)));
+    root.rotateX(send*(.58+.17*Math.cos(1.73*t)));
+    root.rotateZ(send*(-.92-.24*Math.cos(t)));
+    root.scale.setScalar((1.34-.34*send)*(1-.992*fade(214.18,217.43,t)));
     root.visible=t<215.23;
-    clock.value=t;
+    if(root.visible)clipping.sway(t);
     lamp.position.copy(root.position).add(vec(.11,.29,-.13));
     lamp.intensity=.125*root.scale.x*(1-fade(214,214.54,t));
     return root;
@@ -157,8 +190,12 @@ export async function visitor(tools){
     const cutting=guest.perform(t);
     const watch=fade(205.61,209.77,t)*(1-fade(211.14,213.71,t))+fade(224.29,226.78,t);
     guide.swim(13.07+.47*t,{glide:.54,look:.71+.17*watch,energy:.39,bank:-.29,left:.32+.3*watch,
-      right:.89-.34*watch,spread:.81});
-    stands(guide,[4.11,4.59+.087*Math.sin(.71*t),8.32],[-.79-.75*watch,-.77+.49*watch,-1+.53*watch],[-.17,1,-.17],1.58);
+      gaze:[-.184*watch,.092*watch-.169*pulse(211.5,213.47,215.53,218.06,t)],
+      right:.89-.34*watch-.39*pulse(205.91,206.7,207.34,208.61,t),spread:.81});
+    // Watch from above the visitor's approach, then descend behind the cutting.
+    const aside=1-fade(209.45,215.84,t);
+    const perch=[4.11-.87*aside,4.59+1.65*aside+.087*Math.sin(.71*t),8.32+2.54*aside];
+    stands(guide,perch,[-.79-.75*watch+1.32*aside,-.77+.49*watch-.54*aside,-1+.53*watch],[-.17,1,-.17],1.58);
     crowd(t,guest.guest.root.position,t<211.34?205.64:t<214.72?205.64+(t-205.64)*fade(211.34,214.72,t):224.13);
     answer(t);
     world.draw(camera,t,cutting);

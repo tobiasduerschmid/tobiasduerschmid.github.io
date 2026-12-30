@@ -55,7 +55,7 @@ export async function seedWorld(tools,pool) {
     below.root.position.copy(cutting.position);
     below.root.quaternion.copy(cutting.quaternion);
     below.root.scale.copy(cutting.scale);
-    below.clock.value=t;
+    if(below.root.visible)below.sway(t);
     lens.copy(camera);
     lens.fov=2*Math.atan(1.19*Math.tan(camera.fov*Math.PI/360))*180/Math.PI;
     lens.updateProjectionMatrix();lens.updateMatrixWorld();

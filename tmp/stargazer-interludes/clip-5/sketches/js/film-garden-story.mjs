@@ -9,6 +9,7 @@ import { crescent } from './film-garden-crescent.mjs';
 import { probe } from './film-garden-probe.mjs';
 import { patina } from './film-garden-patina.mjs';
 import { daylight,throughLeaves } from './film-garden-sea.mjs';
+import { traffic } from './film-garden-traffic.mjs';
 import { observeStar } from './film-window-star.mjs';
 
 function stopOnTheBeat(frame){
@@ -17,9 +18,10 @@ function stopOnTheBeat(frame){
   return {...frame,time,seconds,progress:seconds/frame.duration};
 }
 
-export async function gardenStory(tools){
+export async function gardenStory(tools,{meal,field,plant}={}){
   const reef=await createReef(tools),{scene,camera}=reef;
   const live=!tools.capture,water=daylight(reef,live);
+  const current=await traffic(scene,tools.rest);
   const [row,evening,after,flora]=await Promise.all([
     furnish(scene,36,live),furnish(scene,44,live),furnish(scene,66,live),flowerLibrary()]);
   // The sand is the lowest opaque surface. It receives the beam shadows
@@ -33,7 +35,8 @@ export async function gardenStory(tools){
   }
   patina(evening.root);
   patina(after.root);
-  const party=await crescent(evening,flora,live),search=probe(after);
+  plant?.(evening.root);
+  const party=await crescent(evening,flora,live,meal),search=probe(after,field);
   const count=years(row,flora),sunbeam=throughLeaves(row);
   const star=await observeStar(scene,tools);
   const dome=scene.getObjectByName('Starlight through water');
@@ -58,7 +61,7 @@ export async function gardenStory(tools){
       if(row.root.visible)sunbeam(frame,count(frame,camera));
       else if(after.root.visible)search(frame,camera);
       else party(frame,camera);
-      water(frame,after.root.visible ? after:evening);
+      water(frame,after.root.visible ? after:evening,current(frame));
       dome.visible=n===39;
       if(dome.visible&&!frame.studio)star.update(camera,frame.seconds,0,.06);
     },

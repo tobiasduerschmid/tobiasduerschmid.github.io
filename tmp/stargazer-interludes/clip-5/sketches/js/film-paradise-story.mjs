@@ -3,32 +3,43 @@ import {lagoon} from './film-lagoon.mjs';
 import {sea} from './film-sea.mjs';
 import {mirrors} from '/js/light-mirrors.mjs';
 import {waterCrossing} from './film-water-crossing.mjs';
-import {alongPath,curve} from '/js/cosmos-path.mjs';
-import {look} from './draft-kit.mjs';
+import {bayView,reefView} from './film-paradise-path.mjs';
+import {fade,between} from './film-architect-camera.mjs';
 
-const channel=[
-  [178.05,[-1.11,3.62,4.26],[-.11,.03,-.31],-.121],
-  [178.91,[-.76,2.26,4.39],[-.21,.17,-.67],-.075],
-  [179.96,[.31,1.016,4.52],[-.98,1.37,-2.02],-.031],
-  [180.57,[.53,.82,3.84],[-.74,1.2,-.79],.009],
-  [181.52,[.61,1.018,2.88],[.194,1.16,1.14],.027],
-  [182.28,[.91,1.25,2.93],[.67,1.54,1.36],.023],
-  [182.97,[1.23,2.5,2.24],[.72,3.44,-.26],-.033],
-  [183.58,[1.36,3.68,1.44],[.04,4.39,-4.14],0]
-];
-const times=channel.map(c=>c[0]);
-const focal=curve(times,[66,65,61.5,58,50,55,54,44]);
-const distance=curve(times,[3.08,3.6,3.64,2.47,1.47,1.35,2.41,5]);
-const iris=curve(times,[0,.09,.091,.128,.135,.074,.01,0]);
-
-function follow(reef,frame){
-  reef.update(frame);
-  const t=frame.time;
-  const [eye,aim,roll]=alongPath(channel,t);
-  look(reef.camera,eye,aim,{roll,fov:focal(t),focus:distance(t),aperture:iris(t)});
+// The renderer develops the composite with the active set. Until it
+// fills the lens, let the previous set keep its exposure and contrast.
+// Depth effects are only meaningful on the geometry which produced them.
+function sharedLight(space,reef,surface){
+  const air=space.scene.userData.look, day=reef.scene.userData.look, sky=surface.scene.userData.look;
+  const orbitStart={...air}, reefStart={...day}, skyStart={...sky};
+  const fields=['exposure','bloom','warmth','vignette','clarity','vibrance','grain'];
+  function change(source,target,k){
+    for(const key of fields)target[key]=between(source[key],target[key],k);
+  }
+  return {
+    reset(){Object.assign(air,orbitStart);Object.assign(day,reefStart);Object.assign(sky,skyStart);},
+    set(t){
+      if(t>=178.24&&t<179.33){
+        change(day,air,1-fade(178.24,178.92,t));
+      }
+      if(t>=179.33&&t<179.85){
+        const settled=fade(179.33,179.85,t);
+        day.shade*=settled;
+        day.haze*=settled;
+        day.lampHaze*=settled;
+      }
+      if(t>182.45&&t<183.58){
+        const submerged=1-fade(182.45,182.94,t);
+        day.shade*=submerged;
+        day.haze*=submerged;
+        day.lampHaze*=submerged;
+        if(t>=182.94)change(day,sky,fade(183.04,183.5,t));
+      }
+    }
+  };
 }
 
-export async function newWorld(tools){
+export async function newWorld(tools, stage){
   const catalogue=await starWaterData();
   const space=await oceanWorlds({...tools,catalogue});
   const reef=await lagoon(tools);
@@ -37,30 +48,39 @@ export async function newWorld(tools){
   const probe=mirrors(tools.renderer);
   probe.prepare(reef,{time:181.5,name:'channel',seconds:0});
   reef.scene.userData.ownMirrors=true;
-  const surface=await sea(tools,undefined,{catalogue,moving:true});
+  const surface=await sea(tools,undefined,{catalogue,moving:true,viewAt:bayView});
+  const sun=surface.scene.getObjectByName('Molecular clouds').material.uniforms.sunRay;
+  stage?.({space,reef,surface});
   const cross=await waterCrossing(tools);
+  const lights=sharedLight(space,reef,surface);
   let active=space;
   return {
     get scene(){return active.scene;},get camera(){return active.camera;},
     update(frame){
       cross.clear();
       const t=frame.time;
+      lights.reset();
       if(t<179.33)space.update(frame);
-      if(t>=178.24&&t<183.58)follow(reef,frame);
+      if(t>=178.24&&t<183.58){
+        reef.update(frame);
+        reefView(reef,t);
+      }
       if(t>=182.94)surface.update(frame);
-      active=t<178.24?space:t<182.94?reef:surface;
-      if(t>=178.24&&t<179.33)cross.blend(space,reef,(t-178.24)/1.09,false);
-      if(t>=182.94&&t<183.58)cross.blend(reef,surface,(t-182.94)/.64,true);
+      lights.set(t);
+      active=t<179.33?space:t<182.94?reef:surface;
+      if(t>=178.24&&t<179.33)cross.dive(space,reef,(t-178.24)/1.09);
+      if(t>=182.94&&t<183.58)cross.blend(reef,surface,(t-182.94)/.64,sun.value);
     },
     dispose(){probe.dispose();cross.dispose();space.dispose?.();reef.dispose?.();surface.dispose?.();}
   };
 }
 
-export async function departures(tools){
+export async function departures(tools, stage){
   const {shoreScene}=await import('./film-farewell.mjs');
   const full=await shoreScene(tools,false),alone=await shoreScene(tools,true);
   const {crossingHome}=await import('./film-crossing-home.mjs');
   const reef=await crossingHome(tools,alone);
+  stage?.({full,alone,reef});
   const cross=await waterCrossing(tools);
   let active=full;
   return {

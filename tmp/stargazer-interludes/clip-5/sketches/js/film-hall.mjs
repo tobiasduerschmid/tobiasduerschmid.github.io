@@ -59,15 +59,18 @@ function firstRays(scene) {
 }
 
 function witnessRing(parent,brightness){
-  const random=lots(29), gestures=[[.78,.12],[.23,.86],[.51,.26],[.76,.79],[.11,.27]];
+  const random=lots(29), gestures=[[.78,.29],[.23,.86],[.51,.26],[.76,.79],[.30,.27]];
   const companies=gestures.map(()=>[]);
   // Twos and threes in the shallows, a few higher up the bank. They all
   // watch the stream, but the nearest of each group leans over first.
   for(let n=0;n<23;n++){
-    const angle=-.456+n*.187+.037*Math.sin(n*2.6)+.025*random();
+    const angle=-.456+n*.187+.021*Math.sin(n*2.6)+.025*random();
     const taller=n%5===2||n%6===5;
     const setback=taller?1.26+random():-.43+.99*random();
-    const height=(taller?2.09:1.02)+.83*random()+.25*Math.sin(1.72*n);
+    // A few of the near witnesses rise to look over a companion.
+    // The lower ones still have room to gesture above the sand.
+    const high=n===2||n===15||n===20;
+    const height=(high?3.23:taller?2.09:1.34)+.83*random()+.25*Math.sin(1.72*n);
     const body=shore(angle,setback,height);
     const turn=angle+.55*(random()-.5), roll=.90*(random()-.5);
     const size=(taller?.86:n%4===1?.71:.99)+.33*random();

@@ -57,6 +57,27 @@ export function arms(bones, form = grownForm) {
   const inModel = bones.map(({ at, axes }) => new T.Matrix4().makeBasis(...axes.map(a => new T.Vector3(...a))).setPosition(...at));
   const away = inModel.map(m => m.clone().invert());
   const local = bones.map(({ parent }, i) => parent < 0 ? inModel[i].clone() : away[parent].clone().multiply(inModel[i]));
+  // The observatory follows a single cast through childhood. Measure from
+  // bind space every time, including a seek backwards across the growth.
+  const young = form === childForm;
+  const rest = young ? local.map(matrix => matrix.clone()) : null;
+  let maturity = young ? 0 : 1;
+  function grow(fraction) {
+    if (!young || fraction === maturity) return;
+    maturity = fraction;
+    const lengths = {};
+    for (const [bone, axes] of Object.entries(childForm)) {
+      lengths[bone] = axes.map(value => mix(value, 1, fraction));
+    }
+    local.forEach((matrix, i) => {
+      matrix.copy(rest[i]);
+      shapes[i].copy(shapeOf(i)).lerp(thumb(digitOf(i)) && i > 2 ? thumbExtent : unit, fraction);
+    });
+    stretch(local, lengths);
+    longs[0] = bones[0].long*lengths.arm[2];
+    longs[1] = bones[1].long*lengths.fore[2];
+  }
+  const unit = new T.Vector3(1,1,1);
   stretch(local, form);
   const home = local.map(m => new T.Quaternion().setFromRotationMatrix(m));
   // The angle at which each finger leaves the hand, seen from its back.
@@ -108,6 +129,12 @@ export function arms(bones, form = grownForm) {
     // down and away from the crown until the fingers are past the nose.
     const out = stage(0, .20)*(1 - stage(.28, .61)), clear = stage(.22, .47)*(1 - stage(.50, .78));
     q.premultiply(r.setFromAxisAngle(Z, 1.08*out)).premultiply(r.setFromAxisAngle(sweep, -.55*clear));
+    // The two folded palms travel on either side of the keel. Abduct
+    // before unfurling, or the two webs cross as the elbows roll down.
+    q.premultiply(r.setFromAxisAngle(Y, .23*(1 - stage(.096,.203))));
+    // Leave room under a descending wing. The elbow leads the folded
+    // fingers down about ten degrees, then releases as the arm opens.
+    q.premultiply(r.setFromAxisAngle(X, .18*(1 - stage(.16,.29))));
     set(0, q.premultiply(r.copy(home[0]).invert()), first + 2, true);
     const elbow = stage(0, .92), bend = mix(.46, .16, elbow) + 1.80*sin(Math.PI*elbow**.8) + .03*sin(.39*at + 1);
     // The elbow is a hinge across the upper arm.
@@ -147,14 +174,22 @@ export function arms(bones, form = grownForm) {
   /** Solve the elbow with the wrist planted. OUT: the side to which the elbow points. */
   function plant(first, wrist, side = [1,-.45,0], turn) {
     const reach = wrist.clone().sub(new T.Vector3(...bones[0].at));
-    const length = min(reach.length(), .995*(longs[0]+longs[1])), axis = reach.clone().normalize();
+    const length = T.MathUtils.clamp(reach.length(), Math.abs(longs[0]-longs[1])+.001, .995*(longs[0]+longs[1]));
+    const axis = reach.lengthSq() > 1e-10 ? reach.clone().normalize() : Z.clone().negate();
+    // Solve both links against the same reachable point. Using the raw
+    // target for the forearm would move the wrist sideways at full reach.
+    reach.copy(axis).multiplyScalar(length);
     const along = (length*length + longs[0]**2 - longs[1]**2)/(2*length);
     const out = new T.Vector3(...side);
+    if (Math.abs(out.clone().normalize().dot(axis)) > .99999) out.copy(Math.abs(axis.x)<.8 ? X : Y);
     out.addScaledVector(axis,-out.dot(axis)).normalize();
     const upper = axis.multiplyScalar(along).addScaledVector(out, Math.sqrt(max(0, longs[0]**2 - along**2)));
     const fore = reach.sub(upper);
     aim(0, first+2, upper, fore);
-    const back = new T.Vector3(1,.45,0);
+    // Continue the upper arm's bend plane through the elbow before
+    // distributing the wrist roll. A fixed world axis can invert the
+    // elbow's half-turn skin when the forearm points along that axis.
+    const back = turn ? upper.clone().negate() : new T.Vector3(1,.45,0);
     if (turn) {
       // Half of what the hand is turned about the forearm is taken by the elbow, half by the wrist: a forearm turns along its whole length.
       const along_ = fore.clone().normalize(), own_ = back.clone().addScaledVector(along_, -back.dot(along_)).normalize(), wanted = new T.Vector3(0,1,0).applyQuaternion(turn);
@@ -276,5 +311,5 @@ export function arms(bones, form = grownForm) {
     matrices[0].identity();
     matrices[SIDE].identity();
   }
-  return { matrices, pose, get twist() { return twist; }, reach:longs[0] + longs[1], shoulder:new T.Vector3(...bones[0].at) };
+  return { matrices, pose, grow, get twist() { return twist; }, get reach() { return longs[0] + longs[1]; }, shoulder:new T.Vector3(...bones[0].at) };
 }

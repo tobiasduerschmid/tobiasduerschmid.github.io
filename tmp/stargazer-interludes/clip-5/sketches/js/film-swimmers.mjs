@@ -46,7 +46,14 @@ export function mark(material,kind,strength,transmission=1) {
       float membrane=smoothstep(.19,.62,abs(vRest.x))*step(vSkin.x,.634);
       diffuseColor.rgb*=1.-spots.b*.86;
       float glowLine=spots.r*2.75+spots.g*.72;
-      totalEmissiveRadiance=skin.glow+organTint*(glowLine+.072*membrane*membrane);
+      // Let a little pressure travel from the nape along each row of
+      // organs. Cup rims stay dark while their lenses catch the key.
+      float pulseAt=2.16*vWake.x+.24*sin(.83*vWake.x)-5.9*length(vRest.xz-vec2(0.,-.61));
+      float lens=smoothstep(.075,.61,glowLine);
+      roughnessFactor=mix(roughnessFactor,.21,lens);
+      skin.reflection+=vec3(.011,.019,.023)*lens;
+      float signal=glowLine*(.974+.086*sin(pulseAt)+.026*sin(2.*pulseAt-.79));
+      totalEmissiveRadiance=skin.glow+organTint*(signal+.044*membrane*membrane);
       vec3 tint=normalize(organTint);
       vec3 transmitted=skin.through;
       // Re-emission in the membrane lets the group's pigment show through a gold backlight.
@@ -73,6 +80,27 @@ function ribbon(root) {
       t=>.017*(1-.86*t*t));
   }
 }
+// A juvenile keeps its own scattered blue-green organs even in the
+// amber light of the ship. Keep the scattered pattern independent of age.
+export function youngSkin(material, youth = {value:1}) {
+  const original=material.onBeforeCompile;
+  material.customProgramCacheKey=()=>'young-skin';
+  material.onBeforeCompile=shader=>{
+    original(shader);
+    shader.uniforms.juvenileCoat=youth;
+    shader.fragmentShader='uniform float juvenileCoat;\n'+shader.fragmentShader.replace(
+      'skin.through = exp(-mix(round_, sheet, wing));',`
+      float edgeLight=smoothstep(.42,.83,u+.1*drift-.13*inside.r);
+      skin.through=exp(-mix(round_,sheet,wing))*mix(1.,mix(.048,.84,edgeLight),juvenileCoat);
+    `).replace('skin.colour += sheen*scales*(.10 + .45*grazing);',`
+      skin.colour+=sheen*scales*(.10 + .45*grazing);
+      float bands=pow(abs(sin(18.*leaf.x+6.*leaf.y+drift*1.31)),3.);
+      float lightness=.38+wing*mix(.13,1.65,bands)*smoothstep(.14,.34,u);
+      skin.colour+=juvenileCoat*vec3(.009,.080,.072)*lightness*(.4+inside.r+layers.g)*(.57+.6*cells.z)*(1.-limb)*smoothstep(.02,.28,vUp);
+    `);
+  };
+}
+
 export async function swimmer(parent, {
   number, child=0, kind, at, nose=[0,1,0], back=[0,0,1], size=1.25,
   level=2, build, strength=1, transmission=1, posture={}, phase=1, scattered=child ? 3.75 : .58
@@ -82,21 +110,8 @@ export async function swimmer(parent, {
   if(build) one.self.build.set(...build);
   if(child) {
     one.self.body.set(1.04,.92,.8,number);
-    const material=one.mesh.material, original=material.onBeforeCompile;
-    material.customProgramCacheKey=()=>'young-skin';
-    material.onBeforeCompile=shader=>{
-      original(shader);
-      shader.fragmentShader=shader.fragmentShader.replace(
-        'skin.through = exp(-mix(round_, sheet, wing));',`
-        float edgeLight=smoothstep(.42,.83,u+.1*drift-.13*inside.r);
-        skin.through=exp(-mix(round_,sheet,wing))*mix(.048,.84,edgeLight);
-      `).replace('skin.colour += sheen*scales*(.10 + .45*grazing);',`
-        skin.colour+=sheen*scales*(.10 + .45*grazing);
-        float bands=pow(abs(sin(18.*leaf.x+6.*leaf.y+drift*1.31)),3.);
-        float lightness=.38+wing*mix(.13,1.65,bands)*smoothstep(.14,.34,u);
-        skin.colour+=vec3(.009,.080,.072)*lightness*(.4+inside.r+layers.g)*(.57+.6*cells.z)*(1.-limb)*smoothstep(.02,.28,vUp);
-      `);
-    };
+    one.coat={value:1};
+    youngSkin(one.mesh.material,one.coat);
   }
   one.root.name=(kind??'Friends')+' · '+number+(child?' · young':'');
   one.mesh.name='Swimmer';
@@ -113,6 +128,35 @@ export async function swimmer(parent, {
   one.root.updateMatrix();
   return one;
 }
+// One extended finger, three folded fingers and the opposing thumbs.
+// The centre of the second long digit's pad, fitted to the skinned high
+// resolution hand at this flexion. Its terminal cap has a 7 mm radius.
+const contactFinger=[.23,-.062,.051,.115];
+const contactPad=vec(-.0148,-.0106,.415);
+
+/** Meet a control at the given pad centre. The palm frame is in the same
+ * space as the swimmer. The arm solver mirrors a left arm after posing. */
+export function touchControl(one,side,point,orientation,pressure) {
+  const {root}=one;
+  const inv=root.quaternion.clone().invert();
+  const wrist=point.clone().sub(root.position).applyQuaternion(inv).divide(root.scale);
+  const turn=inv.multiply(orientation);
+  if(side<0){wrist.x*=-1;turn.y*=-1;turn.z*=-1;}
+  wrist.sub(contactPad.clone().applyQuaternion(turn));
+  const fold=1-pressure;
+  // The fingertip leaves the glass before the remaining joints relax.
+  const spread=.075*fold;
+  const fingers=[
+    [.76+spread,.5,.84,.55-.29*fold,.28],
+    [.48-spread,.51-.24*fold,.76-.31*fold,.49-.27*fold],
+    [contactFinger[0],contactFinger[1]+.28*fold,contactFinger[2]+.38*fold,contactFinger[3]+.19*fold],
+    [-.14+spread,.56-.23*fold,.81-.29*fold,.52-.22*fold],
+    [-.43+spread,.67-.26*fold,.9-.31*fold,.58-.26*fold],
+    [.71+spread,.55,.87,.65-.25*fold,.31]
+  ];
+  return {wrist,turn,out:[.82,-1,.14],fingers};
+}
+
 /** Position of the middle of the cupped hand in the parent's coordinates. */
 export function hand(one, side=1) {
   const p=palm.clone();

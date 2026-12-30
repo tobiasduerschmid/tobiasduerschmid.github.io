@@ -1,6 +1,7 @@
 // The stellar catalogue is made in Blender in 3D. Dust between those stars
 // reddens their light and makes a broken, slanting river across the sea.
 import * as T from '/three/three.module.js';
+import {openSkyGrain} from './film-bay-grain.mjs';
 import { lots } from './draft-kit.mjs';
 import { seaMotion } from '/js/voidbound/film-swell.mjs';
 
@@ -14,15 +15,15 @@ function grains() {
   return map;
 }
 
-const cloud=`
+const catalogueGrain=`
   uniform sampler2D grains;
-  uniform mat3 belt;
-  varying vec3 line;
   float roll(vec2 p){
     vec2 fraction=fract(p);
     fraction=fraction*fraction*(3.-2.*fraction);
     return texture2D(grains,(floor(p)+fraction+.5)/256.).r;
   }
+`;
+const cloudLayers=`
   const mat2 rake=mat2(.751,.660,-.660,.751);
   float clouds(vec2 p){
     float a=.52,f=0.;
@@ -33,6 +34,13 @@ const cloud=`
     }
     return f;
   }
+`;
+
+export const skyNoise=catalogueGrain+cloudLayers;
+export const paradiseSky=openSkyGrain+cloudLayers;
+const cloud=`
+  uniform mat3 belt;
+  varying vec3 line;
   float bell(float x){return exp(-x*x);}
   void main(){
     vec3 look=normalize(line),row=belt*look;
@@ -69,7 +77,7 @@ const cloud=`
     gl_FragColor=vec4(air+mist*veil*(.51+1.31*dust),1.);
   }`;
 
-function dust(basis) {
+function dust(basis,noise) {
   const material=new T.ShaderMaterial({
     uniforms:{grains:{value:grains()},belt:{value:new T.Matrix3().set(...basis.flat())}},
     side:T.BackSide,depthWrite:false,
@@ -77,7 +85,7 @@ function dust(basis) {
       line=position;
       gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
     }`,
-    fragmentShader:cloud
+    fragmentShader:noise+cloud
   });
   const dome=new T.Mesh(new T.SphereGeometry(7650,160,80),material);
   dome.name='Molecular clouds';
@@ -139,8 +147,8 @@ export function lights({positions,radii,colours},buffer,plankton=null) {
   return field;
 }
 
-export function milkyWay(meta,data) {
+export function milkyWay(meta,data,paradise=false) {
   const sky=new T.Group();
-  sky.add(dust(meta.basis),lights(meta.Suns,data));
+  sky.add(dust(meta.basis,paradise?paradiseSky:skyNoise),lights(meta.Suns,data));
   return sky;
 }

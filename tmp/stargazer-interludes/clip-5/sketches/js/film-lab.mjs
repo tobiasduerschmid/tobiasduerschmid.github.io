@@ -84,13 +84,29 @@ function controls(scene,mat,body,side) {
   const contact=a.distanceTo(anchor)<b.distanceTo(anchor)?a:b;
   const at=contact.clone().lerp(anchor,.067);
   const sphere=oval(scene,mat.glass,at.toArray(),[.079,.079,.079]);
+  sphere.name='Ignition control';
+  const reflection=put(sphere,new T.PointLight(0xffbc67,.026,1.24));
+  reflection.userData.noHaze=true;
+  reflection.userData.size=.044;
   const ring=hoop(scene,mat.gold,{at:at.toArray(),radius:.098,gauge:.009,segments:40});
+  ring.name='Ignition bezel';
   ring.lookAt(...eye);
   oval(scene,mat.amber,sphere.position.toArray(),[.035,.035,.035]);
   const p=at.clone().sub(anchor), angle=Math.atan2(p.z,p.x);
-  const q=anchor.clone().add(vec(...here(angle,1.44,-1.115)));
-  grow(scene,mat.dark,[q.toArray(),q.clone().lerp(at,.25).add(vec(side*.24,0,.23)).toArray(),
-    at.clone().add(vec(0,-.24,.062)).toArray(),at.toArray()],t=>.012+.018*(2*t-1)**4);
+  // Route the stem to the back of the lens. Leave the near side open
+  // along the whole path of the hand, including its recoil.
+  const arm=contact===a?side:-side;
+  const aim=vec(-.06*arm,.125,-.985).normalize();
+  const axis=aim.clone().applyQuaternion(body.root.quaternion);
+  const q=anchor.clone().add(vec(...here(angle,1.02,-.86)));
+  const socket=at.clone().addScaledVector(axis,.195);
+  const shoulder=q.clone().lerp(socket,.37).add(vec(-side*.058,.042,-.061));
+  grow(scene,mat.dark,[q.toArray(),shoulder.toArray(),socket.toArray(),at.toArray()],
+    t=>.012+.018*(2*t-1)**4).name='Ignition support';
+  const palm=new T.Quaternion().setFromUnitVectors(vec(0,0,-1),aim)
+    .multiply(new T.Quaternion(0,1,0,0)).premultiply(body.root.quaternion);
+  const pad=at.clone().addScaledVector(aim.applyQuaternion(body.root.quaternion),-.079-.007*body.root.scale.x);
+  return {arm,pad,palm,reflection};
 }
 
 async function hands(scene,mat) {
@@ -103,10 +119,10 @@ async function hands(scene,mat) {
     const body=await swimmer(scene,{number:3+11*i,kind:'architects',at:pos.addScaledVector(way,.28).toArray(),
       nose:way.clone().multiplyScalar(fore?.75:.85).add(vec(0,fore?.32:.45,0)).toArray(),
       back:way.clone().multiplyScalar(fore?-.8:-1).add(vec(0,fore?.55:.35,0)).toArray(),
-      size,phase:8.72+7*i,level:fore?2:1,strength:fore?1.1:.86,transmission:fore?.082:.22,scattered:.04,
-      posture:{energy:.46,left:i?.67:.88,right:.69,point:i?0:.52,spread:.8,look:.3}});
-    if(fore)controls(scene,mat,body,i===0?-1:1);
-    cast.push({body,at:body.root.position.clone()});
+      size,phase:8.72+7*i,level:fore?2:1,strength:fore?1.1:.86,transmission:fore?.135:.22,scattered:.04,
+      posture:{held:fore?{}:undefined,energy:.46,left:i?.67:.88,right:.69,point:i?0:.52,spread:.8,look:.3}});
+    const control=fore?controls(scene,mat,body,i===0?-1:1):null;
+    cast.push({body,at:body.root.position.clone(),control});
   }
   return cast;
 }
@@ -149,6 +165,8 @@ function froth(scene) {
   const wall=glass({refracts:true,transparent:true,depthWrite:false,opacity:.085,thick:3.4,ior:1.18,roughness:.013,color:0xfffbf3,
     attenuationColor:0xfff6ee,attenuationDistance:1.2,iridescence:.24});
   const shock=form(scene,new T.SphereGeometry(2.24,152,96),wall,centre);
+  shock.name='Pressure wave in water';
+  shock.userData.solid=false;
   shock.castShadow=false;
   shock.renderOrder=14;
   wall.customProgramCacheKey=()=>'pressure-front';
@@ -199,7 +217,9 @@ async function make({renderer,capture,marks}) {
     [[3.91,3.99,-5.23],[3.12,3.79,-3.428],10.2,.91,4.8,[5.40,3.79,-6.88]]
   ]);
   for(const sign of [-1,1]) {
-    waterBounce(scene,[sign*.76,1.41,.33],[sign*1.34,2.04,-.85],6.53,4.4,0x9eafff);
+    waterBounce(scene,[sign*.76,1.41,.33],[sign*1.34,2.04,-.85],8.43,4.4,0xa4bfff);
+    // The amber receiver on either side catches the rear of the web.
+    waterBounce(scene,[sign*2.51,2.62,-2.16],[sign*1.43,1.76,-.92],9.6,3.92,0xffbf72);
   }
   place(scene,marks);
   return {...still(set,renderer,{...view,probe:[0,3.12,-1.79],reflections:.18}),

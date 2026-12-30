@@ -12,10 +12,12 @@ import { reefGround } from '/js/reef-ground.mjs';
 import { reefLife } from './film-reef-life.mjs';
 import { cameraAt, childAt, dayAt, elderAt, handover, opened, starts, wayOf, windowMotion, windowTime, yearsLater } from '/js/reef-journey.mjs';
 import { reefLantern, visitorsAtGlass } from '/js/film-reef-lantern.mjs';
-import { recordingMirror } from '/js/recording-mirror.mjs';
+import { operatorInGlass } from './film-operator.mjs';
 import { withMind } from '/js/reef-mind.mjs';
+import { newRoad } from '/js/reef-mind-road.mjs';
+import { unpacked } from '/js/reef-store.mjs';
 import { reflectionOn } from '/js/reef-reflection.mjs';
-import { movingWater } from '/js/reef-road.mjs';
+import { builders, movingWater } from '/js/reef-road.mjs';
 import { shared } from '/js/reef-surface.mjs';
 import { formatOf } from '/js/light-fineness.mjs';
 import { createSwimmer, signal } from '/js/swimmer.mjs';
@@ -169,6 +171,8 @@ function islands(format) {
   const random = sequence(231);
   const ridge = new T.InstancedMesh(forms.at(-1),material,54), pose = new T.Object3D();
   ridge.userData.forms = forms;
+  ridge.userData.fixedInstances = true;
+  ridge.userData.solid = true;
   for(let i=0;i<ridge.count;i++){
     const tier=Math.floor(i/18), x=-91+8.4*(i%18)+5*random();
     // The tallest houses stand on the outer shoulders of the basin.
@@ -205,6 +209,58 @@ function afternoon(town, format) {
   };
 }
 
+// After the diversion the return bend rises over the spire at (19,16).
+// The hoops, cargo, passenger poses and kelp all use this same centreline.
+function cityChannel({ line, length, radius }) {
+  const turn = newRoad(line, length)(40);
+  function steer(place, point) {
+    turn(place, point);
+    const distance = Math.hypot(point.x-18.83, point.z-16.17);
+    point.y += 2.87*(1-T.MathUtils.smoothstep(distance,1.5,13.2));
+  }
+  const route = line.map((xyz, i) => {
+    const point = new T.Vector3(...xyz);
+    steer(i/(line.length-1)*length, point);
+    return point;
+  });
+  const stretches = route.slice(1).map((end,i) => new T.Line3(route[i],end));
+  const nearest = new T.Vector3();
+  function clearance(at) {
+    let d = Infinity;
+    for (const segment of stretches)
+      d = Math.min(d, segment.closestPointToPoint(at,true,nearest).distanceToSquared(at));
+    return Math.sqrt(d)-radius;
+  }
+  return { steer, clearance };
+}
+
+// The borrowed city compacts its instance buffers after each camera
+// move. Buildings and hoops keep their local transform. Each moving
+// load keeps its own identity only until it exits at the downstream gate.
+function channelInstances(town,length) {
+  const cargo=[];
+  town.traverse(mesh=>{
+    if(!mesh.isInstancedMesh||!mesh.geometry.attributes.habits?.isInstancedBufferAttribute)return;
+    mesh.userData.fixedInstances=true;
+    mesh.userData.instanceKey=slot=>{
+      const m=mesh.instanceMatrix.array,i=16*slot+12;
+      return cargo.find(c=>c.x===m[i]&&c.y===m[i+1]&&c.z===m[i+2])?.key;
+    };
+  });
+  return ride=>passage=>{
+    const key=ride?.(passage);
+    const {index,pose,place,time}=passage;
+    if(index<builders)return;
+    // reef-road starts each ordinary load within its first lap. The
+    // garden's custom ride knows where its own launch gates are.
+    const trip=key??(index+'@'+Math.ceil((4.6*time-place)/length));
+    const load=cargo[index-builders]??={};
+    const {x,y,z}=pose.position;
+    load.x=Math.fround(x);load.y=Math.fround(y);load.z=Math.fround(z);
+    load.key='load '+trip;
+  };
+}
+
 export async function createReef({ renderer, rest = async () => {} } = {}) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(39, 16/9, .1, 260);
   const sea = underWater(scene, { density:.034 }), { familyAt, cast } = family(scene), town = new T.Group();
@@ -215,11 +271,14 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
   scene.add(town);
   const format = formatOf(renderer);
   const city = await buildCity(town, rest), beams = afternoon(town,format), sparks = plankton(town);
-  const mirror = await recordingMirror(renderer, { close:true });
+  const mirror = await operatorInGlass(renderer);
   const visitors = visitorsAtGlass(renderer, cast);
   const glass = { ...mirror.uniforms, ...visitors.uniforms };
   const paneNormal = new T.Vector3(-1,-.033,.39).normalize(), paneAxis = new T.Vector3();
-  const [road, lantern, life, ground] = await Promise.all([movingWater(town, city.material, shared.seconds, rest), reefLantern(scene, rest, glass, format), reefLife(town, rest, format), reefGround(town, rest)]);
+  const route=(await unpacked('reef-road',rest)).about;
+  const channel = cityChannel(route);
+  const [road, lantern, life, ground] = await Promise.all([movingWater(town, city.material, shared.seconds, rest), reefLantern(scene, rest, glass, format), reefLife(town, rest, format, channel.clearance), reefGround(town, rest)]);
+  const identify=channelInstances(town,route.length);
   // The take ends on the way down into the trench, where the telescope's own set takes over. So the way down is already here.
   const shaft = await createShaft(), drift = diveLights(shaft.root, plankton(shaft.root));
   scene.add(shaft.root);
@@ -288,7 +347,7 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
       beams(time, day, seen);
       // Leave a few distant lights between the silhouettes at the gathering.
       sparks(time, name === 'crowd' ? .40 : (1.3-.35*day.sun)*(1-T.MathUtils.smoothstep(take,26,30)));
-      road({ time, light:day.sun, seen, steer, ride, flow, shine, voice });
+      road({ time, light:day.sun, seen, steer:name === 'draft' ? channel.steer : steer, ride:identify(ride), flow, shine, voice });
       life({ time, camera, way, fineness });
     }
     // From here the camera looks down along the wall of the trench, which is part of that set.

@@ -3,7 +3,7 @@
 import * as T from '/three/three.module.js';
 import { trials } from './film-trials.mjs';
 import { markFor } from './film-blocking.mjs';
-import { hand } from './film-swimmers.mjs';
+import { touchControl } from './film-swimmers.mjs';
 import { vec, put } from './film-forms.mjs';
 import { newUniverse } from './film-trial-window.mjs';
 import { between, dolly, fade, pulse } from './film-architect-camera.mjs';
@@ -11,8 +11,8 @@ import { between, dolly, fade, pulse } from './film-architect-camera.mjs';
 function workers({body,swimmers,gauge}) {
   const home=body.root.position.clone(),sites=swimmers.map(one=>one.root.position.clone());
   const touch=gauge.beads.map(({at})=>vec(...at));
-  const rest=hand(body,gauge.side).sub(touch[0]);
-  return (time,beats,changes,reach)=>{
+  const palm=new T.Quaternion().setFromAxisAngle(vec(0,1,0),-1.79);
+  return (time,beats,changes,reach,controls,again)=>{
     const t=time-168;
     for(const [i,worker] of swimmers.entries()){
       const beat=4.2+3.61*i+.63*t;
@@ -27,19 +27,40 @@ function workers({body,swimmers,gauge}) {
       seed.color.set(rgb).multiplyScalar(2.8+4*beats[k]);
       parts.at(-1).intensity=.41+.68*beats[k];
     }
-    // Follow the controls with the cupped hand. The swimmer glides along
-    // the rim as the reach changes, leaving the six fingers free to flex.
-    const changeOne=fade(151.81,152.44,time),changeTwo=fade(153.43,154.14,time);
-    const retrace=fade(155.3,157.27,time);
-    const centre=touch[0].clone().lerp(touch[1],changeOne).lerp(touch[2],changeTwo);
-    centre.lerp(touch[0],retrace).addScaledVector(rest,.62);
-    body.swim(4.2+.54*t,{energy:.23,left:.8+.02*reach,right:.47+.11*reach,
-      spread:.45,point:.57+.27*reach,bank:.024*Math.sin(t),look:.52+.2*reach});
-    body.root.position.copy(home);
-    body.root.position.y+=.044*Math.sin(1.27*t)+.26*(1-reach);
-    body.root.updateMatrix();
-    const drift=centre.sub(hand(body,gauge.side));
-    body.root.position.addScaledVector(drift,reach);
+    // Lead with the crown. The heavier trunk follows a gentler curve
+    // while the elbow absorbs the vertical movement of the crystal.
+    const [gravity,stars,sea]=controls;
+    const first=fade(gravity+.36,stars-.055,time),second=fade(stars+.74,sea-.11,time);
+    // Let the fingertip leave the last wire before returning to the first.
+    const retrace=fade(sea+2.56,sea+3.77,time);
+    const path=(a,b,c)=>a.clone().lerp(b,first).lerp(c,second).lerp(a,retrace);
+    const arc=Math.sin(Math.PI*first)+Math.sin(Math.PI*second);
+    const shift=fade(gravity-.07,stars+.12,time),follow=fade(stars+.51,sea+.09,time);
+    const trunk=vec(.02,.195,.42).lerp(vec(-.286,.65,.61),shift)
+      .lerp(vec(-.485,.39,.73),follow).lerp(vec(.025,.20,.44),retrace);
+    const high=pulse(gravity+.18,stars-.12,stars+.11,stars+.70,time);
+    const tide=pulse(sea-1.1,sea-.13,sea+.16,sea+.76,time);
+    trunk.y+=.185*high+.125*tide+.81*changes[0]*retrace;
+    const retreat=Math.sin(Math.PI*reach);
+    body.root.position.copy(home).addScaledVector(trunk,reach);
+    // Swing wide of the raised outer bracket when backing away from
+    // the last glass stop. The fingers lead, then the right wing follows.
+    body.root.position.x+=.218*second*(1-retrace)*retreat;
+    body.root.position.y+=(1-reach)*(.044*Math.sin(1.27*t)+.26);
+    // Contact just below the brass equator on the upstroke and just
+    // above it on the downstroke. Clear each string before crossing it.
+    const direction=1-(1.-first)*(1.-retrace)*(1.-again);
+    const clear=Math.sin(Math.PI*fade(stars+.61,sea-.075,time));
+    const pad=path(...touch).add(vec(.079+.135*arc+.15*clear+.135*retreat,
+      between(-.029,.029,direction),.0165+.097*arc+.15*retreat));
+    const hold=touchControl(body,gauge.side,pad,palm,reach*(1-.37*arc));
+    hold.wrist.lerp(vec(.59,-.55,-.635),1-reach);
+    // Slide out under the wing before folding the hand back in.
+    hold.wrist.addScaledVector(vec(.052,-.124,.16),retreat);
+    body.swim(4.2+.54*t,{energy:.23,right:.47+.11*reach,
+      held:{[gauge.side<0?'left':'right']:hold},
+      gaze:[-.12*reach+.16*shift*(1-follow)*reach,.18*high+.122*tide-.062*arc],
+      spread:.45,point:.18*reach,bank:.024*Math.sin(t),look:.52+.2*reach});
     body.root.updateMatrix();
   };
 }
@@ -55,7 +76,8 @@ function laboratory(set) {
   return frame=>{
     const {time,cues}=frame,choose=frame.number===15;
     const controls=choose?[cues.gravity,cues.star,cues.sea]:[151.452,152.272,154.152];
-    const knobs=controls.map(t=>fade(t-.05,t+.64,time));
+    // Release the gravity bead before travelling to the next string.
+    const knobs=controls.map((t,i)=>fade(t-(i===0?.17:.04),t+(i===0?.34:.58),time));
     const pulses=controls.map(t=>pulse(t-.18,t+.14,t+.38,t+.82,time));
     const returning=choose?0:pulse(cues.number+.11,cues.number+.84,cues.number+1.56,cues.number+2.28,time);
     const again=choose?0:fade(cues.number+.8,cues.number+1.43,time);
@@ -65,7 +87,7 @@ function laboratory(set) {
     const close=choose?pulse(149.11,150.56,155.25,156.63,time):returning;
     const levels=[.365*(knobs[0]-again),.321*(1.-knobs[1]),.26*(1.-knobs[2])];
     pulses[0]=Math.max(pulses[0],returning);
-    cast(time,pulses,levels,close);
+    cast(time,pulses,levels,close,controls,again);
     pressure.intensity=7.21+18*collapse+8.4*Math.sin(Math.PI*collapse);
     glint.intensity=4.95*(1.-extinguish);
     clock.brineTime.value=time-168;

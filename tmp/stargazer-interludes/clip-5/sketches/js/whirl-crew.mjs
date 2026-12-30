@@ -33,7 +33,17 @@ export function placeOf(row, seconds, out = new T.Matrix4()) {
 /** FINEST: everybody from the finest model, however far away, to see what the lighter ones change. */
 export function createCrew({ finest = false } = {}) {
   const root = new T.Group(), shapes = [shape.near0, shape.near1, shape.near2], arms = 2, each = school.rows.length/arms;
-  const members = school.rows.map((row, i) => {
+  // Alternate radial lanes within each helix. The hand of the trailing
+  // swimmer can now pass the lead swimmer's tail as both bank. Retain
+  // the original variation in spacing, size, stroke timing and scars.
+  const members = school.rows.map((study, i) => {
+    const index = i % each, phase = index / (each - 1);
+    const angle = tau*(Math.floor(i/each)/arms + 1.46*phase);
+    const radius = 5.6 + (index%2 ? 1.02 : -1.02);
+    const row = study.slice();
+    [angle, 3.85 + 18.6*phase, radius].forEach((target, axis) => {
+      row[axis] = T.MathUtils.lerp(study[axis], target, .89);
+    });
     const builder = createBuilder({ number:40 + 7*i, shapes }), { lot } = builder.self, [,,,,, start, pace,, own] = row, place = i % each;
     builder.mesh.matrixAutoUpdate = false;
     root.add(builder.mesh);

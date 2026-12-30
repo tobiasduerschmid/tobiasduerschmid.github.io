@@ -4,14 +4,14 @@ import * as T from '/three/three.module.js';
 import {ease,look,lots,stands,way} from './draft-kit.mjs';
 import {put,vec} from './film-forms.mjs';
 import {hand} from './film-swimmers.mjs';
-import {adult} from './film-window-actors.mjs';
+import {adult,greeting} from './film-window-actors.mjs';
 import {nightWater} from './film-window-water.mjs';
 
 const centre=-2.1;
 const posts=[
   [0,centre,0],[-3.57,-4.66,1.42],[3.1,-6.24,-.61],[-4.3,.11,-.47],[4.05,-.51,.67],
   [-.38,-8.55,-1.57],[6.24,-5.14,1.89],[-7.63,-6.11,-.26],[-6.67,-1.98,2.1],[7.96,-1.92,-1.9],
-  [-8.64,-12.42,-1.73],[-4.45,-10.81,2.41],[2.34,-11.42,-.45],[7.4,-12.69,.83],
+  [-9.21,-12.65,-1.73],[-4.45,-10.81,2.41],[2.34,-11.42,-.45],[7.4,-12.69,.83],
   [1.17,-18.6,.63],[-6.08,-17.4,-1.4],[13.08,-15.33,-1.1]
 ];
 
@@ -42,24 +42,6 @@ function travelling(camera,t,one,alternate){
     {fov,roll,aperture:.031+.047*handUp});
 }
 
-// The wrist finds the light first and rolls outward. Both thumbs move clear
-// of the other four fingers before the small answering wave.
-function greeting(t,up){
-  const bend=1-up;
-  const wave=up*Math.sin(4.6*t+.47);
-  const wrist=vec(.49+.028*up+.101*wave,-.58+.61*up,-.372-.667*up);
-  const turn=new T.Quaternion().setFromEuler(new T.Euler(Math.PI-.29+.86*up,.054-.268*wave,.125,'YXZ'));
-  const finger=(fan,i)=>{
-    const curl=bend*(.386+.085*i)+.096+.056*Math.sin(t*3.21+i*1.34);
-    return [fan*(.61+.39*up),curl*.64,curl*.86,curl*.46];
-  };
-  return {wrist,turn,out:[1,-.36,.14],fingers:[
-    [1.271-.52*bend,.073+.19*bend,.56,.061+.47*bend,.049+.19*bend],
-    finger(-.311,0),finger(-.087,1),finger(.098,2),finger(.312,3),
-    [1.336-.55*bend,.074+.19*bend,.53,.124+.51*bend,.06+.23*bend]
-  ]};
-}
-
 // Same timing on every body. The counts emerge as small groups of organic
 // pulses, with one beat of rest between each group.
 const pulses=[.61,1.16,2.26,2.81,3.36,4.46,5.01,5.56,6.11,6.66];
@@ -86,9 +68,9 @@ async function school(tools,water){
 }
 
 function illumination(scene){
-  const edge=put(scene,new T.DirectionalLight(0xffa262,2.8),[-.58,.32,-.91]);
+  const edge=put(scene,new T.DirectionalLight(0xffb679,2.41),[-.58,.32,-.91]);
   edge.name='Afterglow';
-  const secondary=put(scene,new T.DirectionalLight(0x99ccff,1.37),[.48,1,.37]);
+  const secondary=put(scene,new T.DirectionalLight(0x99ccff,1.73),[.48,1,.37]);
   secondary.name='Star silver';
   put(scene,new T.HemisphereLight(0xa6bdf6,0x2e4f80,.89));
   const pool=put(scene,new T.PointLight(0xffa84d,5.76,6),[-.42,1.26,-4.1]);
@@ -97,7 +79,7 @@ function illumination(scene){
   return (p,surge)=>{
     pool.position.copy(p).add(vec(-.32,.11,-1.98));
     through.position.copy(p).add(vec(.74,.66,1.61));
-    pool.intensity=5.48+2.91*surge;
+    pool.intensity=4.42+1.94*surge;
   };
 }
 
@@ -119,9 +101,13 @@ function listen(swimmers,offset,frame,t){
     const back=[-.37*(i?.3*breath:lift),1,.17];
     stands(one,[x+dx+sway,.184+.034*(i===0)+dy+.043*breath,z+dz],nose,back,one.half);
     const closeLift=i?0:lift;
+    const alert=ease(cues.hello-2.04,cues.hello-.21,time)*(1-ease(cues.same,cues.same+1.56,time));
     const u=phase+.85*t;
     one.swim(u,{energy:.31+.14*breath,bank:.23*breath+.54*closeLift,glide:.31,
-      left:.18+.08*breath+.21*uncertainty,right:.21+.09*breath,
+      gaze:[.094*uncertainty*Math.sin(.81*t+phase)+(i?0:.076*alert),.14*alert+.041*breath-.09*uncertainty],
+      cradle:{left:-.094*alert,right:.162*alert},
+      // Let the open arm drift out below the fan as they turn to listen.
+      left:.18+.064*breath+.048*uncertainty,right:.21+.075*breath,
       spread:.72+.15*breath,palm:.47,look:.64+.18*breath,
       held:i?undefined:{right:greeting(time-cues.hello-2.1,salute)}},signal);
     one.lit=.584+.31*breath*independent+3.31*signal;
