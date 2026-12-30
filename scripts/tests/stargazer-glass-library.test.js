@@ -192,9 +192,9 @@ test('the moonlit wide shot holds across the whole sentence and the quiet on eit
   }
 });
 
-test('we see down through Sophia’s visor after the question and up through it on the way home', async () => {
+test('we see through Sophia’s visor at the well, the engraving and the return', async () => {
   const { ends, said } = await load('first-word-times');
-  const { onDescent:{ depth, reports } } = await load('glass-scenes');
+  const { onDescent:{ depth, reports }, inHand } = await load('glass-scenes');
   const { inside, free } = onReturn;
   assert.ok(begins+depth >= ends('Sophia, what do you see'));
   assert.ok(begins+depth < said('It goes down') && begins+reports >= ends('every wall'));
@@ -203,7 +203,7 @@ test('we see down through Sophia’s visor after the question and up through it 
   assert.ok(vertical(reports-.1) > -.6, 'she turns to the shelves');
   assert.ok(free-inside > 7, 'room to breathe twice on the return');
   assert.ok(vertical(free-.01) > vertical(inside)+.25, 'her view opens upward');
-  for (const [start, end] of [[depth, reports], [inside, free]]) {
+  for (const [start, end] of [[depth, reports], [inHand.receives, inHand.shows], [inside, free]]) {
     assert.ok(!cameraAt(start-.01).visor && !cameraAt(end+.01).visor);
     for (let t = start; t < end; t += 1/30) {
       const { from, look, visor, focal } = cameraAt(t);
@@ -216,12 +216,65 @@ test('we see down through Sophia’s visor after the question and up through it 
   }
 });
 
+test('Sophia can read the engraving and see the light on her palm before showing Malik', async () => {
+  const { moments:{ inHerPalm, moves } } = await load('glass-light-steps');
+  const { herWriting } = await load('archive-writing');
+  for (let t = inHerPalm; t <= moves; t += 1/60) {
+    const { people, held } = stagedAt(t), { pose } = people[0];
+    const { trunk, head:{ frame:[, up, forward] } } = pose;
+    const eye = plus(plus(joint(trunk, 6), forward, .065), up, .011);
+    const { wrist, back, fingers } = armAt(pose, 0);
+    const palm = plus(plus(wrist, fingers, .060), back, -.031);
+    const [right, top, normal, centre] = held.frame;
+    const mark = plus(centre, top, herWriting.at);
+    const camera = cameraAt(t), clear = { ...camera, focal:camera.focal*1.25 };
+    assert.ok(camera.visor && distance(camera.from, eye) < .01, 'outside her helmet at '+clock(t));
+    assert.ok(dot(unit(plus(centre, eye, -1)), normal) > .84, 'glass turned away at '+clock(t));
+    assert.ok(dot(unit(plus(palm, eye, -1)), back) > .65, 'palm turned away at '+clock(t));
+    assert.ok(inView(clear, mark) && inView(clear, palm), 'hidden by visor rim at '+clock(t));
+    for (const x of [-.5, .5]) for (const y of [-.5, .5]) {
+      const corner = plus(plus(centre, right, x*record.tall), top, y*record.tall);
+      assert.ok(inView(camera, corner), 'cropped plate at '+clock(t));
+    }
+  }
+});
+
+test('the curved visor enters the picture even when the neck is still out of shot', async () => {
+  const { archiveCameraAt } = await load('archive-set');
+  const { there } = await load('archive-staging');
+  const { inHand } = await load('glass-scenes');
+  const { visorShape, visorInView } = await load('archive-face-layers');
+  const shape = visorShape(), visible = visorInView(shape), vertices = shape.getAttribute('position');
+  const camera = archiveCameraAt(inHand.receives), neck = camera.matrix.clone();
+  const vertex = camera.position.clone();
+  let beside = false;
+  for (let t = inHand.receives; t < inHand.shows; t += 1/30) {
+    archiveCameraAt(t, camera);
+    const { size, head:{ origin, frame } } = poses(t)[1];
+    const [right, up, ahead] = frame.map(there);
+    neck.makeBasis(right, up, ahead.negate()).scale(vertex.setScalar(size)).setPosition(there(origin));
+    if (Math.abs(there(origin).project(camera).x) < 1) continue;
+    // Use the mesh itself as an independent check at the edge of the lens.
+    for (let i = 0; i < vertices.count; i++) {
+      const { x, y, z } = vertex.fromBufferAttribute(vertices, i).applyMatrix4(neck).project(camera);
+      if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) >= 1) continue;
+      assert.ok(visible(camera, neck), 'lost the leading edge of his visor at '+clock(t));
+      beside = true;
+      break;
+    }
+  }
+  assert.ok(beside, 'his visor passes the edge of her view');
+  neck.setPosition(vertex.set(0, 0, 1).applyMatrix4(camera.matrixWorld));
+  assert.ok(!visible(camera, neck), 'no visor behind the camera');
+  shape.dispose();
+});
+
 test('looking down inside her helmet never opens a hole in a sleeve', async () => {
   const { archiveCameraAt } = await load('archive-set');
   const { there } = await load('archive-staging');
   const { sleeveRadius, sleeveFrame, limbOf } = await load('glass-suit-sleeves');
-  const { onDescent } = await load('glass-scenes');
-  const shots = [[onDescent.depth, onDescent.reports], [onReturn.inside, onReturn.free]];
+  const { onDescent, inHand } = await load('glass-scenes');
+  const shots = [[onDescent.depth, onDescent.reports], [inHand.receives, inHand.shows], [onReturn.inside, onReturn.free]];
   for (const [from, to] of shots) {
     for (let t = from; t < to; t += 1/30) {
       const eye = archiveCameraAt(t), sophia = poses(t)[0];
@@ -337,11 +390,47 @@ test('the glove slows to a stop on the rail and each returning reach is controll
   for (let t = opening+1; t < when.lock; t += 1/60) {
     assert.ok(distance(landed, armAt(poses(t)[0], 1).wrist) < .001, 'slipping on the rail');
   }
-  smoothReach(when.glove-.75, when.half+.2, 0, 0, 2, 17);
+  smoothReach(when.swims, when.half+.2, 0, 0, 2, 17);
   smoothReach(when.glove, when.half+.2, 0, 1, 2, 17);
   smoothReach(moments.shifts, moments.onHim, 0, 0, 1.4, 15, 120);
   smoothReach(when.gathers, when.crosses, transfers[0].loader, 1, 2.4, 29);
   for (const side of [0, 1]) smoothReach(when.home, when.end, 0, side, 1.5, 14);
+});
+
+test('both swimmers push from a fixed point and recover on the aisle side of the glass', async () => {
+  const { inBay, herBay } = await load('glass-scenes');
+  const { cleft } = await load('hall-measures');
+  const { pulls, posts } = await load('glass-shelves-steps');
+  const across = inBay(herBay, [1, 0, 0]);
+  for (let t = when.swims; t < when.glove; t += 1/60) {
+    for (const [n, pose] of poses(t).entries()) {
+      // Outside arm, from elbow through the far end of the glove.
+      const points = [joint(pose.sleeves, n*12+3), joint(pose.palms, n*6), joint(pose.palms, n*6+3)];
+      for (const p of points) assert.ok(dot(p, across)*(n ? 1 : -1) < cleft.half, 'inside shelf at '+clock(t));
+    }
+  }
+  for (const pull of pulls.slice(1)) {
+    const t = pull.from+.17, palm = palmCentre(poses(t)[0], 0);
+    const rail = inBay(herBay, [-1.418, -17.59, pull.ahead]);
+    assert.ok(distance(palm, rail) < .065, 'missed handrail at '+clock(t));
+    assert.ok(distance(palm, palmCentre(poses(t+.18)[0], 0)) < .003, 'sliding during pull at '+clock(t));
+  }
+  const post = posts[0], t = (post.from+post.to)/2;
+  const tip = time => joint(poses(time)[1].palms, 9);
+  assert.ok(distance(tip(t), inBay(herBay, [cleft.half, post.high, post.ahead])) < .07, 'missed upright');
+  assert.ok(distance(tip(t-.12), tip(t+.12)) < .003, 'pushing against empty space');
+});
+
+test('Sophia opens once and closes around the marked edge without a false grip in midair', () => {
+  let open, most = 0;
+  for (let t = when.glove-.6; t < when.glove+.3; t += 1/60) {
+    const fingers = poses(t)[0].fingers[0].slice(1);
+    const curl = fingers.reduce((sum, [base, middle, tip]) => sum+base+middle+tip, 0)/fingers.length;
+    open ??= curl;
+    most = Math.max(most, curl);
+    assert.ok(most-curl < .2, 'closed then reopened at '+clock(t));
+  }
+  assert.ok(most-open > .7, 'fingertips must actually curl around the glass');
 });
 
 test('both grips overlap before the lower glove lets go and the upper one stays on the same rim', async () => {
@@ -371,6 +460,83 @@ test('both grips overlap before the lower glove lets go and the upper one stays 
   for (const [x, y, z] of [upper, lower]) {
     assert.ok(Math.abs(y) < record.tall/2 && Math.hypot(x-record.tall/2, z) < .12, 'beyond the rim');
   }
+});
+
+test('Sophia braces through loading and keeps each pane in hand until it enters its guide', () => {
+  const [first] = transfers;
+  const brace = palmCentre(poses(first.from)[first.loader], 0);
+  let last;
+  for (let t = first.from; t < transfers.at(-1).release; t += 1/60) {
+    const pose = poses(t)[first.loader], helmet = pose.trunk.slice(6, 9);
+    assert.ok(distance(palmCentre(pose, 0), brace) < .003, 'support hand slipped at '+clock(t));
+    if (last) assert.ok(60*distance(last, helmet) < .45, 'body chasing the wrist at '+clock(t));
+    last = helmet;
+  }
+  for (const { id, release, wearer, slot } of transfers) {
+    const { people, panes } = stagedAt(release);
+    const seat = inCarrier(stackOf(people[wearer].pose), slot);
+    const [aside, lift, depth] = inFrame(seat, plus(panes[id][3], seat[3], -1));
+    assert.ok(lift > 0 && lift < record.tall && Math.hypot(aside, depth) < .001,
+      'plate released outside its slot at '+clock(release));
+  }
+});
+
+test('Sophia pulls the straps shut only after the last pane seats, then lets go of the catch', async () => {
+  const { bridgeOn } = await load('glass-retainer');
+  const { loader, wearer, to } = transfers.at(-1);
+  // Measure travel relative to the pack. The pair continue to drift
+  // as she presses the ridged grip and takes her glove away.
+  function contact(t) {
+    const people = poses(t), rack = stackOf(people[wearer]);
+    const { at, axes } = bridgeOn(rack, people[wearer].retainer);
+    const [right, up, forward] = axes;
+    const grip = plus(plus(plus(at, right, .092), up, .023), forward, -.0035);
+    const { wrist, back, fingers } = armAt(people[loader], 1);
+    // Outside of the curled middle finger, measured on the glove mesh.
+    const pad = plus(plus(plus(wrist, cross(back, fingers), -.005), back, -.069), fingers, .144);
+    return { local:inFrame(axes, plus(at, rack.at, -1)), gap:distance(pad, grip), grip };
+  }
+  const open = contact(to);
+  assert.ok(open.local[2] < -carrier.spacing*carrier.capacity/2, 'straps across the open slot');
+  let previous = open, moving = 0;
+  for (let i = 1; to+i/120 < when.crosses; ++i) {
+    const t = to+i/120, now = contact(t);
+    const travel = distance(previous.local, now.local);
+    if (travel > .00001) {
+      assert.ok(travel < .012, 'catch jumped at '+clock(t));
+      assert.ok(now.gap < .006 && previous.gap < .006, 'moving without a hand at '+clock(t));
+      assert.ok(inView(cameraAt(t), now.grip), 'catch out of shot at '+clock(t));
+      moving++;
+    }
+    previous = now;
+  }
+  assert.ok(moving/120 >= .2, 'give the pull time to read');
+  assert.ok(previous.local[2] > carrier.spacing*carrier.capacity/2, 'straps left open');
+  assert.ok(previous.local[1] < open.local[1]-.01, 'press the catch down');
+  assert.ok(previous.gap > .07, 'show the glove clear before the cut');
+});
+
+test('the marked glass carries through the close cut and she steadies its other edge', () => {
+  for (const side of [0, 1]) smoothReach(when.faces-.4, when.faces+.4, 0, side, 1, 12);
+  let first, longest = 0, together = 0;
+  for (let t = when.faces; t < when.gathers; t += 1/60) {
+    const { people, held:{ frame } } = stagedAt(t);
+    const palm = inFrame(frame, plus(palmCentre(people[0].pose, 0), frame[3], -1));
+    const onEdge = Math.hypot(palm[0]+record.tall/2, palm[2]) < .07 && Math.abs(palm[1]) < record.tall/2;
+    if (!onEdge) {
+      together = 0;
+      first = undefined;
+      continue;
+    }
+    first ??= palm;
+    if (distance(first, palm) > .003) {
+      first = palm;
+      together = 0;
+    }
+    longest = Math.max(longest, ++together);
+  }
+  assert.ok(longest >= 30, 'less than half a second of support on the opposite rim');
+  assert.equal(together, 0, 'left glove still caught on the glass as she reaches for the rail');
 });
 
 function chestAxes(pose) {
@@ -404,6 +570,26 @@ test('sleeves clear the chest and the work lights stay attached as she lifts the
       }
     }
   }
+});
+
+test('the guide takes the last plate straight and one hand stays after the other releases', async () => {
+  const { placed } = (await load('glass-farewell')).farewellMoments;
+  const { taken } = await load('glass-shelf');
+  const final = stagedAt(placed).packs.records[taken.n];
+  let grips, supported = 0, released = false;
+  for (let t = placed-1.5; t <= placed; t += 1/60) {
+    const { people, packs } = stagedAt(t), plate = packs.records[taken.n];
+    const [x, height, z] = inFrame(final, plus(plate[3], final[3], -1));
+    if (height < record.tall) {
+      assert.ok(Math.hypot(x, z) < .002 && dot(plate[2], final[2]) > .9999, 'skewed in slot at '+clock(t));
+    }
+    const wrists = [0, 1].map(n => inFrame(plate, plus(armAt(people[0].pose, n).wrist, plate[3], -1)));
+    grips ??= wrists;
+    const [left, right] = wrists.map((p, i) => distance(p, grips[i]));
+    if (left < .003 && right > .02) supported++;
+    if (left > .04 && right > .04) released = true;
+  }
+  assert.ok(supported >= 4 && released, 'steady the corner briefly, then free both hands');
 });
 
 test('the hands stay planted on the case and move with the shoulder during the recall', async () => {
@@ -580,6 +766,53 @@ test('neither crew member folds a wrist or reverses an elbow loading glass and r
 test('the elbows keep their bend and the gloves stay on the thumb side of the forearms as they catch and release', () => {
   checkArms(when.crosses, onReturn.beyond);
   checkArms(onReturn.beyond, when.home);
+});
+
+test('the larger swimmer offers one hand, the smaller answers, and both draw their arms back to glide', async () => {
+  const { contact, swimmingAt } = await load('glass-swimmers');
+  const { arms } = await import('../../js/voidbound/other-astronomers/builder-arms.mjs');
+  const { Vector3 } = await import('../../js/vendor/three/0.185.1/three.module.min.js');
+  const { bones } = require('../../assets/voidbound/other-astronomers/models/builder.json');
+  const { pose, matrices } = arms(bones);
+  // Measure the wrists in the swimmer's frame, along its nose (-Z).
+  function wrists(d, young) {
+    const { phase, right, left } = swimmingAt(contact+d, young);
+    pose(phase, right, left);
+    const wrist = new Vector3(...bones[2].at);
+    const r = -wrist.clone().applyMatrix4(matrices[6]).z;
+    wrist.x *= -1;
+    const l = -wrist.applyMatrix4(matrices[31]).z;
+    return young ? [r, l] : [l, r];
+  }
+  assert.ok(wrists(-1.5, false)[0] > wrists(-1.5, true)[0]+.08, 'the little one follows the invitation');
+  for (const young of [false, true]) {
+    for (const d of [-.2, 0, .2]) {
+      const [lead, free] = wrists(d, young);
+      assert.ok(lead > .9 && free < lead-.3, 'only the offered wrist reaches past the eyes');
+    }
+    assert.ok(wrists(3, young).every(z => z < 0), 'both wrists trail the body on departure');
+  }
+});
+
+test('the tail follows a bank from root to tip and takes the same shape after seeking', async () => {
+  const { trailingSpine } = await load('archive-echo-tail');
+  const { swimmingAt, contact } = await load('glass-swimmers');
+  const { Quaternion, Vector3 } = await import('../../js/vendor/three/0.185.1/three.module.min.js');
+  const up = new Vector3(0, 1, 0);
+  const heading = t => new Quaternion().setFromAxisAngle(up, Math.min(1, Math.max(0, t))*Math.PI/2);
+  const forward = t => new Vector3(0, 0, -1).applyQuaternion(heading(t));
+  for (const young of [false, true]) {
+    const tail = trailingSpine(forward, young);
+    function shape(t) {
+      tail.follow(t, heading(t), swimmingAt(contact+t, young));
+      return tail.directions.map(axis => axis.clone());
+    }
+    const turned = shape(1);
+    assert.ok(turned.every(axis => Math.abs(axis.length()-1) < 1e-6), 'no stretching');
+    assert.ok(turned[0].z > .99 && turned.at(-1).x < -.75, 'tip still trails the previous heading');
+    assert.ok(shape(3).at(-1).z > .8, 'the tip catches up');
+    assert.deepEqual(shape(1), turned);
+  }
 });
 
 test('the lock opens before the returning swimmers and their loads reach its petals', async () => {

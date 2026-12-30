@@ -24,21 +24,28 @@ const goes = (after, from, to) => glide(after, from, to, (to-from)/2, (to-from)/
 
 // --- The last plate ------------------------------------------------------------------------------------------------------------------------
 const last = slots.many-1, [row, , acrossIt] = caseFrame, home = inSlot(last), toHer = scaled(row, -1);
-/**
- * Its way as somebody has it who looks along the row of slots: how far before its slot its middle is, how far to her left, how high over it, and how far its upper edge leans away from her, in
- * degrees. She holds it up against the dark, looks through it once more, and lets it down slowly.
- */
-// Carry the plate above the other eleven until its bottom edge is
-// square with the empty slot. Both wrists have room over the top edge.
-const plateWay = smoothly([
-  [there-1, -.136, -.038, .414, 14], [there+.50, -.132, -.039, .422, 12],
-  [there+.95, -.105, -.034, .391, 8], [there+1.33, -.012, -.013, .323, 1.3],
-  [there+1.50, 0, 0, .264, 0], [placed-.25, 0, 0, .030, 0], [placed, 0, 0, 0, 0],
+// She tips the writing into the light once more, then brings the far
+// corner over to the empty guide. Finish all rotation and lateral travel
+// while the lower edge is still clear of the other eleven panes.
+// Seconds before seating, depth and lateral offset (m), lean and roll (°).
+const aligned = -1.02;
+const lineUp = smoothly([
+  [-3.35, -.129, -.030, 12, -3.5], [-2.85, -.146, -.043, 15, -5.7],
+  [-2.36, -.139, -.039, 11, -1.5], [-1.97, -.123, -.034, 10, 2.8],
+  [-1.60, -.112, -.038, 8, 2.0], [-1.29, -.073, -.027, 5.8, 1.0],
+  [aligned, 0, 0, 0, 0],
 ], ['first', 'last']);
-/** The last plate as a frame like those of glass-lift.mjs: across it, up in it, its face to her, and its middle. */
+const height = smoothly([
+  [-3.35, .412], [-2.81, .435], [-2.23, .421], [-1.93, .424],
+  [-1.51, .386], [aligned, .324], [-.80, .256], [-.32, .052], [0, 0],
+], ['first', 'last']);
+
 function lastPlate(after) {
-  const [before, aside, over, leans] = plateWay(Math.min(after, placed)), c = Math.cos(leans*degrees), s = Math.sin(leans*degrees);
-  return [acrossIt, plus([0, c, 0], toHer, -s), plus(scaled(toHer, c), [0, 1, 0], s), plus(plus(plus(home, toHer, before), acrossIt, aside), [0, 1, 0], over)];
+  const t = Math.min(0, after-placed);
+  const [before, aside, lean, roll] = lineUp(Math.min(t, aligned));
+  const middle = plus(plus(plus(home, toHer, before), acrossIt, aside), [0, 1, 0], height(t)[0]);
+  const frame = [acrossIt, [0, 1, 0], toHer];
+  return [...turned(0, -lean*degrees, roll*degrees).map(axis => through(frame, axis)), middle];
 }
 const elevenInside = packing([[0, 1, last]], 0).records;
 /** What lies in the case at a second, in the form of `packing` in glass-lift.mjs. */

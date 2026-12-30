@@ -1,6 +1,6 @@
 // Where every point of the new suit stands, as GLSL: the cloth of the chest, of shoulders, arms and legs, and the hard parts on them. archive-suit-frames.mjs says what the frames are, tools/pack.py and archive-suit-nets.mjs what is in a point.
 import { frames, suitNumbers } from './archive-suit-kinds.mjs';
-import { real, vector } from './glass-measures.mjs';
+import { mounting, rail, real, vector } from './glass-measures.mjs';
 import { roundness, sleeveRadii } from './glass-suit-sleeves.mjs';
 import { limbLength } from './glass-suit-surface.mjs';
 
@@ -32,7 +32,8 @@ uniform vec4 worked, loose; // the dust of the moon in the weave, and what lies 
 uniform vec3 bent[4];     // how each limb was bent a moment before: the cloth follows late, see foldsOf
 uniform float breath;     // 0 empty, 1 full
 uniform vec3 swings[4];   // how far the middles of the left and the right hose, the frame on the back and the tip of the rod on the pack are from their places, in the axes of the chest
-uniform float opened, unfastened;
+uniform float opened;
+uniform vec2 retainer; // travel along the rail (0–1), lift above it (metres)
 #ifdef CLOTH
 uniform highp sampler2DArray folds; // how the cloth of this part has fallen, step by step
 #endif
@@ -178,24 +179,17 @@ Dressed dressed() {
   vec3 p=position; float collar=surface.x == ofWebbing && position.z > -.12 ? 1. : 0.; p+=normal*.0016*collar*smoothstep(.44,.47,position.y);
   if (place == 22) {
     // A single size of guide fits both suits. Only its mounting follows the pack.
-    if (surface.x == ofWebbing || surface.x == ofBuckle) {
-      // The retaining straps reel down the back of the carrier. Retract
-      // the top loop behind the last slot before lowering it. A strap
-      // pulled out to the side would cut through the loading wrist.
-      if (p.y > .31) {
-        // The inner end lies below the lip when buckled. Lift it over
-        // the glass before the loop crosses the six top edges.
-        float raised=smoothstep(0.,.14,unfastened)*(1.-smoothstep(.60,.79,unfastened));
-        p.y+=.025*raised;
-        p.z=mix(p.z,-.465+.027*(p.z+.465),smoothstep(.14,.60,unfastened));
-      }
-      p.y-=.114*smoothstep(.60,1.,unfastened)*smoothstep(.048,.183,p.y);
+    // The free ends ride on the bridge. Leave the anchors and
+    // the buckles at the back in place as the webbing pays out.
+    if (surface.x == ofWebbing && p.y > .31) {
+      p.z=mix(${real(rail.from-mounting.behind-mounting.depth)}+.035*(p.z+.465),p.z,retainer.x);
+      p.y+=retainer.y;
     }
     // Each rubber seat yields under the glass. Leave the upright
     // dividers alone. The bottom edge sits 35 mm above the origin.
     if (surface.x == ofElastic && p.y < .05) p.y=.0307+.49*(p.y-.0307);
     mat4x3 chest_=boneAt(1);
-    vec3 mount=vec3(0.,.185,-.295);
+    vec3 mount=${vector([0, mounting.high, -mounting.behind])};
     p=mount+(p-mount)/vec3(length(chest_[0]),length(chest_[1]),length(chest_[2]));
   }
   #ifdef TORSO

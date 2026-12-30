@@ -15,6 +15,17 @@ export function swung(v, from, to) {
   if (c < -.9999) return scaled(v, -1);
   return plus(plus(v, cross(w, v)), cross(w, cross(w, v)), 1/(1+c));
 }
+
+// Near a half turn, blending two backs of a glove can cancel them
+// out. Aim the fingers first, then turn by a fraction of the signed
+// angle around them. Leading with the thumb softens the unrolling.
+export function turnGlove([, back, from], target, ahead, share, lead = 0) {
+  const start = swung(back, from, ahead), end = swung(target.back, target.ahead, ahead);
+  const turn = share*Math.atan2(dot(cross(start, end), ahead), dot(start, end))+lead*share*(1-share);
+  const over = plus(scaled(start, Math.cos(turn)), cross(ahead, start), Math.sin(turn));
+  return [cross(over, ahead), over, ahead];
+}
+
 /** How somebody was bent a moment before: cloth follows a joint a little late, and where it has been folded sharply a crease stays for a while. In seconds. */
 const follows = .1, fades = .7;
 /** How each limb of a pose is bent, as the way from the direction of its first part to that of its second. A straight limb has none. */
@@ -28,6 +39,12 @@ export function foldsOf(pose, before = [], every = 1) {
   });
 }
 const boneOf = ({ bones }, i) => [0, 1, 2, 3].map(k => bones.slice(12*i+3*k, 12*i+3*k+3));
+/** A bone with the suit scale removed, for aiming and reaching in metres. */
+export function stagedBone(pose, index) {
+  const [right, up, forward, origin] = boneOf(pose, index);
+  return { frame:[right, up, forward].map(unit), origin };
+}
+
 const onBone = ([right, up, ahead, origin], [x, y, z]) => plus(plus(plus(origin, right, x), up, y), ahead, z);
 
 /**

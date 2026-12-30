@@ -3,11 +3,13 @@
 // it towards her. The arm bends around the light on the left strap.
 import { soft } from '../cold-plates-cameras.mjs';
 import { smoothly } from './glass-curves.mjs';
-import { moments } from './glass-light-steps.mjs';
+import { moments, rimHeight } from './glass-light-steps.mjs';
+import { glassAxes, gripGlass, plateAtGrip } from './glass-plate-hold.mjs';
+import { when } from './glass-scenes.mjs';
 import { takes } from './glass-shelf.mjs';
-import { plus, through, unit } from './glass-vectors.mjs';
+import { cross, mixed, plus, scaled, through, unit } from './glass-vectors.mjs';
 import { swung } from './archive-suit-frames.mjs';
-import { elbowAround, wristAt } from './archive-grip.mjs';
+import { elbowAround, pin, wristAt } from './archive-grip.mjs';
 
 // Seconds from the change of hands, chest recoil (metres), left and
 // right elbow swivel (radians), travel of the free hand (metres).
@@ -76,7 +78,30 @@ function makeRoom({ hips, chest, head, sides }, pose, blades, free) {
   }
 }
 
-export function followGlass(after, body) {
+// On the close two-shot she brings her free hand under the far corner.
+// Roll both wrists with the same pane, then free the left to find the rail.
+function steadyCorner(t, [left, right], fingers) {
+  const fold = soft(t, -.45, .88)*(1-soft(t, 1.36, 2.48));
+  const lift = soft(t, .24, 1.08)*(1-soft(t, 1.59, 2.53));
+  const [, u, f] = glassAxes(right.hand.frame);
+  const angle = -.104*fold+.073*soft(t, 1.38, 2.53);
+  right.hand.frame = right.hand.frame.map(axis => {
+    const across = cross(f, axis);
+    return plus(plus(axis, across, Math.sin(angle)), cross(f, across), 1-Math.cos(angle));
+  });
+  wristAt(right, plus(plus(right.hand.origin, u, .039*lift), f, .026*fold));
+  const [side, up, front, centre] = plateAtGrip(right.hand, rimHeight);
+  const grip = gripGlass([scaled(side, -1), up, front, centre], 1, -.038);
+  const reach = soft(t, -.27, .68)*(1-soft(t, 1.88, 2.63));
+  const turn = soft(t, -.42, .61)*(1-soft(t, 1.84, 2.65));
+  const close = soft(t, .46, .91)*(1-soft(t, 1.66, 2.06));
+  const clear = 1-soft(t, .47, .83)+soft(t, 1.73, 2.13);
+  grip.at = plus(grip.at, side, -.066*clear);
+  left.arm[3] = mixed(left.arm[3], through([side, up, front], [-.44, -.84, -.51]), turn);
+  pin(left, fingers, grip, reach, close, turn, 2.72*turn*(1-turn));
+}
+
+export function followGlass(after, body, fingers) {
   const t = after-takes;
   if (t > -1.36 && t < 1.13) {
     const blades = [
@@ -94,8 +119,12 @@ export function followGlass(after, body) {
     ];
     makeRoom(body, uncover(u), blades, [1-soft(u, -3.2, -2.55)+soft(u, -.47, .03), 0]);
   }
+  const drop = after-moments.moves;
+  const turn = soft(drop, .01, .39)*(1-soft(drop, .44, .89));
+  if (turn) elbowAround(body.sides[0], .76*turn);
   // As she tucks the plate against her chest, let the empty arm
   // float outside the bulky belt and the catch on the case.
   const rest = soft(u, 2.77, 4.61);
   if (rest) makeRoom(body, [0, 0, 0, -.96*rest, 0, -.066*rest, .008*rest, .014*rest], [0, 0], [1, 0]);
+  if (after > when.faces-.45) steadyCorner(after-when.faces, body.sides, fingers);
 }

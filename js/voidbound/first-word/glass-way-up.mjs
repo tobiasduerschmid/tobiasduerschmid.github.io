@@ -1,5 +1,5 @@
 import { when } from './glass-scenes.mjs';
-import { carrier } from './glass-measures.mjs';
+import { carrier, mounting } from './glass-measures.mjs';
 import { long, plus, scaled, unit } from './glass-vectors.mjs';
 import { goingIn } from './glass-way-in.mjs';
 
@@ -15,13 +15,13 @@ export const swimmingUp = time => goingIn(time);
  * Six panes stand behind each other in the frame on the pack, 2 cm apart, flat against the back: this far behind the chest is their middle, and so far up from the hips, for somebody 1.75 m tall. So their
  * upper edge is at the shoulder blades, and the helmet stands free above them. The frame of the suit is built for these numbers.
  */
-export const mounting = { behind:.295, high:.185 };
+export { mounting };
 /** The same origin on the chest for the close view of each transfer and for the
  * single mesh used farther away. The panes themselves never scale with the suit. */
 export function stackOf({ bones, size }) {
   const [right, up, ahead, chest] = [4, 5, 6, 7].map(i => bones.slice(3*i, 3*i+3));
   const back = scaled(unit(ahead), -1);
-  return { at:plus(plus(chest, unit(up), mounting.high*size), back, mounting.behind*long(ahead)+.095), axes:[back, unit(up), unit(right)] };
+  return { at:plus(plus(chest, unit(up), mounting.high*size), back, mounting.behind*long(ahead)+mounting.depth), axes:[back, unit(up), unit(right)] };
 }
 
 export const slotOffset = n => (n-(carrier.capacity-1)/2)*carrier.spacing;

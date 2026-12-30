@@ -220,7 +220,7 @@ function gallery(after) {
 export function cameraAt(after) {
   if (after >= onDescent.shoulder && after < onDescent.offered) return behindHim(after);
   if (after >= onDescent.hall && after < onDescent.light) return gallery(after);
-  if (inHelmet(after)) return helmetCamera(after, stagedAt(after).people[0].pose);
+  if (inHelmet(after)) return helmetCamera(after, stagedAt(after));
   if (after >= when.gathers && after < when.crosses) return gatheringCamera(after);
   if (after >= when.crosses && after < onReturn.lock) return returnCamera(after);
   const way = wayAt(after), near = long(plus(way.from, headOf(after), -1));

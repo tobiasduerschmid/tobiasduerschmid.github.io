@@ -1,6 +1,6 @@
-import { archive, begins, cameraCuts, onDescent, onReturn } from './glass-scenes.mjs';
+import { archive, begins, cameraCuts, inHand, onDescent, onReturn } from './glass-scenes.mjs';
 import { doorTimes } from './glass-door.mjs';
-import { cross, fingertips, gather, inFilm, reopen, riseTime } from './glass-edit.mjs';
+import { climb, cross, fingertips, gather, inFilm, reopen, riseTime } from './glass-edit.mjs';
 import { plan, length, said, spoken } from './first-word-times.mjs';
 import { astrophysicist, captain, engineer, pilot } from '../voyage.mjs';
 
@@ -53,15 +53,16 @@ const told = [
   ['17g-a-plate', 438.32, 'Between the shelves', 'Their lamps come on. Sophia and Malik swim down a narrow aisle. One glass edge catches the light.'],
   ['17g-a-plate', 440, 'A plate', 'Sophia draws out the plate. Cut into the glass is the same sign as the chalk mark on her pod.', { still:'17g-chalk', at:439.2 }],
   ['17h-half-an-hour', 443.4, 'Letters of light', 'Starlight shines through the plate. The sign for “comes back” appears on Sophia’s cheek, where only Malik can see it.'],
-  ['17h-half-an-hour', 448.97, 'On his helmet', 'Sophia tips the glass. The sign slides over her glove and onto Malik’s helmet.', { still:'17h-on-his-helmet', at:said('Look, now') }],
+  ['17h-half-an-hour', begins+inHand.receives+1.45, 'In her palm', 'Through Sophia’s visor we see the engraving on the glass. The same sign shines on her open palm.', { still:'17h-in-her-palm', at:begins+inHand.receives }],
+  ['17h-half-an-hour', 448.97, 'On his helmet', 'Sophia tips the glass toward Malik. The sign slides from her glove onto his helmet.', { still:'17h-on-his-helmet', at:begins+inHand.shows }],
   ['17h-half-an-hour', 452.95, 'A wall of light', 'Malik points down the aisle. Light streams from the edges of the plates, row after row. The two turn to each other.', { still:'17h-a-wall-of-light', after:9.22 }],
   ['17h-half-an-hour', gather+.22, 'The first plate', 'Sophia slips the marked plate into the empty carrier on Malik’s back. She takes five more from the shelf, one at a time.', { still:'17h-the-first-plate', at:gather }],
-  ['17h-half-an-hour', cross+.71, 'Six each', 'Six bright edges on Malik’s back give way to six on Sophia’s. A puff of gas from her pack sends her gliding up the aisle.', { still:'17h-six-each', at:cross }],
+  ['17h-half-an-hour', cross+.71, 'Six each', 'Sophia pulls two straps across the six plates on Malik’s back and presses the catch shut. Cut to six bright edges on her own pack. A puff of gas sends her gliding up the aisle.', { still:'17h-six-each', at:cross-.78 }],
   ['17h-half-an-hour', begins+onReturn.inside+5.98, 'Through her visor', 'We see through Sophia’s helmet. Her breath clouds the glass. Beyond the shelves, a sky of stars opens up.', { still:'17h-through-her-visor', at:begins+onReturn.inside }],
   ['17h-half-an-hour', riseTime(1.32), 'Above the well', 'Seen from high above, the two rise out of a blue well. Sophia is ahead. She turns and reaches back.', { still:'17h-above-the-well', at:begins+onReturn.free }],
   ['17h-half-an-hour', riseTime(6.02), 'She waits', 'Malik takes her hand. For a moment they rise together in gold.', { still:'17h-she-waits', at:begins+onReturn.hands }],
   ['17h-half-an-hour', begins+onReturn.opens-.33, 'A reflection', 'Sophia turns toward a gleam in the dark. A speck of gold moves across her visor.', { still:'17h-a-reflection', at:begins+onReturn.sees }],
-  ['17h-half-an-hour', riseTime(12.48), 'The hall answers', 'Light gathers in the dust. Two swimmers with long tails take shape. The larger one turns back for the smaller one, just as in the carving.', { still:'17h-the-hall-answers', at:begins+onReturn.opens }],
+  ['17h-half-an-hour', riseTime(14.08), 'The hall answers', 'Light gathers in the dust. Two swimmers with long tails take shape. The larger one turns back for the smaller one, just as in the carving.', { still:'17h-the-hall-answers', at:begins+onReturn.opens }],
   ['17h-half-an-hour', riseTime(fingertips), 'Fingertips', 'A spark shines between their outstretched fingers. They swim up together, trailing gold.', { still:'17h-fingertips', at:begins+onReturn.answers }],
   ['17h-half-an-hour', inFilm(463.59), 'Up in the moonlight', 'The swimmers dissolve into dust. Sophia and Malik follow their path up toward the round window.', { still:'17h-up-in-the-moonlight', at:inFilm(461.44) }],
   ['17h-half-an-hour', inFilm(468.48), 'Through the lock', 'The bronze leaves of the lock part above their heads. They swim through, one behind the other.', { still:'17h-through-the-lock', at:reopen+.43 }],
@@ -122,7 +123,7 @@ const sounds = [
   [430.82, 432.32, 'Two clicks'],
   [439.94, 441.67, 'Glass rings softly', true],
   [gather+1.14, gather+3.94, 'Glass clicks, one plate at a time'],
-  [cross+.48, begins+onReturn.inside, 'Two soft puffs of gas'],
+  [climb+.48, begins+onReturn.inside, 'Two soft puffs of gas'],
   [begins+onReturn.inside+.31, begins+onReturn.inside+2.53, 'A breath inside the helmet'],
   [begins+onReturn.inside+4.8, begins+onReturn.inside+6.87, 'A softer breath'],
   [riseTime(5.3), riseTime(7.3), 'Gloves rustle'],

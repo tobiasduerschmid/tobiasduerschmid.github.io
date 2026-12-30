@@ -1,4 +1,5 @@
-import { glide } from './glass-curves.mjs';
+import { record } from './glass-measures.mjs';
+import { glide, smoothly } from './glass-curves.mjs';
 import { sizes } from './glass-dance.mjs';
 import { between as mixedForms, forms } from './glass-fingers.mjs';
 import { grips, rimHeight, hisHands, joined, moments, signFalls } from './glass-light-steps.mjs';
@@ -19,14 +20,29 @@ function toStar(after) {
   const around = bayAt(herBay+6)+7*degrees, rises = flashAt(Math.max(when.half, after)).rises*degrees;
   return [Math.cos(around)*Math.cos(rises), Math.sin(rises), Math.sin(around)*Math.cos(rises)];
 }
-/** So far over the middle of the plate stands its sign, see herWriting of archive-writing.mjs. */
-const signHigh = .0945;
 /** Nobody holds anything still: with her breath and her pulse the plate goes some millimetres to and fro and turns by a degree. */
 const sways = time => [.0042*Math.sin(1.30*time+.4), .0050*Math.sin(1.62*time+1.9)+.0012*Math.sin(5.1*time), .0036*Math.sin(1.05*time+3.0)], tilts = time => [1.0*Math.sin(1.18*time+2.2)+.35*Math.sin(2.9*time), .8*Math.sin(1.44*time+.9)];
-/** The plate as the steps have it, in the hall. */
+// Her wrist raises the near edge, checks the light, then rests on
+// Malik's “Hold still”. Turn about the etched mark so the ray can
+// stay on its target while she angles the glass towards him.
+// Seconds, yaw, change in elevation and roll in degrees.
+const { half } = when;
+const { beside, shifts, inHerPalm, moves, onHim, sees } = moments;
+const feelForLight = smoothly([
+  [half-.48, 0, 0, 0], [half+.14, -1.9, 1.1, 4.9],
+  [half+.79, 2.3, -2.1, -2.4], [beside-.41, .6, 1.3, -3.5],
+  [beside+.31, 0, 0, -.8], [shifts-.55, 0, 0, -.6],
+  [shifts+.11, 2.1, 1.4, 4.8], [inHerPalm-.33, .5, -.6, -4.8],
+  [inHerPalm+.36, -.6, -.1, -8.1], [moves-.26, 0, 0, -4.1],
+  [moves+.23, 0, 0, 2.6], [onHim, 0, 0, -.72],
+  [sees, 0, 0, 0],
+], ['first', 'last']);
 function inTheStarlight(after) {
-  const [x, y, z, behind, aside, rises] = signFalls(after), [turns, nods] = tilts(begins+after), [right, up, front] = turned((aside+turns)*degrees, -(rises+nods)*degrees).map(wayInHall);
-  return { right, up, front, middle:plus(plus(plus(inHall([x, y, z]), toStar(after), behind), up, -signHigh), wayInHall(sways(begins+after))) };
+  const [x, y, z, behind, aside, rises] = signFalls(after);
+  const [turns, nods] = tilts(begins+after);
+  const [yaw, lift, roll] = feelForLight(Math.max(half-.48, Math.min(after, sees)));
+  const [right, up, front] = turned((aside+turns+yaw)*degrees, -(rises+nods+lift)*degrees, roll*degrees).map(wayInHall);
+  return { right, up, front, middle:plus(plus(plus(inHall([x, y, z]), toStar(after), behind), up, -record.heading), wayInHall(sways(begins+after))) };
 }
 /** One plate that goes over into another one by a SHARE. */
 export function plateBetween(one, other, share) {
@@ -40,6 +56,13 @@ function herRight(plate) {
   const { at, ahead, back } = atItsRim(1, { ...plate, middle:plus(plate.middle, plate.up, rimHeight) });
   return { at, ahead, back, share:1, closes:1, around:glassPinch };
 }
+// The unbroken patch of fabric between the thumb and the finger
+// pads, in glove axes. Use the same point to guide both hand and eye.
+const fabric = [.012, -.031, .048];
+export function underSign({ origin, frame }) {
+  return plus(origin, through(frame, fabric));
+}
+
 // She catches the word below her fingers, with the heel of the glove
 // facing the glass. Keep the centre on the ray as she rolls her palm up.
 export function palmInLight(after) {
@@ -48,10 +71,12 @@ export function palmInLight(after) {
   const from = moments.inHerPalm-.40, to = moments.moves+.17, lead = .126;
   const light = from+(to-from)*glide(after, from-lead, to+lead, 2*lead, 2*lead);
   const centre = plus(inHall(signFalls(light)), toStar(after), .027);
-  const ahead = unit(wayInHall([.817, .483, .315])), back = unit(wayInHall([.354, .012, -.935]));
+  // Fingers extend into the aisle. The open side of the glove faces
+  // up and back towards Sophia, within sight of both her and the star.
+  const glove = turned(-46*degrees, -19*degrees, -157*degrees).map(wayInHall);
   return {
-    ahead, back, at:plus(plus(centre, back, .031), ahead, -.060),
-    elbow:wayInHall([-.846, -.346, -.406]),
+    ahead:glove[2], back:glove[1], at:plus(centre, through(glove, fabric), -1),
+    elbow:wayInHall([.14, -.99, -.18]),
   };
 }
 const corner = 50*degrees;
@@ -60,7 +85,7 @@ function herLeft(after, { right, up, front, middle }) {
   const [edge, inLight] = grips.left(after).map(mostly), share = Math.min(1, edge+inLight);
   if (share <= 0) return false;
   const palm = palmInLight(after);
-    // The hand comes to the lower left corner from below, so it is turned by so much from the side of the plate towards its lower edge.
+  // The hand comes to the lower left corner from below, so it is turned by so much from the side of the plate towards its lower edge.
   const c = Math.cos(corner), s = Math.sin(corner), outwards = plus(scaled(right, c), up, s), holds = atItsRim(-1, { right:outwards, up:plus(scaled(up, c), right, -s), front, middle:plus(middle, outwards, -.034) });
   return { ...between(palm, holds, edge/share), share, closes:share, around:mixedForms(forms.bowl, holds.form, edge/share) };
 }

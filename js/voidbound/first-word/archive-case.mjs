@@ -51,6 +51,24 @@ const halfOf = `vec3(${(wide/2).toFixed(3)},${(wide/2).toFixed(3)},${(thick/2).t
   void main() {
     vec3 look=normalize(cameraPosition-world), n=normalize(out_), toLamp=lampAt-world; float flat_=pow(max(1.-abs(dot(n,look)),0.),5.), mirror=.05+.75*flat_;
     vec3 fromLamp=lamp/(.04+dot(toLamp,toLamp)), light=star+fromLamp+night;
+    // The stock behind her stays in the shade of the shelf when
+    // the selected plate enters the shaft. It reflects the same
+    // ambient blue as its neighbours. Keep a little opacity between
+    // adjacent pages so twelve faces cannot add up to a light source.
+    if (held < .5 && band.r == 0. && loading < .5) {
+      vec3 cold=night*vec3(1.2,1.,.78);
+      if (abs(side.z)<.5) {
+        float grain=uneven(at.y*151.+world.z);
+        vec3 rim=mix(cold*(2.1+1.3*grain),inShelf*vec3(.26,.20,.17)*(.72+.28*grain),shelved);
+        gl_FragColor=vec4(rim,mix(.94,1.,shelved));
+      } else {
+        float digit=texture2D(page,at.xy/${wide.toFixed(3)}+.5).r;
+        float edge=exp((max(abs(at.x),abs(at.y))-${(wide/2).toFixed(3)})/.0011);
+        vec3 face=mix(cold*(.08+1.9*digit+.68*mirror),inShelf*(.010+.36*digit+.48*edge),shelved);
+        gl_FragColor=vec4(face,mix(.58,.78,shelved));
+      }
+      return;
+    }
     // At its narrow sides one sees a whole length of glass, green, with all the light in it that found no other way out.
     if (abs(side.z) < .5) {
       bool upright=abs(side.x) > .5; float along=upright ? at.y : at.x, round_=1.-pow(abs(at.z)/${(thick/2).toFixed(4)},2.); vec2 which=upright?vec2(sign(side.x),0.):vec2(0.,sign(side.y));
@@ -111,11 +129,6 @@ const halfOf = `vec3(${(wide/2).toFixed(3)},${(wide/2).toFixed(3)},${(thick/2).t
     // From a little farther off one knows the pane by the breath of dust that the star lights on it, more towards its edges, and by its bright rim.
     sum+=held*far*star*vec3(1.,.86,.62)*(.010+.030*exp(-rim/.020)+.30*edge+.12*exp(-squared((rim-.0085)/.0030)));
     float covers_=clamp(.02+mirror*.25+.55*edge,0.,1.);
-    if (shelved > 0. && held < .5) {
-      float text_=texture2D(page,q).r;
-      sum+=shelved*inShelf*(.010+.36*text_+.48*edge);
-      covers_=mix(covers_,.78,shelved);
-    }
     if (loading > .5) {
       vec3 silver=vec3(.22,.50,1.), warm=star*vec3(1.2,.91,.55);
       float ink=texture2D(page,q).r;

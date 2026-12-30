@@ -2,7 +2,7 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { hallAround, takenFrom } from './archive-around.mjs';
 import { fogAt, poseAt, laidAt } from './archive-face-acting.mjs';
 import { blended, lightAt, spotOf, turnedDown } from './archive-face-light.mjs';
-import { card, createGlass, createPortrait, helmet, visorShape } from './archive-face-layers.mjs';
+import { card, createGlass, createPortrait, helmet, visorInView, visorShape } from './archive-face-layers.mjs';
 import { createOther } from './archive-face-other.mjs';
 import { sideTurns } from './archive-face-moments.mjs';
 import { sideOf } from './archive-face-sides.mjs';
@@ -106,8 +106,8 @@ function createHead({ name, nth, middle, strands, covers }, { renderer, scene, s
     const painted = mirrored ? -27 : 27;
     shared.mouthAt.value.set(-Math.sin(painted*degrees-aside)*helmet.radii[0]*.55-Math.sign(painted)*.030, .072);
   }
-  const onSheet = new T.Vector3();
-  let shown, wide, headAt;
+  const inPicture = visorInView(glass.geometry);
+  let shown, wide;
   function draw(time, size, light) {
     const now = [size, time].join();
     if (now === shown) return;
@@ -120,11 +120,6 @@ function createHead({ name, nth, middle, strands, covers }, { renderer, scene, s
   }
   // The size of a portrait changes only with the window. If it followed the fineness of the film, which steps down as soon as a computer falls behind, its canvas would have to be built anew just then, and the browser waits for the card with that for a quarter of a second. Whoever falls behind paints every other picture instead.
   const best = film.fineness, sizeNow = () => Math.min(most[best], 128*Math.ceil(pixels[best]*covers*renderer.domElement.height/128));
-  /** Whether anything of a helmet so FAR away is in the picture. */
-  function inPicture(camera, far) {
-    const { x, y, z } = onSheet.copy(there(headAt)).project(camera), wide = .24/(far*Math.tan(camera.fov/2*degrees));
-    return z < 1 && Math.abs(x) < 1+wide/camera.aspect && Math.abs(y) < 1+wide;
-  }
   return {
     root, eyes, shared,
     live(seconds, frame, camera) {
@@ -133,10 +128,9 @@ function createHead({ name, nth, middle, strands, covers }, { renderer, scene, s
       // From behind and from far beside nobody looks into a helmet. And while they swim up through the hall only the window stands in their visors, so that they are like the swimmers on the monoliths.
       const swimsUp = seconds >= when.goes && seconds < when.home, opens = swimsUp ? 0 : (1-soft(far, ...near))*(1-soft(Math.abs(asideOf(from)), 78, 92));
       const inHall = seconds >= scenes.dark && staged.place !== 'case', gold = inHall ? star.goldAt(seconds) : 0;
-      headAt = pose.head.origin;
       const inside = nth === 0 && Boolean(camera.userData.visor);
       helmets.live(nth, stands, { seconds, gold, inside, place:staged.place, pixels:camera.projectionMatrix.elements[5]*renderer.domElement.height/2/far });
-      root.visible = !inside && inPicture(camera, far);
+      root.visible = !inside && inPicture(camera, stands);
       if (!root.visible) return;
       face.visible = opens > 0;
       shared.closed.value = 1-opens;

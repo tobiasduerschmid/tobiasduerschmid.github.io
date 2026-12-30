@@ -137,7 +137,7 @@ def continuous_score(folder, music, edit):
 
     # Quiet the centre of the first-person shot just enough to hear
     # the breath. Save the widest swell for the answering touch.
-    rise, visor = edit['crosses'], edit['helmet']
+    rise, visor = edit['climbs'], edit['helmet']
     light, contact, release = edit['writes'], edit['glint'], edit['goes']
     a, b = sample(wall+3.0), sample(release+3)
     db = fader(np.arange(a, b)/RATE, (wall+3, 0), (shelf, -1.6),

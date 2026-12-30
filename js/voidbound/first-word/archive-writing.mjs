@@ -1,5 +1,6 @@
 // The writing in the plates, which is also what their light writes on whatever is behind them. Its sign has exactly the form in which it is carved on the monoliths, see signLine of library-valley-carving.mjs. The numbers are those of clip 4, see glass-signs.mjs: twelve digits in groups of
 // four, the groups in columns, blocks of lines with gaps between them. A page is a square whose middle is the origin and whose side is .30, as the plates have it in metres.
+import { record } from './glass-measures.mjs';
 import { pageOfSigns, pointsOfSign, signTable } from '../other-astronomers/glass-signs.mjs';
 import { sequence } from '../other-astronomers/sea.mjs';
 
@@ -23,7 +24,7 @@ function drawSign(pen, name, x, y, size) {
 }
 
 /** The page of the plate that she takes: a heading, HEAD high, whose middle is AT over the middle of the page, and numbers whose lines are HIGH. */
-export const herWriting = { heading:['comes back'], head:.052, at:.0945, high:.0056, seed:900 };
+export const herWriting = { heading:['comes back'], head:.052, at:record.heading, high:.0056, seed:900 };
 /** Give each record its own digits. The same id travels from the
  * shelf to the carrier to the padded slot in the return case. */
 export const writingFor = (id, original) => id === original ? herWriting :

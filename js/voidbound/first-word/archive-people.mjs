@@ -1,5 +1,6 @@
 import { thrownBackAt } from './archive-thrown-back.mjs';
 import { dazzledAt } from './archive-dazzled.mjs';
+import { createRetainer } from './archive-retainer.mjs';
 import { createThrusters } from './archive-thrusters.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { hallAround } from './archive-around.mjs';
@@ -63,8 +64,9 @@ export async function createPeople(kit) {
     root.add(straps.root);
     const torch = createTorch({ renderer });
     const jets = createThrusters();
-    root.add(torch.root, jets.root);
-    return { n, suit, pieces, straps, torch, jets };
+    const latch = createRetainer();
+    root.add(torch.root, jets.root, latch.root);
+    return { n, suit, pieces, straps, torch, jets, latch };
   });
   await Promise.all(both.map(({ torch }) => torch.ready));
   root.name = 'people';
@@ -76,8 +78,9 @@ export async function createPeople(kit) {
       const pixels = camera.projectionMatrix.elements[5]*renderer.getDrawingBufferSize(size).y/2;
       const now = posesAt(seconds), gold = star?.goldAt(seconds) ?? 0, place = stagedAt(seconds).place, outside = ['ground', 'case'].includes(place), flying = place === 'hall', before = flying && trail.before(seconds);
       part.poses = now.map(({ pose }) => pose);
-      both.forEach(({ n, suit, pieces, straps, torch, jets }) => {
+      both.forEach(({ n, suit, pieces, straps, torch, jets, latch }) => {
         const { pose, wears } = now[n], far = eye.distanceTo(at.set(pose.chest[0], pose.chest[1], -pose.chest[2])), grade = Math.max(2-frame.fineness, enoughFor.filter(many => pixels/far < many).length);
+        latch.live(pose);
         jets.live(seconds, n, pose);
         suit.wear(pose, wears, before ? before.map(two => two[n]) : undefined, trail.every);
         suit.soils(soilOf(n, begins+seconds));
@@ -108,7 +111,8 @@ export async function createPeople(kit) {
     },
 
     dispose() {
-      for (const { suit, straps, torch, jets } of both) {
+      for (const { suit, straps, torch, jets, latch } of both) {
+        latch.dispose();
         jets.dispose();
         suit.dispose();
         torch.dispose();

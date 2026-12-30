@@ -1,17 +1,18 @@
 // The solved arms have momentum but the glass is rigid. Pin the gloves to
 // its edge during the handoff, preserving both bone lengths and elbow planes.
 import { soft } from '../cold-plates-cameras.mjs';
-import { glide } from './glass-curves.mjs';
-import { forms } from './glass-fingers.mjs';
+import { glide, smoothly } from './glass-curves.mjs';
+import { between, forms } from './glass-fingers.mjs';
 import { rimHeight, moments } from './glass-light-steps.mjs';
 import { palmInLight } from './glass-plate-light.mjs';
-import { swung } from './archive-suit-frames.mjs';
-import { gripGlass } from './glass-plate-hold.mjs';
+import { turnGlove } from './archive-suit-frames.mjs';
+import { glassAxes, gripGlass } from './glass-plate-hold.mjs';
 import { herBay, inBay, when } from './glass-scenes.mjs';
 import { takes } from './glass-shelf.mjs';
-import { pinLimb } from './glass-suit-pose.mjs';
+import { pinLimb, turned } from './glass-suit-pose.mjs';
 import { cross, dot, mixed, plus, scaled, unit } from './glass-vectors.mjs';
 
+const fraction = value => Math.min(1, Math.max(0, value));
 const upright = (x, y) => [x, y, cross(x, y)];
 
 export function wristAt(limb, target) {
@@ -132,16 +133,6 @@ export function bend(fingers, around, close) {
   }
 }
 
-// Near a half turn, blending two backs of a glove can cancel them
-// out. Aim the fingers first, then turn by a fraction of the signed
-// angle around them. Leading with the thumb softens the unrolling.
-function turnGlove([, back, from], target, ahead, share, lead = 0) {
-  const start = swung(back, from, ahead), end = swung(target.back, target.ahead, ahead);
-  const turn = share*Math.atan2(dot(cross(start, end), ahead), dot(start, end))+lead*share*(1-share);
-  const over = plus(scaled(start, Math.cos(turn)), cross(ahead, start), Math.sin(turn));
-  return [cross(over, ahead), over, ahead];
-}
-
 function catchTheLight(after, limb) {
   const { shifts, inHerPalm, moves, letsGo } = moments;
   // The wrist starts turning before the reach itself.
@@ -169,6 +160,39 @@ export function elbowAround(limb, roll) {
   wristAt(limb, c);
 }
 
+// The large turns of her free left glove. A straight blend
+// between opposing palm directions spins through the middle in a
+// few frames. Lead with the thumb, let the fingers trail the wrist
+// and ease back onto the solved grip before the pads touch.
+// Seconds, heading, pitch and roll (degrees) in the shelf frame.
+function wristTurn(marks) {
+  const path = smoothly(marks), end = marks.at(-1)[0];
+  return (hand, t) => {
+    if (t <= 0 || t >= end) return;
+    const share = soft(t, 0, .18)*(1-soft(t, end-.23, end));
+    const angles = path(t).map(degrees => degrees*Math.PI/180);
+    const [, back, fingers] = turned(...angles).map(axis => inBay(herBay, axis));
+    const ahead = unit(mixed(hand.frame[2], fingers, share));
+    const right = unit(cross(mixed(hand.frame[1], back, share), ahead));
+    hand.frame = [right, cross(ahead, right), ahead];
+  };
+}
+
+const leaveEdge = wristTurn([
+  [0, -29, 31, 103], [.21, 4, 19, 81], [.39, 25, 18, 48],
+  [.63, 39, 9, 6], [.89, 16, 18, -15],
+]);
+
+const raisePalm = wristTurn([
+  [0, -20, -16, -94], [.22, -22, -20, -102], [.53, -31, -26, -117],
+  [.82, -47, -29, -143], [1.13, -47, -21, -157], [1.29, -46, -19, -157],
+]);
+
+const lowerPalm = wristTurn([
+  [0, -46, -19, -157], [.24, -45, -24, -162], [.49, -32, -20, -153],
+  [.77, -14, -7, -126], [1.05, -10, 24, -113], [1.40, -10, 36, -136],
+]);
+
 function rollPalm(hand, roll) {
   if (!roll) return;
   const [right, back, ahead] = hand.frame;
@@ -178,43 +202,50 @@ function rollPalm(hand, roll) {
 
 export function takeGlass(after, sides, fingers, frame) {
   catchTheLight(after, sides[0]);
+  raisePalm(sides[0].hand, after-moments.shifts+.51);
+  lowerPalm(sides[0].hand, after-moments.moves);
   const t = after-takes;
   const [r, u, f, middle] = frame;
-  const touch = soft(after, when.glove-.58, when.glove-.025);
-  const rolls = glide(after, when.glove-.70, when.glove-.03, .21, .23);
+  const touch = glide(after, when.glove-.64, when.glove-.019, .265, .276);
+  const rolls = glide(after, when.glove-.84, when.glove-.035, .236, .272);
   if (rolls && t < 1.12) {
     const left = gripGlass([r, scaled(u, -1), f, middle], 1, .120);
-    const release = soft(t, .006, .246)*(1-soft(t, .36, .86));
+    // Open only once. The outgoing swim and incoming idle pose
+    // would otherwise make a fist between the reach and the rim.
+    const shape = soft(after, when.glove-.84, when.glove-.31)*(1-soft(t, .32, .81));
+    const grasp = fraction((after-when.glove+.205)/.453);
+    const letGo = fraction((t-.006)/.275);
+    bend(fingers[0], between(forms.open, left.around, grasp-letGo), shape);
 
     // Lead with an open thumb outside the edge. Slide straight onto
     // the shelf lip, then wait for the fingers to close before pulling.
     const space = 1-glide(after, when.glove-.28, when.glove+.03, .15, .15);
-    const opens = soft(t, .017, .21), down = glide(t, .01, .455, .18, .24);
-    left.at = plus(plus(plus(left.at, r, .080*space+.075*opens), u, -.234*down), f, -.023*opens-.029*down);
+    const opens = glide(t, .012, .227, .092, .105), down = glide(t, .012, .48, .207, .246);
+    left.at = plus(plus(plus(left.at, r, .080*space+.070*opens), u, -.234*down), f, -.006*opens-.039*down);
     const retreat = plus(sides[0].arm[0], inBay(herBay, [-.046, -.329, .245]));
-    left.at = mixed(left.at, retreat, glide(t, .105, .558, .20, .245));
+    left.at = mixed(left.at, retreat, glide(t, .084, .615, .245, .252));
     const before = sides[0].hand.frame;
-    pin(sides[0], fingers[0], left, touch*(1-soft(t, .525, 1.12)),
-      soft(after, when.glove-.08, when.glove+.26)*(1-soft(t, .006, .235)),
-      touch*(1-soft(t, .056, .795)), 1.12*soft(t, .016, .219)*(1-soft(t, .44, .81)));
+    pin(sides[0], fingers[0], left, touch*(1-soft(t, .525, 1.12)), 0,
+      touch*(1-soft(t, .056, .795)), 1.05*glide(t, .012, .285, .11, .112)*(1-soft(t, .45, .87)));
     if (touch < 1) {
       const { hand } = sides[0];
       hand.frame = turnGlove(before, left, hand.frame[2], rolls);
     }
     elbowAround(sides[0], -.576*touch*(1-soft(t, .01, .46))-.26*soft(t, -.48, -.06)*(1-soft(t, .15, .50)));
-    bend(fingers[0], forms.open, .86*release);
-    rollPalm(sides[0].hand, .28*soft(t, .048, .29)*(1-soft(t, .29, .65)));
+    rollPalm(sides[0].hand, .21*soft(t, .052, .326)*(1-soft(t, .326, .72)));
   }
+  leaveEdge(sides[0].hand, t-.04);
   if (t > -.96) {
     const right = gripGlass(frame, 1, rimHeight);
     const hold = glide(t, -.96, -.247, .353, .348)*(1-soft(after, moments.sees+.82, moments.sees+1.76));
     // The plate glides towards the receiving hand. The upper grip has
     // to close before she can relax her thumb on the lower one.
     const free = 1-glide(t, -.57, -.141, .20, .224);
-    right.at = plus(plus(plus(right.at, r, .128*free), u, -.131*(1-soft(t, -.66, -.29))), f, -.007*free);
+    right.at = plus(plus(plus(right.at, r, .128*free), u, -.131*(1-soft(t, -.66, -.29))), f, .006*free);
     pin(sides[1], fingers[1], right, hold, 0, hold, free*.58*hold);
     elbowAround(sides[1], -1.66*soft(t, -.48, .126)*(1-soft(t, .15, .73)));
-    bend(fingers[1], right.around, soft(t, -.467, -.123));
+    const close = fraction((t+.513)/.396);
+    bend(fingers[1], between(forms.open, right.around, close), soft(t, -.85, -.46));
     // Cradle the edge on her own side of the chest. Leave the
     // space between the two suits clear as their shoulders meet.
     const cradle = soft(after, when.faces-2.16, when.faces-.53);
@@ -222,11 +253,14 @@ export function takeGlass(after, sides, fingers, frame) {
     // turn around its reflector and settles with room for the housing.
     const pastLamp = soft(after, moments.turns-.16, moments.turns+.54)*
       (1-soft(after, moments.turns+.86, moments.looksUp-.11));
-    const clearance = .108*pastLamp+.071*cradle;
-    if (clearance) wristAt(sides[1], plus(sides[1].hand.origin, f, clearance));
+    if (pastLamp) wristAt(sides[1], plus(sides[1].hand.origin, f, .108*pastLamp));
     if (cradle) {
+      // The two lenses stage different target planes. Carry the same
+      // distance along the actual pane normal through the cut.
       const [leftArm, rightArm] = sides;
-      wristAt(rightArm, plus(rightArm.hand.origin, inBay(herBay, [.103, .035, .054]), cradle));
+      const normal = glassAxes(rightArm.hand.frame)[2];
+      const space = plus(inBay(herBay, [.103, .035, .054]), normal, .071);
+      wristAt(rightArm, plus(rightArm.hand.origin, space, cradle));
       wristAt(leftArm, plus(leftArm.hand.origin, inBay(herBay, [0, -.065, -.054]), cradle));
     }
   }

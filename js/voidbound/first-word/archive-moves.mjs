@@ -1,6 +1,7 @@
 // How the two really move. The poses that `stagedAt` puts together say what they do; here bodies do it that weigh something and push the gas away. Their movement was found once, by tools/solve.py: the splines of all joints that
 // carry them along the staged way with the least force that nobody gives them. archive-moves-table.mjs has those splines, and this file makes poses of them that look like the staged ones from outside, for any second in any order.
-import { followGlove } from './archive-helmet-camera.mjs';
+import { stagedBone } from './archive-suit-frames.mjs';
+import { followGlove, readGlass } from './archive-helmet-camera.mjs';
 import { glideAt } from './glass-glide.mjs';
 import { archive, begins, herBay, inBay, lampOnChest, lampsStowed, onReturn, when } from './glass-scenes.mjs';
 import { smoothly } from './glass-curves.mjs';
@@ -8,6 +9,7 @@ import { doorGestureAt, doorLamp, doorTimes } from './glass-door.mjs';
 import { inTake } from './glass-edit.mjs';
 import { bend, braceDoor, takeGlass, wipeGlass } from './archive-grip.mjs';
 import { lowerGlass, onHerShoulder, steadyCase, steadyLid, touchFloor } from './archive-case-grips.mjs';
+import { atPost, atRailOrShelf } from './archive-aisle-grips.mjs';
 import { followGlass } from './archive-shelf-reach.mjs';
 import { aimThroughGlass, balanceLamp, followFlake, stowAtBelt } from './archive-lamp-grips.mjs';
 import { takeHerHand } from './archive-handholds.mjs';
@@ -20,7 +22,7 @@ import { soft } from '../cold-plates-cameras.mjs';
 import { farewellMoments } from './glass-farewell.mjs';
 import { bones } from './glass-suit-kinds.mjs';
 import { hipAt, shoulderAt, waist } from './glass-suit-shape.mjs';
-import { cross, dot, inFrame, plus, scaled, through, unit } from './glass-vectors.mjs';
+import { cross, dot, inFrame, mixed, plus, scaled, through, unit } from './glass-vectors.mjs';
 import { hanging, passages, perSecond, table } from './archive-moves-table.mjs';
 
 // The same body as in tools/body.py, for somebody 1.75 m tall.
@@ -93,8 +95,6 @@ function bodyOf(all, size, wide, comfort, lean) {
 
 // --- Into the form of a staged pose --------------------------------------------------------------------------------------------------------
 const three = (list, i) => [list[i], list[i+1], list[i+2]];
-/** The bone N of a staged pose: its three ways, one metre long, and its origin. */
-const stagedBone = ({ bones:all }, n) => ({ frame:[0, 3, 6].map(i => unit(three(all, 12*n+i))), origin:three(all, 12*n+9) });
 /** What hung on one bone and is to hang on its new place in the same way. */
 const goesAlong = (was, is) => ({ way:v => through(is.frame, inFrame(was.frame, v)), place:p => place(is.origin, is.frame, inFrame(was.frame, plus(p, was.origin, -1))) });
 
@@ -122,6 +122,10 @@ function clearOfGlass(joints, after) {
   const shift = across([.13*pass-.126*beside-.273*clear, -.71*pass, -.24*pass-.066*beside]);
   for (let k = 0; k < 3; ++k) joints[k] += shift[k];
   const along = soft(after, moments.moves-1.66, moments.moves+.08)*(1-soft(after, moments.sees-.24, moments.turns+.39));
+  // Tuck his free glove down as she opens her palm. From her
+  // helmet the two hands would otherwise read as one.
+  const pause = soft(after, moments.shifts-.56, moments.shifts+.58)*(1-soft(after, moments.moves-.38, moments.onHim+.07));
+  blendArm(joints, sideAt[0]+joint.arm, [1, .084, .021, -.165, .53, -.10, .06, -.055], pause);
   const arm = sideAt[1]+joint.arm;
   const idle = soft(after, when.atShelf-1.01, when.atShelf-.03)*(1-soft(after, when.glove-.20, when.glove+1.1));
   blendArm(joints, arm, [1, .16, -.10, .308, .71, .09, .10, .04], .74*idle);
@@ -225,9 +229,12 @@ function posedAs(staged, all, carries, followsAt, time, { after, comfort, frame,
   }
   if (sophia && after > when.atShelf-.1 && after < when.gathers) freeAtShelf(after, fingers);
   if (sophia && after >= when.home) steadyLid(after, farewellMoments, sides, fingers);
+  if (sophia) atPost(after, sides[1], fingers[1]);
+  else atRailOrShelf(after, sides[0], fingers[0]);
   if (frame) {
     takeGlass(after, sides, fingers, frame);
-    followGlass(after, { hips, chest, head, sides });
+    followGlass(after, { hips, chest, head, sides }, fingers[0]);
+    readGlass(head, size, frame, sides[0].hand, after);
   }
   if (last) {
     lowerGlass(after-farewellMoments.placed, sides, fingers, last);
@@ -397,8 +404,7 @@ export function moved(after, staged) {
   // glove, including during the turn and across the cut.
   let held = staged.held;
   if (held && after > moments.turns-.18 && after < when.gathers) {
-    const [right, up, front, grip] = plateInRightHand(people[0].pose);
-    held = { ...held, frame:[right, up, front, plus(grip, up, -rimHeight)] };
+    held = { ...held, frame:plateInRightHand(people[0].pose, rimHeight) };
   }
   return { ...staged, people, lamps, held };
 }

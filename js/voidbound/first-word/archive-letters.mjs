@@ -32,7 +32,7 @@ uniform vec3 letterStar;     // the way to the star
 uniform vec3 letterMiddle;   // where the plate is
 uniform vec4 letterLines;    // while lines of light glide over the two: the middle between them, and how much of the lines there is
 uniform vec4 letterAcross;   // the way across these lines, and how far they have come
-uniform vec2 letterPower;    // how much there is of the letters near her. The second one is always 0
+uniform vec2 letterPower;    // how much there is of the letters near her. The second is the concentration near the glove
 float letterWave(float x) { float i=floor(x), f=x-i; f*=f*(3.-2.*f); vec2 h=fract(sin(vec2(i,i+1.)*12.9898)*43758.547); return mix(h.x,h.y,f); }
 float letterPageAt(vec2 q,float blur) { return textureLod(letterPage,q/${(2*half).toFixed(3)}+.5,max(0.,log2(blur*${(pageSize/2/half).toFixed(1)}))).r; }
 // A sign of light on skin and cloth is gold, and nearly white only in its middle.
@@ -61,7 +61,7 @@ void letterFalls(vec3 at,float foot,out vec3 stays,out vec3 sign_) {
 // On white cloth, which throws back so much that our lens sees nothing but white there. So all of it is weaker than on skin, and the sign stays gold.
 vec3 lettersNear(vec3 at,float foot) {
   if (letterLines.w>0.) return lettersGlide(at,foot);
-  vec3 stays, sign_; letterFalls(at,foot,stays,sign_); return mix(vec3(1.),vec3(.50),(1.-smoothstep(.5,1.,stays.r)))*stays+sign_*vec3(1.80,1.02,.24);
+  vec3 stays, sign_; letterFalls(at,foot,stays,sign_); return mix(vec3(1.),vec3(.50),(1.-smoothstep(.5,1.,stays.r)))*stays+sign_*vec3(1.80,1.02,.24)*(1.+letterPower.y);
 }`;
 
 /**
@@ -133,7 +133,11 @@ export async function createLetters({ scene, star, stagedAt, rest = async () => 
         .replace('#include <lights_fragment_begin>', T.ShaderChunk.lights_fragment_begin)
         .replaceAll(direct, `if (letterLines.w>0.||dot(directLight.direction,letterToStar)>.985) directLight.color*=letterNear; ${direct}`)
         .replace('IncidentLight directLight;', `IncidentLight directLight;
-            vec3 letterAt=cameraPosition-vViewPosition*mat3(viewMatrix), letterToStar=normalize((viewMatrix*vec4(letterStar,0.)).xyz); float letterFoot=length(fwidth(vViewPosition))*.7; vec3 letterNear=lettersNear(letterAt,letterFoot);`);
+            vec3 letterAt=cameraPosition-vViewPosition*mat3(viewMatrix), letterToStar=normalize((viewMatrix*vec4(letterStar,0.)).xyz); float letterFoot=length(fwidth(vViewPosition))*.7; vec3 letterNear=lettersNear(letterAt,letterFoot);
+            // The matte rubber between the pads scatters a little of
+            // the focused light into the recesses of her glove.
+            float rubber=1.-smoothstep(.09,.42,diffuseColor.r);
+            totalEmissiveRadiance+=rubber*letterPower.y*max(letterNear-1.,0.)*.085;`);
     };
     return material;
   }
@@ -159,7 +163,9 @@ export async function createLetters({ scene, star, stagedAt, rest = async () => 
     const gold = Math.min(1, 3*star.goldAt(after)), hers = pageAt(after)*gold, lines = linesAt(after)*gold;
     // While the page falls on her she stands in the shade of the plate, and nothing golden of the hall shall lie on her.
     if (scene) scene.environmentIntensity *= 1-.85*soft(after, when.half-.1, when.half)*(1-soft(after, when.backs+.3, when.backs+1.8));
-    letterPower.value.set(Math.max(hers, lines), 0);
+    const intoGlove = soft(after, moments.shifts+.36, moments.inHerPalm-.22)*
+      (1-soft(after, moments.moves, moments.letsGo));
+    letterPower.value.set(Math.max(hers, lines), 1.35*intoGlove);
     letterLines.value.w = lines;
     rays.visible = hers > 0;
     if (hers > 0) throughHers(plateAt(after));

@@ -31,7 +31,7 @@ export const taken = { inRow:3, row:22, wall:4*herBay, n:slots.many-1, from:begi
 // The marked edge stands proud of the comb. Her closed glove can get
 // behind it without reaching through the adjacent glass.
 const leading = .104;
-const inShelf = [-1.5-.011-plates.deep/2+leading, well.top-(taken.row+1)*plates.row+plates.board+.150, -(well.radius+.1)-(taken.inRow+.5)*plates.every];
+export const inShelf = [-1.5-.011-plates.deep/2+leading, well.top-(taken.row+1)*plates.row+plates.board+.150, -(well.radius+.1)-(taken.inRow+.5)*plates.every];
 /** From how many degrees over the horizon the gold comes in this scene, and the way to it: over our shoulder. */
 export const goldRises = 41;
 const toGold = (() => { const around = bayAt(herBay+6)+7*degrees, rises = goldRises*degrees; return inHers([Math.cos(around)*Math.cos(rises), Math.sin(rises), Math.sin(around)*Math.cos(rises)]); })();

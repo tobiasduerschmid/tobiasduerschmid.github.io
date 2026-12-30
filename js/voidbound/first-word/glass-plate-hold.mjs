@@ -38,10 +38,23 @@ export function asABook(chest, from, size) {
   const { at, ahead, back, form } = atItsRim(1, bookAt(chest, from, size));
   return { at, ahead, back, share:1, closes:1, around:form };
 }
-/** The other way round: the plate that somebody in this POSE has in the right hand, as a frame: its ways to the right, up and out of its front, and its middle. */
-export function plateInRightHand({ bones }) {
-  const [aside, over, along, wrist] = [16, 17, 18, 19].map(i => bones.slice(3*i, 3*i+3)), hall = [aside, over, along].map(unit), beside = unit(cross(hold.back, hold.ahead)), own = [beside, cross(hold.ahead, beside), hold.ahead];
-  const [right, up, front] = [0, 1, 2].map(k => own.reduce((sum, way, i) => plus(sum, hall[i], way[k]), [0, 0, 0])), [outwards, high, before] = plus(toEdge(1), hold.wrist);
-  return [right, up, front, plus(plus(plus(wrist, right, -outwards), up, -high), front, -before)];
+
+// Invert the calibrated pinch to recover the orientation of the
+// glass from the solved glove, including while she turns away.
+const beside = unit(cross(hold.back, hold.ahead));
+const own = [beside, cross(hold.ahead, beside), hold.ahead];
+export function glassAxes(glove) {
+  return [0, 1, 2].map(k => through(glove, own.map(axis => axis[k])));
+}
+
+export function plateAtGrip({ frame, origin:wrist }, height) {
+  const [right, up, front] = glassAxes(frame);
+  const [outwards, high, before] = plus(toEdge(1), hold.wrist);
+  return [right, up, front, plus(plus(plus(wrist, right, -outwards), up, -high-height), front, -before)];
+}
+
+export function plateInRightHand({ bones }, height = 0) {
+  const [aside, over, along, origin] = [16, 17, 18, 19].map(i => bones.slice(3*i, 3*i+3));
+  return plateAtGrip({ frame:[aside, over, along].map(unit), origin }, height);
 }
 

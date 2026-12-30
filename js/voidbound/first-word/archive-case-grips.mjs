@@ -39,14 +39,18 @@ function overLip(arm, fingers, grip, amount, lift) {
   pin(arm, fingers, { ...grip, at }, amount, amount);
 }
 
-export function steadyLid(after, { comforts, closes }, arms, fingers) {
+export function steadyLid(after, { placed, comforts, closes }, arms, fingers) {
   // One hand remains on the lid as the other moves to her shoulder.
   // Settle it back on the same edge when they turn towards the sky.
   const reaches = soft(after, comforts-.14, comforts+.64);
   const returns = soft(after, closes+.85, closes+1.70);
   pin(arms[0], fingers[0], left, 1, 1);
   overLip(arms[1], fingers[1], right, 1-reaches+returns, .056+.015*returns);
-  elbowAround(arms[1], .16*(1-reaches)-.24*soft(after, closes+.80, closes+1.51));
+  // He takes a little load on his forearms as she lines it up, then
+  // eases off when it seats. Neither glove slides along the metal.
+  const brace = soft(after, placed-1.93, placed-.4)*(1-soft(after, placed+.04, placed+.91));
+  if (brace) elbowAround(arms[0], .114*brace);
+  elbowAround(arms[1], .16*(1-reaches)-.24*soft(after, closes+.80, closes+1.51)-.139*brace);
 }
 
 export function steadyCase(after, { placed, closes }, arm, fingers) {
@@ -61,23 +65,26 @@ export function steadyCase(after, { placed, closes }, arm, fingers) {
  * the last few centimetres. Withdraw both hands before the gap closes. */
 export function lowerGlass(t, sides, fingers, [right, up, front, middle]) {
   if (t >= .66) return;
-  const opens = soft(t, -.325, .071), rise = glide(t, -.284, .066, .142, .195);
   for (const [n, arm] of sides.entries()) {
+    // Let the right hand go first. She keeps two fingers of the left
+    // over the last corner until it is nearly home.
+    const release = t+(n ? .133 : -.040);
+    const opens = soft(release, -.325, .071), rise = glide(release, -.284, .066, .142, .195);
     const grip = gripGlass([up, scaled(right, n ? 1 : -1), scaled(front, -1), middle], 1, -.113);
     const hold = 1-soft(t, -.043, n ? .64 : .56);
     // Move over the lip before uncurling into the resting poses. The
     // right arm has to go around the corner to reach the clear floor.
-    const clear = soft(t, -.106, .36);
+    const clear = soft(release, -.106, .36);
     // A millimetre of give towards the fingertips as the thumb lifts
     // keeps the inside of each index finger outside the bevel.
-    const off = .00124*soft(t, -.278, -.18)*(1-soft(t, -.15, .08));
+    const off = .00124*soft(release, -.278, -.18)*(1-soft(release, -.15, .08));
     grip.at = plus(grip.at, front, -off);
     grip.at = plus(plus(grip.at, up, .114*rise), n ? right : front, (n ? -.188 : .044)*clear);
     arm.arm[3] = mixed(arm.arm[3], scaled(grip.ahead, -1), hold*(n ? .36 : .18));
     pin(arm, fingers[n], grip, hold, 1-opens);
-    if (n) elbowAround(arm, .37*soft(t, -1.18, -.29)*(1-soft(t, .05, .56)));
+    if (n) elbowAround(arm, .37*soft(t, -1.19, -.30)*(1-soft(t, .05, .56)));
     // Tuck the elbows as the hands come back towards the chest.
-    const tuck = soft(t, -2.30, -1.33)*(1-soft(t, -.95, -.33));
+    const tuck = soft(t, -2.23, -1.31)*(1-soft(t, -.93, -.33));
     if (tuck) {
       arm.arm[3] = plus(arm.arm[3], plus(scaled(front, .4), up, -.5), tuck);
       wristAt(arm, arm.hand.origin);

@@ -26,7 +26,7 @@ const overTheFrame = smoothly([
   [7.9, -.55, -17.16, -.19, -1.195, -18.15, 0, 792, .17],
   [8.76, -.54, -17.20, -.16, -1.17, -18.15, 0, 818, .14],
   [9.55, -.571, -17.41, -.125, -.95, -18.34, 0, 1110, .12],
-  [10.24, -.54, -17.70, -.165, -.89, -18.36, 0, 1370, .11],
+  [when.crosses-when.gathers, -.54, -17.70, -.165, -.89, -18.36, 0, 1370, .11],
 ]);
 export function gatheringCamera(after) {
   const t = after-when.gathers, path = t < closerAt ? placing : overTheFrame;
@@ -97,8 +97,8 @@ const reaches = smoothly([
 // Repeat the angle of the astronauts' hands in close-up. Hold the
 // place between the two sets of fingers as the light comes together.
 const inTheDust = smoothly([
-  [4.2, 4.63, -7.89, -12.82, .63, -7.94, -9.73, 831, -.59],
-  [4.84, 4.29, -7.94, -12.62, .41, -8.04, -9.81, 954, -.65],
+  [4.2, 5.20, -7.89, -13.32, .63, -7.94, -9.73, 682, -.59],
+  [4.84, 4.64, -7.94, -12.88, .41, -8.04, -9.81, 832, -.65],
   [contact, 3.45, -7.89, -12.18, .07, -7.75, -9.72, 1538, -.78],
   [7.21, 3.21, -7.82, -12.01, -.15, -7.72, -9.36, 1448, -.81],
 ]);

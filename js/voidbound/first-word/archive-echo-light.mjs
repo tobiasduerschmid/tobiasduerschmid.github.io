@@ -4,6 +4,7 @@
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { swimming } from '../other-astronomers/builder-stroke.mjs';
 import { swimmingHeads } from './archive-echo-heads.mjs';
+import { tailPose } from './archive-echo-tail.mjs';
 
 // Put the motes uniformly on the skin by surface area. Take the weights
 // of the nearest vertex so the bone indices are never interpolated.
@@ -60,15 +61,22 @@ const skin = `
     return smoothstep(.42*along,.56+.43*along,gathered)*
            (1.-smoothstep(.42*(1.-along),.56+.43*(1.-along),faded));
   }`;
-const swimmerVertex = `
+const echoPose = `
   ${swimming}
   ${swimmingHeads}
+  ${tailPose}
+  void animate(out vec3 p, out vec3 n) {
+    swimmerPose(position,normal,p,n);
+    trail(position,p,n);
+  }`;
+const swimmerVertex = `
+  ${echoPose}
   ${skin}
   varying vec3 view, surface;
   varying float away, glow;
   void main() {
     vec3 p,n;
-    swimmerPose(position,normal,p,n);
+    animate(p,n);
     vec4 seen=modelViewMatrix*vec4(p,1.);
     rest=position; away=head.y; glow=head.z; view=-seen.xyz; surface=normalMatrix*n;
     lit=together(position);
@@ -102,15 +110,14 @@ const swimmerFragment = `
     gl_FragColor=vec4(pearl*glow*lit*lit*(lights+.45*edge)*(.51+.49*vigour),1.);
   }`;
 const glintVertex = `
-  ${swimming}
-  ${swimmingHeads}
+  ${echoPose}
   ${skin}
   attribute vec4 spark;
   uniform float pixels, scaleOf;
   varying float size;
   void main() {
     vec3 p,n;
-    swimmerPose(position,normal,p,n);
+    animate(p,n);
     float bound=together(position), swirl=passage*.52+spark.z*6.283;
     rest=position;
     float loose=1.-bound+pow(spark.x,5.)*.67;

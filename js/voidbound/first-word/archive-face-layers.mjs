@@ -37,6 +37,19 @@ export function visorShape(rings = 28, around = 96) {
   return shape;
 }
 
+// At arm’s length the curved rim can fill a corner of a wide lens
+// even when the neck is well outside the picture. Test the actual
+// glass against the six clipping planes, in helmet coordinates.
+export function visorInView(shape) {
+  shape.computeBoundingSphere();
+  const clip = new T.Matrix4(), frustum = new T.Frustum();
+  return (camera, neck) => {
+    clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(neck);
+    frustum.setFromProjectionMatrix(clip, camera.coordinateSystem, camera.reversedDepth);
+    return frustum.intersectsSphere(shape.boundingSphere);
+  };
+}
+
 // --- What one sees through each other ---------------------------------------------------------------------------------------------------------
 /** Her portrait comes as a picture for the screen, so it is taken back into light before the lens of the film develops it. */
 export const createPortrait = shared => new T.Mesh(new T.PlaneGeometry(card.wide, card.wide), new T.ShaderMaterial({ uniforms:shared, transparent:true,

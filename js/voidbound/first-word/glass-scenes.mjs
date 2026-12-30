@@ -1,7 +1,7 @@
 // When and where the parts of their way into the hall of glass are, for everybody who builds one of them. Metres, in the same places as glass-measures.mjs and hall-measures.mjs, and seconds after the first of these shots begins.
 import { soft } from '../cold-plates-cameras.mjs';
 import { ends, said, shot } from './first-word-times.mjs';
-import { apparition, cross, gather, inFilm, reopen, restored, rendezvous, riseBeat, riseTime } from './glass-edit.mjs';
+import { apparition, climb, cross, gather, inFilm, reopen, restored, rendezvous, riseBeat, riseTime } from './glass-edit.mjs';
 import { bayAt } from './hall-measures.mjs';
 
 const degrees = Math.PI/180;
@@ -34,7 +34,7 @@ export const when = {
   half, knows:at(444.2), spreads:at(446.5), backs:at(447.4),
   // The two carriers match across a time cut. First we see the open
   // well through her visor, then look down as she turns back for him.
-  answers:at(449.32), faces:at(453.74), gathers:at(gather), crosses:at(cross), rendezvous:at(rendezvous),
+  answers:at(449.32), faces:at(453.74), gathers:at(gather), climbs:at(climb), crosses:at(cross), rendezvous:at(rendezvous),
   writes:at(inFilm(gather)), goes:at(inFilm(461.44)), opensAgain:at(reopen), home:at(inFilm(469.45)), there:at(inFilm(470.2)), called, looksUp:at(said('Come back')), end,
 };
 // A dimmed work light stays in its chest clip through the two-shot.
@@ -56,6 +56,10 @@ export const onDescent = {
   hall:at(said('They wanted somebody'))-1.22, light:when.again+.03,
   depth:at(ends('Sophia, what do you see')+.50), reports:at(ends('every wall')+.31),
 };
+// She compares the engraving and its projection, then shows him.
+export const inHand = {
+  receives:at(ends('on your cheek')+.13), shows:at(said('Look, now')+.37),
+};
 export const riseAt = beat => at(riseTime(beat));
 export const risingBeat = after => riseBeat(begins+after);
 export const swimmerSeconds = after => risingBeat(after)-apparition;
@@ -65,12 +69,13 @@ export const onReturn = {
   beyond:when.goes+.75, lock:when.home-3.53,
 };
 export const inHelmet = after => after >= onDescent.depth && after < onDescent.reports
+  || after >= inHand.receives && after < inHand.shows
   || after >= onReturn.inside && after < onReturn.free;
 // Do not carry momentum, cloth or particles between discontinuous positions.
 const swimCuts = [when.dark, when.herFace, when.leaves, when.swims, when.faces, when.gathers, when.crosses, onReturn.beyond];
 export const swimmingSince = after => swimCuts.findLast(cut => cut <= after) ?? -Infinity;
 export const cameraCuts = [...new Set([
-  when.found, when.door, when.lock, when.herFace, ...Object.values(onDescent), ...swimCuts,
+  when.found, when.door, when.lock, when.herFace, ...Object.values(onDescent), ...Object.values(inHand), ...swimCuts,
   when.gathers+closerAt, ...Object.values(onReturn), when.home,
 ])].sort((a, b) => a-b).map(after => begins+after);
 

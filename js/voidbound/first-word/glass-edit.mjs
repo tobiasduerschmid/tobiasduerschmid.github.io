@@ -6,7 +6,9 @@ export const restored = 20.58+10.18+extra;
 export const gather = 456.28;
 // One pass at the shelf. The six rims on his back match the six on
 // hers across the cut. The camera follows them out of the cleft.
-export const cross = gather+10.24;
+// Let her hand clear the straps before the cut. The music and
+// the two jets still start on the original beat of the climb.
+export const climb = gather+10.24, cross = climb+.20;
 
 // A beat is a second of the original swim, measured from the arch.
 // Linger at the threshold, the handhold and the two swimmers turning.
@@ -15,7 +17,7 @@ function delay(beat, from, to) {
   const u = Math.min(1, Math.max(0, (beat-from)/(to-from)));
   return u*u*(3-2*u);
 }
-const arch = cross+5.12;
+const arch = climb+5.12;
 // The first swimmer appears on the ascent clock. The second clock
 // starts on that beat and slows their strokes as the fingers meet.
 export const apparition = 10.08, contact = 6.17;
@@ -30,7 +32,7 @@ export function riseTime(beat) {
 // follow the longer strokes. No integral over previous frames.
 export function riseBeat(second) {
   const elapsed = second-arch;
-  if (second <= cross) return elapsed;
+  if (second <= climb) return elapsed;
   if (elapsed >= fingertips+extra) return elapsed-extra;
   let lo = elapsed-extra, hi = elapsed;
   for (let i = 0; i < 42; ++i) {

@@ -118,6 +118,12 @@ const inHers = places => places.map(place => there(inBay(herBay, place)));
 const caseLight = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([x, z]) =>
   there(plus(plus(plus(caseFrame[3], caseFrame[0], .205*x), caseFrame[2], .15*z), caseFrame[1], .20)));
 const theEnd = inHers([[-1.5, -22, -34.8], [1.5, -22, -34.8], [1.5, -11, -34.8], [-1.5, -11, -34.8]]), theShelves = inHers([[1.6, -15, -20.9], [1.45, -15, -27], [1.45, -21, -27], [1.6, -21, -20.9]]), besideThem = inHers([[1.6, -16.2, -20.4], [1.5, -16.2, -23.2], [1.5, -20, -23.2], [1.6, -20, -20.4]]);
+// The ground edges one shelf above the transfer. A soft reflected
+// strip across the knuckles makes the turn of the glove legible.
+const overCarrier = inHers([
+  [-1.46, -17.68, -22.18], [-1.46, -17.43, -22.18],
+  [-1.46, -17.43, -21.45], [-1.46, -17.68, -21.45],
+]);
 const [originOfHers, aheadInHers] = [[0, 0, 0], [0, 0, 1]].map(place => new T.Vector3(...inBay(herBay, place)));
 aheadInHers.sub(originOfHers);
 /**
@@ -154,7 +160,13 @@ export function surfacesAt(after) {
   const pool = lamp => ({ corners:poolOf(lamp), colour:colours.lamp.clone().multiplyScalar(1.6*lamp.power*Math.max(0, 1-2*gold)), grows:[.75, 1.3, 5.6] });
   if (after >= when.swims && (after < when.half || after < when.half+1 && gold < .5)) return [end, ...stagedAt(Math.min(after, when.half-.02)).lamps.map(pool)];
   // First the star itself shines on the two through her plate. When they swing back to the mouth of the cleft, the burning shelves stand right beside them.
-  if (after >= when.gathers && after < when.crosses) return [end, { corners:besideThem, colour:colours.burning.clone().multiplyScalar(star), onPeople:1.2 }];
+  if (after >= when.gathers && after < when.crosses) {
+    const strip = soft(after, when.gathers+4, when.crosses-.61);
+    return [
+      end, { corners:besideThem, colour:colours.burning.clone().multiplyScalar(star), onPeople:1.2 },
+      { corners:overCarrier, colour:colours.gold.clone().multiplyScalar(3.2*strip) },
+    ];
+  }
   if (after >= when.crosses && after < when.writes) {
     // The silver light catches their outstretched arms as they rise out of the gold.
     const intoBlue = soft(after, onReturn.sees-.19, when.writes-.55);
