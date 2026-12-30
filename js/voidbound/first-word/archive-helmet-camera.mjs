@@ -43,18 +43,23 @@ const engraving = ([, up, , centre]) => plus(centre, up, record.heading);
 // palm. The eyes lead the dip of the helmet, and lead again as she
 // looks back up at the writing. Aim from the eye inside the visor.
 export function readGlass(head, size, frame, hand, after) {
-  const { shifts, inHerPalm, moves } = moments;
-  const turns = soft(after, shifts-.36, inHerPalm-.46)*(1-soft(after, moves-.13, moves+.51));
-  if (!turns) return;
+  const { beside, shifts, inHerPalm, moves } = moments;
+  // The slight tilt belongs to the helmet. She settles before he
+  // asks her to hold still and straightens as the glove comes up.
+  const lean = .18*soft(after, beside-1.49, beside-.26)*(1-soft(after, shifts-.33, inHerPalm-.25));
+  const follows = soft(after, shifts-.36, inHerPalm-.46);
+  const turns = follows*(1-soft(after, moves-.13, moves+.51));
+  const glance = soft(after, inHand.receives+.18, shifts-.08)*(1-follows);
+  if (!lean && !turns && !glance) return;
   const [, up, f] = head.frame;
   const eye = inside(plus(head.origin, up, .128*size), head.frame);
   const mark = engraving(frame), palm = underSign(hand);
   const first = soft(after, inHerPalm-.55, inHerPalm+.03)*(1-soft(after, inHerPalm+.18, inHerPalm+.66));
   const again = soft(after, inHerPalm+.59, inHerPalm+1.01);
   const gaze = unit(plus(mixed(mark, palm, .39+.19*(first+again)), eye, -1));
-  const aim = unit(mixed(f, gaze, turns));
+  const aim = unit(plus(mixed(f, gaze, turns), unit(plus(mark, eye, -1)), .33*glance));
   const across = unit(cross(up, aim));
-  head.frame = [across, cross(aim, across), aim];
+  head.frame = levelWithHelmet(aim, plus(across, cross(aim, across), lean));
 }
 
 export function helmetCamera(after, { people, held }) {
@@ -69,16 +74,25 @@ export function helmetCamera(after, { people, held }) {
   }
 
   if (after < inHand.shows) {
-    const elapsed = after-inHand.receives;
+    // Keep the dip and clearing breath on the arrival of the light,
+    // independent of how long we stay with Malik before she turns.
+    const elapsed = after-moments.inHerPalm;
     const mark = engraving(held.frame);
     const palm = underSign(stagedBone(pose, bones.leftHand));
-    const dip = soft(elapsed, .40, 1.04)*(1-soft(elapsed, 1.18, 1.68));
-    const share = .43+.11*dip+.07*soft(elapsed, 1.62, 2.17);
-    const a = unit(plus(mark, from, -1)), b = unit(plus(palm, from, -1));
-    const ahead = unit(mixed(a, b, share));
+    const dip = soft(elapsed, -.59, .05)*(1-soft(elapsed, .19, .69));
+    const share = .43+.11*dip+.07*soft(elapsed, .63, 1.18);
+    const toward = point => unit(plus(point, from, -1));
+    // Start between his helmet and the writing. Keep the
+    // engraving in sight while picking up the approaching palm.
+    const speaker = toward(people[1].pose.trunk.slice(6));
+    const page = toward(mixed(held.frame[3], mark, .80));
+    const listen = unit(mixed(speaker, page, .60));
+    const compare = unit(mixed(toward(mark), toward(palm), share));
+    const follow = soft(after, moments.shifts-.58, moments.shifts+.65);
+    const ahead = unit(mixed(listen, compare, follow));
     const look = levelWithHelmet(ahead, head.frame[0]).flat();
-    return { from, look, focal:566, focus:.396, aperture:.013,
-      visor:{ elapsed:elapsed+2.38, turn:0, lift:0, returnTrip:0 } };
+    return { from, look, focal:532, focus:.396, aperture:.013,
+      visor:{ elapsed:elapsed+3.37, turn:0, lift:0, returnTrip:0 } };
   }
 
   // Follow the edge of the arch, let the first breath clear, then

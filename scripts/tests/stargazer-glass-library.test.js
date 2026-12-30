@@ -216,6 +216,22 @@ test('we see through Sophia’s visor at the well, the engraving and the return'
   }
 });
 
+test('Sophia sees Malik and the engraving together as he names the sign', async () => {
+  const { ends, said } = await load('first-word-times');
+  const { inHand:{ receives, shows } } = await load('glass-scenes');
+  assert.ok(shows-receives >= 4 && shows-receives <= 5, 'time to listen and study the light');
+  assert.ok(said('Look, now') < begins+shows && begins+shows < said('on you!'), 'cut as she turns to him');
+  for (let t = said('comes back” on')-begins; t < ends('on your cheek')-begins; t += 1/30) {
+    const { people, held } = stagedAt(t), camera = cameraAt(t);
+    const helmet = joint(people[1].pose.trunk, 6);
+    const [, up, , centre] = held.frame, mark = plus(centre, up, record.heading);
+    const clear = { ...camera, focal:camera.focal*1.2 };
+    assert.ok(camera.visor && inView(clear, helmet) && inView(clear, mark), 'inside visor rim at '+clock(t));
+    assert.ok(dot(camera.look, plus(helmet, camera.from, -1)) < 0 &&
+      dot(camera.look, plus(mark, camera.from, -1)) > 0, 'Malik on left and engraving on right at '+clock(t));
+  }
+});
+
 test('Sophia can read the engraving and see the light on her palm before showing Malik', async () => {
   const { moments:{ inHerPalm, moves } } = await load('glass-light-steps');
   const { herWriting } = await load('archive-writing');

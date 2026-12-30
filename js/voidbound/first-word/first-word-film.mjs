@@ -53,7 +53,7 @@ const told = [
   ['17g-a-plate', 438.32, 'Between the shelves', 'Their lamps come on. Sophia and Malik swim down a narrow aisle. One glass edge catches the light.'],
   ['17g-a-plate', 440, 'A plate', 'Sophia draws out the plate. Cut into the glass is the same sign as the chalk mark on her pod.', { still:'17g-chalk', at:439.2 }],
   ['17h-half-an-hour', 443.4, 'Letters of light', 'Starlight shines through the plate. The sign for “comes back” appears on Sophia’s cheek, where only Malik can see it.'],
-  ['17h-half-an-hour', begins+inHand.receives+1.45, 'In her palm', 'Through Sophia’s visor we see the engraving on the glass. The same sign shines on her open palm.', { still:'17h-in-her-palm', at:begins+inHand.receives }],
+  ['17h-half-an-hour', said('It’s the light through')+.28, 'In her palm', 'Through Sophia’s visor we see Malik on the left and the engraving on the right. She tips the plate and catches the sign on her open palm.', { still:'17h-in-her-palm', at:begins+inHand.receives }],
   ['17h-half-an-hour', 448.97, 'On his helmet', 'Sophia tips the glass toward Malik. The sign slides from her glove onto his helmet.', { still:'17h-on-his-helmet', at:begins+inHand.shows }],
   ['17h-half-an-hour', 452.95, 'A wall of light', 'Malik points down the aisle. Light streams from the edges of the plates, row after row. The two turn to each other.', { still:'17h-a-wall-of-light', after:9.22 }],
   ['17h-half-an-hour', gather+.22, 'The first plate', 'Sophia slips the marked plate into the empty carrier on Malik’s back. She takes five more from the shelf, one at a time.', { still:'17h-the-first-plate', at:gather }],

@@ -56,9 +56,10 @@ export const onDescent = {
   hall:at(said('They wanted somebody'))-1.22, light:when.again+.03,
   depth:at(ends('Sophia, what do you see')+.50), reports:at(ends('every wall')+.31),
 };
-// She compares the engraving and its projection, then shows him.
+// Cut on the name of the sign, while Malik is still in her view.
+// Let his last words carry into the turn from him to the glass.
 export const inHand = {
-  receives:at(ends('on your cheek')+.13), shows:at(said('Look, now')+.37),
+  receives:at(said('comes back” on')-.03), shows:at(said('Look, now')+.37),
 };
 export const riseAt = beat => at(riseTime(beat));
 export const risingBeat = after => riseBeat(begins+after);
