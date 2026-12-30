@@ -9,6 +9,8 @@ import { RADIUS, createVessel, hours, setHour } from './cosmos-vessel.mjs';
 import { terrarium } from './cosmos-terrarium.mjs';
 import { view } from './set.mjs';
 import { ease, sequence } from './sea.mjs';
+import { play } from './builder-acting.mjs';
+import { eyeDistance } from './builder-face.mjs';
 import { signal } from './swimmer.mjs';
 
 const painted = { across:4, down:3, wide:7.6, fine:opticsSize(320,896) };
@@ -330,9 +332,13 @@ export async function createSimulation({ renderer, rest }) {
   sun.position.set(-3.4, 3.6, -3.8);
   sun.color.setRGB(1, .74, .40);
   sun.intensity = 8;
+  // From so near, the blue of its water has to reach the side of its head that lies in the shade.
+  water.intensity = 1.6;
   const current = await terrarium(ours.floor, sun, rest);
   scene.add(ours.root, sun, water);
 
+  // Its way bends to the right, towards us, so that is where it looks.
+  const wayAhead = new T.Vector3(), reefBelow = new T.Vector3();
   let drawn;
   function setFineness(fineness) {
     if (fineness === drawn) return;
@@ -371,8 +377,9 @@ export async function createSimulation({ renderer, rest }) {
     const rise = ease(.11,.27,progress)*(1-ease(.34,.68,progress));
     ours.swimmer.root.position.x += .38*rise;
     ours.swimmer.root.position.y += .56*rise;
-    // Follow the swimmer's current pose, then shift focus to the vessel as we pull back.
-    camera.userData.focus = T.MathUtils.lerp(camera.position.distanceTo(ours.swimmer.root.position), out, ease(.2, .34, progress));
+    play('simulation', 'swimmer', ours.swimmer, seconds, { ahead:ours.swimmer.root.localToWorld(wayAhead.set(5, -.6, -3)), reef:ours.swimmer.root.localToWorld(reefBelow.set(1.4, -1.5, -2.4)) });
+    // Follow the swimmer's nearer eye, then shift focus to the vessel as we pull back.
+    camera.userData.focus = T.MathUtils.lerp(eyeDistance(camera, ours.swimmer), out, ease(.2, .34, progress));
     const miniature = ease(.18,.29,progress)*(1-ease(.37,.50,progress));
     camera.userData.aperture = .48+.12*ease(.16, .34, progress)-.29*miniature;
   }

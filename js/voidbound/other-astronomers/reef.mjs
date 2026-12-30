@@ -5,7 +5,7 @@ import { buildCity } from './city.mjs';
 import { shafts } from './detector-water.mjs';
 import { createShaft, diveLights, trenchLook } from './detector-dive.mjs';
 import { play } from './builder-acting.mjs';
-import { headOf } from './builder-face.mjs';
+import { eyeDistance, headOf } from './builder-face.mjs';
 import { audience, gathering } from './gathering.mjs';
 import { fixedInstances } from './field-of-view.mjs';
 import { lightWater } from './lighting.mjs';
@@ -17,15 +17,15 @@ import { recordingMirror } from './recording-mirror.mjs';
 import { withMind } from './reef-mind.mjs';
 import { reflectionOn } from './reef-reflection.mjs';
 import { movingWater } from './reef-road.mjs';
-import { shared } from './reef-surface.mjs';
+import { patched, shared } from './reef-surface.mjs';
 import { formatOf } from './light-fineness.mjs';
 import { createSwimmer, signal } from './swimmer.mjs';
-import { plankton, sequence } from './sea.mjs';
+import { ease, plankton, sequence } from './sea.mjs';
 import { underWater, water } from './water.mjs';
 
 // One scale at both visits keeps the new youngster a measure of how much
 // the three-spotted astronomer has grown against the same brass window.
-const child = .46, adult = 1.25, HEARTH = 3.2;
+const child = .46, adult = 1.25, HEARTH = 3.2, OPEN_SEA = 6, LOW_SUN = 7;
 /** Everybody who has a part of his own. The child and the astronomer are the same being, years apart. */
 function family(scene) {
   const cast = {
@@ -92,14 +92,16 @@ function journey({ camera, move, time, take, name, frame, cast, things }) {
   // different pattern runs back from the tips as the child studies the instrument.
   const reply = take < 8 ? signal(take, 4.05, 0, 1.25, 2.55)
     : take < 20 ? signal(take, 9.3, 2, .53, 4.8) : signal(take, 29.6, 1, .94, 3.7);
-  move('child', small.at, small.turn, child, { energy:T.MathUtils.lerp(.9, .14, Math.max(small.still, .7*small.glide)), reach:.12*small.still, ...reply });
+  move('child', small.at, small.turn, child, { energy:T.MathUtils.lerp(.9, .14, Math.max(small.still, .7*small.glide)), reach:.12*small.still, look:.45*small.still, ...reply });
   if (elder.visible) move('elder', elder.at, elder.turn, adult, { energy:.8, ...signal(take, 2.95, 0, 1.15, 2.6) });
   if (take > 20) onDuty(move, time);
   if (name === 'spots') play('spots', 'child', cast.child, frame.seconds, { elder:headOf(cast.elder) });
   if (name === 'window') play('window', 'child', cast.child, frame.seconds, things);
+  // The lens is set to the eyes, so the face comes first.
   cameraAt(camera, take, name === 'reef', name === 'window' ? frame : undefined, cast.child);
 }
 
+const halfway = new T.Vector3();
 function secondWindow({ camera, move, time, progress, seconds, cast, things }) {
   const { grown, little } = yearsLater(progress, time);
   // Years later the astronomer gives that first greeting to another child.
@@ -108,12 +110,18 @@ function secondWindow({ camera, move, time, progress, seconds, cast, things }) {
   // reaches the wing tips on “too” and fades before the next cut.
   const answer = s < 6.4 ? signal(s, 3.1, 1, .78) : signal(s, 7.95, 0, 1.18, 3.05);
   move('astronomer', grown.at, grown.turn, adult, { energy:.12+.35*grown.moving, reach:.1, ...signal(s, 4.9, 0, .92, 4.4) });
-  move('little', little.at, little.turn, child, { energy:T.MathUtils.lerp(.9, .14, little.still), reach:.12*little.still, ...answer });
+  move('little', little.at, little.turn, child, { energy:T.MathUtils.lerp(.9, .14, little.still), reach:.12*little.still, look:.45*little.still, ...answer });
   onDuty(move, time);
   const { astronomer, little:small } = cast, wing = astronomer.root.localToWorld(new T.Vector3(.62,0,.1)), places = { ...things, wing, astronomer:headOf(astronomer), little:headOf(small) };
   play('child', 'astronomer', astronomer, seconds, places);
-  play('child', 'little', small, seconds, places);
   cameraAt(camera, T.MathUtils.lerp(30.3, 30.75, progress), false, undefined, astronomer);
+  // While the two come together, the lens drifts nearer: straight towards a place between them, so nothing turns.
+  const nearer = globalThis.tune?.near ?? .13;
+  camera.position.lerp(halfway.lerpVectors(places.astronomer, places.little, .55), nearer*ease(4.6, 10.2, seconds));
+  camera.updateMatrixWorld();
+  camera.userData.focus = eyeDistance(camera, astronomer);
+  // Until it has had its look at the grown one, it carries its head round so far that we see its face.
+  play('child', 'little', small, seconds, places, { toward:halfway.lerpVectors(camera.position, places.astronomer, .2), show:.5*(1-ease(6.55, 7.8, seconds)) });
 }
 
 // Across the trench, the little shell houses stand in three banks. Only
@@ -225,6 +233,15 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
   // The lantern is a room of glowing walls, far larger than the lamps in it. Whoever hangs before a pane has that broad warm light on the whole side towards the room.
   const hearth = [cast.child, cast.astronomer, cast.little].map(({ mesh }) => reflectionOn(mesh.material, [1,.55,.21], 3.6, 'hearth'));
   for (const room of hearth) room.set(-1.2, .3, -1.2, 0);
+  // The sun that still reaches this side of the basin lies golden on the child, from the crown to the tail.
+  const lowSun = reflectionOn(cast.child.mesh.material, [1,.60,.22], 5, 'lowSun', .25);
+  lowSun.set(0, 0, 0, 0);
+  // The stalks of the ears are darker than the head. In that light they take its tone, or they would stand beside it like black slabs.
+  patched(cast.child.mesh.material, 'ear stalks in the low sun', { fragment:{ lights_fragment_end:`
+    if (vFace.x>1.5) reflectedLight.indirectDiffuse+=min(lowSunAt.w,1.)*skin.nape*vec3(.050,.085,.100)*(.65+.7*smoothstep(-.6,.9,dot(normal,normalize(mat3(viewMatrix)*vec3(-.1,.9,.1)))));` } });
+  // Behind whoever looks in lies the open sea. Its last blue light falls on the back, and on the eyes when a head turns away from the room.
+  const openSea = [cast.child, cast.astronomer, cast.little].map(({ mesh }) => reflectionOn(mesh.material, [.20,.52,1], 4, 'openSea', .3));
+  for (const sea of openSea) sea.set(-15, 2, -9, 0);
   scene.add(town);
   const format = formatOf(renderer);
   const city = await buildCity(town, rest), beams = afternoon(town,format), sparks = plankton(town);
@@ -328,6 +345,9 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
     const approach = name === 'window' ? T.MathUtils.smoothstep(take,24.9,26.5)*(1-T.MathUtils.smoothstep(take,28.8,30.1)) : 0;
     dusk.w = name === 'window' ? 1.58*T.MathUtils.smoothstep(take,20.8,23.85)*(1-T.MathUtils.smoothstep(take,25,26.55)) : 0;
     for (const room of hearth) room.w = HEARTH*day.lantern*atPane;
+    const { x:childX, y:childY, z:childZ } = cast.child.root.position;
+    lowSun.set(childX-1, childY+8, childZ+1, name === 'spots' ? LOW_SUN*day.near : 0);
+    for (const water of openSea) water.w = OPEN_SEA*atPane;
     lantern.update({ time, glow:day.lantern, atPane, approach, old:name === 'child', crowd:name === 'crowd', fineness, camera, way, dive });
     // Focus a little deeper as the operator crosses the lacquered window.
     const crossing = name === 'window' ? T.MathUtils.smoothstep(seconds,7.2,8.4)*(1-T.MathUtils.smoothstep(seconds,9.68,10.6)) : 0;

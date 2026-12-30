@@ -39,6 +39,8 @@ export async function createGlassLantern(options) {
   const swimmer = createSwimmer({ seed:5 }), researcher = createSwimmer({ seed:5, braced:true }), astronomer = createSwimmer({ marked:true, seed:0, braced:true });
   world.add(swimmer.root, researcher.root, astronomer.root);
   const kit = { renderer, room, world, panes, sparks, camera, lens, grown, glass, touched, bronze:worn(marks, { rails:true }), swimmer, researcher, astronomer, ahead };
+  // Nobody is at work yet, so nobody belongs in the picture of the room that each piece of glass keeps.
+  for (const { root } of [swimmer, researcher, astronomer]) root.visible = false;
   const shots = {};
   for (const [name, make] of Object.entries({ question, record, check })) { await rest(); shots[name] = await make(kit); }
   lens.scene.userData.look = { shade:0, haze:0, lampHaze:0, exposure:1.24, clarity:.94, bloom:1.18 };

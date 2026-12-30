@@ -8,6 +8,7 @@ import { ground } from './detector-ground.mjs';
 import { airPockets, brinicles, underIce } from './detector-brine.mjs';
 import { iceFissures, icePlanes } from './detector-fissures.mjs';
 import { laid } from './detector-light.mjs';
+import { play } from './builder-acting.mjs';
 import { createSwimmer, signal } from './swimmer.mjs';
 import { sequence } from './sea.mjs';
 import { halos, shafts } from './detector-water.mjs';
@@ -987,10 +988,11 @@ function tribe(harps,response) {
     group.add(swimmer.root);
     return swimmer;
   });
-  return { group, swim(seconds) {
+  return { group, swim(seconds, dome) {
     first.root.rotation.set(.30, -.42, -.62);
     first.swim(seconds, { energy:.7, glide:.35, bank:.25, right:.265,
       touch:touch(first.root,seconds), ...signal(seconds, .55, 2, 1.14, 5.2) });
+    play('ice', 'colleague', first, seconds, { dome });
     second.root.position.set(-13 + .75*seconds, -6.8, -9);
     second.root.rotation.set(.05, -1.7, .1);
     const answer = signal(seconds, 3.1, 2, 1.25, 4.3);
@@ -1026,6 +1028,7 @@ export async function createIce(rest, operator) {
   root.add(openWater(), new T.Mesh(roof.shape, iceSkin(relief,fractures)), new T.Mesh(frost,iceSkin(relief,fractures,true)),
     standing(casting, bronze, six), standing(ice.cradle, bronze, six), cradleLight(), harps, chamber, pools,
     people.group, light.mesh, front.mesh, motes(light.seconds));
+  const dome = new T.Vector3();
   // The strands behind the threads are drawn before them.
   light.mesh.renderOrder = 1;
   return { root, refine(fineness) {
@@ -1034,6 +1037,6 @@ export async function createIce(rest, operator) {
   }, update(seconds) {
     light.seconds.value = front.seconds.value = seconds;
     light.power.value = front.power.value = sunlight.polarNow.value = .30 + .70*T.MathUtils.smoothstep(seconds, .4, 4.2);
-    people.swim(seconds);
+    people.swim(seconds, chamber.localToWorld(dome.set(0, LEVEL, 0)));
   } };
 }

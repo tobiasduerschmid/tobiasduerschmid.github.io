@@ -155,14 +155,19 @@ export function childAt(s, time) {
 const along = new T.Vector3(.5,0,-.866), onPane = (radius, side, y) => [-.866*radius+along.x*side, y, -.5*radius+along.z*side];
 // The grown one's head stays before the quiet golden wall, inside the arch. The end of its wing lies beside the small one, a little behind it, and never before its face.
 const grown = track([[0, ...onPane(7.72,-.05,.6)], [2.4, ...onPane(7.74,-.05,.6)], [5, ...onPane(7.83,.26,.39)], [7.2, ...onPane(7.72,.41,.32)], [12, ...onPane(7.7,.41,.32)]], [0,0,0]);
-const little = track([[0, ...onPane(12.2,-4.6,-3.6)], [2.4, ...onPane(10.4,-2.9,-2)], [4.8, ...onPane(9.2,-1.36,-.43)], [6.8, ...onPane(8.45,-1.06,-.38)], [8.4, ...onPane(8.29,-.95,-.22)], [12, ...onPane(8.29,-.95,-.22)]], undefined, [0,0,0]);
+// The little one comes up beside the pane from below, on one bend that gets slower and slower.
+const little = track([[.4, ...onPane(9.1,-3.9,-3.9)], [1.8, ...onPane(8.9,-2.95,-2.6)], [3.2, ...onPane(8.7,-2.1,-1.5)], [4.6, ...onPane(8.52,-1.5,-.86)], [6.4, ...onPane(8.36,-1.1,-.42)], [8.7, ...onPane(8.29,-.95,-.22)], [12, ...onPane(8.29,-.95,-.22)]], undefined, [0,0,0]);
+
+/** Along PATH with the back to us, leaning back a little: so one sees wings, crown and eyes all the way, and nothing has to turn over at the pane. */
+function backToUs(path, s, out) {
+  const back = next.set(...path(s+.2)).sub(before.set(...path(s-.2))).normalize().addScaledVector(outward, .5).normalize().negate(), side = here.crossVectors(outward, back).normalize();
+  return out.setFromRotationMatrix(new T.Matrix4().makeBasis(side, before.crossVectors(back, side), back));
+}
 
 /** The grown one makes room and holds a wing over the small one for a moment. PART goes from 0 to 1 through the shot, which was planned for eleven seconds. */
 export function yearsLater(part, time) {
   const s = part*11, settled = ease(6, 8, s), over = ease(3, 5.6, s)*(1-.55*ease(7.6, 10, s));
-  heading(little, Math.min(s, 7.2), free, .8);
-  // It comes in on its side, so that one sees its face over the near wing, and straightens up at the pane.
-  free.multiply(tilt.setFromAxisAngle(new T.Vector3(0,0,1), .65));
+  backToUs(little, Math.min(s, 7.4), free);
   against(.10, .75+.05*Math.sin(time*.5), .04*Math.sin(time*.6), bound);
   return {
     grown:{ at:grown(s), turn:against(.10, .55-.50*ease(2.4, 6, s)+.03*Math.sin(time*.35), .05+.30*over, new T.Quaternion()), moving:ease(2.2, 3.6, s)*(1-ease(6, 7.6, s)) },
@@ -170,8 +175,8 @@ export function yearsLater(part, time) {
   };
 }
 
-// In 'spots' the elder swims in front of the child and above it, just outside the picture on the side of the camera, so the child shows us its face when it looks up.
-const beside = [-2.2, 1.8, -2.2], ahead = s => child(s).map((v, i) => v + beside[i]);
+// In 'spots' the elder swims beside the child and above the camera, outside the picture, so the child shows us its eyes when it looks up.
+const beside = [-1.6, 2.4, 1.4], ahead = s => child(s).map((v, i) => v + beside[i]);
 export function elderAt(s, time, withChild = false) {
   const elder = withChild && s < 14.2 ? ahead : apart;
   heading(elder, s, free, .8).multiply(tilt.setFromAxisAngle(new T.Vector3(0,0,1), .06*Math.sin(time*.6)));

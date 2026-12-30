@@ -1,6 +1,7 @@
 // The Listeners. The receiver unfolds under the morning sea, rises into
 // the night and joins hundreds of others waiting for an answer.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import {play} from './builder-acting.mjs';
 import {createSwimmer,signal} from './swimmer.mjs';
 import {ease} from './sea.mjs';
 import {picture} from './assets.mjs';
@@ -143,6 +144,9 @@ export async function createListeners({renderer}={}){
   scene.add(guide.root,visitor.root,lamp);
   scene.userData.look={exposure:1,shade:0,haze:0,lampHaze:0,bloom:1.2};
 
+  // What the two look at: a ray of the fan and the light above it, and by night the hub and the band of stars.
+  const rayTip=new T.Vector3(), above=new T.Vector3(-9,12,0), hubAt=new T.Vector3(), stars=new T.Vector3(9,30,-40);
+
   function update(frame){
     const {name,seconds,time,fineness=2}=frame;
     const s=starts[name]+seconds, height=hubHeight(s)[0];
@@ -169,7 +173,8 @@ export async function createListeners({renderer}={}){
     shafts.update({visible:cy<-.3,fineness,half:Math.max(.12,84*Math.PI/180*unfolds(s,3))});
     guide.root.visible=s<9.4;
     if(guide.root.visible){along(guide,passing,ocean,s,1.25);guide.swim(time,{energy:.8,glide:.45*ease(1,2.5,s),look:.6*ease(2.5,4.5,s),
-      ...signal(s,2.3,2,1.08,4.1)});}
+      ...signal(s,2.3,2,1.08,4.1)});
+      play('listen','guide',guide,s-starts.listen,{tip:rayTip.set(-4.6,hub+9.4,0),above});}
     visitor.root.visible=s>16;
     state.skimming.value.set(0,0,0);
     if(visitor.root.visible){
@@ -177,6 +182,7 @@ export async function createListeners({renderer}={}){
       const reach=ease(17.32,18.53,s)*(1-ease(20.25,21.54,s));
       visitor.swim(time,{energy:.37,glide:.78*reach,reach:.86*reach,palm:.68*reach,
         ...signal(s,17.17,2,1.42,4.54)});
+      play('silent','visitor',visitor,s-starts.silent,{hub:hubAt.set(0,hub,.5),stars});
       const {position,rotation}=visitor.root;
       state.skimming.value.set(position.x,position.z,ease(-.50,.04,heightAboveWater));
       state.course.value.set(-Math.sin(rotation.y),-Math.cos(rotation.y));

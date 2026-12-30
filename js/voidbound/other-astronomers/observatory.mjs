@@ -23,7 +23,7 @@ function astronomer(scene) {
     image.set(x, y, behind.position.z-z, .28*power);
   }
   // The plate is as wide as a room. Its peaks light the whole side of whoever hangs before it, and shine round the edge of it.
-  const broad = [self, mirrored].map(one => reflectionOn(one.mesh.material, [1, 1, 1], 2.6, 'plate'));
+  const broad = [self, mirrored].map(one => reflectionOn(one.mesh.material, [1, 1, 1], 2.6, 'plate', .08));
   function plateLight({ r, g, b }) {
     for (const [i, one] of broad.entries()) { one.set(0, .5, i ? behind.position.z - glassAt : glassAt, i ? .28 : 1); one.tint.set(r, g, b, one.tint.w); }
   }
@@ -49,13 +49,15 @@ export async function createObservatory({ renderer, rest = async () => {} }) {
   const watcher = astronomer(scene), watch = nightWatch({ scene, room, glass, other, sky, far, heads, keep, camera, swimmer:watcher.pose, glassLight:watcher.glassLight, plateLight:watcher.plateLight, renderer });
   // The five rows of peaks, from the pair at the top down to the eleven.
   const rows = Object.fromEntries(rowsAt.map((y, i) => ['row' + i, new T.Vector3(0, y, glassAt)]));
+  // Where its hands are at work: at the rim, on the glass, and on the plate from the ice while that comes along.
+  const hands = { ring:new T.Vector3(-3.75, -1.0, glassAt), palm:new T.Vector3(-2.65, -.41, glassAt) }, edge = new T.Vector3();
   let fine;
   function update(frame) {
     if (fine !== (fine = frame.fineness ?? 2)) for (const part of [room, glass, sky, watcher]) part.fineness(fine);
     sea(frame.time);
     room.turn(frame.time);
     watch(frame);
-    if (frame.name === 'recognition') watcher.acts('recognition', frame.seconds, rows);
+    watcher.acts(frame.name, frame.seconds, { ...rows, ...hands, edge:other.group.localToWorld(edge.set(-3.05, -.4, glassAt)) });
   }
   return { scene, camera, update, dispose() { room.dispose(); } };
 }
