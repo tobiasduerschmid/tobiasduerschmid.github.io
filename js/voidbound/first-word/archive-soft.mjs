@@ -84,13 +84,39 @@ function tellsHowSoft(material) {
   }
   if (material.blending !== T.CustomBlending) return;
   const itself = material.userData.addsLight && material.depthWrite;
-  // Etched glass needs alpha for its transmission, so it cannot write
-  // a disc radius there as well. Clear the previous surface's radius
-  // and let the lens read the plate's own depth, keeping RGB blended.
-  const fromDepth = material.userData.focusFromDepth && material.depthWrite;
   material.blendSrcAlpha = itself ? T.OneFactor : T.ZeroFactor;
-  material.blendDstAlpha = itself || fromDepth ? T.ZeroFactor : T.OneFactor;
+  material.blendDstAlpha = itself ? T.ZeroFactor : T.OneFactor;
 }
+
+/**
+ * Glass needs alpha for transmission. A second, colourless pass writes
+ * the same defocus value as an opaque object at the surface of the pane.
+ * Never clear a covered sample's radius to zero. At a partly covered edge
+ * multisampling would average the zero with a valid radius and turn a
+ * sliver of a distant plate into a very large foreground blur.
+ *
+ * Share one material between all panes of a set. Front faces write depth
+ * after the reflections and the seven layers of lettering, before dust.
+ */
+export function glassFocus() {
+  const focus = new T.ShaderMaterial({
+    vertexShader:`void main() {
+      vec4 p=modelMatrix*vec4(position,1.);
+      gl_Position=projectionMatrix*viewMatrix*p;
+    }`,
+    fragmentShader:'void main() { gl_FragColor=vec4(0.,0.,0.,1.); }',
+    transparent:true, blending:T.AdditiveBlending, depthWrite:true,
+  });
+  return {
+    on(pane) {
+      const surface = new T.Mesh(pane.geometry, focus);
+      surface.renderOrder = 8.5;
+      pane.add(surface);
+    },
+    dispose() { focus.dispose(); },
+  };
+}
+
 /** Has everything that one sees in a SCENE take the light as archive-shine.mjs lets it fall, and say how soft it is. To be called whenever the scene has been set for a picture, because its things may have got other materials. */
 export const learn = scene => scene.traverseVisible(teach);
 /** The same for one THING of the scene. */
@@ -278,7 +304,7 @@ export function blur() {
   }
   const size = new T.Vector2(), grain = new T.Vector2();
   return {
-    /** The last picture before anything in it got soft. It stays while the next one is drawn, so that glass can show what stands behind it. */
+    /** The current picture and signed blur radii, before the lens pass. */
     whole:whole.texture,
     /** All its passes, for every fineness. */
     passes:() => Object.values(passes).flat(),

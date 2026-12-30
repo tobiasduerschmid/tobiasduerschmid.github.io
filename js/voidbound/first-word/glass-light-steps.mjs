@@ -97,7 +97,10 @@ export const near = {
  * on her palm, over his chest, and on his visor.
  */
 export const signFalls = smoothly([
-  [half-.6, .110, -18.300, -21.670, .34, -10, 15], [half-.3, .135, -18.110, -21.700, .34, -10, 15], [half, 0.154, -17.899, -21.728, 0.36, -16, 36], [half+.2, 0.196, -17.892, -21.726, 0.36, -16, 36], [half+.6, 0.265, -17.886, -21.723, 0.36, -16, 36], [half+1.3, 0.297, -17.922, -21.715, 0.36, -16, 36], [half+2, 0.315, -17.931, -21.711, 0.36, -16, 36],
+  // The ray follows the arc out of the shelf before it reaches her
+  // cheek. Its velocity and direction have to agree with the lift.
+  [half-.6, -.347, -18.176, -21.671, .34, -10, 8], [half-.3, -.016, -17.978, -21.666, .34, -12, 21],
+  [half, 0.154, -17.899, -21.728, 0.36, -16, 36], [half+.2, 0.196, -17.892, -21.726, 0.36, -16, 36], [half+.6, 0.265, -17.886, -21.723, 0.36, -16, 36], [half+1.3, 0.297, -17.922, -21.715, 0.36, -16, 36], [half+2, 0.315, -17.931, -21.711, 0.36, -16, 36],
   [half+2.6, 0.326, -17.918, -21.724, 0.36, -16, 36], [half+3.6, 0.34, -17.909, -21.748, 0.36, -16, 36], [shifts, 0.337, -17.956, -21.726, 0.36, -16, 36],
   [shifts+.40, 0.237, -18.015, -21.590, .32, -14, 33], [inHerPalm-.40, .165, -18.118, -21.470, .348, -13, 33],
   [inHerPalm+.3, .168, -18.122, -21.470, .348, -13, 33], [inHerPalm+1.0, .163, -18.116, -21.470, .348, -13, 33],
@@ -111,10 +114,11 @@ export const signFalls = smoothly([
  */
 export const grips = {
   left:smoothly([[shifts-.05, 0, 0], [inHerPalm-.40, 0, 1], [letsGo, 0, 1], [letsGo+.50, 0, 0], [faces, 0, 0]], ['first', 'last']),
-  book:smoothly([[sees, 0], [turns+.68, 1], [faces, 1]], ['first', 'last']),
+  book:smoothly([[sees, 0], [turns+.31, .586], [turns+.88, 1]], ['first', 'last']),
 };
-/** How far over the middle of the plate her right hand holds its side. When she lets the light fall into her palm the plate is far before her, and the hand slides up on the edge to where the arm reaches. */
-export const gripsAt = smoothly([[shifts, .065], [inHerPalm-.45, .15], [moves-.1, .15], [onHim-.15, .065], [faces, .065]], ['first', 'last']);
+// One fixed pinch above the midpoint. Keep the mark upright as she
+// extends her arm. The shoulder and elbow supply the extra reach.
+export const rimHeight = .114;
 /** Something that ends with the cut to both faces. */
 const untilTheCut = curve => after => after < faces ? curve(after) : [0];
 /** His hands: the right one on her pack, and then it shows her the shelves; and at last it takes her left one. */

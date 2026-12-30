@@ -167,3 +167,68 @@ test('with reduced flicker the picture darkens where the camera flies past brigh
   expect(await brightness(30)).toBeLessThan(.6);
   expect(await brightness(60)).toBe(1);
 });
+
+test('partly covered pixels follow the glass across a bright backdrop without flicker', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const T = await import('/js/vendor/three/0.185.1/three.module.min.js');
+    const { glassFocus, learn, tell } = await import('/js/voidbound/first-word/archive-soft.mjs');
+    const renderer = new T.WebGLRenderer();
+    const size = 48;
+    const target = new T.WebGLRenderTarget(size, size, { type:T.HalfFloatType, samples:4 });
+    const camera = new T.PerspectiveCamera(90, 1, .03, 420);
+    const scene = new T.Scene();
+    scene.userData.behind = new T.Color(0, 0, 0);
+    const plane = (width, distance, colour, transparent) => {
+      const material = new T.ShaderMaterial({
+        vertexShader:'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader:'void main(){ gl_FragColor=vec4('+colour+'); }',
+        transparent, depthWrite:!transparent,
+      });
+      const mesh = new T.Mesh(new T.PlaneGeometry(width, width), material);
+      mesh.position.z = -distance;
+      scene.add(mesh);
+      return mesh;
+    };
+    const wall = plane(12, 4, '.75,.75,.75,1.', false);
+    const pane = plane(2, 2, '.25,.75,.75,.5', true);
+    pane.rotation.z = .32;
+    const focus = glassFocus();
+    focus.on(pane);
+    const read = new Uint16Array(4*size*size);
+    let maxError = 0, edges = 0, minContrast = Infinity;
+    try {
+      for (const offset of [0, .024, .049, .071]) {
+        pane.position.x = offset;
+        learn(scene);
+        tell(renderer, scene, camera, new T.Vector3(4, .018, .036));
+        renderer.setRenderTarget(target);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        renderer.readRenderTargetPixels(target, 0, 0, size, size, read);
+        const pixels = Float32Array.from(read, T.DataUtils.fromHalfFloat);
+        // Red measures the actual fraction of each pixel covered by the
+        // moving pane. Its blur must interpolate by that very same fraction.
+        const centre = 4*(size+1)*size/2;
+        const wallBlur = pixels[3], paneBlur = pixels[centre+3];
+        const contrast = wallBlur-paneBlur;
+        minContrast = Math.min(minContrast, contrast);
+        maxError = Math.max(maxError, Math.abs(pixels[centre]-.50), Math.abs(pixels[0]-.75));
+        for (let i = 0; i < pixels.length; i += 4) {
+          const coverage = (.75-pixels[i])/.25;
+          if (coverage > .01 && coverage < .99) edges++;
+          const expected = wallBlur-coverage*contrast;
+          maxError = Math.max(maxError, Math.abs(pixels[i+3]-expected), Math.abs(pixels[i+1]-.75));
+        }
+      }
+    } finally {
+      focus.dispose();
+      for (const mesh of [wall, pane]) { mesh.geometry.dispose(); mesh.material.dispose(); }
+      target.dispose();
+      renderer.dispose();
+    }
+    return { edges, minContrast, maxError };
+  });
+  expect(result.edges).toBeGreaterThan(0);
+  expect(result.minContrast).toBeGreaterThan(.1);
+  expect(result.maxError).toBeLessThan(.01);
+});

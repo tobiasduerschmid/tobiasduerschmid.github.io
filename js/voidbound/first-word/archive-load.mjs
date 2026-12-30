@@ -1,5 +1,6 @@
 // What the two carry up through the hall: six glass plates each, strapped flat on the back. They are of the same clear glass as those on the shelves: one sees them by what their faces mirror, and by the gleams that run along their ground edges with each stroke.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { glassFocus } from './archive-soft.mjs';
 import { gleamLook } from './archive-hall-plates.mjs';
 import { hallLight } from './archive-hall-light.mjs';
 import { mirroredSky } from './archive-vault-sky.mjs';
@@ -92,7 +93,7 @@ function carriedPages(wearer) {
 
 export function createLoads(uniforms) {
   const root = new T.Group(), outshone = { value:0 }, shape = stack();
-  const acrossRims = { value:0 };
+  const acrossRims = { value:0 }, focus = glassFocus();
   const carried = Array.from({ length:2 }, (_, wearer) => {
     const ink = { value:carriedPages(wearer) };
     const markedSlot = { value:wearer === marked.wearer ? marked.slot : -1 };
@@ -100,8 +101,8 @@ export function createLoads(uniforms) {
       uniforms:{ ...uniforms, outshone, ink, markedSlot, acrossRims }, vertexShader:vertex, fragmentShader:fragment,
       transparent:true, side:T.DoubleSide, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
     });
-    glass.userData.focusFromDepth = true;
     const body = new T.Mesh(shape, glass);
+    focus.on(body);
     body.matrixAutoUpdate = false;
     root.add(body);
     return body;
@@ -125,6 +126,7 @@ export function createLoads(uniforms) {
     },
     dispose() {
       shape.dispose();
+      focus.dispose();
       for (const { material } of carried) {
         material.uniforms.ink.value.dispose();
         material.dispose();

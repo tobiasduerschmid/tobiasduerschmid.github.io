@@ -96,11 +96,14 @@ const towardsHand = (one, other, share) => ({ at:mixed(one.at, other.at, share),
     * OPENS says, from 0 to 1, and closes around it as far as CLOSES says, in the form AROUND. With an OPENS of 2 the fingers are spread. SHARE is how much of the way there the arm has gone: in the first
   * half of it the hand opens, so it is open long before it arrives.
  */
-function freeFingers(side, { own }, arms, { opens:wanted = 0, closes = 0, around = 'clasp', share = 1 } = {}, time, alive) {
+function freeFingers(side, { own }, arms, { opens:wanted = 0, closes = 0, around = 'clasp', share = 1, fixed = false } = {}, time, alive) {
   const early = Math.min(1, share/.45), opens = wanted*early*early*(3-2*early);
   const free = mixedForms(forms.loose, forms.open, .55*Math.min(1, Math.max(0, (inRound(joints(arms, 3)[2])-.4)/1.4)));
   const opened = opens > 1 ? mixedForms(forms.open, forms.spread, opens-1) : mixedForms(free, forms.open, opens);
-  return living(mixedForms(opened, typeof around === 'string' ? forms[around] : around, closes), time, own+1.3*side, alive*(1-.85*closes));
+  // Under a firm pinch the finger pads are constrained by the glass.
+  // Resume the slow flex of a floating glove as it releases.
+  const flex = alive*(1-(fixed ? 1 : .85)*closes);
+  return living(mixedForms(opened, typeof around === 'string' ? forms[around] : around, closes), time, own+1.3*side, flex);
 }
 function foot(side, { own }, legs, time, alive) {
   // The toes come after the knee.

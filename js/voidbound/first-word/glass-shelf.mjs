@@ -23,7 +23,7 @@ const placeOf = local => inBay(herBay, local), wayOf = local => plus(placeOf(loc
 // --- When ---------------------------------------------------------------------------------------------------------------------------
 const { plate, glove, half, writes } = when, likeUs = said('just like us')-begins;
 /** She begins to draw it out, it is out, both hands have it, and it is where the light meets it. In between she looks at it. */
-const draws = glove+.35, isOut = draws+.62, holds = half-.03;
+const draws = glove+.35, holds = half-.03;
 export const takes = half-1.05;
 // --- The plate ------------------------------------------------------------------------------------------------------------------------
 /** Which plate it is: on the shelf by its place, its row and its wall, see hall-plates.mjs, and among the twelve, see glass-case.mjs. */
@@ -31,7 +31,7 @@ export const taken = { inRow:3, row:22, wall:4*herBay, n:slots.many-1, from:begi
 // The marked edge stands proud of the comb. Her closed glove can get
 // behind it without reaching through the adjacent glass.
 const leading = .104;
-const inShelf = [-1.5-.011-plates.deep/2+leading, well.top-(taken.row+1)*plates.row+plates.board+.150, -(well.radius+.1)-(taken.inRow+.5)*plates.every], drawn = plus(inShelf, [.46-leading, .05, 0]);
+const inShelf = [-1.5-.011-plates.deep/2+leading, well.top-(taken.row+1)*plates.row+plates.board+.150, -(well.radius+.1)-(taken.inRow+.5)*plates.every];
 /** From how many degrees over the horizon the gold comes in this scene, and the way to it: over our shoulder. */
 export const goldRises = 41;
 const toGold = (() => { const around = bayAt(herBay+6)+7*degrees, rises = goldRises*degrees; return inHers([Math.cos(around)*Math.cos(rises), Math.sin(rises), Math.sin(around)*Math.cos(rises)]); })();
@@ -50,21 +50,33 @@ function bodyAt(after) {
   const holds_ = soft(after, takes-.2, holds);
   return { who:'sophia', at:placeOf([x, y, z]), heading:(out+faces+6*holds_)*degrees, pitch:leans*degrees, turns:16*degrees*holds_, arms:[-.1, -.45], legs:[.35, .15], alive:.5 };
 }
-/** The middle of her head, which does not ask what her hands do. */
-const headAt = after => { const { trunk } = swimmer(bodyAt(after), begins+after), place = plus(trunk.slice(6), placeOf([0, 0, 0]), -1); return inHers(place); };
-/** The plate: its way to the right, up, and out of its front, and its middle. In the end it is between her face and the star. */
+// Pull straight out until the trailing edge clears the shelf. The second
+// glove meets the first while the glass is still travelling, and lifts it
+// in one arc. There is no stop or change of hand at the bottom of the shot.
+const across = smoothly([
+  [draws, inShelf[0]], [draws+.36, -1.368], [draws+.68, -1.096],
+  [takes, -.811], [takes+.31, -.515], [half-.34, -.091], [half, .112],
+], ['first']);
 function herPlate(after) {
-  const share = soft(after, takes-.2, holds), held = plus(plus(headAt(Math.max(after, holds)), toTheLight, .46), [0, .052, 0]), slides = plus(mixed(inShelf, drawn, soft(after, draws, isOut)), [0, 0, .12], soft(after, draws+.39, isOut+.13)), way = mixed(slides, held, soft(after, takes-.395, takes+.685));
-  // The plate goes ahead of her, low before her belly, and she glides after it. Only when it is over there does it go up into the light, so that the hand comes up beside her helmet and none goes before her face.
-  const low = slides[1]-.14*soft(after, takes-.15, takes+.45), middle = [way[0], low+(held[1]-low)*soft(after, takes+.52, holds+.03), way[2]];
-  const front = unit(mixed([0, 0, 1], toTheLight, share)), right = unit(cross([0, 1, 0], front));
-  return { right, up:cross(front, right), front, middle, share };
+  const out = glide(after, draws+.41, takes+.10, .29, .27);
+  const lift = glide(after, takes+.12, half+.12, .56, .48);
+  const middle = [
+    across(Math.max(draws, after))[0],
+    inShelf[1]+.035*soft(after, draws, draws+.60)+.355*lift,
+    inShelf[2]+.158*out-.087*lift,
+  ];
+  const swing = soft(after, draws+.51, takes-.17)*(1-soft(after, takes+.17, half-.05));
+  const incline = mixed([0, 0, 1], toTheLight, soft(after, takes-.08, half-.12));
+  const front = unit(plus(incline, [-.079, 0, 0], swing)), level = unit(cross([0, 1, 0], front));
+  const bank = -.146*soft(after, draws+.51, takes)*(1-soft(after, takes+.12, half-.21));
+  const right = plus(scaled(level, Math.cos(bank)), cross(front, level), Math.sin(bank));
+  return { right, up:cross(front, right), front, middle };
 }
 /** The plate as a frame of the hall: its way to the right, up, and out of its front, and its middle. In the light her pose has it with it, until both faces are gone. */
 export function plateInHall(after) {
   if (after >= half) return goingIn(begins+Math.min(after, writes-.01))[0].plate;
   // The light comes without a cut, so shortly before it the plate goes over to where it is then.
-  const { right, up, front, middle } = herPlate(after), own = { right:wayOf(right), up:wayOf(up), front:wayOf(front), middle:placeOf(middle) }, share = lightBegins(after);
+  const { right, up, front, middle } = herPlate(after), own = { right:wayOf(right), up:wayOf(up), front:wayOf(front), middle:placeOf(middle) }, share = glide(after, half-.52, half, .23, .26);
   const [r, u, f, m] = share > 0 ? inTheStarlight(begins+after)[0].plate : [], now = share > 0 ? plateBetween(own, { right:r, up:u, front:f, middle:m }, share) : own;
   return [now.right, now.up, now.front, now.middle];
 }
@@ -90,7 +102,9 @@ function sophia(after, { right, up, front, middle }) {
   if (!holding) return reaching;
   // Her right hand comes open to the edge, the thumb before the glass and the fingers behind it, and closes only there: before that its arm is too short.
   const pose = reaching ? between(reaching, holding, share) : holding, [left, grasp] = holding.fingers;
-  return { ...pose, fingers:[pose.fingers?.[0] ?? left, mixedForms(living(forms.open, time, 1.4, .3), grasp, soft(after, takes+.05, takes+.21))] };
+  const open = living(forms.open, time, 1.4, .3);
+  const approaching = reaching ? mixedForms(reaching.fingers[1], open, share) : open;
+  return { ...pose, fingers:[pose.fingers?.[0] ?? left, mixedForms(approaching, grasp, soft(after, takes-.26, takes))] };
 }
 /** Everybody and everything there at a TIME of the film: the poses of the two with their lamps, the plate as { frame, n, both }, and its letters of light, see glass-letters.mjs. */
 export function atTheShelf(time) {

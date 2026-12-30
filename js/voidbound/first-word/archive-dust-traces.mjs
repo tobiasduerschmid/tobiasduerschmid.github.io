@@ -135,8 +135,8 @@ export function preparePushing() {
         float mm=texture(earlier,uv).r;
         // The old scuffs have already settled. Preserve the thin film on
         // the glass, and leave a fresh fringe in front of her fingertips.
-        float prior=.003+.144*smoothstep(-.062,.052,p.x);
-        float fringe=smoothstep(prior,prior+.078,p.y+.041*(cloudy(p*24.)-.5)+.014*(cloudy(p*70.)-.5));
+        float prior=-.085+.167*smoothstep(-.055,.168,p.x);
+        float fringe=smoothstep(prior,prior+.072,p.y+.063*(cloudy(p*16.)-.5)+.023*(cloudy(p*71.)-.5));
         float deep=mix(mm,untouched(p),fringe);
         now=vec4(deep,0.,.7*(1.-smoothstep(.1,5.,deep)),0.);
       }`, { earlier:null, domain:new T.Vector4() }),

@@ -46,11 +46,11 @@ export function archiveCameraAt(after, eye = makeEye()) {
 }
 
 /** RENDERER, REST and FINENESS as clip 4 gives them to its sets, and the GAS of archive-air.mjs. TOLD hears after each part which share of them is there. */
-export async function createArchiveSet({ renderer, rest, fineness, gas, last, told }) {
+export async function createArchiveSet({ renderer, rest, fineness, gas, told }) {
   const scene = new T.Scene(), camera = makeEye(), star = createStar(scene), lamps = createLamps(scene), night = createNight(scene), shine = createShine(renderer, [{ light:star.light, radius:starWide }, ...lamps.lamps.map(({ light }) => ({ light, radius:lampGlass }))]), built = [];
   // The lens fills the empty space with this colour, see archive-soft.mjs.
   scene.userData.behind = new T.Color(.0011, .0022, .0068);
-  const kit = { gas, last, renderer, rest, fineness, times, star, lamps:lamps.lamps, scene, camera, stagedAt, plateAt, posesAt:after => stagedAt(after).people, around:await hallAround() };
+  const kit = { gas, renderer, rest, fineness, times, star, lamps:lamps.lamps, scene, camera, stagedAt, plateAt, posesAt:after => stagedAt(after).people, around:await hallAround() };
   // All their scripts are fetched at once, and then they are created one after the other.
   const names = Object.keys(parts), makers = await Promise.all(names.map(name => parts[name].load()));
   for (const [i, name] of names.entries()) {

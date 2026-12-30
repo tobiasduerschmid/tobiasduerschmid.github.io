@@ -182,9 +182,18 @@ Dressed dressed() {
       // The retaining straps reel down the back of the carrier. Retract
       // the top loop behind the last slot before lowering it. A strap
       // pulled out to the side would cut through the loading wrist.
-      if (p.y > .31) p.z=mix(p.z,-.465+.027*(p.z+.465),smoothstep(0.,.46,unfastened));
-      p.y-=.114*smoothstep(.46,1.,unfastened)*smoothstep(.048,.183,p.y);
+      if (p.y > .31) {
+        // The inner end lies below the lip when buckled. Lift it over
+        // the glass before the loop crosses the six top edges.
+        float raised=smoothstep(0.,.14,unfastened)*(1.-smoothstep(.60,.79,unfastened));
+        p.y+=.025*raised;
+        p.z=mix(p.z,-.465+.027*(p.z+.465),smoothstep(.14,.60,unfastened));
+      }
+      p.y-=.114*smoothstep(.60,1.,unfastened)*smoothstep(.048,.183,p.y);
     }
+    // Each rubber seat yields under the glass. Leave the upright
+    // dividers alone. The bottom edge sits 35 mm above the origin.
+    if (surface.x == ofElastic && p.y < .05) p.y=.0307+.49*(p.y-.0307);
     mat4x3 chest_=boneAt(1);
     vec3 mount=vec3(0.,.185,-.295);
     p=mount+(p-mount)/vec3(length(chest_[0]),length(chest_[1]),length(chest_[2]));

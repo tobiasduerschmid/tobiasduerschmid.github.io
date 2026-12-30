@@ -1,6 +1,7 @@
 // A single passage at the shelf. The marked plate enters Malik's carrier
 // first, keeps the same rim on the way up, and goes into the case last.
 import { soft } from '../cold-plates-cameras.mjs';
+import { glide } from './glass-curves.mjs';
 import { carrier, record, slots } from './glass-measures.mjs';
 import { both } from './glass-dance.mjs';
 import { gripGlass } from './glass-plate-hold.mjs';
@@ -13,6 +14,7 @@ import { inCarrier, stackOf } from './glass-way-up.mjs';
 import { cleft, plates, well } from './hall-measures.mjs';
 
 const { capacity } = carrier;
+const clamp = t => Math.min(1, Math.max(0, t));
 const here = p => inBay(herBay, p);
 const upright = turned(0).map(here);
 const row = well.top-(taken.row+1)*plates.row+plates.board+record.tall/2;
@@ -33,10 +35,10 @@ export const marked = cargo.find(({ id }) => id === taken.n);
 const rhythms = [[.00, 1.14], [1.94, 2.80], [3.55, 4.45], [5.21, 6.20], [6.94, 7.81], [8.56, 9.66]];
 export const transfers = rhythms.map(([from, to], n) => ({
   ...cargo[n], loader:0, from:when.gathers+from,
-  release:when.gathers+from+.804*(to-from), to:when.gathers+to,
+  release:when.gathers+from+.755*(to-from), to:when.gathers+to,
 }));
 export const rackDepth = mouth-.605;
-const rackX = -.83;
+const rackX = -.870;
 
 /** The one who steadies the frame drifts with the other. The frame is part of
  * the chest, so all the plates in it follow even the small roll of a breath. */
@@ -58,14 +60,14 @@ function receiving(time) {
 // A rigid pane leaves the shelf straight, catches a little light as it turns,
 // then straightens over its own slot before it descends between the guides.
 const aboveFrame = .36;
-const guided = t => soft(t, .60, 1);
+const guided = t => glide(t, .588, 1, .194, .160);
 function onTheWay({ id, from, to }, after, target) {
   if (after >= to) return target;
   const first = id === taken.n;
-  const source = first ? [...upright, here([-1.10, row+.042, rackDepth-.045])] : waiting[id];
+  const source = first ? [...upright, here([-1.013, row+.034, rackDepth+.027])] : waiting[id];
   if (after <= from) return source;
-  const t = (after-from)/(to-from), clear = soft(t, first ? 0 : .30, .72);
-  const across = soft(t, 0, .732), down = guided(t);
+  const t = (after-from)/(to-from), clear = glide(t, first ? 0 : .27, .687, .154, .191);
+  const across = glide(t, 0, .706, .224, .224), down = guided(t);
   const [right, up, , end] = target, above = plus(end, up, aboveFrame);
   const raised = mixed(source[3], above, across);
   // Hold the depth of the groove until the trailing edge clears the comb.
@@ -73,7 +75,7 @@ function onTheWay({ id, from, to }, after, target) {
   const forward = inFrame(upright, plus(above, source[3], -1))[2];
   const path = plus(raised, upright[2], forward*(clear-across));
   const sway = Math.sin(Math.PI*clear);
-  const x = unit(plus(mixed(source[0], right, clear), upright[2], (first ? .18 : .27+.077*(id%3))*sway));
+  const x = unit(plus(mixed(source[0], right, clear), upright[2], (first ? .136 : .117+.026*(id%3))*sway));
   const z = unit(cross(x, mixed(source[1], up, clear)));
   return [x, cross(z, x), z, mixed(path, end, down)];
 }
@@ -81,7 +83,7 @@ function onTheWay({ id, from, to }, after, target) {
 // The guide takes the last few centimetres of travel. The grip opens
 // while the fingers are above the preceding pane, never between panes.
 function handAt(after, group, panes) {
-  const grip = pane => ({ ...gripGlass(pane, 1, .102), share:1, opens:.9, closes:1 });
+  const grip = pane => ({ ...gripGlass(pane, 1, .102), share:1, opens:.245, closes:1, fixed:true });
   const active = group.find(one => after <= one.release);
   if (active && after >= active.from) return grip(panes[active.id]);
   const last = group.findLast(one => one.release < after);
@@ -92,25 +94,32 @@ function handAt(after, group, panes) {
   const [right, up, normal, centre] = panes[last.id];
   // Carry the glove's velocity into the release while the pane slides home.
   const span = last.to-last.from, tGrip = (last.release-last.from)/span;
-  const braking = .034, coast = braking*(1-Math.exp(-(after-last.release)/(braking*span)));
-  const lift = aboveFrame*(guided((after-last.from)/span)-guided(tGrip+coast));
+  // Continue down at the same speed at the instant the fingers let go.
+  // Ease to rest over a fraction of the insertion, matching speed
+  // at both ends. The guides finish seating the plate.
+  const t = (after-last.from)/span, brake = .142;
+  const u = Math.min(1, (t-tGrip)/brake);
+  const coast = brake*(u-u**3+.5*u**4);
+  const lift = aboveFrame*(guided(t)-guided(tGrip+coast));
   const hand = grip([right, up, normal, plus(centre, up, lift)]);
   // Clear the edge sideways before bringing the open hand back. On
   // approach align with the groove before pinching the next plate.
-  const out = soft(after, last.release, last.release+.135);
+  const out = glide(after, last.release, last.release+.211, .090, .106);
+  // freeFingers already eases each knuckle at a different time.
+  const opening = clamp((after-last.release)/.233);
   if (!active) {
-    const free = soft(after, last.release+.115, last.to+.35);
-    return { ...hand, closes:1-soft(after, last.release, last.release+.12), relax:free,
-      at:plus(plus(hand.at, upright[0], .062*out), here([-.02, .092, -.165]), free) };
+    const free = soft(after, last.release+.085, last.to+.47);
+    return { ...hand, closes:1-opening, relax:.74*free,
+      at:plus(plus(hand.at, upright[0], .071*out), here([-.059, .067, -.179]), free) };
   }
-  const next = grip(panes[active.id]), t = (after-last.release)/(active.from-last.release);
-  const share = soft(t, .125, .84), back = Math.sin(Math.PI*share);
-  const open = out*(1-soft(t, .84, .98));
+  const next = grip(panes[active.id]), back = (after-last.release)/(active.from-last.release);
+  const share = glide(back, .061, .921, .343, .330), arc = Math.sin(Math.PI*share);
+  const open = out*(1-glide(after, active.from-.236, active.from-.006, .11, .118));
   return {
-    ...hand, at:plus(mixed(hand.at, next.at, share), here([.062*open, .127*back, -.115*back])),
+    ...hand, at:plus(mixed(hand.at, next.at, share), here([.071*open, .065*arc, -.072*arc])),
     ahead:unit(mixed(hand.ahead, next.ahead, share)), back:unit(mixed(hand.back, next.back, share)),
-    relax:soft(t, .06, .39)*(1-soft(t, .63, .88)),
-    closes:1-soft(t, 0, .13)+soft(t, .825, .99),
+    relax:.65*soft(back, .06, .46)*(1-soft(back, .53, .86)),
+    closes:1-opening+clamp(1+(after-active.from+.008)/.232),
   };
 }
 
@@ -120,7 +129,7 @@ function loading(after, hand, follow, focus) {
   const [x, y, z] = inFrame(upright, follow), depth = rackDepth;
   // As the hand crosses to the far comb, turn the shoulder and give the
   // elbow room in front of the chest. The nearer wrist leads the hips.
-  const reach = Math.min(1, Math.max(0, (-x-.518)/.883)), along = z-depth+.10;
+  const reach = clamp((-x-.518)/.883), along = z-depth+.10;
   // Rise back through the middle of the draw. Without this arc the pane
   // comes too close to the chest for a gloved wrist to keep its grip.
   const across = 4*reach*(1-reach), lift = y-row;
@@ -146,7 +155,9 @@ export function gatheringAt(after) {
   const group = transfers;
   const receiver = receiving(begins+after), rack = stackOf(receiver);
   const seated = group.at(-1).to;
-  receiver.unfastened = 1-soft(after, seated+.18, seated+.45);
+  // The strap has separate eased phases for rising, crossing and
+  // closing. A linear clock gives each phase the full time it needs.
+  receiver.unfastened = 1-clamp((after-seated-.023)/.493);
   const positions = t => {
     const frames = waiting.slice();
     for (const one of group) frames[one.id] = onTheWay(one, t, inCarrier(rack, one.slot));
@@ -157,9 +168,12 @@ export function gatheringAt(after) {
   // the turn and the heavier suit follows its average, without any history
   // that would make backward seeks or shutter samples change the pose.
   const offset = dt => handAt(after+dt, group, positions(after+dt)).at;
-  const behind = offset(-.18), ahead = offset(.18);
-  const follow = mixed(hand.at, mixed(behind, ahead, .5), .58);
-  const focus = mixed(follow, ahead, .38);
+  // A symmetric five-tap average softens the shoulder turn without a
+  // delay at the ends of the stroke. The eyes lead the next reach.
+  const ahead = offset(.134), further = offset(.268);
+  const near = mixed(offset(-.134), ahead, .5), far = mixed(offset(-.268), further, .5);
+  const follow = mixed(mixed(hand.at, near, .54), far, .16);
+  const focus = mixed(follow, mixed(ahead, further, .42), .41);
   const picker = loading(after, hand, follow, focus);
   return { panes, two:[picker, receiver] };
 }

@@ -40,6 +40,28 @@ test('the wipe follows the fingertips across the cut and releases the snow betwe
   for (const time of [when.found-.05, when.found+.05]) {
     assert.ok(handPrint(hand(time)).lift < .001, 'glove stays on glass at '+clock(time));
   }
+  // A sweep keeps clearing the same strip until the glove is raised.
+  // Moving sideways between passes must happen above the snow bank.
+  const strokes = [];
+  let touching, lifted = true;
+  for (const p of sweep) {
+    if (p.lift >= clearance) lifted = true;
+    if (p.lift >= .001) { touching = null; continue; }
+    if (!touching) {
+      assert.ok(lifted, 'glove dragged through the snow on the return at '+clock(p.time));
+      touching = { from:p.x, to:p.x, travel:0 };
+      strokes.push(touching);
+      lifted = false;
+    }
+    touching.travel += Math.abs(touching.to-p.x);
+    touching.to = p.x;
+  }
+  assert.equal(strokes.length, 3);
+  for (const [i, { from, to, travel }] of strokes.entries()) {
+    const clears = i < 2 ? from-to : to-from;
+    assert.ok(clears > .20 && travel-clears < .01, 'short or reversing stroke '+(i+1));
+  }
+  assert.ok(lifted, 'glove leaves the last ridge intact');
   for (let i = 1; i < sweep.length; i++) {
     const a = sweep[i-1], b = sweep[i];
     assert.ok(a.time < b.time);
@@ -286,6 +308,120 @@ test('the camera keeps each moving pane in frame and the glove holds its rim unt
       assert.ok(distance(local, grip) < .002, 'sliding grip at '+clock(t));
       assert.ok(distance(local, [half, local[1], 0]) < .13 && Math.abs(local[1]) < half,
         'the wrist must be within reach of the rim at '+clock(t));
+    }
+  }
+});
+
+// Check the physical path between rendered frames too. An instantaneous
+// start or stop in the light animation used to kick the glove sideways.
+function smoothReach(from, to, person, side, speed, acceleration, rate = 60) {
+  let last, velocity;
+  for (let n = 0; from+n/rate < to; n++) {
+    const t = from+n/rate, { wrist } = armAt(poses(t)[person], side);
+    if (last) {
+      const v = plus(wrist, last, -1).map(x => x*rate);
+      assert.ok(long(v) < speed, 'wrist speed at '+clock(t));
+      if (velocity) assert.ok(distance(v, velocity)*rate < acceleration, 'wrist jolt at '+clock(t));
+      velocity = v;
+    }
+    last = wrist;
+  }
+}
+
+test('the glove slows to a stop on the rail and each returning reach is controlled', async () => {
+  const { doorTimes } = await load('glass-door');
+  const { moments } = await load('glass-light-steps');
+  const opening = doorTimes().sinks-begins;
+  smoothReach(opening-.2, when.lock, 0, 1, 1.3, 17);
+  const landed = armAt(poses(opening+1)[0], 1).wrist;
+  for (let t = opening+1; t < when.lock; t += 1/60) {
+    assert.ok(distance(landed, armAt(poses(t)[0], 1).wrist) < .001, 'slipping on the rail');
+  }
+  smoothReach(when.glove-.75, when.half+.2, 0, 0, 2, 17);
+  smoothReach(when.glove, when.half+.2, 0, 1, 2, 17);
+  smoothReach(moments.shifts, moments.onHim, 0, 0, 1.4, 15, 120);
+  smoothReach(when.gathers, when.crosses, transfers[0].loader, 1, 2.4, 29);
+  for (const side of [0, 1]) smoothReach(when.home, when.end, 0, side, 1.5, 14);
+});
+
+test('both grips overlap before the lower glove lets go and the upper one stays on the same rim', async () => {
+  const { takes } = await load('glass-shelf');
+  const grip = [];
+  for (let t = when.glove+.25; t < when.gathers; t += 1/60) {
+    const { held, people } = stagedAt(t);
+    const local = v => inFrame(held.frame, v);
+    for (const side of [0, 1]) {
+      if (side ? t < takes-.12 : t > takes) continue;
+      const { wrist, back, fingers } = armAt(people[0].pose, side);
+      const at = local(plus(wrist, held.frame[3], -1));
+      grip[side] ??= { at, back:local(back), fingers:local(fingers) };
+      const first = grip[side];
+      assert.ok(distance(at, first.at) < .002, 'sliding along the edge at '+clock(t));
+      assert.ok(dot(first.back, local(back)) > .999 && dot(first.fingers, local(fingers)) > .999,
+        'rolling inside a closed grip at '+clock(t));
+    }
+    if (t >= takes-.12 && t <= takes+.2) {
+      const camera = cameraAt(t);
+      const depth = dot(plus(held.frame[3], camera.from, -1), camera.look.slice(6));
+      assert.ok(Math.abs(depth-camera.focus) < .08, 'lost focus on the transfer at '+clock(t));
+    }
+  }
+  const [{ at:lower }, { at:upper }] = grip;
+  assert.ok(lower[1] < 0 && upper[1] > 0 && distance(lower, upper) > .115, 'space for two gloves');
+  for (const [x, y, z] of [upper, lower]) {
+    assert.ok(Math.abs(y) < record.tall/2 && Math.hypot(x-record.tall/2, z) < .12, 'beyond the rim');
+  }
+});
+
+function chestAxes(pose) {
+  return [0, 3, 6].map(i => unit(joint(pose.bones, 12*bones.chest+i)));
+}
+
+test('sleeves clear the chest and the work lights stay attached as she lifts the plate', async () => {
+  const { glassAhead } = await load('glass-suit-hands');
+  for (let t = when.atShelf; t < when.gathers; t += 1/60) {
+    for (const pose of poses(t)) {
+      const axes = chestAxes(pose), chest = joint(pose.bones, 12*bones.chest+9);
+      const local = p => inFrame(axes, plus(p, chest, -1));
+      const grip = joint(pose.bones, 12*bones.lamp+9);
+      const [x, y, z] = local(grip);
+      assert.ok(x < 0 && y > .22 && y < .36 && z > .12 && z < .23, 'lamp off strap at '+clock(t));
+      const lens = joint(pose.bones, 12*bones.lamp+6);
+      const bulb = plus(grip, lens, glassAhead-.025);
+      for (const side of [0, 1]) {
+        const { wrist } = armAt(pose, side), elbow = joint(pose.sleeves, 12*side+3);
+        // Sample the padded forearm against the shell and belt. The rigid
+        // chest is about 36 cm wide by 27 cm deep, plus the sleeve radius.
+        const arm = plus(wrist, elbow, -1);
+        for (let n = 0; n <= 20; n++) {
+          const p = plus(elbow, arm, n/20);
+          const [right, height, front] = local(p);
+          if (height > .12 && height < .46) {
+            assert.ok(Math.hypot(right/.23, front/.18) > 1, 'sleeve inside suit at '+clock(t));
+          }
+          assert.ok(distance(p, bulb) > .085, 'sleeve through lamp at '+clock(t));
+        }
+      }
+    }
+  }
+});
+
+test('the hands stay planted on the case and move with the shoulder during the recall', async () => {
+  const { placed, comforts, closes } = (await load('glass-farewell')).farewellMoments;
+  const [, malik] = poses(when.home);
+  const lid = [0, 1].map(i => armAt(malik, i).wrist);
+  const rail = armAt(poses(placed+1)[0], 0).wrist;
+  let rests;
+  for (let t = when.home; t < when.end; t += 1/60) {
+    const [her, him] = poses(t);
+    const right = armAt(him, 1).wrist;
+    assert.ok(distance(armAt(him, 0).wrist, lid[0]) < .001, 'lost the lid at '+clock(t));
+    if (t < comforts-.2 || t > closes+1.8) assert.ok(distance(right, lid[1]) < .001);
+    if (t > placed+1 && t < closes+.7) assert.ok(distance(armAt(her, 0).wrist, rail) < .001);
+    if (t > comforts+1.1 && t < closes+.3) {
+      const offset = inFrame(chestAxes(her), plus(right, joint(her.sleeves, 0), -1));
+      rests ??= offset;
+      assert.ok(long(offset) < .18 && distance(offset, rests) < .002, 'slipping off the shoulder at '+clock(t));
     }
   }
 });

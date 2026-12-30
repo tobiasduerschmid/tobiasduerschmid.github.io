@@ -165,7 +165,11 @@ float gleamOf(vec3 to_,vec3 toEye,float along,float soft_) { vec3 h=to_+toEye, t
 // What a face throws back at a slant: the shelves on the other side of the aisle, with the ground edges of their plates, as the way BACK meets them.
 float across(vec3 back) {
   float t=${(2*cleft.half).toFixed(2)}/max(-dot(back,vInto),.12); vec3 p=vPlace+back*t; vec2 q=vec2(dot(p,cross(vec3(0.,1.,0.),vInto))/${real(slot)},(p.y-(${real(well.top)}))/${real(row)}); float up=fract(q.y), wide=pixelWide*t/${real(slot)}*2.; vec4 r=fourOf(mixed(uvec3(uint(int(floor(q.x))+4096),uint(int(floor(q.y))+4096),7u)));
-  float edge=smoothstep(.10+wide,.10,abs(fract(q.x)-.5))*r.x*r.x*2.2; return mix(edge,.30,smoothstep(.2,1.2,wide))*smoothstep(.03,.07,up)*(1.-smoothstep(.80,.93,up))*step(.15,r.y);
+  float edge=(1.-smoothstep(.10,.10+max(wide,.001),abs(fract(q.x)-.5)))*r.x*r.x*2.2;
+  // Once a pixel covers several slots, average the missing reflections
+  // too. A binary mask on subpixel slots flickers as the camera turns.
+  float slots=mix(edge*step(.15,r.y),.30*.85,smoothstep(.2,1.2,wide));
+  return slots*smoothstep(.03,.07,up)*(1.-smoothstep(.80,.93,up));
 }
 // The prints of three fingers beside each other: 1 where one is, with its fine lines. AT is the way from the middle one, as shares of a plate.
 float printOf(vec2 at) { float far=length(at/vec2(.030,.040)); return (1.-smoothstep(.75,1.,far))*(.72+.28*sin(far*30.+4.*sin(at.y*70.))); }
@@ -181,7 +185,7 @@ void main() {
   float steps=1.-.72*behindHer;
   if (abs(vLook.x) > .9) {
     // One of its two faces. It is drawn as something solid, and what one sees through it is worked out: the writing in it, that of the next plate behind it, weaker and moved aside, and then the dark between them.
-    float c=max(abs(dot(n,toEye)),.05); vec2 aside=vec2(-dot(toEye,vInto),-toEye.y)/c, on=vec2(vAt.z,vAt.y)/${real(tall)}+.5, foot=vec2(pixelWide*far_/${real(tall)})/vec2(max(c,.10),1.), next=on+aside*${real(slot/tall)};
+    float c=clamp(abs(dot(n,toEye)),.05,1.); vec2 aside=vec2(-dot(toEye,vInto),-toEye.y)/c, on=vec2(vAt.z,vAt.y)/${real(tall)}+.5, foot=vec2(pixelWide*far_/${real(tall)})/vec2(max(c,.10),1.), next=on+aside*${real(slot/tall)};
     vec3 light=falls*exp(-deep*2.4)+lamp*.9; float inside=step(0.,next.x)*step(next.x,1.)*step(0.,next.y)*step(next.y,1.);
     float ink=writingIn(vOwn,on,aside*${real(thick*.66/tall)},foot), second=inside > 0. ? writingIn(vOwn*7u+13u,next,vec2(0.),foot*1.3) : 0., mirrors=.05+.95*pow(1.-c,3.2);
     // Its upper and its rear edge, as one sees them through the glass.
@@ -195,11 +199,15 @@ void main() {
     // A ground edge gives back what the glass has led there, and it is the brightest thing in a shelf. No two are alike in light and tone. Its chamfers are polished, and in them the lights of the aisle run along as one passes.
     bool polished=max(abs(vLook.x),max(abs(vLook.y),abs(vLook.z))) < .9; float along=abs(vLook.y) > .5 && !polished ? deep/${real(tall)} : vAt.y/${real(tall)}+.5, outside=exp(-deep*3.2), bright=.16+1.9*r.x*r.x*r.x+.35*r.y;
     float glint=gleamOf(-vInto,toEye,along,.16), run=gleamOf(normalize(patchAt-vPlace),toEye,along,.13), grain=.78+.22*fract(sin(floor(along*520.)*127.1+float(vOwn&1023u))*43758.5453), shade=smoothstep(.0,.16,along)*.55+.45;
+    // Fade individual scratches to their average before they become
+    // smaller than the pixel footprint. Retain the broader moving gleam.
+    float footprint=pixelWide*far_/${real(tall)};
+    grain=mix(grain,.89,smoothstep(.32,1.15,520.*footprint));
     seen=((vCold*2.1+vWarm*3.6)*bright*(polished ? .45+3.2*glint : (.85+1.1*glint)*grain)+vWarm*(polished ? 3. : 1.)*run+lamp*bright*(polished ? .9 : .55*grain))*outside*shade*mix(mix(vec3(.70,.93,1.),vec3(1.,.97,.88),r.z),vec3(.62,.95,.80),.7*step(.86,r.y));
     seen+=struck*burnsAs(vOwn,-toEye,glares)*(polished ? 1.6 : .8*grain);
     // Here and there a chip has broken out of its border. It is a small hollow mirror: dark, with one bright side.
     float at_=along*${(tall/.011).toFixed(1)}, side_=sign(vAt.x); vec4 q=fourOf(mixed(uvec3(vOwn,uint(int(floor(at_))+64),side_ > 0. ? 3u : 5u))); vec2 chip=vec2(fract(at_)-.5,(vAt.x*side_-${real(thick/2)})/.0036)/(.16+.34*q.y); float broken=step(.90,q.x)*(1.-smoothstep(.75,1.,length(chip)));
-    seen*=1.-broken*(.80-1.7*smoothstep(-.1,.7,chip.x*(q.z > .5 ? 1. : -1.)-.3*chip.y));
+    seen*=1.-(1.-smoothstep(.001,.004,footprint*${real(tall)}))*broken*(.80-1.7*smoothstep(-.1,.7,chip.x*(q.z > .5 ? 1. : -1.)-.3*chip.y));
   }
   gl_FragColor=vec4(inTheAir(softened(seen*steps),far_),1.);
 }`;
@@ -215,7 +223,7 @@ function shelfBronze(uniforms, stuff) {
     shader.vertexShader = shader.vertexShader.replace('void main() {', () => 'varying vec2 vHid; uniform vec3 patchAt;\n'+bodiesLook+'\nvoid main() {').replace(/}\s*$/, () => '\n  vHid=hidesAt(vHallAt,normalize(mat3(modelMatrix)*normal),normalize(patchAt-vHallAt));\n}');
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec2 vHid; uniform float behindHer;\nvoid main() {').replace('\noutgoingLight=inTheAir(', `
       // It is nearly black in the shelf. Only where hands have rubbed it, and where it turns away from us, there is a short glint.
-      vec3 q_=vHallAt*vec3(9.3,7.1,8.7); float rubbed=smoothstep(.62,.95,.5+.5*sin(q_.x+1.7*sin(q_.y*.6+q_.z))*sin(q_.z*.83+1.3*sin(q_.x*.7+2.))), rim_=rubbed*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.); outgoingLight+=(nightLight*hallNight.x*.8+moonLight*hallMoon.x*2.2)*vColor.r*(.012+.55*rim_); // On everything that looks up lies the dust of all that time, thinner where a hand has gone along, long before us.
+      vec3 q_=vHallAt*vec3(9.3,7.1,8.7); float rubbed=smoothstep(.62,.95,.5+.5*sin(q_.x+1.7*sin(q_.y*.6+q_.z))*sin(q_.z*.83+1.3*sin(q_.x*.7+2.))), rim_=rubbed*pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.); outgoingLight+=(nightLight*hallNight.x*.8+moonLight*hallMoon.x*2.2)*vColor.r*(.012+.55*rim_); // On everything that looks up lies the dust of all that time, thinner where a hand has gone along, long before us.
       float up_=smoothstep(.55,.95,inverseTransformDirection(normalize(vNormal),viewMatrix).y), wiped=smoothstep(.25,.75,.5+.5*sin(dot(vHallAt.xz,vec2(5.3,4.1))+2.*sin(vHallAt.y*3.1)))*(.75+.25*sin(dot(vHallAt.xz,vec2(231.,187.)))); outgoingLight+=(nightLight*hallNight.x*.7+moonLight*hallMoon.x*1.5+goldLight*hallGold.x*.35)*vec3(.62,.70,.82)*vColor.r*up_*(.35+.65*wiped)*.30;
       outgoingLight*=min(vHid.x,mix(1.,vHid.y,.6))*vColor.r*(1.-.70*behindHer);
 outgoingLight=inTheAir(`);

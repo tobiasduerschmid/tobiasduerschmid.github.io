@@ -37,6 +37,11 @@ export const when = {
   answers:at(449.32), faces:at(453.74), gathers:at(gather), crosses:at(cross), rendezvous:at(rendezvous),
   writes:at(inFilm(gather)), goes:at(inFilm(461.44)), opensAgain:at(reopen), home:at(inFilm(469.45)), there:at(inFilm(470.2)), called, looksUp:at(said('Come back')), end,
 };
+// A dimmed work light stays in its chest clip through the two-shot.
+// It can return to the belt across the time cut to the open carriers.
+export const lampOnChest = after => after >= when.swims && after < when.gathers;
+export const lampsStowed = when.lampsDown+.42;
+
 // As her palm settles on the glass, the blue light stored in the stones
 // dies around her. The Captain speaks into the darkness left behind.
 export const afterglow = after => 1-soft(after, when.called-1.83, when.called+.15);

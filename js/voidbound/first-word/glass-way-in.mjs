@@ -9,7 +9,7 @@ import * as lightSteps from './glass-light-steps.mjs';
 import { handsInTheLight } from './glass-plate-light.mjs';
 import { claspAxis } from './glass-fingers.mjs';
 import { ends, line } from './first-word-times.mjs';
-import { begins, flashAt, flashes, herBay, inBay, levelAxes, towards, when } from './glass-scenes.mjs';
+import { begins, flashAt, flashes, herBay, inBay, lampOnChest, lampsStowed, levelAxes, towards, when } from './glass-scenes.mjs';
 import { turned } from './glass-suit-pose.mjs';
 import { swimmer } from './glass-swim.mjs';
 import * as riseSteps from './glass-rise-steps.mjs';
@@ -137,13 +137,6 @@ function towardsPlace(frame, eyes, place, turns, arches, highest) {
 }
 
 // --- The two ----------------------------------------------------------------------------------------------------------------------------------
-/** From here on their lamps hang at the belts, and their hands are free. Nobody sees how, because it is black. */
-const belted = lampsDown+.42;
-/**
- * Along the dark shelves the lamps are on again, turned down, in the clips on their straps, until the light comes. In it nobody needs them, and they hang at the belts. There is no cut, so each goes
- * there when it is dark and outside of our picture: hers first, his a little later.
- */
-const onStraps = (n, after) => after >= swims && after < half+[2, 2.9][n];
 /** How bright they are then. Nobody turns them off when the gold comes: it only outshines them, and once it is full they fade out of the picture. */
 export const onStrap = (after, later = 0) => .30*soft(after, swims+.12+later, swims+.55+later)*(1-soft(after, half+.5, half+1.9));
 /** The way in which the lamp on the strap of N shines, as the chest has it. */
@@ -221,7 +214,7 @@ function leadingHead(piece, n, after, { frame, turns, arches }) {
 function following({ steps, ahead, inHall = place => place, holdsThen }, time) {
   const after = time-begins, power = lampPower(after), bodies = both.map((who, n) => { const own = bodyOf({ steps, ahead }, n, after), body = { ...own, arches:own.arches+(steps.shakes?.[who](after) ?? 0) }; return { ...body, hips:inHall(steps.places[who](after)), trunk:trunkOf(n, body) }; }), besides = holdsThen?.(after, bodies);
     return bodies.map(({ heading, pitch, roll, frame, turns, arches, tips, hips }, n) => {
-    const who = both[n], holds = steps.lampWays && after < belted ? { lamp:plus(hips, through(frame, steps.lampWays[who](after)), 9), ...besides?.[n] } : { ...onStraps(n, after) ? { strap:strapWay(n, after) } : { belt:true }, opens:steps.opens?.[who]?.(after), strokes:strokesOf({ steps }, n, after), ...besides?.[n] };
+    const who = both[n], holds = steps.lampWays && after < lampsStowed ? { lamp:plus(hips, through(frame, steps.lampWays[who](after)), 9), ...besides?.[n] } : { ...lampOnChest(after) ? { strap:strapWay(n, after) } : { belt:true }, opens:steps.opens?.[who]?.(after), strokes:strokesOf({ steps }, n, after), ...besides?.[n] };
     const pose = swimmer({ who, at:hips, ...heading === undefined ? { frame } : { heading, pitch, roll }, ...limbsOf({ steps }, n, after), arches:arches*degrees, turns:turns*degrees, tips:tips*degrees, head:leadingHead({ steps, ahead }, n, after, bodies[n]).map(angle => angle*degrees), alive:.8, holds }, time);
     return { ...pose, lamp:{ ...pose.lamp, power:power[n] } };
   });

@@ -37,17 +37,35 @@ export function sharpAt(after, view) {
   if (after < leaves) { const { focus, aperture } = speaksCamera(after); return [focus, aperture]; }
   // Over her shoulder the deep is sharp and her helmet soft. When she tips over and passes us, our eye goes with her and stays with her.
   if (after < swims) { const withHer = soft(after, leaves+1.7, leaves+2.7); return [mix(9, toHead, withHer), mix(.05, .16, withHer)]; }
-  if (after < half) {
-    // The plate comes between us and her face, and both are to be sharp when the light falls through it.
-    const toThePlate = soft(after, half-1.1, half-.1);
-    return [mix(far(view.from, inTheCleft(after)), toHead, soft(after, atShelf-1, atShelf+1))-.18*toThePlate, mix(.40, .04, toThePlate)];
-  }
   if (after < faces) {
-    // The plate is clear and leaves no depth. So the lens is nearly shut, and the sign in the glass and its light on her cheek are both sharp, as long as it lies there. Then it opens a little.
-    // From there our eye goes with the sign: into her palm, over to his face, and at last, nearly shut again, to both of them and the walls that burn.
-    const { shifts, inHerPalm, moves, onHim, sees, turns, looksUp } = moments, through = soft(after, shifts, inHerPalm), palm = far(view.from, stagedAt(after).people[0].pose.palms.slice(0, 3)), his = far(view.from, headOf(after, 1))-.10;
-    const inThePalm = soft(after, shifts+.15, inHerPalm-.15), onHis = soft(after, moves+.3, onHim-.15), onBoth = soft(after, sees-.1, turns+.3), opens = soft(after, sees+.2, looksUp);
-    return [mix(mix(mix(toHead-.13, palm, inThePalm), his, onHis), far(view.from, beforeTheWriting(after))*mix(1, 1.5, opens), onBoth), mix(mix(.04, .14, through), .05, opens)];
+    const { shifts, inHerPalm, moves, onHim, sees, turns, looksUp } = moments;
+    const toShelf = soft(after, atShelf-1, atShelf+1);
+    const nearShelf = mix(far(view.from, inTheCleft(Math.min(after, half))), toHead, toShelf);
+    if (after <= when.glove-.8) return [nearShelf, .40];
+
+    // Pull focus onto the actual surface as the fingers close. Measure
+    // along the optical axis so the edge of the frame is as sharp as the
+    // centre. Close down before the plate crosses the two sight lines.
+    const { held, people } = stagedAt(after);
+    const depth = p => dot(plus(p, view.from, -1), view.look.slice(6));
+    const pane = depth(held.frame[3]);
+    const reaches = soft(after, when.glove-.8, when.glove+.2);
+    const lifts = soft(after, half-1.06, half);
+    const edge = mix(nearShelf, pane, .92*reaches);
+    const through = mix(edge, toHead-.13, lifts);
+
+    // Hold the inscription and its projected image together in focus.
+    // Let the marked palm guide the eye to Malik as the light moves.
+    const shows = soft(after, shifts+.15, inHerPalm-.15);
+    const palm = depth(people[0].pose.palms.slice(0, 3));
+    const cheek = far(view.from, headOf(after, 1))-.10;
+    const ray = mix(mix(pane, palm, .66), cheek, soft(after, moves+.10, onHim-.05));
+    const subject = mix(through, ray, shows);
+    const aperture = mix(mix(mix(.40, .26, reaches), .04, lifts), .08, shows);
+    if (after <= sees-.1) return [subject, aperture];
+    const opens = soft(after, sees+.2, looksUp);
+    const wide = far(view.from, beforeTheWriting(after))*mix(1, 1.5, opens);
+    return [mix(subject, wide, soft(after, sees-.1, turns+.3)), mix(aperture, .05, opens)];
   }
   if (after < writes) return [view.focus, view.aperture];
   if (after < home) { const with_ = soft(after, goes+.5, goes+4); return [mix(22, far(view.from, inTheMoonlight(after)), with_), mix(.05, .30, with_)]; }

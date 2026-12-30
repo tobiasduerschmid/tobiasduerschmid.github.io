@@ -1,6 +1,7 @@
 // The plates that the two take with them, near: clear glass with fire-polished rims, and the page of digits in it. One is in her hands, twelve are in the case. One looks through a plate; what one sees of it are its rims, where the light comes out again,
 // a mirror image at a flat angle, and its digits, which catch whatever light falls on them.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { glassFocus } from './archive-soft.mjs';
 import { createPaddedCase } from './archive-padded-case.mjs';
 import { stagedAt, there } from './archive-staging.mjs';
 import { pointsOfSign } from '../other-astronomers/glass-signs.mjs';
@@ -9,6 +10,7 @@ import { soft } from '../cold-plates-cameras.mjs';
 import { carrier, caseAt, record, slots } from './glass-measures.mjs';
 import { waiting } from './glass-gather.mjs';
 import { plateInHall, taken } from './glass-shelf.mjs';
+import { long, plus } from './glass-vectors.mjs';
 import { when } from './glass-scenes.mjs';
 import { readStuff, stuffPars } from './archive-stuff.mjs';
 
@@ -32,9 +34,9 @@ const vertex = 'varying vec3 at, side, world, out_, toStarHere; uniform vec3 toS
 /** The glass. NEAR: the one in her hands, so near that one sees its real surface, see archive-stuff.mjs. */
 const halfOf = `vec3(${(wide/2).toFixed(3)},${(wide/2).toFixed(3)},${(thick/2).toFixed(4)})`, fragmentOf = near => `${near ? stuffPars : ''}
   ${rimReflection}
-  varying vec3 at, side, world, out_, toStarHere; uniform sampler2D page; uniform sampler2D more; uniform float held, far, writes, shelved, clears, gleam; uniform sampler2D last; uniform vec3 toStar, star, lampAt, lamp, night, band;
+  varying vec3 at, side, world, out_, toStarHere; uniform sampler2D page; uniform sampler2D more; uniform float held, far, writes, shelved, clears, gleam; uniform vec3 toStar, star, lampAt, lamp, night, band;
   // The light of her lamp on the plates of the shelf, as archive-shelf.mjs shows it.
-  uniform float loading, chosen;
+  uniform float loading, chosen, exposed;
   const vec3 inShelf=vec3(.38,.74,1.)*3.4;
   // Rim and caustic distances can have either sign. GLSL pow is
   // undefined for a negative base, even when its exponent is two.
@@ -62,7 +64,7 @@ const halfOf = `vec3(${(wide/2).toFixed(3)},${(wide/2).toFixed(3)},${(thick/2).t
         vec3 bronze=star*vec3(1.3,1.03,.68)*(.5+.8*leads);
         if (writes>1.) bronze+=vec3(.52,.22,.038);
         vec3 strip=side.y>.5 ? passesOver(at.x) : vec3(0.);
-        gl_FragColor=vec4((sky+bronze)*(.33+.26*glint+.16*uneven(along*71.))+strip,.90);
+        gl_FragColor=vec4(exposed*(sky+bronze)*(.33+.26*glint+.16*uneven(along*71.))+strip,.90);
         return;
       }
       ${near ? `// The ground edge is matt, so it is white where light falls on it, and it glints in its broken shells.
@@ -120,7 +122,7 @@ const halfOf = `vec3(${(wide/2).toFixed(3)},${(wide/2).toFixed(3)},${(thick/2).t
       sum+=(silver+warm)*(.029+.075*image+.38*inner+.44*exp(-rim/.003));
       sum+=ink*(silver+warm*1.8)*(.36+.56*writes);
       float peak=max(sum.r,max(sum.g,sum.b));
-      sum/=1.+peak*.68;
+      sum*=exposed/(1.+peak*.68);
       covers_=clamp(covers_+.14+.32*ink+.19*inner,0.,.93);
     }
     ${near ? `// In the shelf: seven layers of writing, one behind the other, full of the light of her lamp, so that one hardly looks through, between polished borders. As it comes out the image of the lamp runs over it.
@@ -132,10 +134,16 @@ const halfOf = `vec3(${(wide/2).toFixed(3)},${(wide/2).toFixed(3)},${(thick/2).t
       full=mix(full,vec3(4.4,1.42,.18),chosen*exp(-rim/.004)*.88);
       sum=mix(sum,full,shelved); covers_=mix(covers_,mix(.985,.16,clears),shelved);
     }` : ''}
-    // Its rounded rim bends what stands behind it: there one sees the picture from farther inside, taken from the picture before this one, see archive-lens.mjs.
-    float bends=held*(1.-smoothstep(.0070,.0115,rim)); ivec2 size_=textureSize(last,0);
-    if (bends > 0. && size_.x > 1) { // So many metres of the plate has a point of the picture. It looks past the rim, or the rim would show itself again and again.
-      vec2 inwards=vec2(dFdx(rim),dFdy(rim)); float perPoint=max(length(inwards),1e-7), slope=1.-rim/.0115; inwards/=perPoint; vec4 behind=textureLod(last,clamp((gl_FragCoord.xy+inwards*(.0145-rim+.006*slope)/perPoint)/vec2(size_),.002,.998),0.); if (behind.a >= 0.) { sum+=behind.rgb*bends*(.90-.25*slope)*vec3(.90,.98,1.); covers_=max(covers_,bends); } }
+    // The rolled bevel returns a little of the current sky while the
+    // rest transmits the live background. A screen sample from an older
+    // frame would refract the rim itself whenever it crossed the image.
+    if (held > 0. && shelved < 1.) {
+      float bevel=1.-smoothstep(.0003,.0105,rim);
+      float glancing=.08+.24*flat_+.13*image;
+      vec3 reflected=star*vec3(.56,.41,.22)+night*vec3(1.4,1.9,2.3);
+      sum+=(1.-shelved)*bevel*glancing*reflected;
+      covers_+=bevel*glancing*(1.-covers_);
+    }
     gl_FragColor=vec4(sum,covers_);
   }`;
 
@@ -167,42 +175,31 @@ async function createWriting(uniforms, rest) {
   return Object.assign(new T.Points(shape, material), { frustumCulled:false, renderOrder:8 });
 }
 
-/**
- * Tells the lens how far away the plate is while one hardly looks through it, see archive-soft.mjs: it adds no light, but writes its distance. Without it the writing would be as soft as whatever stands behind the plate, sharp before her arm and blurred beside it. It lies a little deeper than the writing.
- * When the plate is clear again, what stands behind it counts once more.
- */
-const createStandIn = pane => Object.assign(new T.Mesh(pane, new T.ShaderMaterial({
-  vertexShader:'void main() { vec4 p=modelMatrix*vec4(position,1.); p.xyz+=normalize(p.xyz-cameraPosition)*.012; gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader:'void main() { gl_FragColor=vec4(0.,0.,0.,1.); }', transparent:true, blending:T.AdditiveBlending,
-})), { renderOrder:7.5 });
-
-export async function createCase({ renderer, rest, star, lamps, last = { value:null } }) {
+export async function createCase({ renderer, rest, star, lamps }) {
   const root = new T.Group(), pane = new T.BoxGeometry(wide, wide, thick), pages = [];
   // In the case hers is the last one, and the others say something else.
   for (let id = 0; id < slots.many; id++) {
     pages.push(pictureOf(writingFor(id, taken.n)));
     await rest();
   }
-  const light = { high:{ value:1080 }, apart:{ value:1 }, band:{ value:new T.Color(0) }, last, soft_:{ value:0 }, shelved:{ value:0 }, clears:{ value:0 }, gleam:{ value:1 }, more:{ value:pages.find((_, id) => id !== taken.n) }, toStar:{ value:star.way }, star:{ value:new T.Color(0) }, lampAt:{ value:lamps[0].light.position }, lamp:{ value:new T.Color(0) }, night:{ value:new T.Color(.012, .030, .085) } };
+  const light = { high:{ value:1080 }, apart:{ value:1 }, band:{ value:new T.Color(0) }, soft_:{ value:0 }, shelved:{ value:0 }, clears:{ value:0 }, gleam:{ value:1 }, more:{ value:pages.find((_, id) => id !== taken.n) }, toStar:{ value:star.way }, star:{ value:new T.Color(0) }, lampAt:{ value:lamps[0].light.position }, lamp:{ value:new T.Color(0) }, night:{ value:new T.Color(.012, .030, .085) } };
   light.acrossRims = { value:-1 };
   light.loading = { value:0 };
   light.chosen = { value:0 };
   const inShelf = plateInHall(when.atShelf);
-  const surface = await readStuff(renderer), glassOf = (page, held, writes) => new T.ShaderMaterial({ vertexShader:vertex, fragmentShader:fragmentOf(held), uniforms:{ ...light, ...(held ? surface.uniforms : {}), page:{ value:page }, held:{ value:held }, far:{ value:1 }, writes:{ value:writes } }, transparent:true, premultipliedAlpha:true, depthWrite:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor });
-  // Draw the row back to front and leave the nearest pane in the depth buffer.
-  // Otherwise one inscription takes on the focus of each sleeve and knee behind it.
-  const glasses = pages.map((page, id) => {
-    const material = glassOf(page, 0, id === taken.n ? 2.1 : .09);
-    material.depthWrite = true;
-    material.userData.focusFromDepth = true;
-    return material;
-  });
+  const surface = await readStuff(renderer), glassOf = (page, held, writes) => new T.ShaderMaterial({ vertexShader:vertex, fragmentShader:fragmentOf(held), uniforms:{ ...light, ...(held ? surface.uniforms : {}), page:{ value:page }, held:{ value:held }, far:{ value:1 }, writes:{ value:writes }, exposed:{ value:1 } }, transparent:true, premultipliedAlpha:true, depthWrite:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor });
+  const focus = glassFocus();
+  const glasses = pages.map((page, id) => glassOf(page, 0, id === taken.n ? 2.1 : .09));
   const reverse = pictureOf(herWriting, true), clear = glassOf(reverse, 1, 1);
   const all = glasses.map(surface => new T.Mesh(pane, surface));
   const close = new T.Mesh(pane, clear), writing = await createWriting(light, rest);
-  const standIn = createStandIn(pane);
-  close.add(writing, standIn);
-  // Face and visor are drawn late, see archive-face.mjs, and one sees them through the plate in her hands.
-  close.renderOrder = 7;
+  close.add(writing);
+  // Draw every transparent pane after the visors, with the held page
+  // in front of the shelf. Keep the coloured layers in depth order.
+  for (const mesh of [...all, close]) {
+    mesh.renderOrder = mesh === close ? 7 : 6;
+    focus.on(mesh);
+  }
   const padded = createPaddedCase({ renderer });
   await padded.ready;
   root.add(padded.root, close, ...all);
@@ -225,14 +222,21 @@ export async function createCase({ renderer, rest, star, lamps, last = { value:n
       // In the shelf it looks like the plates beside it, and so it comes out and up in the light of the lamp at her chest, until the star outshines it.
       light.shelved.value = 1-soft(after, when.half-.03, when.half+.38);
       light.clears.value = soft(after, when.half-.42, when.half-.06);
-      standIn.visible = light.clears.value < .5;
       light.gleam.value = .34-.68*soft(after, when.drawn+.1, when.drawn+1.2);
       // Outside no star shines. There it is the light of the lamp that runs along inside the glass.
       light.toStar.value = packs ? besideTheCase.copy(lamps[0].light.position).sub(middle).normalize() : star.way;
       for (const one of all) one.visible = false;
       close.visible = false;
       const shelf = after >= when.leaves && after < when.gathers ? waiting : panes;
-      shelf?.forEach((frame, n) => stands(all[n], frame));
+      shelf?.forEach((pose, n) => {
+        // The back of the groove is in shade. Each page emerges into
+        // the same light as the marked one as she draws it forward.
+        const mesh = all[n];
+        stands(mesh, pose);
+        const start = waiting[n]?.[3];
+        mesh.material.uniforms.exposed.value = panes && start
+          ? .32+.68*soft(long(plus(pose[3], start, -1)), .012, .27) : 1;
+      });
       padded.root.visible = Boolean(packs);
       light.band.value.setRGB(.95, .80, .58).multiplyScalar(packs ? .5 : 0);
       if (held || (after >= when.leaves && after < when.atShelf)) {
@@ -242,12 +246,12 @@ export async function createCase({ renderer, rest, star, lamps, last = { value:n
         clear.uniforms.far.value = far;
         writing.visible = far < 1;
         light.apart.value = 1-far;
-        // First we look at the glass, then through it, at her. Before her face the plate leaves no depth, so the lens does not know that it is not sharp any more. Its writing is drawn as soft as it is.
+        // First we look at the glass, then through it, at her. The more distant layers spread the lettering a little further through the glass.
         light.soft_.value = 7*soft(after, when.half+1.9, when.half+3.1);
       }
       light.high.value = renderer.domElement.height;
       packs?.records.forEach((frame, n) => { if (n <= packs.moves) stands(all[n], frame); });
     },
-    dispose() { for (const thing of [padded, pane, ...glasses, clear, reverse, ...pages, writing.geometry, writing.material, standIn.material]) thing.dispose(); },
+    dispose() { for (const thing of [padded, pane, ...glasses, clear, reverse, ...pages, writing.geometry, writing.material, focus]) thing.dispose(); },
   };
 }

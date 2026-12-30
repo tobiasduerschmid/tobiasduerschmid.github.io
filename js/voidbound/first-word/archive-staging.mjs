@@ -18,7 +18,7 @@ import { visitAt } from './glass-visit.mjs';
 
 const { lock, dark } = scenes;
 export const there = ([x, y, z]) => new T.Vector3(x, y, -z);
-/** What the two wear, and how their gloves hold: hers first. At the shelf her lamp hangs on the bronze, and both her hands are for the plate. */
+/** What the two wear, and how their gloves hold: hers first. At the shelf her lamp stays on her chest strap, and both her hands are for the plate. */
 const swimming = [{ sleeves:'hers-dust', left:'lamp', right:'rest' }, { sleeves:'his-dust', left:'lamp', right:'rest' }];
 const atTheShelf = ({ both }) => { const hand = both ? 'carry' : 'rest'; return [{ sleeves:'hers-plate', left:hand, right:hand }, swimming[1]]; };
 function inTheLock(after) {
@@ -72,6 +72,6 @@ export function stagedAt(after) {
 }
 /** The plate that she takes, as ways and a place of three.js: { right, up, front, middle }. It stands on the shelf, comes out into the light and turns slowly there, and hands, plate and letters all follow this. */
 export function plateAt(after) {
-  const [right, up, front, middle] = plateInHall(after).map(there);
+  const [right, up, front, middle] = (stagedAt(after).held?.frame ?? plateInHall(after)).map(there);
   return { right, up, front, middle };
 }

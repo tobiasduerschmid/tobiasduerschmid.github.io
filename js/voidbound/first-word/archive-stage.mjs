@@ -30,8 +30,6 @@ const building = .5;
 /** The stage in HOST. TOLD hears which share of the preparation is done, 0 to 1. */
 export function createArchiveStage(host, { told = () => {}, capture } = {}) {
   const gas = calmGas(), lensOf = lens(host, capture, shots, () => hallAir(gas));
-  const behind = { value:null };
-  let previous;
   let set, making, ready = false, gone = false, lost = false;
   lensOf.renderer.domElement.addEventListener('webglcontextlost', () => { lost = !gone; });
   /**
@@ -43,7 +41,7 @@ export function createArchiveStage(host, { told = () => {}, capture } = {}) {
       const rest = rests();
       // While the film runs the lens gets finer or coarser as this computer can follow, and then it takes other programs at once. So those for every fineness are started now.
       startPasses(lensOf.renderer, lensOf.passes());
-      set = await createArchiveSet({ renderer:lensOf.renderer, rest, fineness:lensOf.best, gas, last:behind, told:share => told(building*share) });
+      set = await createArchiveSet({ renderer:lensOf.renderer, rest, fineness:lensOf.best, gas, told:share => told(building*share) });
       // Whoever has left meanwhile did not find the set.
       if (gone) return set.dispose();
       // A name of its own for each, because the lens draws a whole picture only once for each name.
@@ -69,13 +67,7 @@ export function createArchiveStage(host, { told = () => {}, capture } = {}) {
       // The system takes a graphics card back, for instance after sleep. The player builds the film anew then.
       if (lost) throw Object.assign(new Error('The graphics card was taken away'), { again:true });
       if (!ready) return false;
-      // A rounded glass edge may borrow light from the last picture of
-      // the same shot. Never put another set in it after a cut or a seek.
-      const continuous = time >= previous && time-previous <= .08 &&
-        !cameraCuts.some(cut => previous < cut && cut <= time);
-      behind.value = continuous ? lensOf.last.value : null;
       lensOf.project(set, frameAt(Math.min(to-.001, Math.max(from, time))), 1, undefined, time);
-      previous = time;
       return true;
     },
     dispose() {

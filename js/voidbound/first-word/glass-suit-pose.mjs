@@ -211,11 +211,11 @@ export function posed({ at:[x, z], yaw, standing, size = 1, broad = 1, hips = [0
   limbs.push(...arms, ...legs);
   Object.assign(placed, { [bones.hips]:{ frame:pelvisFrame, origin:pelvis, broad }, [bones.chest]:{ frame:chestFrame, origin:chest, broad }, [bones.head]:head });
   // It can also stand or lie beside them. Who has none has it nowhere.
-        if (standing) {
+  if (standing) {
     // It stands somewhere, is clipped to the chest and goes with it, or hangs down from a HOOK at the belt.
     const { hook, onChest } = standing, down = [0, -1, 0];
     held = onChest ? { at:out(chestFrame, chest, scaled(standing.at, size)), aim:through(chestFrame, standing.aim) } : hook ? { at:plus(out(pelvisFrame, pelvis, scaled(hook, size)), down, (.094+lampFront)*size), aim:down } : standing;
-    placed[bones.lamp] = { frame:facing(held.aim, [1, .01, 0]), origin:plus(held.at, held.aim, -lampFront*size) };
+    placed[bones.lamp] = { frame:facing(held.aim, onChest ? chestFrame[0] : [1, .01, 0]), origin:plus(held.at, held.aim, -lampFront*size) };
   }
   placed[bones.lamp] ??= { frame:turned(0), origin:pelvis, size:0 };
   return {
