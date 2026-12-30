@@ -219,6 +219,10 @@ const through = /* glsl */`
   // In the front the way through the water is that through a ball of it, or as far as the head that swims in it.
   float headThere = smoothstep(.5, .95, straightOn.a), round_ = textureLod(transmissionSamplerMap, waterUV(pos), 5.).a, chord = .56*max(mix(.06, .55, smoothstep(.25, .6, round_)), -dot(ray, smooth_));
   long_ = mix(long_, mix(chord, .30*chord, headThere), window_);
+  #ifdef SOLID_BEHIND
+    // Ground or a wall stands behind, so whatever is seen through the suit is solid and tells nothing of the body. All of the skin is drawn as an outline is.
+    headThere = round_ = 0.; shaded *= .35;
+  #endif
   #ifdef SUIT_OPTICS
     // Water refracts blue slightly more than red. Restrict the split to
     // the transmitted colour of a surface that the green ray actually met.
@@ -356,6 +360,7 @@ const simply = /* glsl */`
 export function waterSkin({ moving, light, now, pictures, bubbles, simple = false }) {
   const material = simple ? new T.MeshPhysicalMaterial({ transparent:true, depthWrite:false, premultipliedAlpha:true }) : new T.MeshPhysicalMaterial({ roughness:.05, metalness:0, ior:1.33, transmission:1, envMapIntensity:0 });
   if (light.skyReflection) material.defines = { ...material.defines, REFLECT_SKY:1 };
+  if (light.solidBehind) material.defines = { ...material.defines, SOLID_BEHIND:1 };
   if (film.ultra) material.defines = { ...material.defines, SUIT_OPTICS:1 };
   worn(material, moving, shader => {
     shader.vertexShader = 'varying vec2 vArm;\nvarying vec3 vPlace;\n' + shader.vertexShader.replace('vDeep = deep;', 'vDeep = deep; vArm = armAt;').replace('attribute vec4 deep;', 'attribute vec4 deep; attribute vec2 armAt;')

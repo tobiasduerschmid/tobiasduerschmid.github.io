@@ -69,7 +69,12 @@ const vec3 EYE_REST = vec3(0.0663,0.0190,-0.9045), EAR_REST = vec3(.0722,.0310,-
 /** A head with eyes is carried a little higher than one without: seen from behind, as this film mostly sees them, it shows its eyes. Not where a wing lies on a pane. */
 const float CARRIED = .20*LOOK;
 // The neck bends like a rod: from NECK_REAR, where it lies still between the wings, to NECK_FRONT, where the head begins. builder-face.mjs works out the same line for whatever goes with the head.
-const float NECK_REAR = -.28, NECK_FRONT = -.66;
+#ifdef FACES_US
+  // Upright in a suit only the top of the neck bends, and it holds the head up and back, so that it stands in the middle of the water.
+  const float NECK_REAR = -.46, NECK_FRONT = -.66; const vec3 HELD_UP = vec3(.075,.21,-.19);
+#else
+  const float NECK_REAR = -.28, NECK_FRONT = -.66; const vec3 HELD_UP = vec3(0.);
+#endif
 /** V after a turn to the side, a lift and a lean, as angles. */
 vec3 bent(vec3 v, vec3 angles) {
   vec3 c = cos(angles), s = sin(angles);
@@ -84,7 +89,7 @@ vec3 neckLine(float t, vec3 angles) {
   const vec4 at = vec4(.0694318, .3300095, .6699905, .9305682), share = vec4(.1739274, .3260726, .3260726, .1739274);
   vec3 line = vec3(0., 0., NECK_REAR);
   for (int i = 0; i < 4; i++) line -= share[i]*t*(NECK_REAR - NECK_FRONT)*bent(vec3(0., 0., 1.), angles*neckShare(t*at[i]));
-  return line;
+  return line + HELD_UP*neckShare(t);
 }
 const float PACKED = .02;      // the corners of eyeballs and ears lie in a small ball round these places; their own coordinates are the offsets divided by this
 // The eye looks out to the side, up and ahead. OUTWARD, towards the crown, and along the lids towards the snout.
