@@ -1,6 +1,7 @@
 // Photographs that the builders have taken of their own world, for the archive in `library`. Each is a small scene with a light and a camera of its own. lab/glass-photos.html takes them, once, into assets/photos.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { model, picture } from './assets.mjs';
+import { calm } from './builder-acting.mjs';
 import { worn } from './glass-metal.mjs';
 import { bronze, nacre, rock, sand } from './materials.mjs';
 import { sequence } from './sea.mjs';
@@ -18,11 +19,12 @@ function lies(root, at, ahead, back, size = 1.25) {
   root.position.set(...at);
   root.scale.setScalar(size);
 }
-/** Somebody in the picture. POSE is what swimmer.mjs understands. */
-function somebody(scene, { at, ahead, back = [0, 1, 0], seed, young = 0, marked = false, braced = false, size = young ? .62 : 1.25, seconds = seed*3.7, ...pose }) {
+/** Somebody in the picture. POSE is what swimmer.mjs understands, FACE what it feels and looks at (builder-face.mjs). */
+function somebody(scene, { at, ahead, back = [0, 1, 0], seed, young = 0, marked = false, braced = false, size = young ? .62 : 1.25, seconds = seed*3.7, face, ...pose }) {
   const one = createSwimmer({ seed, young, marked, braced });
   lies(one.root, at, ahead, back, size);
   one.swim(seconds, { energy:.5, ...pose });
+  one.face({ ...calm, still:true, ...face });
   one.mesh.castShadow = true;
   one.mesh.receiveShadow = true;
   one.mesh.frustumCulled = false;
@@ -123,7 +125,7 @@ async function flame(scene, camera) {
   places.forEach(([a, r, y], i) => {
     const at = [r*Math.cos(a), y, r*Math.sin(a)], in_ = [-at[0], 1.7-y, -at[2]], child = i === 3 || i === 7;
     // The body stands steeply in the water, so that both wings can open to the light.
-    somebody(scene, { at, ahead:[in_[0]*.55, in_[1]*.5+2.3, in_[2]*.55], back:[at[0], y*.2, at[2]], seed:20+i, young:+child, marked:i === 3, look:1, reach:.06+.25*random(), glide:.85, seconds:i*5.3 });
+    somebody(scene, { at, ahead:[in_[0]*.55, in_[1]*.5+2.3, in_[2]*.55], back:[at[0], y*.2, at[2]], seed:20+i, young:+child, marked:i === 3, look:1, reach:.06+.25*random(), glide:.85, seconds:i*5.3, face:{ lookAt:[0, 1.7, 0] } });
   });
   const bubbles = [];
   for (const [side, many] of [[-1, 900], [1, 1800]]) for (let i = 0; i < many; i++) { const h = random()**.8, x = side*.46+(random()-.5)*(.05+.07*h); bubbles.push([x*(1-.35*h**1.6), .44+.52*h, (random()-.5)*.5*(1-.35*h**1.6), .003+.008*random()**2*(1+h), .8+random()]); }
@@ -146,7 +148,7 @@ async function house(scene, camera) {
   lampAt(scene, [0, 2.2, 0], new T.Color(1, .58, .24), 34, { size:.35 }); lampAt(scene, [0, 5.2, 0], new T.Color(1, .58, .24), 24, { size:.3 });
   ground(scene, 8, [[-6, 3, 1.4], [6.5, -4, 2.2], [-9, -8, 3.6], [3.8, 4.4, .6]]);
   const crew = [[[-3.4, 5.4, 1.9], [1, .1, -.5], .55, .9], [[2.7, 6.9, 2.1], [-1, .15, -.7], .8, .3], [[3.5, 3.4, 1.7], [-1, .05, -.45], .35, 1], [[-2.7, 8.4, .4], [.9, -.35, -.2], 0, .2], [[-4.8, 2.3, 3.6], [.9, .28, -.55], .3, 0]];
-  crew.forEach(([at, ahead, look, reach], i) => somebody(scene, { at, ahead, back:[-ahead[0]*.35, 1, -ahead[2]*.4+.35], seed:50+i, look, reach, glide:.3 }));
+  crew.forEach(([at, ahead, look, reach], i) => somebody(scene, { at, ahead, back:[-ahead[0]*.35, 1, -ahead[2]*.4+.35], seed:50+i, look, reach, glide:.3, face:{ lookAt:[0, at[1] - .6, 0] } }));
   sea(12, { sun:.24, dusk:.12 });
   camera.fov = 40;
   view(camera, [-2.2, 1.7, 11.6], [.35, 4.75, 0]);
@@ -187,8 +189,8 @@ async function music(scene, camera) {
     if (random() < keep*Math.exp(-((r/2.7)**4))*.9+.004) dust.push([x, y, z, .0045+.006*random()**3, (.30+.9*random()**3)*Math.exp(-((r/2.6)**4))]);
   }
   glints(scene, dust, [1.15, .78, .34]);
-  somebody(scene, { at:[-.55, 3.72, .55], ahead:[.86, -.16, -.25], back:[-.1, .80, .55], seed:61, energy:.9, seconds:4.2, look:.15, reach:.2, speak:.8 });
-  for (const [x, y, z, i] of [[-3.6, 1.2, 3.0, 0], [3.7, 1.7, 2.5, 1], [-4.6, 2.9, -1.5, 2], [4.7, 3.3, -1.0, 3]]) somebody(scene, { at:[x, y, z], ahead:[-x, 3.4-y, -z*.6], back:[x*.7, 1.6, z*.7], seed:70+i, look:1, glide:.7, young:+(i === 0), speak:.7 });
+  somebody(scene, { at:[-.55, 3.72, .55], ahead:[.86, -.16, -.25], back:[-.1, .80, .55], seed:61, energy:.9, seconds:4.2, look:.15, reach:.2, speak:.8, face:{ lookAt:[1.2, 2.6, .3] } });
+  for (const [x, y, z, i] of [[-3.6, 1.2, 3.0, 0], [3.7, 1.7, 2.5, 1], [-4.6, 2.9, -1.5, 2], [4.7, 3.3, -1.0, 3]]) somebody(scene, { at:[x, y, z], ahead:[-x, 3.4-y, -z*.6], back:[x*.7, 1.6, z*.7], seed:70+i, look:1, glide:.7, young:+(i === 0), speak:.7, face:{ lookAt:[0, 2.6, 0] } });
   lampAt(scene, [-1.9, .45, -1.6], new T.Color(1, .58, .24), 15, { size:.12 }); lampAt(scene, [2.1, .4, -1.3], new T.Color(1, .58, .24), 12, { size:.12 });
   sea(20, { sun:.24, dusk:.12 });
   camera.fov = 38;
@@ -214,10 +216,10 @@ async function children(scene, camera) {
   rings.rotation.set(-1.15, .25, 0);
   solid(scene, new T.CylinderGeometry(.012, .030, 1.35, 20), bronze(), [0, .72, 0]);
   ground(scene, 21, [[-4.8, -3, 1.1], [5, -4.5, 1.8], [-7, -9, 3]]);
-  somebody(scene, { at:[1.15, 2.15, -1.55], ahead:[-.45, .35, .55], back:[.4, 1, -.75], seed:80, reach:.9, left:.1, right:.96, point:.6, look:.7, glide:.8, speak:.9 });
+  somebody(scene, { at:[1.15, 2.15, -1.55], ahead:[-.45, .35, .55], back:[.4, 1, -.75], seed:80, reach:.9, left:.1, right:.96, point:.6, look:.7, glide:.8, speak:.9, face:{ lookAt:great.position } });
   const plate = new T.BoxGeometry(.20, .20, .012), clear = new T.MeshStandardMaterial({ color:0x0b2a28, roughness:.08, metalness:0, transparent:true, opacity:.55, emissive:0x16443c, emissiveIntensity:.5 });
   [[-1.95, 1.35, .75, 0], [-1.0, .95, 1.75, 1], [.45, .98, 2.05, 2], [1.85, 1.30, 1.15, 3], [-2.1, 1.75, -.75, 4]].forEach(([x, y, z, i]) => {
-    somebody(scene, { at:[x, y, z], ahead:[-x*.9, 1.75-y+.75, -z*.9], back:[x*.8, 1.1, z*.8], seed:90+i, young:1, size:.60, look:i === 1 ? .5 : 1, reach:i%2 ? .85 : .3, glide:.75, speak:i === 3 ? .9 : 0, marked:i === 2 });
+    somebody(scene, { at:[x, y, z], ahead:[-x*.9, 1.75-y+.75, -z*.9], back:[x*.8, 1.1, z*.8], seed:90+i, young:1, size:.60, look:[1, .3, .35, 1, 1][i], reach:i%2 ? .85 : .3, glide:.75, speak:i === 3 ? .9 : 0, marked:i === 2, face:{ lookAt:star } });
     if (!(i%2)) return;
     const n = Math.hypot(x, z), held = new T.Mesh(plate, clear);
     held.position.set(x-x/n*.62, y+.34, z-z/n*.62);
@@ -253,6 +255,8 @@ function vows(material) {
   };
 }
 
+/** From here their snouts just touch, and nothing else does. */
+const coupleAt = 1.182;
 function wedding(scene, camera) {
   const sea = underWater(scene, { density:.032, snow:.23 });
   scene.userData.sun.position.set(-6, 13, -7);
@@ -264,9 +268,9 @@ function wedding(scene, camera) {
       glide:.8, speak:1, tone:1, phraseTime:.83 });
   }
   for (const side of [-1, 1]) {
-    const partner = somebody(scene, { at:[side*1.248, 3, 0], ahead:[-side, .32, 0],
-      back:[0, .62, 1], size:1.23, braced:true, seed:63+side, seconds:1.8, energy:.25, glide:.95,
-      look:.38, right:side < 0 ? .43 : .625, left:side < 0 ? .625 : .43, spread:.57, palm:.6, speak:1, tone:side < 0 ? 1 : 0 });
+    const partner = somebody(scene, { at:[side*coupleAt, 3, 0], ahead:[-side, .32, 0],
+      back:[0, .62, 1], size:1.23, braced:true, face:{ love:.3, open:-.45, lift:-.52, tilt:-.35*side }, seed:63+side, seconds:1.8, energy:.25, glide:.95,
+      look:.38, right:side < 0 ? .40 : .59, left:side < 0 ? .59 : .40, spread:.57, palm:.6, speak:1, tone:side < 0 ? 1 : 0 });
     vows(partner.mesh.material);
   }
   const random = sequence(235), fire = [];
@@ -275,9 +279,9 @@ function wedding(scene, camera) {
     fire.push([1.85*r*Math.cos(a), 3+r*Math.sin(a), -1.8+.4*Math.cos(2*a)+random()-.5, .002+.013*random()**3, .2+2*random()**3]);
   }
   glints(scene, fire, [1, .58, .16]);
-  // The tiny flare at the instant their crowns meet.
-  glints(scene, [[.027, 3.395, .11, .026, 3.6], [.027, 3.395, .11, .113, .34],
-    [.027, 3.395, .11, .34, .062]], [1, .77, .39]);
+  // The tiny flare at the instant they touch.
+  glints(scene, [[.027, 3.30, .24, .026, 3.6], [.027, 3.30, .24, .113, .34],
+    [.027, 3.30, .24, .34, .062]], [1, .77, .39]);
   lampAt(scene, [-1.7, 3.6, -.7], new T.Color(1, .29, .06), 10);
   lampAt(scene, [1.7, 3.7, -.7], new T.Color(.03, .7, 1), 10);
   lampAt(scene, [0, 3.44, .125], new T.Color(1, .77, .43), 1.1);
@@ -335,7 +339,7 @@ function sculpture(scene, camera) {
   for (const side of [-1, 1]) {
     somebody(scene, { at:[2.43*side+.11, 2.65+.56*side, .87-.02*side], ahead:[-side, .26-.40*side, -.16],
       back:[0, .82, 1], size:1.12, seed:93+side, glide:.6, look:.42, reach:.94, palm:.8,
-      spread:.65, speak:.85, tone:1, phraseTime:.79 });
+      spread:.65, speak:.85, tone:1, phraseTime:.79, face:{ joy:.2, lookAt:[.75*side, 3.1 + .2*side, .8] } });
     lampAt(scene, [side*1.38, 3+.3*side, .9], new T.Color(.17, .73, 1), 9);
     lampAt(scene, [side*3, 3.4+.52*side, -.8], new T.Color(1, .42, .12), 13);
   }

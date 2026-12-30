@@ -1,0 +1,46 @@
+{
+ "meshes": [
+  {
+   "name": "operator",
+   "triangles": 479580,
+   "vertices": 247600,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 0,
+     "count": 247600,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 2971200,
+     "count": 247600,
+     "size": 4
+    },
+    "uv": {
+     "type": "uint16",
+     "offset": 3961600,
+     "count": 247600,
+     "size": 2
+    },
+    "bones": {
+     "type": "uint8",
+     "offset": 4952000,
+     "count": 247600,
+     "size": 4
+    },
+    "held": {
+     "type": "uint8",
+     "offset": 5942400,
+     "count": 247600,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint32",
+    "offset": 6932800,
+    "count": 1438740
+   }
+  }
+ ]
+}

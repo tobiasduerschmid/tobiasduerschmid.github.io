@@ -3,6 +3,7 @@
 // of thought leave in three directions, each with its own pattern. tools/models/gathering.py has worked out where everybody is.
 import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import {calm,play} from './builder-acting.mjs';
 import {createSwimmer} from './swimmer.mjs';
 import {ease,sequence} from './sea.mjs';
 import {view} from './set.mjs';
@@ -11,6 +12,12 @@ import {lanternShafts,balconyLights} from './gathering-light.mjs';
 import {nightCity} from './gathering-city.mjs';
 
 const crew=12, near=11, mostNear=2;
+// The three schools of thought in the order of cast.school, and the way in which each leaves (tools/models/gathering.py):
+// to the left into the open sea, to the right into the city, up to the surface.
+const kinds=['architect','skeptic','listener'], leaves=[[-.86,.30,.40],[.80,.16,.58],[.30,.80,-.50]].map(way=>new T.Vector3(...way));
+const lamp=new T.Vector3(0,0,0), ahead=new T.Vector3();
+/** Listeners are known by their ears. */
+const earsOf=school=>Number(kinds[school]==='listener');
 
 async function minutes(){
   const [about,bytes]=await Promise.all(['json','bin'].map(async kind=>{
@@ -21,6 +28,9 @@ async function minutes(){
   const {many,moments}=about, places=new Int16Array(bytes,0,many*moments*3);
   return {...about,places,turns:new Int8Array(bytes,bytes.byteLength-many*moments*4)};
 }
+
+/** One whose head would hang right behind another's in the picture floats a little to the side. */
+const aside=new Map([[84,new T.Vector3(1.05,.55,0)]]);
 
 /** Where builder number I is and how it lies, SECONDS after the shot has begun. */
 function followed({many,moments,rate,places,turns}){
@@ -38,7 +48,9 @@ function followed({many,moments,rate,places,turns}){
     const wa=(1-f)**3, wb=4-6*f*f+3*f**3, wd=f**3, wc=6-wa-wb-wd;
     const angle=q=>wa*turns[a*4+q]+wb*turns[b*4+q]+wc*turns[c*4+q]+wd*turns[d*4+q];
     turn.set(angle(0),angle(1),angle(2),angle(3)).normalize();
-    return {at:at.set(position(0),position(1),position(2)),turn};
+    at.set(position(0),position(1),position(2));
+    if(aside.has(i)) at.add(aside.get(i));
+    return {at,turn};
   };
 }
 
@@ -102,13 +114,14 @@ export function audience(scene){
     // The few that swim close to the lens are drawn in full. The others share their shape in crews that beat their wings together, scattered over the whole crowd.
     const close=all.filter(i=>far(i)<near).sort((a,b)=>far(a)-far(b)).slice(0,mostNear), rest=all.filter(i=>!close.includes(i));
     // Small computers draw even the near ones from the light model.
-    const single=close.flatMap(i=>[0,1].map(light=>({i,light,swimmer:createSwimmer({seed:40+i,schoolSize:light})})));
+    const single=close.flatMap(i=>[0,1].map(light=>({i,light,swimmer:createSwimmer({seed:40+i,schoolSize:light,listener:earsOf(cast.school[i])})})));
     const groups=[];
     for(const school of [0,1,2]) for(const looks of [0,1]){
       const some=rest.filter(i=>cast.school[i]===school&&cast.looks[i]===looks).map(i=>[far(i)+14*random(),i]).sort((a,b)=>a[0]-b[0]).map(([,i])=>i);
+      // The first crew of each kind is the nearest one, and the only one in which one can make out a head.
       let rank=0;
       while(some.length){
-        const members=some.splice(0,crew), swimmer=createSwimmer({schoolSize:members.length,seed:60+groups.length,coarser:1});
+        const members=some.splice(0,crew), swimmer=createSwimmer({schoolSize:members.length,seed:60+groups.length,coarser:rank?2:1,listener:earsOf(school)});
         // They do not all speak at once: some hold the word, others only answer.
         members.forEach((_,k)=>swimmer.say(k,.64+1.22*random()**1.5,school));
         swimmer.mesh.frustumCulled=false;
@@ -147,15 +160,17 @@ export function audience(scene){
         shafts.place(count++,pose.at,pose.turn,cast.size[i]);
         return pose;
       };
-      for(const {i,light,swimmer:{root,mesh,swim,say}} of single){
+      for(const {i,light,swimmer} of single){
+        const {root,mesh,swim,say}=swimmer, school=cast.school[i];
         root.visible=light===+(density<2);
         if(!root.visible) continue;
         if(light){mesh.setMatrixAt(0,still);mesh.instanceMatrix.needsUpdate=true;say(0,1.2,cast.school[i]);}
         const {at,turn}=place(i);
         root.position.copy(at);root.quaternion.copy(turn);root.scale.setScalar(cast.size[i]);
-        swim(time,manner(cast.school[i],cast.looks[i],s));
+        swim(time,manner(school,cast.looks[i],s));
+        play('crowd',kinds[school],swimmer,s,{lantern:lamp,away:ahead.copy(leaves[school]).multiplyScalar(12).add(at)});
       }
-      for(const {members,school,looks,rank,swimmer:{root,mesh,swim}} of groups){
+      for(const {members,school,looks,rank,swimmer:{root,mesh,swim,face}} of groups){
         root.visible=rank<=density;
         if(!root.visible) continue;
         mesh.count=Math.min(members.length,[6,8,crew][density]);
@@ -167,6 +182,8 @@ export function audience(scene){
         }
         mesh.instanceMatrix.needsUpdate=true;
         swim(time,manner(school,looks,s,rank));
+        // They hang there to see something: everybody's eyes are on the lantern until its school leaves.
+        face({...calm,lookAt:lamp,weight:1-ease(2.2,3.2,s)});
       }
       shafts.placed(count);
     };

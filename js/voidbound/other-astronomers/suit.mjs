@@ -18,6 +18,7 @@
 // picture up. So whatever stands behind the suit must be opaque, and a backdrop should write 0 into alpha: then the suit knows it for far away.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { model } from './assets.mjs';
+import { skeleton } from './builder-body.mjs';
 import { bronze } from './materials.mjs';
 import { createSwimmer } from './swimmer.mjs';
 import { braceWrists, swimming } from './builder-stroke.mjs';
@@ -25,17 +26,23 @@ import { broadSun, ownStar } from './building-light.mjs';
 import { inWater, waterSkin } from './suit-water.mjs';
 import { film } from './light-fineness.mjs';
 
-const [shape, { about:rests }] = await Promise.all([model('suit'), model('builder')]);
+const shape = await model('suit');
+// A little air has come in with the water: [x, y, z, radius] in the resting body. The first rises beside the head, clear of the face.
+const air = [[.10,.115,-.93,.014], ...shape.about.bubbles.slice(1).map(([x, y, z, r]) => [x, y, z, .6*r])];
 // Where on the arm a place lies, for the sleeves alone. Three.js would take "uv" for a picture.
 for (const part of ['sleeve','other']) shape[part].setAttribute('armAt', shape[part].getAttribute('uv'));
 for (const part of ['hull','sleeve','other','gear','cuffs']) shape[part].boundingSphere = new T.Sphere(new T.Vector3(0,0,.75), 2.5);
 
-/** Everything that moves the body, so that the suit can move with it. */
-function movingOf(mesh) {
-  const shader = { uniforms:{}, vertexShader:'', fragmentShader:'' };
-  mesh.material.onBeforeCompile(shader);
-  const { strokes, bonesOf, swim, laid, build } = shader.uniforms;
-  return { strokes, bonesOf, swim, laid, build, nicks:{ value:new T.Vector4() }, rolled:{ value:0 } };
+/** The suit has room for a head with open ears (roomForHead() in builder-face-form.mjs): so much wider and higher is it there than round a bare snout, and so much it draws in before the eyes. */
+export const roomy = '#define SUITED\nconst vec2 HEAD_ROOM = vec2(.29, .20), HEAD_TAPER = vec2(.34, .34);\n';
+
+// No ring lies round the neck, and nothing before the face: the two long straps run in one line from the shoulders and the breast to the tail, and no valve stands beside the head. The only ring is the one at the hips.
+{
+  const { index, attributes:{ position } } = shape.gear, ofRing = i => position.getZ(i) > -.50 && position.getZ(i) < -.45, inLine = i => Math.abs(Math.abs(position.getX(i)) - .168) < .032;
+  const kept = [];
+  for (let i = 0; i < index.count; i += 3) { const [a, b, c] = [0, 1, 2].map(k => index.getX(i + k)); const front = [a, b, c].some(k => position.getZ(k) < (position.getY(k) > 0 ? -.30 : -.445)), besideHead = [a, b, c].every(k => Math.abs(position.getX(k)) > .22 && position.getZ(k) < -.60);
+    if (!front && !besideHead && (![a, b, c].every(ofRing) || [a, b, c].every(inLine))) kept.push(a, b, c); }
+  shape.gear.setIndex(kept);
 }
 
 /** The petals of a valve turn outwards round their foot, one valve after the other, as the water is changed. */
@@ -72,7 +79,7 @@ export function worn(material, moving, more = () => {}) {
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     Object.assign(shader.uniforms, moving);
-    shader.vertexShader = swimming + rolling + valves + 'attribute vec4 deep;\nvarying vec4 vDeep;\nvarying vec3 vRest;\n' + shader.vertexShader
+    shader.vertexShader = roomy + swimming + rolling + valves + 'attribute vec4 deep;\nvarying vec4 vDeep;\nvarying vec3 vRest;\n' + shader.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 placeNow, objectNormal, still = position, facing = normal;\n#ifdef HAS_VALVES\n if (deep.a > .5) petal(still, facing);\n#endif\npose(still, facing, placeNow, objectNormal);\nroll(position, placeNow, objectNormal);\nvDeep = deep; vRest = position;')
       .replace('#include <begin_vertex>', 'vec3 transformed = placeNow;');
     more(shader);
@@ -84,7 +91,7 @@ function shadowOf(moving) {
   const pass = new T.MeshDepthMaterial({ depthPacking:T.RGBADepthPacking });
   pass.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, moving);
-    shader.vertexShader = swimming + rolling + shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed, unused;\npose(position, vec3(0,1,0), transformed, unused);\nroll(position, transformed, unused);');
+    shader.vertexShader = '#define PLACE_ONLY\n' + roomy + swimming + rolling + shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed, unused;\npose(position, vec3(0,1,0), transformed, unused);\nroll(position, transformed, unused);');
   };
   return pass;
 }
@@ -121,8 +128,10 @@ function gearOf(moving, light) {
 
 export async function createSuited({ marked = false, seed = 1, star, brace } = {}) {
   const light = star ?? { way:new T.Vector3(-.8,.3,.5).normalize(), wide:.5, colour:new T.Color(9,6.2,3.4) };
-  const wearer = createSwimmer({ marked, seed, brace }), root = wearer.root, moving = movingOf(wearer.mesh);
+  // Through the water one sees no difference to the finest body, and this one is drawn twice as quickly.
+  const wearer = createSwimmer({ marked, seed, brace, lamps:false, coarser:1 }), root = wearer.root, moving = { ...wearer.moving, nicks:{ value:new T.Vector4() }, rolled:{ value:0 } };
   const now = { seconds:{ value:0 }, lamps:{ value:1 }, detail:{ value:2 } }, pictures = await inWater.pictures();
+  wearer.mesh.material.defines.IN_WATER_SUIT = 1;
   inWater(wearer.mesh.material, light, now);
   const bare = wearer.mesh.material.onBeforeCompile;
   wearer.mesh.material.onBeforeCompile = (shader, renderer) => {
@@ -152,7 +161,7 @@ export async function createSuited({ marked = false, seed = 1, star, brace } = {
   waterLayer(wearer.mesh, true);
   root.name = 'builder';
 
-  const [skin, simple] = [false, true].map(simple => waterSkin({ moving, light, now, pictures, bubbles:shape.about.bubbles, simple })), skins = [];
+  const [skin, simple] = [false, true].map(simple => waterSkin({ moving, light, now, pictures, bubbles:air, simple })), skins = [];
   const shadow = shadowOf(moving), add = (geometry, material, casts) => {
     const mesh = new T.Mesh(geometry, material);
     mesh.castShadow = casts;
@@ -174,8 +183,9 @@ export async function createSuited({ marked = false, seed = 1, star, brace } = {
   for (const part of ['gear','cuffs']) waterLayer(add(shape[part], metal, true), false);
 
   // The lamps of the harness light the one who wears it: from below the neck and from between the shoulders.
-  const glow = [[0,-.24,-.60], [0,.30,-.36]].map(at => {
-    const lamp = new T.PointLight(0xffb066, 0, 2.2, 1.6);
+  const glow = [[0,-.24,-.50,.10], [0,.34,-.30,.22]].map(([x, y, z, strength]) => {
+    const at = [x, y, z], lamp = new T.PointLight(0xffb066, 0, 2.2, 1.6);
+    lamp.userData.strength = strength;
     lamp.position.set(...at);
     lamp.userData.noHaze = true;
     root.add(lamp);
@@ -183,7 +193,7 @@ export async function createSuited({ marked = false, seed = 1, star, brace } = {
   });
 
   // Where the palms are in the resting body: the root of the middle finger, on the right, and its mirror picture on the left.
-  const palms = rests.bones.find(({ name }) => name === 'finger20').at, palm = new T.Vector3();
+  const palms = skeleton.find(({ name }) => name === 'finger20').at, palm = new T.Vector3();
   /** Puts ROOT so that the palm on SIDE ('left' or 'right') lies at PLACE, for the pose of the last move. ROOT has to be a child of the scene. */
   function holdOn(side, place) {
     const left = side === 'left';
@@ -204,7 +214,7 @@ export async function createSuited({ marked = false, seed = 1, star, brace } = {
   function swing(first, angle) {
     if (!angle) return;
     const side = first ? -1 : 1;
-    shoulder.set(...rests.bones[0].at);
+    shoulder.set(...skeleton[0].at);
     shoulder.x *= side;
     away.makeTranslation(shoulder.clone().negate());
     // The place before the upper arm goes half of the way, where the skin of the shoulder bends.
@@ -214,7 +224,7 @@ export async function createSuited({ marked = false, seed = 1, star, brace } = {
     moving.rolled.value = rolled;
     now.seconds.value = seconds;
     now.lamps.value = lamps;
-    for (const lamp of glow) lamp.intensity = .8*lamps;
+    for (const lamp of glow) lamp.intensity = lamp.userData.strength*lamps;
     wearer.swim(seconds, { energy, ...pose });
     swing(0, aside.right);
     swing(25, aside.left);
@@ -228,5 +238,5 @@ export async function createSuited({ marked = false, seed = 1, star, brace } = {
     for (const lamp of glow) lamp.visible = level > 0;
   }
   move(0);
-  return { root, move, hold, holdOn, draw, mesh:wearer.mesh, star:light, ownSun };
+  return { root, move, hold, holdOn, draw, mesh:wearer.mesh, face:wearer.face, coarser:wearer.coarser, moving, star:light, ownSun };
 }
