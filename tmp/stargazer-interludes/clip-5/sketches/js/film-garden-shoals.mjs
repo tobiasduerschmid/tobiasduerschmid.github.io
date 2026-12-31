@@ -3,7 +3,7 @@
 import * as T from '/three/three.module.js';
 import { put, skin, scatter, vec } from './film-forms.mjs';
 import { lots } from './draft-kit.mjs';
-import { bed, ease, mix, world } from './film-garden-camera.mjs';
+import { ease, mix, world } from './film-garden-camera.mjs';
 
 // The paired pectoral membranes in shoals.py have their own growth UVs.
 // Cup each membrane over the rays and taper its trailing corner. Record
@@ -67,6 +67,24 @@ function sweep(shape){
   return geo;
 }
 
+// The bitten edge remains at the jaw while the silk folds into the mouth.
+function swallow(lip,mouth,age,sign){
+  const {silk,index}=lip;
+  silk.visible=age>=0&&age<.52;
+  if(!silk.visible)return;
+  const gather=ease(.012,.34,age),fold=ease(.04,.52,age);
+  // Draw the petal tips together along the flower's own folded shape key.
+  const weights=silk.morphTargetInfluences;
+  weights[0]+=(1-weights[0])*gather;
+  weights[1]*=1-gather;
+  silk.rotateZ(-sign*.82*gather);
+  silk.scale.x*=(1-fold)*(1-.33*gather);
+  silk.scale.y*=1-fold;
+  silk.scale.z*=(1-fold)*(1-.57*gather);
+  silk.getVertexPosition(index,silk.position).multiply(silk.scale).applyQuaternion(silk.quaternion);
+  silk.position.negate().add(mouth);
+}
+
 export function shoal(root,name,period){
   const sample=root.getObjectByName('Garden | '+name);
   sample.visible=false;
@@ -88,10 +106,15 @@ export function shoal(root,name,period){
       const {x,y,z,at,comes,leaves}=site;
       const j=i%3, follower=j>0;
       const enter=ease(comes-1.83,comes+.19,time-.11*j);
-      const away=ease(leaves,leaves+1.77,time-.085*j);
+      const feeding=!follower&&site.lips;
+      const depart=feeding?Math.max(leaves,at+.285):leaves;
+      const away=ease(depart,depart+1.77,time-.085*j);
       fish.visible=enter>0 && away<1;
       if(!fish.visible)continue;
-      const peck=ease(at-.64,at-.08,time-.055*j)*(1-ease(at+.11,at+.61,time-.055*j));
+      const age=time-at;
+      const approach=ease(-.64,-.105,age-.055*j);
+      const peck=approach*(1-ease(.11,.61,age-.055*j));
+      const hold=approach*(1-ease(.23,.79,age));
       const phase=period+i*2.3999;
       const lift=.15*Math.sin(phase+time*1.36);
       const wait=period===2 ? .51 : .89;
@@ -111,20 +134,25 @@ export function shoal(root,name,period){
       }
       fish.scale.set(size,size*(sign>0 ? 1.18 : 1),size);
       const bank=.09*Math.cos(phase+time*3.17)+.22*away;
-      const dive=-.58*peck+.27*away+.063*Math.sin(phase+time*2.71);
+      const liftHead=feeding?.29*ease(.01,.35,age)*(1-ease(.36,.86,age)):0;
+      const dive=-.58*peck+liftHead+.27*away+.063*Math.sin(phase+time*2.71);
       fish.rotation.set(bank, (sign>0?0:Math.PI)+.203*Math.sin(phase+time*1.27),dive,'YZX');
-      if(peck&&!follower&&site.lips){
+      if(hold&&feeding){
         // The mouth is the first axial station in shoals.py. The two
         // leaders take opposite sides while their trailing fins settle.
         jaw.set(.459,0,-.0004).multiply(fish.scale).applyQuaternion(fish.quaternion);
-        const edge=site.lips[period===2?0:1].point;
-        const bite=ease(at+.015,at+.21,time);
-        contact.set(bed[0]+x-sign*.037,bed[1]+y+.077,bed[2]+z+sign*.037);
-        contact.lerp(edge,1-bite).sub(jaw);
-        fish.position.lerp(contact,peck);
+        const lip=site.lips[period];
+        const tug=ease(0,.36,age);
+        contact.copy(lip.point);
+        contact.x-=sign*.114*tug;
+        contact.y+=.138*tug;
+        contact.z+=sign*.054*tug;
+        fish.position.lerp(contact.sub(jaw),hold);
+        swallow(lip,contact.copy(fish.position).add(jaw),age,sign);
       }
       const tail=phase+time*(14.2+.86*Math.sin(phase))+.48*Math.sin(3.3*time+phase);
-      const stroke=.67+.23*(1-enter+away)-.32*peck;
+      const kick=feeding?.26*ease(0,.17,age)*(1-ease(.17,.45,age)):0;
+      const stroke=.67+.23*(1-enter+away)-.32*peck+kick;
       fish.morphTargetInfluences[0]=stroke*Math.cos(tail);
       fish.morphTargetInfluences[1]=stroke*Math.sin(tail);
     }
@@ -141,7 +169,9 @@ export function scraps(parent,stems){
   for(const site of stems){
     for(let i=0;i<18;i++){
       const a=6.283*random();
-      pieces.push({site,a,drift:random()-.43,rise:random()*.35,spin:random()*11,delay:random()*.13});
+      const choices=Object.values(site.lips);
+      const lip=choices[i%choices.length];
+      pieces.push({site,lip,a,drift:random()-.43,rise:random()*.35,spin:random()*11,delay:random()*.13});
     }
   }
   const display=scatter(parent,strip,silk,pieces.map(()=>new T.Matrix4()));
@@ -149,15 +179,16 @@ export function scraps(parent,stems){
   display.frustumCulled=false;
   return time=>{
     let slot=0;
-    for(const {site,a,drift,rise,spin,delay} of pieces){
-      const t=time-site.at+.13-delay;
+    for(const {site,lip,a,drift,rise,spin,delay} of pieces){
+      const t=time-site.at-delay;
       if(t<0||t>1.64)continue;
-      const spread=.041+.246*(1.-Math.exp(-4*t));
-      const size=(1.-ease(.5,1.56,t))*ease(0,.095,t)*(.43+.56*rise);
-      item.position.set(...world([
-        site.x+spread*Math.sin(a)+t*drift,
-        site.y+.084+rise*t-.26*t*t,
-        site.z+spread*Math.cos(a)+.173*t]));
+      const spread=.126*(1.-Math.exp(-3*t));
+      const size=(1.-ease(.58,1.56,t))*ease(0,.074,t)*(.22+.58*rise);
+      const edge=lip.point;
+      const drag=1-Math.exp(-3*t);
+      item.position.set(edge.x+spread*Math.sin(a)+.093*drift*drag+.072*t,
+        edge.y+rise*.25*drag-.125*(t-drag/3),
+        edge.z+spread*Math.cos(a)+.033*t);
       item.rotation.set(a+spin*t,3.*a+6.*t,spin-t*5.);
       item.scale.setScalar(size);
       item.updateMatrix();

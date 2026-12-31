@@ -95,6 +95,32 @@ const contacts={
   'Spiral shell':[1.04,.24]
 };
 
+// Broken shade from the canopy falls across the camera side of the bed.
+// Bake the penumbra into this layout's cached sand colours in plant space.
+const openings=new Map([
+  [35,{centre:3.5,strength:.72}],
+  [36,{centre:0,strength:.9}],
+  [38,{centre:0,strength:1}],
+  [44,{centre:-.38,strength:.67}],
+  [66,{centre:-1,strength:.38}]
+]);
+
+function canopyShade(layout,position,colours,stride){
+  const opening=openings.get(layout);
+  if(!opening)return;
+  const {centre,strength}=opening;
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),z=position.getZ(i);
+    const edge=z-centre+.22*Math.sin(1.8*x+.34*z)+.085*Math.sin(4.9*x-2.7*z);
+    const shade=strength*(.97*T.MathUtils.smootherstep(edge,.08,1.84)+
+      .73*(1-T.MathUtils.smootherstep(edge,-3,-.65)));
+    const k=i*stride;
+    colours[k]=Math.round(colours[k]*(1-.92*shade));
+    colours[k+1]=Math.round(colours[k+1]*(1-.12*strength-.65*shade));
+    colours[k+2]=Math.round(colours[k+2]*(1-.44*shade));
+  }
+}
+
 function planting(root,sand){
   const original=sand.geometry;
   if(!grids.has(original))grids.set(original,sandGrid(original));
@@ -132,7 +158,7 @@ function planting(root,sand){
     if(mesh.isInstancedMesh)mesh.instanceMatrix.needsUpdate=true;
   }
 
-  function colourBed(){
+  function colourBed(layout){
     const source=original.attributes.color;
     const wash=new Float32Array(source.count);
     root.traverseVisible(mesh=>{
@@ -149,12 +175,13 @@ function planting(root,sand){
       const k=i*source.itemSize;
       for(let c=0;c<3;c++)colours[k+c]=Math.round(colours[k+c]*(1-wash[i]));
     }
+    canopyShade(layout,shape.attributes.position,colours,source.itemSize);
     return colours;
   }
 
   function show(layout){
     if(current===layout)return;
-    if(!swatches.has(layout))swatches.set(layout,colourBed());
+    if(!swatches.has(layout))swatches.set(layout,colourBed(layout));
     shape.attributes.color.array.set(swatches.get(layout));
     shape.attributes.color.needsUpdate=true;
     current=layout;

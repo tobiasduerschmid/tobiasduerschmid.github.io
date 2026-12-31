@@ -3,57 +3,23 @@
 import * as T from '/three/three.module.js';
 import {gardenStory} from '../film-garden-story.mjs';
 import {world,ease} from '../film-garden-camera.mjs';
-import {moteField} from '../film-forms.mjs';
 import {beam} from '../film-light.mjs';
-import {daySetting} from '../film-garden-season.mjs';
 import {scatter} from './scatter.mjs';
 import {meal,field} from './garden-camera.mjs';
 
 const cup = [1.042,.81,-.38];
 const honey = new T.Color(1,.396,.088);
 
-function pollen(parent,centre,seed) {
-  const drift=moteField({parent,centre:world(centre),extent:[.31,.174,.33],
-    count:78,seed,grain:.00152,light:()=>[1.75,1.15,.38]});
-  const age={value:0};
-  // Delay the release by a different amount at each anther. Once freed,
-  // the grains settle into the same horizontal current as the stalks.
-  drift.material.uniforms.age=age;
-  drift.material.vertexShader='uniform float age;\n'+drift.material.vertexShader
-    .replace('vec4 q=modelViewMatrix*vec4(position,1.);',`
-      float a=fract(dot(position,vec3(23.14,79.42,11.72)));
-      float b=fract(dot(position,vec3(31.4,15.94,71.15)));
-      float u=max(.0,age-.96*a);
-      vec3 flow=vec3(.064+.05*sin(16.*a+.49*u),.06+.15*b,
-        .016+.077*cos(19.*b+.87*u));
-      vec4 q=modelViewMatrix*vec4(position+u*flow,1.);`)
-    .replace('gl_Position=projectionMatrix*q;',`
-      lit*=smoothstep(.0,.32,u)*(1.-smoothstep(1.14,2.89,u));
-      gl_Position=projectionMatrix*q;`);
-  drift.frustumCulled=false;
-  return seconds=>{
-    age.value=seconds;
-    drift.visible=seconds>0 && seconds<3.87;
-  };
-}
-
 function flowers(root) {
-  const seven=pollen(root,[-.424,.981,3.43],183);
-  const eleven=pollen(root,[.482,.954,3.631],582);
-  const dusk=pollen(root,cup,744);
   const low=beam(root,{from:world([-2.46,2.97,-5.68]),to:world(cup),
     wide:.526,edge:.84,tint:0xffb14f,power:124,far:13.2});
   const ray=beam(root,{from:world([-2.51,3.56,1.387]),to:world([.01,.887,3.61]),
-    wide:.458,edge:.86,tint:0xffd292,power:18,far:7});
+    wide:.458,edge:.86,tint:0xffc276,power:18,far:7});
   return (number,time)=>{
-    const dusts=number===35&&daySetting!=='none';
-    seven(dusts?time-418.87:0);
-    eleven(dusts?time-422.056:0);
-    dusk(number===44?time-484.19:0);
-    low.intensity=number===44 ? 193-133*ease(485.18,490.01,time) : 43;
+    low.intensity=number===44 ? 239-179*ease(485.18,490.01,time) : 58;
     ray.visible=number===35||number===39;
-    ray.intensity=number===35 ? 13+14*ease(417.18,419.48,time)+
-      6*ease(421.33,422.32,time) : number===39 ? 21 : 0;
+    ray.intensity=number===35 ? 17+17*ease(417.18,419.48,time)+
+      8*ease(421.33,422.32,time) : number===39 ? 31 : 0;
   };
 }
 
@@ -90,12 +56,14 @@ function probe(root) {
   root.add(bounce);
   const scatterFill=new T.HemisphereLight(0x7b96db,0x1c4263,.061);
   root.add(scatterFill);
-  spot.color.setHex(0xddefff);
+  const cold=new T.Color(0xddefff),pearl=new T.Color(0xffe6b9);
   return ({number,time,cues})=>{
     // Along the table and up to "Go back" nothing outside the cone may be seen, or one finds the flowers before the lamp does.
     const found=number===66 ? ease(cues.back+.25,cues.back+3.4,time) : number===64 ? 0 : 1;
     // Keep the glass dark. The only moving pool of light follows the lens.
     const wide=number===66;
+    spot.color.copy(cold);
+    if(wide)spot.color.lerp(pearl,.83*ease(cues.back+.64,cues.back+1.75,time));
     bounce.position.copy(spot.position);
     bounce.intensity=spot.intensity*(wide?.099:.056)*(.22+.78*found);
     bounce.distance=number===63?32:16;
@@ -121,7 +89,7 @@ export async function garden(tools) {
     const party=number===44;
     const time=party?Math.min(frame.time,frame.cues.stops):frame.time;
     // Reach the fully unfurled pose on the first downbeat after "open".
-    update(party?{...frame,opening:(time-482.37)/2.315}:frame);
+    update(party?{...frame,opening:{elapsed:time-482.37,duration:2.315}}:frame);
     if(number===37)return;
     const look=scene.userData.look;
     if(!party)look.grain=.61;
@@ -129,8 +97,11 @@ export async function garden(tools) {
       tend(number,time);
       celebrate(party,time);
     }
-    if(party)Object.assign(look,{bloom:.795,clarity:.788,exposure:1.13,warmth:.825});
-    if(number===35||number===39)Object.assign(look,{exposure:1.097,bloom:.76,warmth:.84});
+    if(party){
+      const petals=1-ease(485.9,489.31,time);
+      Object.assign(look,{bloom:.795,clarity:.788+.065*petals,exposure:1.13,warmth:.825+.05*petals});
+    }
+    if(number===35||number===39)Object.assign(look,{exposure:1.09,bloom:.76,warmth:.85,clarity:.87,vibrance:.41});
     // Rays drawn round one point would show where the star is, so they fade as the lens comes up to the light.
     if(number===39)look.haze*=1-.92*ease(.7,2.1,frame.seconds);
     if(number>=63){

@@ -4,6 +4,7 @@ import { model } from '/js/assets.mjs';
 import { form, put } from './film-forms.mjs';
 import { gardenMaterial } from './film-garden-skin.mjs';
 import { gardenBed } from './film-garden-roots.mjs';
+import { seedField } from './film-garden-seeds.mjs';
 import { steady } from './film-garden-camera.mjs';
 
 function unfold(shape,index){
@@ -103,7 +104,14 @@ export async function flowerLibrary(){
     const glow=dye.emissive;
     const crown=anatomy[name]?.tip;
     const tip=crown?mesh.localToWorld(new T.Vector3(...crown)):null;
-    return {mesh,start,tip,pose(time,bloom=1,light=0){
+    const seeds=shapes[name]&&seedField(mesh,current.bend,openFlower);
+    return {mesh,start,tip,localTip:crown,crownIndex:anatomy[name]?.crown,pose(time,clock,light=0,remaining=1){
+      const bloom=(clock?.amount??1)*remaining;
+      if(seeds){
+        seeds.clear();
+        seeds.release(time,clock);
+        seeds.show();
+      }
       if(mesh.morphTargetInfluences)openFlower(mesh.morphTargetInfluences,bloom);
       mesh.quaternion.multiplyQuaternions(current.lean(start.position,time,bloom),start.orientation);
       if(crown)mesh.localToWorld(tip.fromArray(crown));
@@ -175,18 +183,22 @@ export function orchard(parent,library,live,{coral=false}={}){
     flowers.push({mesh,saved,places,kind});
   });
   const current=sway(),root=new T.Matrix4(),tide=understory(parent);
+  for(const patch of flowers)patch.seeds=seedField(patch.mesh,current.bend,openFlower);
   let pair;
   return (time,open)=>{
     tide(time);
-    for(const {mesh,saved,places,kind} of flowers){
+    for(const {mesh,saved,places,kind,seeds} of flowers){
+      seeds.clear();
       for(let i=0;i<mesh.count;i++){
-        const q=open(...places[i],kind);
+        const clock=open(...places[i],kind),q=clock.amount;
+        seeds.release(time,clock,{saved,index:i});
         openFlower(weights.morphTargetInfluences,q);
         mesh.setMorphAt(i,weights);
         root.fromArray(saved,16*i);
         current.bend(root,time,q);
         mesh.setMatrixAt(i,root);
       }
+      seeds.show();
       mesh.morphTexture.needsUpdate=true;
       mesh.instanceMatrix.needsUpdate=true;
     }

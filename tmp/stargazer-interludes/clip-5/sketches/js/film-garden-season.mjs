@@ -14,23 +14,30 @@ export const daySetting=settings.includes(wanted) ? wanted : 'hero';
 const front=65.4;
 const ruffle=(x,z)=>.13*Math.sin(x*2.+z*.75)+.09*Math.sin(5.1*x-3.7*z);
 
-/** The two flowers of the close-up. The camera leaves again from the open white one. */
+// Keep elapsed seconds after the petals stop moving so released seeds
+// can drift independently. A settled flower has no recent release.
+export function opening(elapsed,duration,curve=smootherstep){
+  return {elapsed,duration,curve,amount:curve(elapsed,0,duration)};
+}
+const closed=opening(-Infinity,1),settled=opening(Infinity,1);
+
 export function portraits({number,time,cues}){
-  if(daySetting==='none')return {seven:0,eleven:0};
-  if(number===39)return {seven:1,eleven:1};
-  return {seven:smootherstep(time,cues.seven-.37,cues.seven+1.65),eleven:smootherstep(time,cues.eleven-.29,cues.eleven+1.88)};
+  if(daySetting==='none')return {seven:closed,eleven:closed};
+  if(number===39)return {seven:settled,eleven:settled};
+  return {seven:opening(time-cues.seven+.37,2.02),eleven:opening(time-cues.eleven+.29,2.17)};
 }
 
-/** The bed behind them. */
 export function dayBed({number,time,cues}){
-  if(daySetting!=='wave')return ()=>0;
-  if(number===39)return ()=>1;
+  if(daySetting!=='wave')return ()=>closed;
+  if(number===39)return ()=>settled;
   return (x,z,kind)=>{
     const start=cues[kind]+.12+.135*(front-z)+ruffle(x,z);
-    return smootherstep(time,start,start+1.25);
+    return opening(time-start,1.25);
   };
 }
 
-/** The last evening: AMOUNT grows from 0 to about 1.7 while the white ones unfold in the lamplight. The coral ones wait. */
-export const feastBed=amount=>(x,z,kind)=>kind==='seven'
-  ? smootherstep(amount-.026*(z-56)-.058*Math.sin(x*2.+z*.75),0,1) : 0;
+export const feastBed=({elapsed,duration})=>(x,z,kind)=>{
+  if(kind!=='seven')return closed;
+  const delay=.026*(z-56)+.058*Math.sin(x*2.+z*.75);
+  return opening(elapsed-delay*duration,duration);
+};

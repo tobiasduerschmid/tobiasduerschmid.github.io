@@ -96,15 +96,15 @@ export async function crescent(set,library,live,meal=follow(lastMeal)){
     pair.visible=!evening;
     const host=face(frame);
     paint(frame);
-    beds(t,evening ? feastBed(frame.opening ?? (t-.23)/4.95) : dayBed(frame));
+    beds(t,evening ? feastBed(frame.opening ?? {elapsed:t-.23,duration:4.95}) : dayBed(frame));
     if(evening){
       meal(camera,frame,host);
       face.focus(camera,frame);
       return;
     }
     const {seven,eleven}=portraits(frame);
-    early.pose(t,seven,seven*.16);
-    late.pose(t,eleven,eleven*.046);
+    early.pose(t,seven,seven.amount*.16);
+    late.pose(t,eleven,eleven.amount*.046);
     if(number===39)heavens(camera,frame);
     else arrival(camera,frame);
     face.focus(camera,frame);
