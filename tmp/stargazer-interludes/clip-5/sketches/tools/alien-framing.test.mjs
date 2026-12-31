@@ -179,6 +179,29 @@ test('Both failed trials are operated within reach and the hands release',async 
   }
 });
 
+test('The trial spiral turns in the plane of its brass ring, centred below the surface',async t=>{
+  const {scene,pose}=await pools(t);
+  const rim=scene.getObjectByName('Through the trial');
+  const parts=['Luminous gas','Spiral stars'].map(name=>scene.getObjectByName(name));
+  const {gravity,star,sea}=shots.find(s=>s.name==='choose').cues;
+  const {strong,unlit,perfect}=shots.find(s=>s.name==='trials').cues;
+  const directions=[];
+  for(const time of [gravity,star,sea,strong,unlit,perfect-6.7,perfect-4,star]){
+    pose(time);
+    for(const part of parts){
+      const local=rim.matrixWorld.clone().invert().multiply(part.matrixWorld);
+      const centre=new T.Vector3().setFromMatrixPosition(local);
+      const normal=new T.Vector3(0,0,1).transformDirection(local);
+      const label=part.name+' at '+time;
+      assert.ok(Math.hypot(centre.x,centre.y)<1e-5 && centre.z<0,label+' off centre');
+      assert.ok(normal.z>1-1e-6,label+' tilted out of the ring');
+      if(part===parts[0])directions.push(new T.Vector3(1,0,0).transformDirection(local));
+    }
+  }
+  assert.ok(directions.some(axis=>axis.dot(directions[0])<.95),'the spiral still turns');
+  assert.ok(directions.at(-1).distanceTo(directions[1])<1e-6,'a seek restores the spiral');
+});
+
 test('The whole pool stays in view through “that was” and grows on “perfect”',async t=>{
   const {scene,camera,pose}=await pools(t);
   const {perfect}=shots.find(s=>s.name==='trials').cues;

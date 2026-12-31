@@ -126,7 +126,6 @@ function laboratory(set) {
     clock.ocean.value=arrival;
     const t=time-168;
     galaxy.rotation.z=-.5-.088*t-.58*(1.-knobs[0]);
-    galaxy.rotation.x=-1.375+.11*Math.sin(.66*t);
     galaxy.scale.setScalar(1.3+.161*(1.-knobs[0])-.099*pulses[0]);
     galaxy.brightness.value=(.25+.87*knobs[1]+.12*pulses[1])*(1.-arrival);
     gas.dusty.value=.89+.56*(1.-knobs[2]);

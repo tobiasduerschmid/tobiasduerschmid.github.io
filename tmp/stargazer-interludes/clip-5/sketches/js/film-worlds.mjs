@@ -7,6 +7,10 @@ import { brine, bendStarlight, wetEdge } from './film-trial-brine.mjs';
 import { lots } from './draft-kit.mjs';
 import { put, pose, scatter, tau } from './film-forms.mjs';
 
+// Keep the spiral just below the meniscus. Both discs start in local XY,
+// so the controls can spin the stars about local Z without tipping the disc.
+const poolTilt=-Math.PI/2, spiralLevel=-.118;
+
 const colors=[
   [1.18,.26,.063],[.32,.69,1.52],[.037,.023,.091],[.13,1.09,1.16],
   [1.28,.66,.20],[.86,.43,1.56],[.35,.28,.82],[.035,.143,.29]
@@ -25,7 +29,8 @@ function lightSeeds(parent,worlds,clock) {
       const a=angle+(i%2)*Math.PI+Math.log(.01+radius)*2.37+(random()-.5)*2.2;
       const star=random()**4, q=power*(.22+5.8*star);
       const u=radius*Math.cos(a),v=spread*radius*Math.sin(a);
-      places.push(x+u,-.18-.071*u+(style==='point'?.012:.17)*(random()-.5),z+v);
+      const level=style==='close'?spiralLevel:-.18-.071*u;
+      places.push(x+u,level+(style==='point'?.012:.17)*(random()-.5),z+v);
       lights.push(...color.map(c=>c*q*(.5+random())+.088*q));
       radii.push(.0025+.009*star);
       trials.push(style==='point'?1:style==='dark'?2:style==='close'?3:0);
@@ -119,7 +124,7 @@ async function surfaces(parent,worlds,clock) {
   const geometry=wetEdge();
   const flux=worlds.flatMap(({id,odd})=>colors[id].map(c=>c*(odd==='dark'?.035:odd==='point'?.16:odd==='close'?.37:.72)));
   geometry.setAttribute('scaleOf',new T.InstancedBufferAttribute(new Float32Array(flux),3));
-  const views=worlds.map(({x,z})=>pose([x,.018,z],[-Math.PI/2,0,0],[1.566,1.566,1]));
+  const views=worlds.map(({x,z})=>pose([x,.018,z],[poolTilt,0,0],[1.566,1.566,1]));
   const meniscus=scatter(parent,geometry,film,views);
   meniscus.name='Small ponds';
   meniscus.renderOrder=14;
@@ -136,8 +141,9 @@ export async function worlds(parent,locations,fineness) {
   galaxy.children[0].name='Luminous gas';
   galaxy.children[1].name='Spiral stars';
   galaxy.brightness.value=1.11;
-  galaxy.rotation.set(-1.375,.074,-.5);
+  const {x,z}=locations.find(well=>well.odd==='close');
+  galaxy.rotation.set(poolTilt,0,-.5);
   galaxy.scale.setScalar(1.30);
-  put(parent,galaxy,[-.16,-.169,-.21]);
+  put(parent,galaxy,[x,spiralLevel,z]);
   return {galaxy,clock};
 }
