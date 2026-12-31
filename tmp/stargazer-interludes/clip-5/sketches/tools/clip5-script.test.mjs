@@ -25,6 +25,25 @@ test('Capitals, points and the kind of apostrophe do not matter', () => {
   near(film([{ name:'first', at:1 }, { name:'found', at:"it's TWENTY four" }]).scenes[1].from, 4);
 });
 
+test('Short captions follow recorded words, keeping hyphens and punctuation in the text', () => {
+  const { lines, problems } = film([{ at:1 }, { at:3 }], { captionBreaks:{ 1:["it's", "of them"] } });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(lines.filter(l => l.at < 6), [
+    { at:2, until:4, speaker:'Sophia', words:'They did.' },
+    { at:4, until:5, speaker:'Sophia', words:'It’s twenty-four' },
+    { at:5, until:6, speaker:'Sophia', words:'of them.' }
+  ]);
+});
+
+test('An invalid caption break gives a diagnostic and leaves the whole line readable', () => {
+  const shots = [{ at:1 }, { at:3 }];
+  for (const breaks of [['missing'], ['four'], ['of them', 'did'], ['they']]) {
+    const { lines, problems } = film(shots, { captionBreaks:{ 1:breaks } });
+    assert.match(problems.join(), /Line 1.*caption/);
+    assert.deepEqual(lines, film(shots).lines);
+  }
+});
+
 test('A shot can hang on a moment that the board names, and counts for the scene in which that lies', () => {
   const named = { ...board(), moments:{ drums:12, end:29 } }, { scenes, problems } = timelineOf({ shots:[{ name:'hall', at:1 }, { name:'blow', at:'#drums', offset:.5 }, { name:'last', at:'#end' }, { name:'nothing', at:'#flute' }] }, named);
   assert.deepEqual(scenes.map(({ name, from }) => [name, from]), [['hall', 0], ['blow', 12.5], ['last', 29]]);

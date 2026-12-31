@@ -62,6 +62,23 @@ test('The lone window holds from “It knew” through “It did it anyway”', 
   assert.ok(shot(42).from > line.start+line.length);
 });
 
+test('The garden captions follow the spoken phrases while the viewer counts the years', () => {
+  for (const [n, starts] of [[39,['This','That']], [40,['everything','could']], [42,['Nobody',"They're"]]]) {
+    const line = board.lines.find(l => l.n === n);
+    const captions = film.lines.filter(c => c.at >= line.start && c.at < line.start + line.length);
+    assert.equal(captions.map(c => c.words).join(' '), line.text);
+    assert.equal(captions[0].at, line.start);
+    for (const [i, c] of captions.entries()) {
+      assert.equal(c.speaker, line.speaker);
+      assert.equal(c.until, captions[i+1]?.at ?? line.start + line.length);
+    }
+    for (const start of starts) {
+      const spoken = line.start + line.timing.find(([word]) => word === start)[1];
+      assert.ok(captions.some(c => c.words.startsWith(start+' ') && Math.abs(c.at-spoken) < 1/fps), start);
+    }
+  }
+});
+
 test('The banquet holds in silence before the glass returns', () => {
   const supper = shot(44);
   assert.equal(supper.cues.stops,522.3);

@@ -8,6 +8,7 @@
 //   sound          the recording of all lines. Without it the film runs on a clock of its own.
 //   tail, fade     seconds that the film goes on after the lines, and [seconds] in which it comes out of the dark and goes back into it
 //   cover          the name of the shot whose best picture stands behind the title
+//   captionBreaks  by line number, the words that start a new caption where the picture needs shorter phrases
 //   shots          { name, title, picture, scene, … }. Each of them hangs on words:
 //     at:"Every way!"     it begins when these words are said          at:21         … when line 21 begins
 //     after:"Every way!"  it begins when they are over                 offset:-.4    that many seconds later, or earlier with a minus
@@ -62,13 +63,13 @@ function linesOf(spoken) {
   });
 }
 
-/** Every place at which WANTED is said, as { line, at, until } in seconds of the film. */
+/** Every place at which WANTED is said, with its first word index and times in seconds of the film. */
 function placesOf(wanted, lines) {
   const look = wordsIn(wanted);
   return lines.flatMap(line => line.words.flatMap((_, first) => {
     if (!look.length || !look.every((word, k) => line.words[first + k]?.word === word)) return [];
     const after = line.words[first + look.length];
-    return [{ line, at:line.at + line.words[first].at, until:after ? line.at + after.at : line.until }];
+    return [{ line, first, at:line.at + line.words[first].at, until:after ? line.at + after.at : line.until }];
   }));
 }
 /** Where a moment { at or after, offset } is: { line, second }. What cannot be found throws, in words for whoever writes the script. MOMENTS are those that have a name. */
@@ -104,12 +105,37 @@ function chaptersOf(lines) {
 
 /** A line becomes several captions if it is longer than so many letters: one for each sentence, or for more as long as they are short. */
 const longest = 92;
-function captionsOf({ at, until, speaker, text, words }) {
+function sentencesOf(text) {
   const parts = [];
   for (const sentence of text.match(/[^.!?…]+[.!?…]*[’”"']*\s*/g) ?? [text]) {
     if (parts.length && (parts.at(-1) + sentence).trim().length <= longest) parts.push(parts.pop() + sentence);
     else parts.push(sentence);
   }
+  return parts;
+}
+
+/** Keep the original spelling and punctuation. A written word like
+ * “twenty-four” occupies two spoken positions but cannot be split. */
+function captionParts(line, breaks, problems) {
+  if (!breaks?.length) return sentencesOf(line.text);
+  const written = line.text.trim().split(/\s+/);
+  const positions = written.flatMap((word, i) => wordsIn(word).map(() => i));
+  const starts = [0];
+  for (const phrase of breaks) {
+    const [place, ...others] = placesOf(phrase, [line]);
+    const start = positions[place?.first];
+    if (!place || others.length || start <= starts.at(-1) || start === positions[place.first - 1]) {
+      problems.push(`Line ${line.n} cannot start a new caption at “${phrase}”. Using sentence breaks.`);
+      return sentencesOf(line.text);
+    }
+    starts.push(start);
+  }
+  return starts.map((start, i) => written.slice(start, starts[i + 1]).join(' '));
+}
+
+function captionsOf(line, breaks, problems) {
+  const { at, until, speaker, words } = line;
+  const parts = captionParts(line, breaks, problems);
   let first = 0;
   const captions = parts.map(part => { const from = first; first += wordsIn(part).length; return { at:from ? at + words[from].at : at, speaker, words:part.trim() }; });
   return captions.map((caption, i) => ({ ...caption, until:captions[i + 1]?.at ?? until }));
@@ -158,7 +184,8 @@ export function timelineOf(script, board) {
   const leftOut = (shot, why) => problems.push(`Shot “${shot.name}” is left out. ${why}`);
   const end = board?.total ?? lines.at(-1).until + pauseAfter, length = end + tail, scenes = laidOut(placedShots(script.shots, { lines, moments:board?.moments ?? script.moments }, leftOut), length, leftOut);
   const cover = scenes.find(({ name }) => name === script.cover)?.held ?? 0;
-  return { title, about, cover, length, sound, recorded:sound ? end : 0, fade, lines:lines.flatMap(captionsOf), chapters:chaptersOf(lines).map(({ title:name, from, lines:[first] }, i) => ({ name, from:i ? Math.max(from, scenes.findLast(shot => shot.from <= first.at)?.from ?? 0) : from })), scenes, problems };
+  const captions = lines.flatMap(line => captionsOf(line, script.captionBreaks?.[line.n], problems));
+  return { title, about, cover, length, sound, recorded:sound ? end : 0, fade, lines:captions, chapters:chaptersOf(lines).map(({ title:name, from, lines:[first] }, i) => ({ name, from:i ? Math.max(from, scenes.findLast(shot => shot.from <= first.at)?.from ?? 0) : from })), scenes, problems };
 }
 
 /** Reads the script in PATH, and the file with the lines that it names. */

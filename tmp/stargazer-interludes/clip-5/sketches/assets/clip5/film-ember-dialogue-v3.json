@@ -8,6 +8,11 @@
     1.2
   ],
   "cover": "every way",
+  "captionBreaks": {
+    "39": ["But look", "This flower", "That one", "And nobody"],
+    "40": ["everything that", "could eat", "In the seventh"],
+    "42": ["Nobody picks", "They're what's", "And maybe"]
+  },
   "shots": [
     {
       "name": "last question",

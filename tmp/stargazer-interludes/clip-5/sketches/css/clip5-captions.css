@@ -1,0 +1,9 @@
+/* On a shallow stage, the film is narrower than the player. Limit the
+   caption to the picture's height so it clears the garden's lower arc. */
+@media screen {
+  #caption { font-size: clamp(1em, min(2.05cqw, 5cqh), 1.72em); }
+
+  @container (height < 17em) {
+    #caption { bottom: .2em; max-width: 97%; }
+  }
+}
