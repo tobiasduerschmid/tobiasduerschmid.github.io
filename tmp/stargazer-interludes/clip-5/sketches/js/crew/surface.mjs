@@ -4,6 +4,7 @@ import * as T from '/three/three.module.js';
 import {scattering} from './transport.mjs';
 import {vertexNormals} from './normals.mjs';
 import {deform} from './anatomy.mjs';
+import {sophiaRelief} from './sophia-relief.mjs';
 
 export function face(meta,buf,materials){
   const f32=p=>new Float32Array(buf,...p),u16=p=>new Uint16Array(buf,...p);
@@ -48,7 +49,13 @@ export function face(meta,buf,materials){
   const mesh=new T.Mesh(geo,list);
   mesh.frustumCulled=false;
   mesh.name=meta.name+' • Head';
-  return {mesh,update(pose,frames){
+  const relief=sophiaRelief(meta,geo.attributes);
+  function finish(pose,frames,action){
+    relief?.(pose,frames[3],action?.lids);
+    vertexNormals(geo);
+    spread();
+  }
+  function sculpt(pose,frames){
     posed.set(rest);
     // Roll over the globe between the two sculpted endpoints, including
     // numeric pose queries made without a renderer or a performance track.
@@ -67,7 +74,9 @@ export function face(meta,buf,materials){
     }
     deform(geo.attributes.position,posed,weights,frames,6);
     pose.shoulders?.(geo.attributes.position,posed);
-    vertexNormals(geo);
-    spread();
+  }
+  return {mesh,finish,sculpt,update(pose,frames){
+    sculpt(pose,frames);
+    finish(pose,frames);
   }};
 }

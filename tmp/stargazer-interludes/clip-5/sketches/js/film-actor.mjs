@@ -3,7 +3,7 @@
 import * as T from '/three/three.module.js';
 import { markLids } from './film-crew-margin.mjs';
 import { eyelashes } from './film-eyelids.mjs';
-import { complexion } from './film-complexion.mjs';
+import { bodySkin,complexion } from './film-complexion.mjs';
 
 import {defaultLibrary} from './crew/library.mjs';
 import {restPose} from './crew/acting.mjs';
@@ -63,7 +63,7 @@ export async function performer(key,{
   root.name=meta.name;
   root.add(body);
   const {costume}=await import('./film-costume.mjs');
-  const clothes=await costume(key,{master,light,skin:finishes[0],seated,assets});
+  const clothes=await costume(key,{master,light,skin:bodySkin(finishes[0]),seated,assets});
   body.add(clothes);
   const lashes=eyelashes(meta,master,head.mesh,key);
   body.add(head.mesh,skull,lashes.mesh);
@@ -106,14 +106,14 @@ export async function performer(key,{
     clothes.userData.pose(frames,pose);
     finishes.dim(light.power);
     if(!head.mesh.visible)return;
-    head.update(pose,frames);
+    const action=head.update(pose,frames);
     smooth();
     const position=head.mesh.geometry.attributes.position;
-    finishes.lids(position,frames);
-    finishes.contact(position);
+    finishes.lids(position,frames,action);
+    finishes.contact(position,action);
     lashes.follow(position,frames[3],pose.blink);
     hair?.userData.express?.(head.mesh,frames[3]);
-    finishes.express?.(pose);
+    finishes.express?.(pose,action);
     hair?.userData.dim(light.power);
   },shade(){finishes.shade?.(head.mesh.visible?root:null);},release,dispose};
 }

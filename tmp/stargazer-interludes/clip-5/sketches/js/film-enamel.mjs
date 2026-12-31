@@ -2,19 +2,35 @@ import * as T from '/three/three.module.js';
 
 // Keep both margins in head space. The lower lip can tuck several
 // millimetres behind the upper lip on a laugh or a labiodental consonant.
-export function lipOpening([above,below]){
+export function lipOpening([above,below],corners=[]){
+  const mouthEnds=corners.map(()=>new T.Vector3());
+  const mouthBanks=corners.map(()=>new T.Vector4());
+  const cheek=new T.Vector3();
   const upperRim=above.map(()=>new T.Vector3());
   const lowerRim=below.map(()=>new T.Vector3());
   const mouthOrigin=new T.Vector3(),headBasis=new T.Matrix3(),inverse=new T.Matrix3();
-  function follow(position){
+  function follow(position,tucks){
     mouthOrigin.fromBufferAttribute(position,above[3]);
     inverse.copy(headBasis).transpose();
+    corners.forEach((id,i)=>{
+      mouthEnds[i].fromBufferAttribute(position,id).sub(mouthOrigin).applyMatrix3(inverse).multiplyScalar(1000);
+      const tuck=tucks?.[i];
+      if(!tuck){
+        mouthBanks[i].set(0,0,0,0);
+        return;
+      }
+      // When the muscle forms the pocket, follow the actual crest
+      // above that corner. Sub-millimetre folds escape the room shadow.
+      cheek.fromBufferAttribute(position,tuck.crest).sub(mouthOrigin).applyMatrix3(inverse).multiplyScalar(1000);
+      const depth=T.MathUtils.smoothstep(tuck.relief,.04,.52);
+      mouthBanks[i].set(cheek.x,cheek.y,cheek.z,depth);
+    });
     for(let i=0;i<above.length;i++){
       upperRim[i].fromBufferAttribute(position,above[i]).sub(mouthOrigin).applyMatrix3(inverse).multiplyScalar(1000);
       lowerRim[i].fromBufferAttribute(position,below[i]).sub(mouthOrigin).applyMatrix3(inverse).multiplyScalar(1000);
     }
   }
-  return {fields:{mouthOrigin,headBasis,upperRim,lowerRim},follow};
+  return {fields:{mouthOrigin,headBasis,upperRim,lowerRim,...(mouthEnds.length?{mouthEnds,mouthBanks}:{})},follow};
 }
 
 // All three tissues are skinned geometry. Aperture measurements are in mm.
@@ -164,6 +180,15 @@ export function oralMaterial(lighting,sources,sourceCount){
       spec+=glance*ambient*mix(vec3(.19,.17,.15),vec3(.42,.45,.5),smoothstep(-.3,.6,mirrored.y))*smoothstep(0.,2.,room.x+room.y);
       float seen=1.-.62*hollow;
       vec3 color=albedo*(scattered*energy.gain*seen+energy.bounce*(1.-.3*hollow))+spec*energy.gain*seen;
+      #ifdef LIP_FILM
+        // A close wet rim throws some of the room light back at the
+        // incisal edge. The upper reflection falls off as the jaw opens.
+        float gap=room.x+room.y;
+        float lit=smoothstep(.2,4.,gap)*(1.-tongue);
+        float closeRim=(1.-smoothstep(3.,9.,gap))*(1.-smoothstep(6.,14.,r));
+        color+=albedo*ambient*lit*mix(.22*vec3(.15,.055,.033),
+          .86*vec3(.38,.32,.29)*closeRim*seen,upper);
+      #endif
       gl_FragColor=vec4(color,reflectionMask);
     }`;
 }

@@ -115,7 +115,7 @@ export async function costume(key,{master=false,light,skin,seated=false,assets=d
 
 // The neutral performer has no shoulder bias. When a dressed character
 // relaxes, the clavicles also affect the upper side of the FBX seam.
-function standingShoulders([indices,shift],bytes){
+export function standingShoulders([indices,shift],bytes){
   const ids=new Uint16Array(bytes,...indices);
   const offsets=new Float32Array(bytes,...shift);
   return position=>{

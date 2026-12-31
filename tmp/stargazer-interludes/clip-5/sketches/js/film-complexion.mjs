@@ -764,11 +764,27 @@ const teeth=oralMaterial(lighting,sources,sourceCount);
 // Both lengths are in millimetres. Each radius comes from the two
 // horizontal iris spans in the corresponding front portrait.
 const tone={
-  sophia: {iris:0x2e211b,irisRadius:5.306,curvature:16.02,moisture:.924,earShade:.876,bloom:.925,pad:.818},
+  sophia: {iris:0x2e211b,irisRadius:5.386,curvature:16.02,moisture:.924,earShade:.876,bloom:.925,pad:.818},
   mara:   {iris:0x402b17,irisRadius:5.792,curvature:15.67,moisture:.31,earShade:.621,bloom:.169,pad:.474},
   captain:{iris:0x37231b,irisRadius:5.727,curvature:15.64,moisture:.158,earShade:.497,bloom:.044,pad:.238},
   malik:  {iris:0x372619,irisRadius:5.888,curvature:15.9,moisture:.107,earShade:.327,bloom:.075,pad:.186}
 };
+
+// A head with both moving skin maps and a dedicated lip map would bind
+// 17 textures in the combined face and body material. The body is always
+// on the second UV tile. Let it use its own program and share the live
+// uniforms for lamps, shadows and the moving collar.
+export function bodySkin(base){
+  if(!base.defines.OWN_RIG||!base.defines.LIP_FILM)return base;
+  base.defines.FACE_ONLY=1;
+  const body=new T.ShaderMaterial({vertexShader,fragmentShader:skin,uniforms:base.uniforms});
+  Object.assign(body.defaultAttributeValues,base.defaultAttributeValues);
+  body.onBeforeRender=base.onBeforeRender;
+  for(const name of ['FLESH','SKIN_MAP','SKIN_RELIEF','LID_CONTACT']){
+    if(base.defines[name])body.defines[name]=base.defines[name];
+  }
+  return body;
+}
 
 export function complexion(key,meta,rest,texture,turn,light,skinMap=null,{gear=true,soot=1}={}){
   const {iris,irisRadius,curvature}=tone[key];
@@ -814,7 +830,9 @@ export function complexion(key,meta,rest,texture,turn,light,skinMap=null,{gear=t
   if(skinMap?.soot&&soot>0)base.defines.SKIN_SOOT=1;
   if(light.master)base.defines.DERMAL_SURFACE=1;
   Object.assign(base.uniforms,contactUniforms(key));
-  const aperture=lipOpening(meta.aperture);
+  // The two ends of the posed lip loop continue the seven interior pairs.
+  const loop=meta.rings[2];
+  const aperture=lipOpening(meta.aperture,skinMap?.vermilion?[loop[0],loop[loop.length>>1]]:[]);
   const enamel=make(teeth,{bite:new T.Vector3().fromArray(rest,2883*3),...aperture.fields});
   enamel.defines.DENTAL=1;
   const margins=meta.eyes.map((p,i)=>lidProfile(meta.rings[i],p));
@@ -823,16 +841,17 @@ export function complexion(key,meta,rest,texture,turn,light,skinMap=null,{gear=t
     center:new T.Vector3(...p),colour,irisRadius,eyeFrame:new T.Matrix3(),...margins[i].fields
   }));
   return {0:base,1:enamel,3:eyes[1],4:eyes[0],chart:skinMap?.chart,
-    express(pose){
+    express(pose,action){
       folds.express(pose);
+      if(base.uniforms.lipActivity)base.uniforms.lipActivity.value=action?.activity??0;
       base.uniforms.lidClosure.value=T.MathUtils.clamp(pose.blink??0,0,1);
     },
     shade:shadow.shade,dispose(){seal.dispose();tissue.pores.dispose();shadow.dispose?.();skinMap?.dispose();},
-    contact(position){
+    contact(position,action){
       base.uniforms.chinTip.value.fromBufferAttribute(position,16958);
-      aperture.follow(position);
+      aperture.follow(position,action?.corners);
     },
-    lids(position,frames){
+    lids(position,frames,action){
       seal.pose(frames);
       aperture.fields.headBasis.setFromMatrix4(frames[3]);
       shadow.pose?.(frames[3]);
