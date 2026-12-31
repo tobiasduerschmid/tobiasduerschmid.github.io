@@ -597,6 +597,7 @@
     {
       "name": "garden",
       "at": "#garden",
+      "offset": 0.09,
       "scene": "ember-film-orchard",
       "view": "garden",
       "cues": {
@@ -640,7 +641,7 @@
     {
       "name": "cicadas",
       "at": 41,
-      "offset": -0.3,
+      "offset": -0.02,
       "scene": "ember-film-orchard",
       "view": "cicadas",
       "title": "On Earth",
@@ -650,6 +651,7 @@
     {
       "name": "sieve",
       "at": "#theory",
+      "offset": 0.28,
       "scene": "ember-film-orchard",
       "view": "sieve",
       "cues": {
@@ -718,7 +720,7 @@
     {
       "name": "evening",
       "at": "Tonight the seven",
-      "offset": -0.3,
+      "offset": -0.09,
       "scene": "ember-film-orchard",
       "view": "evening",
       "cues": {
@@ -999,6 +1001,7 @@
     {
       "name": "docks",
       "at": "#home",
+      "offset": 0.05,
       "scene": "film-docks",
       "view": "docks",
       "title": "The probes are home",

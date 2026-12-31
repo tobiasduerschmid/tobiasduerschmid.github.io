@@ -18,7 +18,7 @@ function flowers(root) {
   return (number,time)=>{
     low.intensity=number===44 ? 239-179*ease(485.18,490.01,time) : 58;
     ray.visible=number===35||number===39;
-    ray.intensity=number===35 ? 17+17*ease(417.18,419.48,time)+
+    ray.intensity=number===35 ? 17+17*ease(417.18,419.71,time)+
       8*ease(421.33,422.32,time) : number===39 ? 31 : 0;
   };
 }
@@ -88,8 +88,8 @@ export async function garden(tools) {
     const {number}=frame;
     const party=number===44;
     const time=party?Math.min(frame.time,frame.cues.stops):frame.time;
-    // Reach the fully unfurled pose on the first downbeat after "open".
-    update(party?{...frame,opening:{elapsed:time-482.37,duration:2.315}}:frame);
+    // Allow for the front flower’s stagger in feastBed so its petals settle on the 484.83 downbeat.
+    update(party?{...frame,opening:{elapsed:time-482.43,duration:2.14}}:frame);
     if(number===37)return;
     const look=scene.userData.look;
     if(!party)look.grain=.61;

@@ -48,14 +48,45 @@ test('On the last evening they go in one after another',()=>{
   assert.ok(staged.find(({name})=>name==='waits').goes===undefined,'the old one waits');
 });
 
-test('Close to the lens nobody swims through anybody',async()=>{
+async function departure(){
   const T=await import('/three/three.module.js'), {parting}=await import('/js/film-farewell-lens.mjs'), {asSeen}=await import('/js/film-as-seen.mjs');
   const {parts,stationsOf}=await import('/js/film-farewell-nearest-places.mjs'), {swimCourse}=await import('/js/film-swim-course.mjs');
   const mark=JSON.parse(readFileSync(new URL('../assets/clip5/sets/22.json',import.meta.url),'utf8')).cameras.A, world=new T.Matrix4().fromArray(mark.world);
   const seat={eye:new T.Vector3().setFromMatrixPosition(world).toArray(),aim:new T.Vector3(0,0,-mark.focus).applyMatrix4(world).toArray(),lens:{fov:mark.fov,focus:mark.focus,aperture:mark.aperture}};
   const seen=asSeen(camera=>parting(camera,seat));
-  const near=Object.entries(parts).filter(([,part])=>part.way).map(([name,part])=>({name,size:part.size,from:part.from??0,course:swimCourse({number:part.number,size:part.size,stations:stationsOf(part,seen)})}));
-  const all=[...near,...lastEvening([],seen).all.filter(one=>one.name&&one.course&&!one.carrier)];
+  const near=Object.entries(parts).filter(([,part])=>part.way).map(([name,part])=>({...part,name,course:swimCourse({number:part.number,size:part.size,stations:stationsOf(part,seen)})}));
+  return {T,seat,near,crowd:lastEvening([],seen).all,parting};
+}
+
+test('The Architects hold for the drum and leave in a wave',async()=>{
+  const {T,near,crowd}=await departure();
+  const {crossing}=await import('/js/film-farewell-nearest-places.mjs');
+  const divers=[...near,...crowd.filter(one=>one.course)];
+  // Measured in the score, independent of the animation's timing marks.
+  const hit=241.93;
+  for(const one of divers) {
+    const at=t=>new T.Vector3(...one.course(t).place);
+    const before=at(hit);
+    assert.ok(before.y>surface,`${one.name??one.number} left before the drum`);
+    for(let frame=1;frame<=12;frame++)
+      assert.ok(before.distanceTo(at(hit-frame/24))<.06,`${one.name??one.number} rushed the rest`);
+    const [x,z,t]=crossing(one);
+    assert.ok(t>hit&&at(t).distanceTo(new T.Vector3(x,surface,z))<.04,'a ripple misses the swimmer');
+  }
+  for(const one of near){
+    const {place,nose}=one.course(hit), [x,z]=one.into;
+    const direction=new T.Vector3(x,surface,z).sub(new T.Vector3(...place));
+    assert.ok(direction.angleTo(new T.Vector3(...nose))<.25,`${one.name} is not facing its way in`);
+  }
+  for(const [name,beat] of [['child',0],['first',0],['catcher',1],['firstOfThree',1],['secondOfThree',3]]){
+    const {course}=divers.find(one=>one.name===name), cue=hit+.4*beat;
+    assert.ok(course(cue-.09).speed<.18 && course(cue+.12).speed>.24,`${name} missed beat ${beat}`);
+  }
+});
+
+test('Close to the lens nobody swims through anybody',async()=>{
+  const {T,seat,near,crowd,parting}=await departure();
+  const all=[...near,...crowd.filter(one=>one.name&&one.course&&!one.carrier)];
   // Whoever is not there from the beginning comes from outside the picture, wing tips and all.
   const lens=new T.PerspectiveCamera(40,16/9,.1,200), move=parting(lens,seat);
   for(const one of all.filter(({from})=>from)){

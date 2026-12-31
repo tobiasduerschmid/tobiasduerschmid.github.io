@@ -7,7 +7,7 @@ import {fade,pulse,track} from './film-architect-camera.mjs';
 import {facing} from './draft-kit.mjs';
 import {vec} from './film-forms.mjs';
 import {handAt} from './film-attitude.mjs';
-import {joyAt} from './film-farewell-nearest-places.mjs';
+import {drum,joyAt,poised} from './film-farewell-nearest-places.mjs';
 import {surface} from './film-pond.mjs';
 import {swimCourse} from './film-swim-course.mjs';
 
@@ -20,15 +20,15 @@ const intoTheGarden=track([
   [293.88,1.01,1.1,-.83]
 ]);
 // Whoever holds the lamp has it at arm's length on the right, hangs behind it
-// over the edge of the ring, and so has the face to us and the lamp's light on it.
+// over the edge of the ring with the lamp's light on its face.
 const carry=track([
   [229.25,-.30,-.08,.94],[235.35,-.36,-.22,.88],[238.4,-.34,-.06,.92]
 ]);
 // Away from the lamp with a spring, out over the ring, and round to the parent
 // and the child with open arms: come! Then two strokes down into it.
 const goes=[
-  {leave:238.5,at:240.9,place:[.05,3.27,8.16],nose:[.93,.10,.30],back:[0,1,.3],strokes:1},
-  {leave:241.9,at:244.4,place:[-.41,2.95,7.21],nose:[.86,.04,.50],back:[0,1,.35],strokes:1},
+  {leave:238.5,at:240.9,place:[.05,3.27,8.16],nose:[.57,-.17,-.86],back:[0,1,.3],strokes:1},
+  {leave:drum(0),at:244.4,place:[-.41,2.95,7.21],nose:[.60,-.28,-.84],back:[0,1,.35],strokes:1},
   {leave:246.4,at:249.2,place:[-1.3,3.37,5.11],nose:[-.22,-.06,-1],strokes:1},
   {leave:249.5,at:255.3,place:[-2.95,-1.6,-.6],nose:[-.22,-.72,-.72],strokes:2}
 ];
@@ -52,11 +52,10 @@ const reaching=handAt([.42,.07,-.88],[.06,.10,-1],[.1,1,0],[1,-.5,.1],.10);
 // The best evening of its life. It is proud of the lamp, has one tender look for
 // it, and then only the ring and the others.
 const ring=vec(0,1.3,.5), family=vec(3.9,3.3,4.7);
-function leaving(t,camera,lamp) {
-  const tender=pulse(235.9,236.6,238,238.6,t), off=fade(238.3,239,t), calls=pulse(241.9,242.8,246,246.8,t);
+function leaving(t,lamp) {
+  const tender=pulse(235.9,236.6,238,238.6,t), off=fade(238.3,239,t), calls=pulse(drum(0),drum(2),245.5,246.8,t);
   return {joy:joyAt(t)-.18*tender+.04*off,love:.22+.33*tender-.22*off,wonder:.08+.10*off+.15*fade(247,249,t),excite:.25+.25*off,
-    lookAt:off<.5?lamp:calls>.5?family:ring,weight:off<.5?1-2*off:Math.min(2*off-1,Math.abs(2*calls-1)),
-    toward:camera,show:.50*(1-off)+.66*calls};
+    lookAt:off<.5?lamp:ring.clone().lerp(family,calls),weight:Math.abs(2*off-1)*(1-fade(249.3,251,t)),lift:-.15*off};
 }
 // Alone. Worried for its friends, sad, and slow. It checks the lamp, looks for
 // a long time at the ring that is dark now, and then does what is left to do.
@@ -145,14 +144,15 @@ export function bearer({lamp,cast:{figure},glow},empty) {
     const glance=empty?pulse(291.14,292.87,293.56,294.81,t):0;
     const hesitate=empty?pulse(285.17,287.36,289.32,290.32,t):pulse(235.68,236.9,238.1,239.2,t);
     const wonders=empty?pulse(283.0,283.7,284.6,285.2,t):0, thinks=empty?pulse(284.7,285.3,285.9,286.7,t):0;
-    const calls=empty?0:pulse(242.1,243.3,245.9,247.1,t);
+    const calls=empty?0:pulse(drum(0),drum(3),245.9,247.1,t);
+    const holdStill=empty?0:poised(t,drum(0));
     root.rotateZ(.46*wonders);
     root.rotateY(-.62*thinks);
     const own=(slow,strokes)=>slow+(strokes-slow)*free;
-    figure.swim(clockOf(t),{look:.65+.26*glance+.14*wonders-.22*free*(empty?1-wonders:1),energy:own(.27+.51*swim,stroke.energy)+(empty?0:.16*free+.20*calls),spread:.71,right:.87,
+    figure.swim(clockOf(t),{look:.65+.26*glance+.14*wonders-.22*free*(empty?1-wonders:1),energy:(own(.27+.51*swim,stroke.energy)+(empty?0:.16*free+.20*calls))*(1-.8*holdStill),spread:.71,right:.87,
       gaze:[free*stroke.gaze[0]+.177*hesitate-.214*glance-.10*wonders+.12*thinks,free*stroke.gaze[1]+.135*glance-.123*hesitate-.05*wonders],
       cradle:{left:free*stroke.cradle.left-.19*hesitate-.083*glance+.12*wonders+.12*calls,right:free*stroke.cradle.right+.077*hesitate+.137*glance+.12*wonders+.12*calls},
-      left:empty?.26-.2*free-.24*fade(290,291.3,t)*(1-free):.26*(1-free)+.80*calls,bank:own(.14*Math.cos(clock),stroke.bank),held:{right:hold}});
+      left:empty?.26-.2*free-.24*fade(290,291.3,t)*(1-free):(.26-.19*pulse(235.85,236.3,237.6,238.45,t))*(1-free)+.80*calls,bank:own(.14*Math.cos(clock),stroke.bank),held:{right:hold}});
     target.copy(hold.wrist).multiply(root.scale).applyQuaternion(root.quaternion);
     if(carries){
       lamp.position.lerp(vec(...now.place).add(target).sub(hold.offset),carries);
@@ -162,7 +162,7 @@ export function bearer({lamp,cast:{figure},glow},empty) {
     target.negate().add(hold.offset).add(lamp.position);
     root.position.lerp(target,pick);
     root.updateMatrixWorld(true);
-    figure.face((empty?alone:leaving)(t,camera,lamp.position));
+    figure.face(empty?alone(t,camera,lamp.position):leaving(t,lamp.position));
     root.visible=empty?t>=278:t<254.36;
   }
   // One clock for the beats, whether it swims or holds its place.
@@ -173,7 +173,7 @@ export function bearer({lamp,cast:{figure},glow},empty) {
   // reaches out once more just before the skin.
   function trail(hold,t){
     // From under the breast it goes forward past the cheek, not down through the open water.
-    for(const [pose,share] of [[laidBack,fade(239.1,240.6,t)],[inviting,fade(242.1,243.3,t)],[laidBack,fade(246.1,247.3,t)],[passing,fade(249.4,250.1,t)],[reaching,fade(249.9,250.7,t)]]){
+    for(const [pose,share] of [[laidBack,fade(239.1,240.6,t)],[inviting,fade(drum(0),drum(3),t)],[laidBack,fade(246.1,247.3,t)],[passing,fade(249.4,250.1,t)],[reaching,fade(249.9,250.7,t)]]){
       if(!share)continue;
       hold.wrist.lerp(pose.wrist,share);
       hold.turn.slerp(pose.turn,share);

@@ -88,12 +88,12 @@ export function trials(set) {
     update(frame);
     const falling=number===16;
     clouds.visible=falling&&t<167.55;
-    const dark=pulse(162.1,163.94,165.06,166.66,t);
+    const dark=pulse(162.1,164.17,165.06,166.66,t);
     const light=falling?pulse(160.19,161.62,161.73,162.68,t):0;
     const power=1-.46*dark;
     if(falling){
       clock.collapse.value=fade(160.134,161.644,t);
-      clock.night.value=fade(163.14,164.81,t);
+      clock.night.value=fade(163.16,164.71,t);
     }
     halo.set(0,well,.68,amber,1.97*light*light);
     halo.show(light>0);

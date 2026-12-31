@@ -13,7 +13,7 @@ import {cabinReflection} from './cabin-reflection.mjs';
 import {scatter} from './scatter.mjs';
 
 const merge = [371,375.4];
-function flight(camera) {
+function flight(camera, end) {
   const path = dolly(camera, [
     // On "still little" the small one hangs before the star, with the hands
     // and the grown one's head beside it. The lens creeps nearer and stays.
@@ -31,7 +31,7 @@ function flight(camera) {
     [400.9,[.05,8.6,-.7],[.16,.5,.12],34,.4,.104,7.9],
     [401.9,[.3,4.4,-.34],[.24,.7,.10],32,.2,.11,4.1],
     [404,[.36,3.7,-.22],[.25,.7,.13],32,.4,.106,3.3],
-    [406.10,[.42,3.25,-.16],[.27,.6,.13],32,.9,.1,2.5]
+    [end,[.42,3.25,-.16],[.27,.6,.13],32,.9,.1,2.5]
   ], [0,0,1]);
   const eye = new T.Vector3(), turn = new T.Quaternion();
   return time => {
@@ -85,7 +85,7 @@ function windowLight(scene) {
 function together(set,star) {
   const {scene, camera, crew} = set;
   const stage = choreography(set);
-  const move = flight(camera);
+  let move;
   const enter = glassPassage(camera);
   const illuminate = windowLight(scene);
   const respond = reassurance(set.pair);
@@ -104,6 +104,8 @@ function together(set,star) {
   return frame => {
     const act = stage(frame);
     const t = frame.time, {big,little,hands} = act.pair.gesture;
+    // Carry the push into the first flute note, even when the outgoing cut is trimmed.
+    move ??= flight(camera, frame.from + frame.duration);
     move(t);
     enter(frame.seconds);
     reflect(act.dark);
@@ -111,7 +113,7 @@ function together(set,star) {
     const swept = converse(act.pair.gesture,t);
     // Both hands move in one coordinate system. Lift them together just as
     // the bowed note rises, keep contact and let the last movement settle.
-    const lift = .21*answer + .3*near + fade(402.13,404.39,t) - .18*fade(404.5,406.1,t);
+    const lift = .21*answer + .3*near + fade(402.13,404.47,t) - .18*fade(404.5,406.0,t);
     hands.at[2] += .037*lift;
     hands.at[1] += .021*lift;
     hands.fingers[1] -= .102*lift;
@@ -134,7 +136,7 @@ function together(set,star) {
     water.intensity = 1.14 + 4.5*reveal + 12.8*act.dark + 8.55*pulse(396.82,398.06,399.27,401.14,t);
     // The same expanding wave is evaluated independently on each light organ.
     // It takes three phrases to reach the outermost swimmers, not one beat.
-    act.rippleAt = frame.cues.drop - frame.from + .21;
+    act.rippleAt = frame.cues.drop - frame.from + .14;
     act.ripple = {from:little.at, speed:spreads, glows:1.91, power:.59};
     origin.fromArray(little.at);
     const since = frame.seconds - act.rippleAt;
@@ -146,11 +148,11 @@ function together(set,star) {
       spray.set(i,at,3.1,since > 0 ? cyan : gold, .047*light + .011*rim);
     });
     // Its own lights leap up with the fright: twice, like a cry. The grown one answers in gold.
-    const cry = pulse(394.98,395.18,395.3,395.72,t) + .8*pulse(395.62,395.86,396.1,396.9,t);
+    const cry = pulse(-.2,0,.06,.28,since) + .8*pulse(.16,.39,.52,.99,since);
     spray.set(crew.members.length,origin,2.24+1.3*cry,cyan,.146*crest(0)+.42*cry);
-    const answered = pulse(396,396.5,397,398.4,t);
+    const answered = pulse(.44,.78,1.44,2.84,since);
     spray.set(crew.members.length+1,at.fromArray(big.at),2.74,answered > crest(1.75) ? gold : cyan,Math.max(.2*answered,.088*crest(1.75)));
-    spray.show(rim > 0 || (since > -.13 && since < 7.8));
+    spray.show(rim > 0 || (since > -.2 && since < 7.8));
     scene.userData.look.exposure = .93 + .17*act.dark;
     return act;
   };
