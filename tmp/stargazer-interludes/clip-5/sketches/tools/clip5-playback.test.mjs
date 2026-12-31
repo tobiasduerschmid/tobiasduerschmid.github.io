@@ -15,6 +15,17 @@ const runs = time => runsFrom(shots, shot => scenes[shot.scene], time);
 const planned = time => openingViews(time, runs(time)).map(shot => shot.number);
 const start = number => shots.find(shot => shot.number === number).from;
 
+test('The ocean is queued at the trials and both waterlines are free of other scene builds', () => {
+  assert.ok(planned(156).includes(17));
+  const loaded = new Set();
+  const next = t => nextRun(withinReach(runs(t), t, 2), t, loaded, () => true);
+  for (const t of [178.24, 180.5, 182.94, 183.57]) assert.equal(next(t), undefined);
+  const reaction = next(184.4);
+  assert.equal(reaction.shots[0].number, 18);
+  loaded.add(reaction.make);
+  assert.equal(next(188).shots[0].number, 19, 'use the time at sea to prepare the gallery after the brief reaction');
+});
+
 test('Cold playback inside the continuous orbit prepares both flower rows and the Earth insert before the flute', () => {
   for (const t of [start(34), 396, start(35) - .001]) {
     const next = planned(t);

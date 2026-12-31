@@ -25,13 +25,16 @@ import { put, vec } from './film-forms.mjs';
 function sunlightAtPort(sun){
   const air=vec(),wet=vec(),limb=new T.Vector2();
   const reach=sun.position.distanceTo(sun.target.position);
+  function aim(){
+    sun.position.copy(sun.target.position).addScaledVector(wet,reach);
+  }
   function pose(t){
     localSun(t,air,limb);
     reefBearing(air);
     transmitted(air,wet);
-    sun.position.copy(sun.target.position).addScaledVector(wet,reach);
+    aim();
   }
-  return {air,wet,pose};
+  return {air,wet,pose,aim};
 }
 
 // Bright paths through a gap in the canopy. Parallel shafts diverge in perspective.
@@ -254,8 +257,11 @@ async function daylight({renderer,rest,fineness=2,marks}) {
     look(camera,[.79,1.092,4.31],[-.64,1.97,-2.6],{fov:61.5,aperture:.115,focus:3.52});
     evening.value=T.MathUtils.smoothstep(time,181.85,183.42);
     day.hour=.654+.039*evening.value;
-    arrive(seconds+t,day);
+    // The daylight model reads the key's bearing and adjusts its elevation.
+    // Supply the bearing for this frame, then restore the refracted ray.
     light.pose(time);
+    arrive(seconds+t,day);
+    light.aim();
     if(relight)place(scene,edits);
     beams(seconds+t,light.wet);
   }};

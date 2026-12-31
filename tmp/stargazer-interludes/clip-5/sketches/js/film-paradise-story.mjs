@@ -55,6 +55,10 @@ export async function newWorld(tools, stage){
   const lights=sharedLight(space,reef,surface);
   let active=space;
   return {
+    inner:[space.scene,reef.scene,surface.scene],
+    // Prepare each environment before the crossing which renders both
+    // sides. The internal marks stay on film time across editorial cuts.
+    warmAt:({from})=>[from,181.4,178.79,191.8,183.25],
     get scene(){return active.scene;},get camera(){return active.camera;},
     update(frame){
       cross.clear();
@@ -84,6 +88,7 @@ export async function departures(tools, stage){
   const cross=await waterCrossing(tools);
   let active=full;
   return {
+    inner:[full.scene,alone.scene,reef.scene],
     get scene(){return active.scene;},get camera(){return active.camera;},
     update(frame){
       cross.clear();

@@ -215,6 +215,11 @@ function furnish() {
   slider.disabled = begin.disabled = read.disabled = false;
   begin.addEventListener('click', start);
   play.addEventListener('click', () => playing ? pause() : start());
+  // A browser or media key can pause the recording without a click here.
+  // A seek also pauses it briefly, but owns its own automatic resume.
+  sound.addEventListener('pause', () => {
+    if (playing && !drawing && !replacing && sound.paused && inRecording()) pause();
+  });
   slider.addEventListener('input', () => void seek(slider.valueAsNumber));
   captions.addEventListener('change', () => position(at));
   read.addEventListener('click', openReader);

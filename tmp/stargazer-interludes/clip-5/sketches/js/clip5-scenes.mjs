@@ -113,15 +113,32 @@ for (const name of ['film-window', 'ember-film-window', 'film-archive', 'ember-f
   scenes[name].layout = shot => shot.view;
 }
 
-// On a direct jump the small plate insert can be the first visit to the
-// lounge. Decode its parts before the film competes for every idle frame.
+// A deep link can bypass the opening. Decode the room while cueing
+// the ocean or the garden, before the brief reaction or plate insert.
+async function reserveRoom(plate) {
+  const { model } = await import('/js/assets.mjs');
+  await Promise.all([model('film-lounge'), model('film-annex'),
+    plate ? model('glass-plate') : import('./film-lounge-story.mjs')]);
+}
 for (const name of ['film-archive', 'ember-film-archive']) {
   scenes[name].reserveLead = 165;
-  scenes[name].reserve = async () => {
-    const { model } = await import('/js/assets.mjs');
-    await Promise.all([model('film-lounge'), model('film-annex'), model('glass-plate')]);
-  };
+  scenes[name].reserve = () => reserveRoom(true);
 }
+for (const name of ['film-saloon', 'ember-film-saloon']) {
+  scenes[name].reserveLead = 54;
+  scenes[name].reserve = () => reserveRoom(false);
+}
+
+// The dive crosses three environments in a single shot. Start at the
+// trial pools and keep the next build clear of both waterlines.
+for (const name of ['film-new-world', 'ember-film-new-world']) {
+  scenes[name].lead = 24;
+  scenes[name].layout = shot => shot.view;
+  scenes[name].protectUntil = 183.58;
+}
+
+// Only a short cutaway separates the ocean and the visit to the gallery.
+for (const name of ['film-visitor', 'ember-film-visitor']) scenes[name].lead = 16;
 
 // The plate is on screen for four seconds. Start building the view
 // beyond it while our eye is still on the window.

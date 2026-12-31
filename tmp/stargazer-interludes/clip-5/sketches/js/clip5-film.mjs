@@ -98,12 +98,17 @@ export function createFilm(host, timeline, capture) {
     return pending.get(make);
   }
 
+  // A constructed set may still have shaders and geometry in flight.
+  // Keep picture and sound together if preparation runs past the cut.
+  const opened = new WeakSet();
+  const available = { has:make => opened.has(sets.get(make)) };
   let shown = 0;
   /** Draws a second of the film, or says that it is not ready. */
   function show(time) {
     const frame = frameAt(time), set = sets.get(makerOf(frame)), old = leaving(frame);
     if (old) old.set = sets.get(makerOf(old.frame));
     if (gone || !set || old && !old.set) return false;
+    if (!capture && (!opened.has(set) || old && !opened.has(old.set))) return false;
     lensOf.project(set, frame, ease(0, comes, time)*(1 - ease(length - goes, length - .1, time)), old, time);
     shown = time;
     return true;
@@ -117,10 +122,13 @@ export function createFilm(host, timeline, capture) {
     work.add(now);
     try { return await now; } finally { work.delete(now); }
   }
-  const opened = new WeakSet();
-  const momentsOf = (set, frame) => !capture && set.warmAt
-    ? set.warmAt.map(offset => frameAt(frame.from + offset))
-    : [frame];
+  function momentsOf(set, frame) {
+    if (capture || !set.warmAt) return [frame];
+    const { from, duration } = frame;
+    const times = typeof set.warmAt === 'function' ? set.warmAt(frame) : set.warmAt.map(offset => from + offset);
+    const views = times.filter(t => t >= from && t < from + duration).map(frameAt);
+    return views.length ? views : [frame];
+  }
   let asked = 0;
   /** Gets a second ready to be shown. Until then the picture before it stays. */
   function open(time) {
@@ -132,8 +140,9 @@ export function createFilm(host, timeline, capture) {
       for (const at of [leaving(frame)?.frame, frame, ahead]) if (at && !gone) {
         const set = await prepare(at);
         if (gone || opened.has(set)) continue;
-        opened.add(set);
         await lensOf.warm(set, momentsOf(set, at), rests(24), () => gone);
+        if (!capture && set.warmAt) await finishLayout(lensOf.renderer, () => gone);
+        opened.add(set);
       }
     });
   }
@@ -183,8 +192,7 @@ export function createFilm(host, timeline, capture) {
     const since = asked;
     const stale = () => gone || since !== asked || makerOf(frameAt(shown)) === run.make;
     if (stale()) return;
-    if (run.make.layout) await rehearse(firstViews(run), stale, betweenPictures());
-    else await prepare(run.shots[0]);
+    await rehearse(firstViews(run), stale, betweenPictures());
   }
 
   const ready = new Set();
@@ -219,7 +227,7 @@ export function createFilm(host, timeline, capture) {
     if (next) return next;
     const runs = withinReach(runsFrom(shots, makerOf, time), time, [2, 3, 4][lensOf.fineness]);
     if (!roomy()) keep(new Set([...neededAt(time), ...runs.map(({ make }) => make)]));
-    const run = playing ? nextRun(runs, time, sets, due) : runs.find(item => !ready.has(item.shots.at(-1)));
+    const run = playing ? nextRun(runs, time, available, due) : runs.find(item => !ready.has(item.shots.at(-1)));
     if (!run) return;
     // Whatever goes wrong here shows itself again when the set is needed.
     return next = working(() => playing ? coming(run) : behindTitle(run)).catch(error => { ready.add(run.shots.at(-1)); console.error(error); }).finally(() => { next = undefined; });

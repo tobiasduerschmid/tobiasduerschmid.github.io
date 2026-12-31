@@ -41,6 +41,7 @@ export function withinReach(runs, time, limit) {
 // Short inserts should not have to load the whole scene that follows.
 // Start the nearest missing view. Do not turn or relight the active set.
 export function nextRun([current, ...upcoming], time, loaded, due) {
+  if (!current || time < (current.make.protectUntil ?? 0)) return;
   return upcoming.find(({ make, shots }) => {
     if (make === current.make || shots[0].from - time > (make.lead ?? 20)) return false;
     if (!loaded.has(make)) return true;
