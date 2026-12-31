@@ -26,6 +26,28 @@ function circle(camera,one,centre,radius){
 const pullback=shots.find(s=>s.name==='same everywhere');
 const onScreen=(disc,camera)=>disc.r>0 && Math.abs(disc.xy.x)<camera.aspect && Math.abs(disc.xy.y)<1;
 
+test('The court and treatment bay stay in a slow two-shot for four seconds through the catch',async()=>{
+  const {glassPassage}=await import('/js/ember/glass-passage.mjs');
+  const sail=shots.find(s=>s.name==='sail'), cabin=shots.find(s=>s.name==='whirl');
+  const camera=new T.PerspectiveCamera(40,16/9,.08,5e5), move=glassPassage(camera);
+  const catchAt=347.12, fps=24;
+  // Centres of the two middle-deck windows, in ship metres.
+  const windowAt=y=>new T.Vector3(8,y,1.5).project(camera);
+  const previous=camera.quaternion.clone();
+  for(let frame=0;frame<=4*fps;frame++){
+    const time=catchAt-4+frame/fps;
+    assert.ok(time>=sail.from && time<cabin.from,`outside the sail shot at ${time}`);
+    move(time-cabin.from);
+    const court=windowAt(78), bay=windowAt(86.5);
+    for(const p of [court,bay]){
+      assert.ok(Math.abs(p.x)<.8 && Math.abs(p.y)<.8 && Math.abs(p.z)<1,`lost a window at ${time}`);
+    }
+    assert.ok((bay.x-court.x)/2>.22,`windows too distant at ${time}`);
+    if(frame)assert.ok(previous.angleTo(camera.quaternion)*fps<T.MathUtils.degToRad(20),`fast bank at ${time}`);
+    previous.copy(camera.quaternion);
+  }
+});
+
 async function stage(t,make){
   // Observe the same cast as the geometry checks, with no drawing.
   const cast=[], prior=globalThis.everybody;

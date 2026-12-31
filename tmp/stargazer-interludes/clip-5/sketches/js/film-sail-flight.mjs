@@ -18,10 +18,16 @@ function cameras(camera,sun) {
   const away=lane(camera,[
     centered(325.32,20700,-740,10530,61),
     centered(327.83,19840,-695,9660,65),
-    centered(330.42,17050,-590,9420,71),
-    centered(332.12,10460,-588,9130,70),
-    [333.19,[6930,-542,7067],[5172,-598,164],62,-9.3,.08],
-    [334.31,[3950,-390,3580],[2100,-365,125],54,-11,.08],
+    centered(329.20,18680,-655,9780,68.2),
+    centered(330.30,17040,-620,9540,69.6),
+    centered(331.30,15120,-595,9320,70.3),
+    centered(332.20,13040,-575,8960,70.0),
+    centered(333.00,11040,-552,8360,68.9),
+    [333.55,[9600,-525,7600],[7400,-520,190],67.6,-7.8,.08],
+    [334.05,[8200,-495,6500],[5800,-420,172],66.4,-8.8,.082],
+    [334.50,[6900,-460,5400],[4400,-330,160],65.2,-10.2,.084],
+    [334.90,[5600,-430,4300],[3300,-260,152],64.0,-11.8,.085],
+    [335.20,[4400,-405,3200],[2500,-230,148],62.4,-13.8,.085],
     [335.48,[3270,-386,2170],[1810,-249,142],61,-16,.085],
     [336.42,[2700,-169,795],[1235,-87,154],65,-20,.09],
     [336.91,[2416,-80,278],[1030,-28,154],64,-23,.094],
@@ -43,9 +49,9 @@ function cameras(camera,sun) {
   const turn=new T.Quaternion();
   return frame=>{
     away(frame.time);
-    // Keep the sun centred until the fleet has fully opened, then gently
-    // release the lock. There is no change of lens or camera at a cut mark.
-    const head=fade(332.12,332.47,frame.time);
+    // Keep the sun centred while the fleet opens, then ease the lock off
+    // across the longer lead-in so the turn gathers speed gradually.
+    const head=fade(332.9,335.2,frame.time);
     if(head<1){
       turn.copy(camera.quaternion);
       camera.lookAt(star);

@@ -3,7 +3,8 @@
 // constellations come apart, while their booms cut across the stellar disc.
 import * as T from '/three/three.module.js';
 import {lots} from '../draft-kit.mjs';
-import {fade,pulse,track} from '../film-architect-camera.mjs';
+import {fade,pulse} from '../film-architect-camera.mjs';
+import {exteriorClock} from './fleet-clock.mjs';
 import {vec,tau} from '../film-forms.mjs';
 import {scatter} from './scatter.mjs';
 import {behindGlass} from './listener-hull.mjs';
@@ -141,15 +142,6 @@ function glints(scene,source) {
   };
 }
 
-// Dwell on the expanded pattern across the two orchestral accents. The
-// camera is still moving as it breaks away and catches the leading sheet.
-const launch = track([
-  [325.32,325.32],[327.82,327.83],[329.08,329.08],[330.07,329.69],
-  [331.55,330.48],[332.59,331.93],[333.8,333.64],[335.63,335.63],
-  [337.47,337.47],[339.44,339.56],[340.48,341.32],[341.65,343.48],
-  [342.57,344.59],[346.81,346.94],[347.65,347.65],[349.21,349.21]
-]);
-
 export async function flight(set) {
   const {scene,camera,update} = set;
   const leader = scene.getObjectByName('Sail   100%');
@@ -164,7 +156,7 @@ export async function flight(set) {
   const enter = glassPassage(camera), near = camera.near;
   const flash = glints(scene,leader);
   set.update = frame => {
-    const t = frame.time, [time] = launch(t);
+    const t = frame.time, [time] = exteriorClock(t);
     const arrival = frame.view === 'sail' ? frame.from + frame.duration : undefined;
     const seconds = arrival === undefined ? -Infinity : t - arrival;
     camera.near = near + (.08-near)*fade(-1.1,-.28,seconds);
@@ -175,8 +167,8 @@ export async function flight(set) {
     light(camera,t);
     flash(camera,t);
     const look = scene.userData.look;
-    look.bloom = .49+.32*pulse(326.96,327.83,328.31,330.17,t)+.17*pulse(341.9,342.36,343.05,345.81,t);
-    look.exposure = 1.01-.147*pulse(335.92,338.89,342.62,344.6,t);
+    look.bloom = .49+.32*pulse(326.96,327.83,328.31,330.17,t)+.17*pulse(340.7,341.16,341.85,344.61,t);
+    look.exposure = 1.01-.147*pulse(335,337.69,341.42,343.4,t);
     look.vibrance = .19;
     look.grain = .46;
   };

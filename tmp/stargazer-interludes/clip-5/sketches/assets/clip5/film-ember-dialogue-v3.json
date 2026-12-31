@@ -561,7 +561,7 @@
     {
       "name": "among",
       "at": "#among",
-      "offset": -0.3,
+      "offset": -0.9,
       "scene": "ember-film-fleet",
       "view": "among",
       "cues": {
@@ -578,7 +578,7 @@
     {
       "name": "sail",
       "at": "So they built sails",
-      "offset": -0.3,
+      "offset": -1.5,
       "scene": "ember-film-fleet",
       "view": "sail",
       "title": "On the light of their own star",
