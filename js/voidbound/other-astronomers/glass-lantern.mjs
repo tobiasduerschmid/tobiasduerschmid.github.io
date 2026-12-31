@@ -55,9 +55,9 @@ export async function createGlassLantern(options) {
     const shot = shots[frame.name];
     world.backgroundIntensity = shot.update(frame) ?? 1;
     const distance = camera.userData.focus;
-    const { strength, span } = shot.reflection?.() ?? {};
+    const { strength, span, catchlight } = shot.reflection?.() ?? {};
     const visible = strength ?? world.backgroundIntensity*T.MathUtils.smoothstep(distance, .12, .74);
-    operator.update(camera, frame.time, visible, distance, { span });
+    operator.update(camera, frame.time, visible, distance, { span, catchlight });
   }
   function dispose() { operator.dispose(); lens.dispose(); room.dispose(); backdrop.dispose(); for (const shot of Object.values(shots)) shot.dispose(); }
   const set = { scene:lens.scene, inner:lens.inner, camera, update, dispose };

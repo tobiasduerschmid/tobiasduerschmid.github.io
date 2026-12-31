@@ -40,8 +40,8 @@ const direction = {
   // Years later. The one tender moment of the film: it notices a small one beside it, and makes room.
   child:{ began:351.18, parts:{
     astronomer:{
-      feels:{ joy:[[356.4, .15], [358, .25]], love:[[356.6, 0], [358, .45]], tilt:[[359.5, 0], [360.5, .2]] },
-      looks:[[0, 'lamp'], [356, 'little', .8], [359.5, 'planet', .8]],
+      feels:{ joy:[[356.4, .15], [358, .25]], love:[[356.6, 0], [358, .45]], tilt:[[359.8, 0], [360.8, .2]] },
+      looks:[[0, 'lamp'], [356, 'little', .8], [359.8, 'planet', .8]],
     },
     little:{
       // Shy beside a wing so much larger than itself. The grown one makes room, it looks up, once, and the shyness goes.

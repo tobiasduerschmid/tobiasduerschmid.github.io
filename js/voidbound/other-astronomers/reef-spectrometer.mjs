@@ -72,7 +72,11 @@ function windowBow(group,kit,light) {
   };
   const profile = (s,rise,z) => at(s,1.21+rise*Math.sqrt(Math.max(0,1-s*s)),z);
   for (const side of [-1,1]) {
-    for (const [inset,rise,r,material] of [[0,1.23,.049,brass],[.052,1.14,.013,light],[.095,1.05,.024,brass]]) {
+    // The child answers against the right jamb. Shade the fibre and the
+    // one pearl behind its wing without changing the other instruments.
+    const fibre = side > 0 ? light.clone() : light;
+    if (side > 0) fibre.color.multiplyScalar(.76);
+    for (const [inset,rise,r,material] of [[0,1.23,.049,brass],[.052,1.14,.013,fibre],[.095,1.05,.024,brass]]) {
       const track = [at(side*(1-inset),-3.72),at(side*(1-inset),-.72),at(side*(1-inset),.64)];
       for (let j=0;j<=16;j++) {
         const a=j*Math.PI/32;
@@ -82,7 +86,11 @@ function windowBow(group,kit,light) {
     }
     for (const y of [-1.3,-.29,.87,1.18]) {
       wire(group,[at(side*.89,y-.12),at(side*.942,y,.04),at(side,y,.15)],.04);
-      pearl(group,...at(side*.94,y,.062),.039);
+      const bulb = pearl(group,...at(side*.94,y,.062),.039);
+      if (side > 0 && y === -.29) {
+        bulb.material = bulb.material.clone();
+        bulb.material.color.multiplyScalar(.54);
+      }
     }
     for (let j=1;j<15;j++) {
       const a=j*Math.PI/30, u=side*Math.cos(a);

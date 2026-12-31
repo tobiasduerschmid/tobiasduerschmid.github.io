@@ -100,7 +100,7 @@ export function arms(bones, brace, form = grownForm) {
     set(base+2,q.setFromAxisAngle(X,.58*flex-.22),slot+2,false);
   }
 
-  function arm(first, seconds, { reach, spread, point, palm, look = 0, at:at_ }) {
+  function arm(first, seconds, { reach, spread, point, palm, look = 0, relax = 0, at:at_ }) {
     // Shoulder, elbow, wrist and the fingers one by one: each starts when the one before is on its way.
     const stage = (from, to) => soft((reach - from)/(to - from)), at = seconds + first*.21;
     // The hand supporting the body takes the roll of its grip. Leave the
@@ -139,7 +139,8 @@ export function arms(bones, brace, form = grownForm) {
       }
       const straight = i === 2 ? point : 0, curled = point - straight;
       const loose = mix(.18, .34, open) + .55*sin(Math.PI*open)*(1 - straight) + curled*.48 + .10*idle*(1 - straight);
-      const fan = .17 + .83*mix(.06, .86, open)*spread*(1 - .55*curled);
+      const width = i === 1 || i === FINGERS - 2 ? spread*(1 - .24*relax) : spread;
+      const fan = .17 + .83*mix(.06, .86, open)*width*(1 - .55*curled);
       for (let j = 0; j < 3; j++) {
         q.setFromAxisAngle(X, [.62, .86, .60][j]*loose*own[i]*(1 + .13*sin(2.7*i + j)) - (j ? .05 : .02));
         if (!j) q.premultiply(r.setFromAxisAngle(Y, -.90*fanned[i]*(1 - fan) + .035*idle));

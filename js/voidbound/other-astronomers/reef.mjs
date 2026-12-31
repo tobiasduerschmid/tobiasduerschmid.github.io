@@ -242,8 +242,15 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
   const lowSun = reflectionOn(cast.child.mesh.material, [1,.60,.22], 5, 'lowSun', .25);
   lowSun.set(0, 0, 0, 0);
   // The stalks of the ears are darker than the head. In that light they take its tone, or they would stand beside it like black slabs.
-  patched(cast.child.mesh.material, 'ear stalks in the low sun', { fragment:{ lights_fragment_end:`
-    if (vFace.x>1.5) reflectedLight.indirectDiffuse+=min(lowSunAt.w,1.)*skin.nape*vec3(.050,.085,.100)*(.65+.7*smoothstep(-.6,.9,dot(normal,normalize(mat3(viewMatrix)*vec3(-.1,.9,.1)))));` } });
+  patched(cast.child.mesh.material, 'ear stalks and wing in the low sun', { fragment:{
+    lights_fragment_end:`
+      if (vFace.x>1.5) reflectedLight.indirectDiffuse+=min(lowSunAt.w,1.)*skin.nape*vec3(.050,.085,.100)*(.65+.7*smoothstep(-.6,.9,dot(normal,normalize(mat3(viewMatrix)*vec3(-.1,.9,.1)))));`,
+    // Soften only the hottest transmitted light on the unmarked wing.
+    opaque_fragment:`
+      float highWing=smoothstep(.20,.60,vRest.x)*(1.-skin.limb)*step(vFace.x,.5);
+      float sheen=smoothstep(.22,1.20,gl_FragColor.r);
+      gl_FragColor.rgb*=1.-.29*highWing*sheen*min(lowSunAt.w,1.);`,
+  } });
   // Behind whoever looks in lies the open sea. Its last blue light falls on the back, and on the eyes when a head turns away from the room.
   const openSea = [cast.child, cast.astronomer, cast.little].map(({ mesh }) => reflectionOn(mesh.material, [.20,.52,1], 4, 'openSea', .3));
   for (const sea of openSea) sea.set(-15, 2, -9, 0);

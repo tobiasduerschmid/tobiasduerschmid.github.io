@@ -122,6 +122,13 @@ function rolling(scene, bed, shared, count) {
       beginnormal_vertex:`
         { vec3 stands=instanceMatrix[3].xyz; float r=instanceMatrix[0].x, own=fract(stands.x*71.3+stands.z*37.1);
           float a=${(2*Math.PI/SWING).toFixed(5)}*seconds-.5*own, goes=(.010+.030*own*own)*sin(a), hop=abs(sin(a*7.+own*20.))*pow(abs(cos(a)),3.)*r*2.2*own;
+          // Three coarser grains crest in the forward swing and lodge on
+          // the lee slope. Sample the moving bed even after they settle.
+          if (gl_InstanceID<3) {
+            float t=smoothstep(8.43,9.88,seconds-.085*float(gl_InstanceID));
+            goes=.086*t;
+            hop=1.35*r*sin(3.14159*t)*abs(sin(t*10.+own));
+          }
           vec2 p=stands.xz+vec2(goes,.2*goes*(own-.5)); vec4 b=textureLod(bed,bedPlace(p),0.);
           rollsTo=vec3(p.x,b.r+swells(p)+r*.72+hop,p.y); rolled=turned(-goes/r*.5+own*40.,own*90.); objectNormal=rolled*objectNormal; }`,
       begin_vertex:'transformed=rolled*transformed+(rollsTo-instanceMatrix[3].xyz)/instanceMatrix[0].x;' },
@@ -137,6 +144,12 @@ function rolling(scene, bed, shared, count) {
     const a = random()*2*Math.PI, r = 1.5*Math.sqrt(random())*random()**.35, size = (.0004 + .0009*random()**3)*(i<4600?1:.48);
     grains.setMatrixAt(i, pose.makeScale(size, size, size).setPosition(-.3 + r*Math.cos(a), 0, .75 + r*Math.sin(a)));
     grains.setColorAt(i, color.setRGB(...tones[Math.floor(random()**1.4*tones.length)]).multiplyScalar(.75 + .5*random()));
+  }
+  // Beside the dark pebble at (.42,.22). Reuse the first three instances
+  // at every quality, keeping the rest of the bed and the water unchanged.
+  for (const [i,x,z,r] of [[0,.189,.232,.0020],[1,.199,.250,.0016],[2,.204,.268,.00185]]) {
+    grains.setMatrixAt(i, pose.makeScale(r,r,r).setPosition(x,0,z));
+    grains.setColorAt(i, color.setRGB(.68,.52,.27));
   }
   grains.name = 'rolling grains';
   grains.frustumCulled = false;

@@ -124,6 +124,7 @@ export async function createModels({ renderer, rest }) {
     // Expose for the spiral as the camera enters it, then bring back
     // the outer web as the full sphere comes back into view.
     const closeUp = ease(3.85,6.1,time)*(1-ease(9.75,12.45,time));
+    glass.light.retreat.value = ease(9.9,11.3,time);
     glass.light.brightness.value = (1.22-.19*born)*(1-.69*closeUp);
     glow.color.copy(afterglow).lerp(gold, run);
     glow.intensity = 43*ember+78*run+39*swell;

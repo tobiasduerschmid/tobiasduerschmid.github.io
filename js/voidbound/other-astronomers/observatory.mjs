@@ -4,6 +4,7 @@ import { keeper, writers } from './lantern-heads.mjs';
 import { outside } from './lantern-outside.mjs';
 import { nightWatch } from './night-watch.mjs';
 import { planetarium } from './planetarium.mjs';
+import { patched } from './reef-surface.mjs';
 import { reflectionOn } from './reef-reflection.mjs';
 import { glassAt, rotunda } from './rotunda.mjs';
 import { inGroup } from './set.mjs';
@@ -16,6 +17,17 @@ import { underWater } from './water.mjs';
 function astronomer(scene) {
   const self = createSwimmer({ marked:true, seed:0, braced:true }), mirrored = createSwimmer({ marked:true, seed:0, braced:true }), behind = inGroup(scene, [0, 0, 2*(glassAt + .06)]);
   behind.scale.z = -1; behind.add(mirrored.root); scene.add(self.root); self.root.traverse(part => { part.castShadow = part.receiveShadow = true; });
+  const graze = { value:0 };
+  // The blue instrument grazes the edge of the first ivory mark. Follow
+  // the pigment as the wing bends, including in the mirror image.
+  for (const one of [self, mirrored]) {
+    patched(one.mesh.material, 'pearl by the instrument', { uniforms:{ graze }, fragmentDeclare:'uniform float graze;\n', fragment:{ lights_fragment_end:`
+      if (graze > 0. && vRest.z < .01 && vRest.x < -.28 && skin.limb < .5) {
+        float edge = 1.-smoothstep(.025,.19,abs(spots(0.)-.93));
+        float facing = smoothstep(-.425,-.34,vRest.x)*smoothstep(.05,.45,vUp);
+        reflectedLight.indirectSpecular += vec3(.012,.13,.26)*graze*edge*facing;
+      }` } });
+  }
   const [hand, image] = [self, mirrored].map(one => reflectionOn(one.mesh.material, ice.toArray(), .54));
   function glassLight(x, y, z, power) {
     hand.set(x, y, z, power);
@@ -30,6 +42,7 @@ function astronomer(scene) {
   return { glassLight, plateLight, fineness(level) { behind.visible = level > 0; }, pose(time, at, turn, pose) {
     for (const { root, swim } of [self, mirrored]) { root.position.set(...at); root.rotation.set(...turn, 'YXZ'); root.scale.setScalar(1.25); swim(time, pose); }
   }, acts(shot, seconds, places) {
+    graze.value = shot === 'watch' ? 1-T.MathUtils.smoothstep(seconds,1.1,3.2) : 0;
     for (const one of [self, mirrored]) play(shot, 'astronomer', one, seconds, places);
   } };
 }

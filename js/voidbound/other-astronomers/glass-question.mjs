@@ -135,7 +135,7 @@ export async function question({ renderer, room, world, panes, sparks, camera, l
     // The wide view and the hand's entrance are clear. Inside .96 m
     // reveal the operator and tighten the view around both grips.
     const near = 1-ease(.26, .96, gap);
-    return { strength:(.52+.33*near)*near, span:2.54-.96*near };
+    return { strength:(.52+.33*near)*near, span:2.54-.96*near, catchlight:ease(.65, 1, near) };
   }
   const parts = [desk, light, back, near, shine, plate.pane, plate.sparks];
   return { update, reflection, show(on) { shown = on; for (const part of parts) part.visible = on; }, dispose() { around.dispose(); shadow.dispose(); } };

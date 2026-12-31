@@ -128,7 +128,7 @@ const spread = `
 /** The gathered matter as light. */
 const webLight = `
   uniform sampler2D fine, wide;
-  uniform float brightness, fire, ember;
+  uniform float brightness, fire, ember, retreat;
   // Deep blue where there is a little matter, gold where there is much, and a warm white in the hearts of the knots. Each grows out
   // of the one before without a border, over a thousandfold of density.
   vec3 tones(float u){
@@ -139,7 +139,8 @@ const webLight = `
   vec4 webAt(vec2 at){
     vec4 m=texture(fine,at)+texture(wide,at);
     float u=log(1.+.9*m.z*fire)/log(330.);
-    vec3 rgb=tones(u);
+    // Only the dense gold knots compete with the retreating spiral.
+    vec3 rgb=tones(u)*(1.-.34*retreat*smoothstep(.48,.88,u));
     // The mist still glows a little from the beginning of the world, and warmest where it is densest. Then it cools.
     float gathered=m.z/(m.x*1.05+.02);
     float breath=smoothstep(.95,1.75,gathered)*smoothstep(.1,1.,m.x);
@@ -218,7 +219,7 @@ export function webSheet(web, { fire = 1, additive = true, wall } = {}) {
   const material = new T.ShaderMaterial({
     glslVersion:T.GLSL3, transparent:additive, depthTest:!!wall, depthWrite:false, side:wall ? T.BackSide : T.FrontSide,
     ...additive ? { blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneFactor } : {},
-    uniforms:{ fine:{value:web.fine}, wide:{value:web.wide}, fire:{value:fire}, ember:{value:0}, brightness:{value:1} },
+    uniforms:{ fine:{value:web.fine}, wide:{value:web.wide}, fire:{value:fire}, ember:{value:0}, brightness:{value:1}, retreat:{value:0} },
     vertexShader:`out vec4 clip; void main(){
       clip=${wall ? 'projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.)' : 'vec4(position.xy,0.,1.)'};
       gl_Position=clip;

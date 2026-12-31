@@ -139,6 +139,7 @@ export async function createGlassBench({ renderer, rest }) {
   function light(time) {
     // The sheet goes through the layers from the front to the back. Then the slit opens, and the whole glass is full of light.
     const opens = ease(17.9, 19.5, time), at = .0082-.0118*ease(11.0, 16.2, time)*.98+.0036*ease(16.2, 17.6, time), thick = .00072+.0128*opens, strong = 2.4*(1-.55*opens);
+    plate.look.amberCut.value = .42*opens;
     plate.look.sheet.value.set(at, .0065*(1-opens), .0045*(1-opens), thick);
     // A narrow cool beam isolates the writing. Opening the slit lets amber through to the drawing.
     plate.look.sheetLight.value.setRGB(.66+.30*opens, 1.16-.22*opens, 1.34-.42*opens).multiplyScalar(strong);

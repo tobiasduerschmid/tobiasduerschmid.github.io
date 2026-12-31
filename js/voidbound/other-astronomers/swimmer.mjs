@@ -125,13 +125,14 @@ function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, gold = f
    *  bank     -1 to 1: lies along a curve to the left or the right
    *  reach    arms laid back along the body (0) or stretched forward (1); left and right for one of them alone
    *  spread   how far the fingers stand apart; point: one stays straight and the others close; palm 1: held up against a pane
+   *  relax    draw just the two outside fingers of the right hand closer together, keeping the palm in place
    *  look     both wings open and turn their hollow sides forward: the way in which it looks at something
    *  lean     a wing laid flat against a pane .6 units ahead of the shoulders, as { left, right }; the body turns aside to do it
    *  speak    how clearly it speaks with its skin. Tone 0 is a calming outward wave, 1 an inward inquiry and 2 a ripple of wonder.
    *  phraseTime seconds since the start of a display, or -1 to follow its own rhythm
    *  hand the right one at a given place, whatever the body does: { wrist, turn, out }, see holdAt() in builder-arms.mjs
    *  touch palm centre and six pad centres for a braced left hand, before mirroring */
-  function swim(seconds, { strokeTime, energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, speak = 0, tone = 0, phraseTime = -1, grip, touch, hand } = {}) {
+  function swim(seconds, { strokeTime, energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, relax = 0, point = 0, palm = 0, look = 0, lean = 0, speak = 0, tone = 0, phraseTime = -1, grip, touch, hand } = {}) {
     if (follows && drawn !== film.fineness) take(film.fineness);
     // Nobody has asked for a coarser body since the last picture: this is another scene.
     if (!asked) coarsely(0);
@@ -142,7 +143,7 @@ function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, gold = f
     skin.voice.set(speak, tone);
     skin.phraseTime.value = phraseTime;
     school?.swim(skin.swim);
-    limbs.pose(own, { reach:right, spread, point, palm, look, at:hand }, { reach:left, spread, point, palm, look, touch }, grip);
+    limbs.pose(own, { reach:right, spread, relax, point, palm, look, at:hand }, { reach:left, spread, point, palm, look, touch }, grip);
     if (!school) tellArms(skin.moving.armsNow.value, limbs.matrices);
   }
   /** How much this computer can draw: 2, 1 or 0, as in frame.fineness. May change at any time. */

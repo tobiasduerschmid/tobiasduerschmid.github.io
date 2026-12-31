@@ -74,11 +74,23 @@ const near = (uniforms, operator) => wall(uniforms, { name:operator ? 'near subm
   if (operator) Object.assign(shader.uniforms, operator.uniforms);
   shader.fragmentShader = (operator ? inGlass : wetGlass) + '\n' + shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      float film=0.;
+      float film=0., runnel=0.;
       { float round_=atan(vAt.z,vAt.x)/6.2831853, tall=vAt.y;
         vec2 q=vec2(round_*9.,tall*.045), g=vec2(round_*31.,tall*.004);
         vec3 r=texture2D(rills,q+vec2(0.,seconds*.62)).xyz, r2=texture2D(rills,q*vec2(2.7,2.1)+vec2(.37,seconds*1.05)).xyz, still_=texture2D(rills,g).xyz;
         float wet=running*dry(); film=wet*smoothstep(.40,.72,r.z*.6+r2.z*.4);
+        // One runnel on the sunset side reaches the 19.25 m band and
+        // breaks into drops. The surface ripples supply its irregular edge.
+        float acrossPane=vAt.x+.86*vAt.z;
+        float footprint=fwidth(acrossPane);
+        if (wet>0. && vAt.z>0. && seconds>7.68 && seconds<8.26) {
+          float lip=tall-19.25, head=22.*(seconds-7.96);
+          float across=acrossPane+.08*sin(tall*3.1)+.12*(r.x-.5);
+          float line=(1.-smoothstep(.028,.13+footprint,abs(across)))*.22/(.22+footprint);
+          float broken=smoothstep(.18,.65,r2.z+smoothstep(-.35,.42,lip));
+          runnel=wet*line*broken*smoothstep(-.36,.20,lip+head)*(1.-smoothstep(1.1,4.8,lip+head))
+            *smoothstep(-1.45,.08,lip)*(1.-smoothstep(3.,5.6,lip))*(.48+.52*r2.z);
+        }
         vec3 up=normalize(mat3(viewMatrix)*(transpose(mat3(axis))*vec3(0.,1.,0.))), across_=normalize(cross(up,normal));
         vec2 slope=(still_.xy-.5)*.030*(1.-smoothstep(.0,.06,fwidth(round_*31.)))+wet*((r.xy-.5)*.55+(r2.xy-.5)*.35);
         ${engrave(`
@@ -102,6 +114,7 @@ const near = (uniforms, operator) => wall(uniforms, { name:operator ? 'near subm
         float hides=mix(.012+.10*across*across*across,.02+.20*across*across*across,a)+film*.10;
         vec3 edge=vec3(.10,.30,.23)*totalDiffuse*hides*2.5;
         outgoingLight=totalSpecular*mix(.35,1.,a)*(1.+film)+edge+film*totalDiffuse*.16;
+        outgoingLight+=sunLight*runnel*.67;
         ${operator ? `if (a<1.) {
           // The lining wraps the observation deck in twelve broad flutes.
           // Each is almost flat by its rib and curves away between ribs.

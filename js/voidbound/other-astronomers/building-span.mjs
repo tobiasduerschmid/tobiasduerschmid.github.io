@@ -15,18 +15,23 @@ const nozzle = 1.88;
 
 // The metal stops exactly at the two torches. The short hot trail follows
 // the moving head even as it decelerates at the receiving ring.
-function drawnMetal(front, cooling) {
+function drawnMetal(front, cooling, arcs) {
   const material = bronze({ silt:0, wear:1.1, scale:.5 });
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material,shader,renderer);
+    shader.uniforms.arcs = arcs;
     shader.uniforms.front = front;
     shader.uniforms.cooling = cooling;
-    shader.vertexShader = 'varying float lengthwise;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n lengthwise = (instanceMatrix * vec4(position,1.)).y;');
-    shader.fragmentShader = 'uniform float front, cooling; varying float lengthwise;\n'+shader.fragmentShader
+    shader.vertexShader = 'varying float lengthwise, railHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n lengthwise = (instanceMatrix * vec4(position,1.)).y; railHeight = position.z;');
+    shader.fragmentShader = 'uniform float front, cooling; uniform vec2 arcs; varying float lengthwise, railHeight;\n'+shader.fragmentShader
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n float behind = front-abs(lengthwise); if(behind < 0.) discard;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        // The two arcs on each moving head reflect off the upper chords.
+        float arc = lengthwise < 0. ? arcs.x : arcs.y;
+        float bounce = arc*smoothstep(.31,.42,railHeight)*exp(-behind*4.8);
+        totalEmissiveRadiance += vec3(.06,.59,1.48)*bounce;
         float heat = cooling*exp(-behind*4.8);
         totalEmissiveRadiance += vec3(3.,.45,.038)*heat+vec3(5.,3.5,1.8)*heat*heat*heat;`);
   };
@@ -135,6 +140,7 @@ export async function createSpan({ scene, light, shell }) {
     inspectionRun(-1,-1,4.82), inspectionRun(1,-1,4.42),
   ];
   const [parts, weavers] = await Promise.all([model('building-girder'),createWeavers(2+inspections.length, { starWay:light.star.way })]);
+  const arcs = { value:new T.Vector2() };
   const root = inGroup(scene), stock = inGroup(root), front = {value:0}, cooling = {value:1};
   root.add(weavers.root);
   const reflected = new T.DirectionalLight(0xff9251,3.5);
@@ -144,7 +150,7 @@ export async function createSpan({ scene, light, shell }) {
   root.add(reflected,rim);
   stock.rotation.z = -Math.PI/2;
   stock.scale.set(rail.section,1,rail.section);
-  copies(stock,parts.wire,drawnMetal(front, cooling),12,(p,i) => p.position.y=(i-5.5)*pitch);
+  copies(stock,parts.wire,drawnMetal(front, cooling, arcs),12,(p,i) => p.position.y=(i-5.5)*pitch);
 
   // Each side of the triangular lattice has one truss. The robots close
   // the last open side between two fields already mounted on their rails.
@@ -204,9 +210,11 @@ export async function createSpan({ scene, light, shell }) {
       heads[i].position.x=side*(along+nozzle*size);
       const height = 1.24+.058*Math.sin(phase);
       const welding = 1-ease(dock-.03,dock+.06,part);
+      const pulse = .55+welding*(.97+.18*Math.cos(phase*1.5));
+      arcs.value.setComponent(i,welding*pulse);
       weavers.pose(i,vector(side*along,0,rail.top+height*size),facing,{
         draw:side*nozzle, wheel:side*along/(size*.102), height,
-        tilt:.27+.09*Math.sin(phase), phase, welding, pulse:.55+welding*(.97+.18*Math.cos(phase*1.5)),
+        tilt:.27+.09*Math.sin(phase), phase, welding, pulse,
       });
     }
     inspections.forEach((run,i) => run(weavers,i+2,seconds,part));

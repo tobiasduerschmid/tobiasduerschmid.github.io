@@ -90,7 +90,7 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     const all = warm.reduce((a, b) => a + b)/5, full = ease(137.6, 145, time)*all;
     lit(mix(8, 11, full), {
       sort:ease(116.7, 119.7, time), sink:ease(119.8, 121.8, time), part:ease(121.2, 124.1, time), warm, strength:mix(1, 1.35, all),
-      dark:mix(mix(.63, .97, ease(119.4, 122.5, time)), .99, full), edge:mix(1, .55, ease(121, 124, time)), light:mix(.42, 3.52, full), haze:.39*(1 - ease(115.2, 118.6, time)),
+      dark:mix(mix(.63, .97, ease(118.9, 122, time)), .99, full), edge:mix(1, .55, ease(121, 124, time)), light:mix(.42, 3.52, full), haze:.39*(1 - ease(115.2, 118.6, time)),
     }, mix(1, 1.5, full));
     const [px, py, pz] = swimmerAt(time), [rx, ry, rz] = swimmerTurn(time);
     lookThrough(eye(time), aim(time), opening(time)[0], mix(.7, .25, ease(121, 124, time)), [[px, py, pz], ease(112.2, 114.6, time)]);
@@ -115,7 +115,7 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     lookThrough([mix(-1.6, 0, ease(0, 9.5, s)), mix(1.0, eyeLevel, ease(0, 9.5, s)), mix(5.0, 5.6, ease(0, 9.5, s))], [mix(-.7, 0, ease(0, 9.5, s)), .66, glassAt], 40, .25);
     // One palm lies on the plate and takes it along.
     plateLight(x, y, z, mix(1.18, .74, aligned));
-    swimmer(clock, [-4.1 + x, -1.25 + y, atPlate + z], [.06, -.10, .05], { energy:.25, left:.3, right:.9, palm:1, ...signal(s, 6, 1, .64, 4) }); room.beam(.16, [-4.1, -1.2, -1.7]);
+    swimmer(clock, [-4.1 + x, -1.25 + y, atPlate + z], [.06, -.10, .05], { energy:.25, left:.3, right:.9, palm:1, relax:ease(8.83, 9.2, s), ...signal(s, 6, 1, .64, 4) }); room.beam(.16, [-4.1, -1.2, -1.7]);
     sky.show(.35);
   }
 
@@ -132,7 +132,7 @@ export function nightWatch({ scene, room, glass, other, sky, far, heads, keep, c
     other.group.visible = true; other.move(0, 0, 0); other.brightness(.55*(1 - .8*out));
     lookThrough([0, mix(eyeLevel, -1.6, down), mix(5.6, 6.6, down)], [0, mix(.66, .95, down), mix(glassAt, -2.6, down)], mix(40, 60, down), mix(.25, .30, down));
     const push = .043*ease(.12, .9, s)*(1 - ease(1.3, 2.5, s));
-    swimmer(clock, [mix(-4.1, 0, come), mix(-1.25, below - .91*come, sinks), mix(atPlate, -.5, come) + push], [mix(.06, .98, come), -.10*(1 - come), .05*(1 - come)], { energy:mix(.25, .35, come), left:mix(.3, .2, come), right:mix(.9, .2, ease(.2, 3, s)), palm, look:.72*ease(3, 6, s), ...signal(s, 3.5, 2, 1.18, 5.8) });
+    swimmer(clock, [mix(-4.1, 0, come), mix(-1.25, below - .91*come, sinks), mix(atPlate, -.5, come) + push], [mix(.06, .98, come), -.10*(1 - come), .05*(1 - come)], { energy:mix(.25, .35, come), left:mix(.3, .2, come), right:mix(.9, .2, ease(.2, 3, s)), palm, relax:palm, look:.72*ease(3, 6, s), ...signal(s, 3.5, 2, 1.18, 5.8) });
     room.beam(.16*(1 - come), [-4.1, -1.2, -1.7]); sky.show(mix(.35, 3.25, down), out);
   }
 

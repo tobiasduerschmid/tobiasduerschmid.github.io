@@ -116,7 +116,7 @@ function store(scene, sheet, places, shown) {
     vertexShader:`
       in vec3 place; in vec2 own;
       uniform float kinds,shown;
-      flat out vec2 cell,seed; flat out float power,depth;
+      flat out vec2 cell,seed; flat out float power,depth,polish;
       out vec3 ray; flat out vec3 centre;
       void main(){
         vec3 axis=normalize(place-cameraPosition);
@@ -127,13 +127,16 @@ function store(scene, sheet, places, shown) {
         float n=floor(own.x*kinds);
         cell=vec2(mod(n,${across.toFixed(1)}),${(down-1).toFixed(1)}-floor(n/${across.toFixed(1)}));
         seed=own; depth=length(centre);
+        // A softer polish on the neighbouring globe below the coral.
+        // Select it in the vault, so the reflection travels with the glass.
+        polish=1.-smoothstep(1.,4.,length(place-vec3(14.5,-8.88,-1.60)));
         // Moving out of the first world, our eyes slowly adjust to its neighbours.
         float band=.5+.5*cos(atan(place.y,place.x)*3.+.031*place.z);
         power=shown*(.48+1.31*band*band)*(.65+.84*own.y)*exp(-depth*.016);
       }`,
     fragmentShader:`
       uniform sampler2D worlds;
-      flat in vec2 cell,seed; flat in float power,depth;
+      flat in vec2 cell,seed; flat in float power,depth,polish;
       in vec3 ray; flat in vec3 centre; out vec4 color;
       void main(){
         vec3 d=normalize(ray);
@@ -172,12 +175,12 @@ function store(scene, sheet, places, shown) {
         vec3 r=reflect(d,normal);
         float arc=dot(normal,source);
         float reflection=max(0.,dot(r,normalize(vec3(-.6,.81,.22))));
-        float focus=1./(1.+180.*pixel*pixel);
+        float focus=(1.-.48*polish)/(1.+180.*pixel*pixel);
         float sparkle=pow(reflection,520.*focus)*(7.4*focus)+pow(reflection,29.)*.19;
         float edge=pow(1.-f,2.4);
         vec3 light=mix(vec3(.052,.48,1.36),vec3(.21,.23,1.02),seed.x);
         vec3 sun=vec3(1.,.54,.145);
-        vec3 rim=light*(.12+.51*max(0.,-arc))*edge+sun*5.6*pow(max(0.,arc),6.)*edge;
+        vec3 rim=light*(.12+.51*max(0.,-arc))*edge+sun*(5.6-2.25*polish)*pow(max(0.,arc),6.-1.7*polish)*edge;
         // Other lamps reflected in two broken lines on the glass.
         float row=sin(atan(r.x,r.z)*25.+3.*seed.x);
         float material=1.-smoothstep(.009,.045,pixel/max(.24,f));

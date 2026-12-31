@@ -5,6 +5,7 @@
 //   vessel.update({ seconds,                        a pure function of what you say here
 //     fineness:2,    frame.fineness: 2 everything, 1 and 0 light models
 //     lamp:1,        the light inside
+//     crownLight:0,  sunlight grazing the upper brass collar, 0 to 1
 //     fire:0,        engines, 0 to 1
 //     air:1,         what the engines burn into: 1 at the sea, 0 in space
 //     open:0,        the crew's wings: 0 folded, 1 wide open
@@ -23,7 +24,7 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { model } from './assets.mjs';
 import { bronze, nacre } from './materials.mjs';
 import { copies, inGroup, tau, vector } from './set.mjs';
-import { pressureCase } from './vessel-case.mjs';
+import { crownHeight, pressureCase } from './vessel-case.mjs';
 import { createCrew } from './vessel-crew.mjs';
 import { createFire } from './vessel-fire.mjs';
 import { createHull } from './vessel-glass.mjs';
@@ -78,14 +79,23 @@ function lantern(material) {
 
 /** The shipyard casts the exterior mechanisms as one bay. The thin sheet
  * edges and buried pipes keep their baked contact shading as the sun moves. */
-function fittings(shape, lamp) {
+function fittings(shape, lamp, crown) {
   const alloy = new T.MeshStandardMaterial({ metalness:1, side:T.DoubleSide });
   alloy.onBeforeCompile = shader => {
     shader.uniforms.cabinLight = lamp.lampLight;
+    shader.uniforms.crown = crown;
+    // The upper brass collar meets one shaft of sunlight between the
+    // towers. Use the assembled hull coordinates across all twelve bays.
+    const glint = `
+      vec3 p = (instanceMatrix*vec4(position,1.)).xyz;
+      float hoop = 1.-smoothstep(.27,.34,abs(p.y-${crownHeight}));
+      float lit = smoothstep(.50,.99,dot(p.xz,vec2(-.46,.888))/max(.01,length(p.xz)));
+      sunlight = crown*hoop*lit*surface.x;
+    `;
     const local = engrave('varying vec3 local;\n');
-    shader.vertexShader = local + 'attribute vec4 tint, surface; varying vec4 trim, enamel;\n' + shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntrim = surface; enamel = tint;' + engrave('local=position;'));
-    shader.fragmentShader = local + finishFor('bronze') + 'varying vec4 trim, enamel; uniform vec3 cabinLight;\n' + shader.fragmentShader
+    shader.vertexShader = local + 'attribute vec4 tint, surface; varying vec4 trim, enamel; uniform float crown; varying float sunlight;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntrim = surface; enamel = tint;' + engrave('local=position;') + glint);
+    shader.fragmentShader = local + finishFor('bronze') + 'varying vec4 trim, enamel; uniform vec3 cabinLight; varying float sunlight;\n' + shader.fragmentShader
       .replace('#include <map_fragment>', `
         diffuseColor.rgb *= enamel.rgb*(.34+.66*trim.x);
         totalEmissiveRadiance = enamel.rgb*trim.a*(1.1+2.8*cabinLight.r);
@@ -97,6 +107,7 @@ function fittings(shape, lamp) {
         float rim=1.-clamp(dot(normal,geometryViewDir),0.,1.);
         vec3 bounce=mix(cabinLight*vec3(.105,.09,.11),vec3(.27,.53,.73),rim*rim);
         reflectedLight.indirectDiffuse+=enamel.rgb*bounce*trim.x;
+        reflectedLight.directSpecular+=vec3(31.,14.,4.)*sunlight;
         reflectedLight.indirectSpecular*=trim.x;`);
   };
   const parts = twelve(shape, alloy);
@@ -130,6 +141,7 @@ export async function createVessel({ crew:manned = true, looksFrom, operator } =
   const profile = about.wall.filter(([y]) => y > about.low + 2)
     .filter((_, i, all) => film.ultra || i % 2 === 0 || i === all.length - 1).map(([y, r]) => [r, y]);
   const metal = grownBronze(lamp), hull = await createHull(round(profile, opticsSize(96,480)), lamp, operator), fire = createFire(about.engines);
+  const crown = { value:0 };
   const inside = new T.Mesh(shapes.inside, metal), glow = new T.MeshBasicMaterial({ color:0xffffff }), shell = lantern(nacre({ glow:.02, scale:2.6, envMapIntensity:.25 }));
   inside.receiveShadow = inside.castShadow = true;
   // The player shadows simplified ribs. For the master use the actual lattice.
@@ -144,8 +156,8 @@ export async function createVessel({ crew:manned = true, looksFrom, operator } =
     trim = covers.trim;
     root.add(twelve(covers.plates, covers.material));
   }
-  root.add(fittings(pressureCase(about.wall),lamp));
-  root.add(fine, light, shadow, engines, fittings(trim, lamp), inside, new T.Mesh(stem(about.bulk), glow), ...hull.meshes, fire.mesh);
+  root.add(fittings(pressureCase(about.wall), lamp, crown));
+  root.add(fine, light, shadow, engines, fittings(trim, lamp, crown), inside, new T.Mesh(stem(about.bulk), glow), ...hull.meshes, fire.mesh);
   for (const tank of about.tanks) root.add(new T.Mesh(egg(tank), shell));
   // Two lamps for whatever is no metal: the crew, and the tanks from between them.
   const cabin = new T.PointLight(new T.Color(...warm), 0, 26, 1.6), below = new T.PointLight(new T.Color(...warm), 0, 22, 1.6);
@@ -157,8 +169,9 @@ export async function createVessel({ crew:manned = true, looksFrom, operator } =
   const drifting = createCabinWater(about, hull.uniforms);
   root.add(drifting.mesh);
 
-  function update({ seconds, fineness = 2, lamp:bright = 1, fire:power = 0, air = 1, open = 0, close = true, manned:seen = true, glass = 1, sea = -1e9, running = 0, clear = 1, drift = 1, sun }) {
+  function update({ seconds, fineness = 2, lamp:bright = 1, fire:power = 0, air = 1, open = 0, close = true, manned:seen = true, glass = 1, crownLight = 0, sea = -1e9, running = 0, clear = 1, drift = 1, sun }) {
     root.updateWorldMatrix(true, false);
+    crown.value = crownLight;
     lamp.axis.value.copy(root.matrixWorld).invert();
     lamp.lampLight.value.setRGB(...warm).multiplyScalar(1.5*bright);
     glow.color.setRGB(1, .60, .27).multiplyScalar(3.4*bright);

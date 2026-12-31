@@ -1,6 +1,7 @@
 // The same operator is visible in the glass of the instruments. Work in
 // camera space so the centre of the objective is always the shooting eye.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { patched } from './reef-surface.mjs';
 import { wetGlass } from './glass-optics.mjs';
 import { createRecordingSwimmer } from './swimmer.mjs';
 import { recordingCamera } from './recording-camera.mjs';
@@ -9,6 +10,15 @@ import { formatOf } from './light-fineness.mjs';
 const vector = (...xyz) => new T.Vector3(...xyz);
 async function operator(format) {
   const rig = recordingCamera(), swimmer = await createRecordingSwimmer({ seed:17, best:format.best });
+  const catchlight = { value:0 };
+  // Only lift light already reflected by the cornea. In the mirror the
+  // operator's right eye is on the right of the lens.
+  patched(swimmer.mesh.material, 'operator catchlight', {
+    uniforms:{ catchlight }, fragmentDeclare:'uniform float catchlight;\n',
+    fragment:{ lights_fragment_end:`
+      if (skin.eye>.5 && vViewPosition.x>0.)
+        reflectedLight.directSpecular*=1.+catchlight*vec3(.32,.76,1.05);` },
+  });
   const {root} = swimmer, pivot=vector(), scale=1.18;
   const {x_center, depth, radius} = rig.userData.handle;
   // The luminous collars throw a little light across the curled fingers.
@@ -24,7 +34,8 @@ async function operator(format) {
   const grip = { wrist, pitch:0, offset:wrist.x-x_center/scale, depth:(wristDepth-depth)/scale, radius:radius/scale };
   root.scale.setScalar(scale);
   rig.add(root);
-  function operate(t) {
+  function operate(t, glint) {
+    catchlight.value=glint;
     const pitch = -.61+.053*Math.sin(1.6*t);
     root.rotation.x = pitch;
     // Pivot on the handles as each wingstroke lifts the swimmer.
@@ -138,7 +149,7 @@ export async function recordingMirror(renderer, { close = false } = {}) {
     rig.add(light,light.target);
   }
   const normal=vector();
-  function update(camera,t,active,meters,{ axis, span=3.6 }={}) {
+  function update(camera,t,active,meters,{ axis, span=3.6, catchlight=0 }={}) {
     uniforms.silver.value=0;
     if (!active || !renderer || meters<=0 || meters>=32) return;
     const eyePoint=camera.position;
@@ -160,7 +171,7 @@ export async function recordingMirror(renderer, { close = false } = {}) {
     eye.updateProjectionMatrix();
     rig.position.copy(eyePoint);
     rig.quaternion.copy(camera.quaternion);
-    operate(t);
+    operate(t,catchlight);
     draw(reflected,eye,close ? side : undefined);
   }
   function dispose(){

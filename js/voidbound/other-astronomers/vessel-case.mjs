@@ -8,6 +8,8 @@ const deep = [.012,.031,.052,.63,.36,0], jade = [.013,.18,.195,.53,.28,0];
 const pearl = [.65,.67,.51,.36,.29,0], turquoise = [.032,.66,.77,.24,.24,.49];
 const amber = [1,.45,.083,.18,.29,.77];
 
+export const crownHeight = 33.81;
+
 export function pressureCase(wall) {
   const points = [], shade = [], surface = [], index = [];
   function radius(y) {
@@ -103,7 +105,7 @@ export function pressureCase(wall) {
   leaf(19.66,24.95,.21,.19,jade,turquoise);
   collar(26.03,.27,.24,turquoise);
   leaf(26.45,38.86,.37,.24,jade,amber);
-  collar(33.81,.26,.28,amber);
+  collar(crownHeight,.26,.28,amber);
   leaf(39.38,44.37,.33,.16,pearl,copper);
 
   const shape = new T.BufferGeometry();

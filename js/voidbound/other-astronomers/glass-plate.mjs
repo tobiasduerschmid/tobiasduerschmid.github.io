@@ -27,7 +27,7 @@ varying vec3 here,faces; void main(){ here=position; faces=normal; gl_Position=p
 const paneFragment = operator => `
 varying vec3 here,faces;
 uniform vec3 eye,halfOf,mist,rim,lampFrom,lampLight; uniform float ior,worn; uniform vec4 sheet; uniform vec3 sheetLight;
-uniform sampler2D behind,touched; uniform samplerCube around; uniform mat4 toScreen,modelMatrix; uniform vec2 screen; uniform float beyond,clear,fine; uniform vec4 fields; uniform vec3 fieldLight;
+uniform sampler2D behind,touched; uniform samplerCube around; uniform mat4 toScreen,modelMatrix; uniform vec2 screen; uniform float beyond,clear,fine,amberCut; uniform vec4 fields; uniform vec3 fieldLight;
 #ifdef CONTACTS
 uniform vec4 contacts[CONTACTS];
 #endif
@@ -182,6 +182,10 @@ void main() {
   vec3 left=vec3(transmission*(1.-back)), p=clamp(here,-halfOf,halfOf), way=refract(d,n,1./ior);
   stretch(p,way,left,light,ior); if (fine > .5 && left.g > .01) { stretch(p,way,left,light,ior); if (fine > 1.5 && left.g > .01) { stretch(p,way,left,light,ior); if (left.g > .01) stretch(p,way,left,light,ior); } }
   `}
+  // The case lamp is seen through both faces. Shade its amber pool
+  // before adding the surface texture and the separate gold engraving.
+  float amber=smoothstep(.006,.085,light.r-light.b);
+  light*=1.-amberCut*amber*face*smoothstep(.0,.055,here.y)*(1.-smoothstep(.02,.065,abs(here.x)));
   // Dust and fingers have left something on the face, and it shows where a lamp grazes it.
   vec3 toLamp=normalize(lampFrom-here); float graze=max(0.,dot(toLamp,n))*.7+.10;
   light+=lampLight*seesLamp(here)*worn*face*graze*(skin.r*.9+skin.g*.060+skin.b*.35)/max(.02,dot(lampFrom-here,lampFrom-here));
@@ -389,7 +393,7 @@ export function createPlate({ lens, shape, touched, around, size = plateSize, io
   const shade = { get value() { return lampShadow?.picture ?? unshaded(); } };
   const shared = { ...lens.uniforms, shade, ...own({ eye:new T.Vector3(), halfOf, ior, sheet:new T.Vector4(0, 0, 0, .0004), sheetLight:new T.Color(0, 0, 0), nearest:.0004, toLamp:new T.Matrix4() }) };
   const pane = new T.Mesh(shape, new T.ShaderMaterial({ vertexShader:paneVertex, fragmentShader:paneFragment(lens.operator), uniforms:{ ...shared, ...lens.operator?.uniforms, polish:{ value:polish }, touched:{ value:touched }, around:{ value:around },
-    ...own({ mist:new T.Color(0, 0, 0), rim:new T.Color(0, 0, 0), lampFrom:new T.Vector3(0, 1, 1), lampLight:new T.Color(0, 0, 0), worn:1, beyond:.4, clear:1, fields:new T.Vector4(0, 0, 0, 0), fieldLight:new T.Color(0, 0, 0) }) } }));
+    ...own({ mist:new T.Color(0, 0, 0), rim:new T.Color(0, 0, 0), lampFrom:new T.Vector3(0, 1, 1), lampLight:new T.Color(0, 0, 0), worn:1, beyond:.4, clear:1, amberCut:0, fields:new T.Vector4(0, 0, 0, 0), fieldLight:new T.Color(0, 0, 0) }) } }));
   const sparks = new T.Group(), look = pane.material.uniforms;
   if (fineWriting) pane.material.defines.FINE_WRITING = 1;
   if (contacts) {

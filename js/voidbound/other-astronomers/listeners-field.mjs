@@ -19,8 +19,11 @@ function places(){
     return {x:r*Math.sin(a),z:-Math.abs(r*Math.cos(a)),wide:45+70*random()+r*.05};
   });
   for(let i=-20;i<=20;i++) for(let j=-24;j<=3;j++){
-    const x=spacing*(i+(j&1)*.5+.62*(random()-.5)), z=spacing*(j*row+.62*(random()-.5));
-    const heading=(random()-.5)*2.1, size=.80+.34*random(), late=random(), far=Math.hypot(x,z), lot=random();
+    let x=spacing*(i+(j&1)*.5+.62*(random()-.5)), z=spacing*(j*row+.62*(random()-.5));
+    let heading=(random()-.5)*2.1, size=.80+.34*random();
+    // Keep a sliver of water around the western fan as the camera clears the tower.
+    if (i===-1 && j===-1) { x=-45.2; z=-72.5; heading=-.68; size=.74; }
+    const late=random(), far=Math.hypot(x,z), lot=random();
     // The great fan stands alone in the foreground.
     if(far<66||far>1500||z>-30&&Math.abs(x)<75) continue;
     const company=Math.max(...groups.map(group=>Math.exp(-(((x-group.x)**2+(z-group.z)**2)/group.wide**2))));

@@ -56,16 +56,18 @@ function asking(scene, { touch, out }) {
   sameRhythm(mesh.material);
   // The luminous junction lies just under the carved face, at the hand's
   // offset along the stone. Light passes back through the thin finger pads.
-  const offset = -.44, glint = reflectionOn(mesh.material, [1,.53,.14], .46);
+  const offset = -.44, glint = reflectionOn(mesh.material, [1,.53,.14], .34);
   const junction = new T.Vector3(...touch).addScaledVector(along, offset).addScaledVector(away, -.23).addScaledVector(up, .16);
   const city = new T.Vector3(12, -9, 42);
-  glint.set(...junction, 0);
+  // The stone first shines through the lower edges of the pads. Keep the
+  // actual point of interest at the centre of the carving.
+  glint.set(junction.x, junction.y-.18, junction.z, 0);
   const ask = (seconds, time, seen) => {
     root.visible = seen && seconds < 30;
     if (!root.visible) return;
     // The broad return combines the first few pulses into one soft glint.
     const since = seconds-touched;
-    glint.w = .98*ease(-.02, .18, since)*(1-ease(.48, 1.84, since));
+    glint.w = 2.2*ease(-.02, .10, since)*(1-ease(.40, 1.64, since));
     const release = ease(touched+when.home+.4, touched+when.home+2.3, seconds);
     const near = ease(-2, touched, seconds)-.36*release;
     // Approach obliquely from the open water. The spine stays above the reaching arm.

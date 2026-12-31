@@ -24,7 +24,7 @@ const fragmentShader = `
   uniform sampler2D twin, reader;
   uniform mat4 toTwin, toReader;
   uniform vec3 twinAt, readerAt, middle;
-  uniform float shows, wall, ember;
+  uniform float shows, wall, ember, skylight;
   ${inGlass}
   vec4 seenIn(sampler2D picture,mat4 to,vec3 there,vec3 from,vec3 way){
     // The place on the ray that is as far away as the thing itself.
@@ -98,6 +98,9 @@ const fragmentShader = `
     // Towards the rim one looks through more and more glass. It is a little green, and dims what lies behind.
     float through=1.-smoothstep(.0,.40,level), body=wall*(1.-level);
     light+=vec3(.003,.0145,.033)*pow(1.-level,2.5);
+    // The skylight catches only the near left arc of the dark sphere.
+    float arc=smoothstep(.48,.86,-n.x)*(1.-smoothstep(.08,.56,abs(n.y-.06)));
+    light+=vec3(.006,.052,.132)*skylight*arc*pow(1.-level,3.);
     color=vec4(light,clamp(.55*through*through+f*.8+.03*body,0.,.96));
   }`;
 
@@ -137,7 +140,7 @@ export async function createGlass(scene, { renderer, radius, bright, dark, astro
   const balls = [bright, dark].map((at, i) => {
     const ball = new T.Mesh(shape, new T.ShaderMaterial({
       glslVersion:T.GLSL3, vertexShader, fragmentShader, transparent:true, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
-      uniforms:{ ...shared, ...operator.uniforms, ember:sheet.material.uniforms.ember, middle:{value:at}, shows:{value:i}, wall:{value:1} },
+      uniforms:{ ...shared, ...operator.uniforms, ember:sheet.material.uniforms.ember, middle:{value:at}, shows:{value:i}, skylight:{value:0}, wall:{value:1} },
     }));
     ball.position.copy(at);
     ball.renderOrder = 10;
@@ -220,6 +223,7 @@ export async function createGlass(scene, { renderer, radius, bright, dark, astro
     // Taper the faint reflection before the lens enters the model.
     operator.update(camera, time, T.MathUtils.smoothstep(distance, .55, 1.85), distance);
     // Seeking back to the unlit globes must not retain the later reflections.
+    balls[1].material.uniforms.skylight.value = T.MathUtils.smoothstep(time,12.6,14.3);
     balls[1].material.uniforms.shows.value = time > 10 ? 1 : 0;
     const moment = film.ultra ? time : Math.floor(time*often);
     if (surrounded && (time <= 10 || moment === painted)) return;

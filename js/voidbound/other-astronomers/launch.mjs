@@ -195,7 +195,8 @@ export async function createLaunch({ renderer, rest = () => {}, fineness:begin =
     sky.visible = sky.brightness > .001;
     // How many points of the picture one of the crew is high: below twenty nobody sees who is there.
     const points = 2.8*(renderer.getDrawingBufferSize(pictureSize).y/2)*camera.projectionMatrix.elements[5]/Math.hypot(...eye.map((x, i) => x - [0, vessel.about.crew.height, 0][i]));
-    vessel.update({ seconds:t, sun, fineness, manned:points > 20, glass:fineness > 0 ? 1 : ease(9.2, 10, t), sea:-shift, running:ease(moments.nose - .2, moments.nose, t)*(1 - ease(9, 10.2, t)), air:Math.exp(-high/14000), fire, open:ease(10, 11.4, t), close:t > 10.3, clear:ease(9.4, 10.8, t), drift:ease(9.4, 10.6, t) });
+    const crownLight = ease(1.33,1.89,t)*(1-ease(2.02,2.92,t));
+    vessel.update({ seconds:t, crownLight, sun, fineness, manned:points > 20, glass:fineness > 0 ? 1 : ease(9.2, 10, t), sea:-shift, running:ease(moments.nose - .2, moments.nose, t)*(1 - ease(9, 10.2, t)), air:Math.exp(-high/14000), fire, open:ease(10, 11.4, t), close:t > 10.3, clear:ease(9.4, 10.8, t), drift:ease(9.4, 10.6, t) });
     // The deep blue shade of space: what the planet and the stars send back.
     const orbit = ease(9.6, 11, t);
     // The cabin light reaches the backs of the crew. A blue reflection from

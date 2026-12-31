@@ -126,6 +126,7 @@ function glints(eyes, alone) {
           vec3 at = c+half_*.212; light = ${which === 'knot' ? 'deepKnotShine(way)*1.7' : 'deepSpokeShine(way)*1.1'}*back; float size = mix(.012,.12,instead);`}
           vec4 v = viewMatrix*vec4(at,1.); float least = 1.7*-v.z/(projectionMatrix[1][1]*screen), wide = max(size*2.,least);
           // A far glint covers less than a point. The film records it as a small faint disc.
+          light *= 1.-vec3(.34,.19,.06)*smoothstep(22.,74.,d);
           light *= exp(-deepLoss*d*.8)*min(1.,pow(size*2./wide,1.1)*2.6)*smoothstep(1.2,4.,d);
           v.z += .05; q = position.xy; v.xy += q*wide; gl_Position = dot(light,vec3(1.)) < .0006 ? vec4(0.,0.,2.,1.) : projectionMatrix*v;
         }`,
@@ -328,9 +329,12 @@ export async function createArray(rest = async () => {}, operator) {
   eyeMetal.transparent = true;
 
   const height = k => NET.height - FIRST - APART*k, exchanged = ({ x, z }, k) => k === WORKPLACE.eye && Math.hypot(x - WORKPLACE.x, z - WORKPLACE.z) < .1;
+  // Leave a diameter of open water above the passing swimmer's tail.
+  // The glass, signal light and distant glint all use the same mounting.
+  const mounting = ({ i, j }, k) => height(k) + (i === 3 && j === -1 && k === 3 ? .46 : 0);
   // Turn the eye so its nearest cage rib passes beside the reflected lens.
   const turnOf = ({ x, z }, k, chance) => Math.hypot(x - HERO.x, z - HERO.z) < .1 && k === 4 ? .032 : chance;
-  const all = Float32Array.from(lines.flatMap(line => Array.from({ length:EYES }, (_, k) => [line.x, height(k), line.z, turnOf(line, k, random()), exchanged(line, k)])).filter(eye => !eye.pop()).flat());
+  const all = Float32Array.from(lines.flatMap(line => Array.from({ length:EYES }, (_, k) => [line.x, mounting(line, k), line.z, turnOf(line, k, random()), exchanged(line, k)])).filter(eye => !eye.pop()).flat());
   const crew = await arrayCrew(lines, height);
   root.add(crew.group, farLight());
 
