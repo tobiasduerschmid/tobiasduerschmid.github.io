@@ -5,7 +5,7 @@
 // Behind them hang knots of friends up to the galleries. The whole hall
 // sets out together and the longer courses keep filling the pond.
 import * as T from '/three/three.module.js';
-import {fade,clamp} from './film-architect-camera.mjs';
+import {fade,clamp,pulse} from './film-architect-camera.mjs';
 import {put,vec} from './film-forms.mjs';
 import {surface} from './film-pond.mjs';
 import {handAt,standing,towards} from './film-attitude.mjs';
@@ -94,7 +94,8 @@ export function goodbyes(scene,{keep=[]}={}) {
   }
   // A crowded row can be pushed down into the stone rim even when
   // the starting marks are clear. Leave divers free inside the pool.
-  function constrain(point,size,one,base){
+  const continued=vec(),steer=vec();
+  function constrain({at:point,half:size,one,base,drift,previous},weight){
     // Correct toward open water before the buoyancy drops. Keep reserving
     // a full wingspan until the body itself clears the surface, even if
     // the uncorrected route would already have passed underneath.
@@ -108,6 +109,18 @@ export function goodbyes(scene,{keep=[]}={}) {
     // Only the bank is solid. A floor under the entire opening forces
     // full-sized divers into the same plane once they enter the brine.
     if(bank)point.y=Math.max(point.y,surface-2+bank*(3.07+1.25*size));
+    if(weight){
+      // Preserve the previous offset as we advance. Limit the total change
+      // across all separation passes to less than a stroke's forward travel.
+      continued.copy(base).add(drift);
+      const advance=continued.distanceTo(previous);
+      steer.subVectors(point,continued).clampLength(0,.9*advance);
+      if(previous.y<surface+2.1&&continued.y<previous.y){
+        // Steering near the interface must leave at least half of the descent intact.
+        steer.y=Math.min(steer.y,.5*(previous.y-continued.y));
+      }
+      point.lerp(steer.add(continued),weight);
+    }
     if(one.flight)return size;
     // Keep the whole tail inside the gallery, even when neighbouring
     // swimmers force the first row back toward the outer rail.
@@ -119,12 +132,13 @@ export function goodbyes(scene,{keep=[]}={}) {
   }
   // The two crowds meet over the pool. Reserve the paths of the close
   // swimmers as they dive and resolve both crowds in the same hall space.
+  const end=271;
   let space;
   function plan(above,leaders){
     const reserved=leaders.map(({course,size,from,until})=>({name:'solo',size,from,until,course}));
     // The raised hand of a diver reaches beyond its wingtip, so leave
     // a little more space and sample more often than for a quiet crowd.
-    space=audienceClearance([...all,...above.divers,...reserved],229,271,(one,t)=>{
+    space=audienceClearance([...all,...above.divers,...reserved],229,end,(one,t)=>{
       if(one.name==='solo'){
         const {place,turn}=one.course(t);
         const present=one.from?fade(one.from-.45,one.from+.46,t):ready(t);
@@ -137,6 +151,8 @@ export function goodbyes(scene,{keep=[]}={}) {
       state.size=(state.size??one.size)*ready(t);
       return state;
     },constrain,{rate:7,clearance:[1.37,.73,.82],
+      // Let the first three land on the drum before the rows converge.
+      glide:t=>fade(244.1,245.4,t),
       fixed:one=>one.name==='solo'||one.name==='first'||one.name==='bearer'||!!one.carrier});
   }
   // Keep each swimmer's clearance through the push. Interpolating into the
@@ -146,10 +162,12 @@ export function goodbyes(scene,{keep=[]}={}) {
     const at=drum(0)+d*fade(.18,.84,Math.abs(d));
     const actor=one.flight?one.flight(t):pose(one,t);
     space(one,at,actor);
+    // The left hand of the trailing swimmer passes the tip of 900's right wing.
+    if(one.number===950)actor.place.z+=.17*pulse(248.25,249.12,249.49,250.4,t);
     actor.size=belowView(actor.place.y,one.size)?0:one.size;
     return actor;
   }
-  const contact=one=>crossing(one,t=>placed(one,t).place.toArray());
+  const contact=one=>crossing(one,t=>placed(one,t).place.toArray(),end);
   return {
     root,plan,placed,
     /** Where somebody dips into the ring, and when: [x,z,second,strength], in the order of time. */

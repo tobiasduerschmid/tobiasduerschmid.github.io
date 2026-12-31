@@ -88,6 +88,66 @@ test('The fleet starts together on the pickup and keeps swimming',async()=>{
     assert.ok(entries[i]-entries[i-1]<1,'no empty second between entries');
 });
 
+test('The crowd carries momentum through the brine after steering round neighbours',async()=>{
+  const {T}=await import('./builders-on-paper.mjs');
+  const {goodbyes}=await import('/js/film-goodbyes.mjs');
+  const {watchers}=await import('/js/film-gallery-watchers.mjs');
+  const {fromGallery}=await import('/js/film-goodbye-places.mjs');
+  const {fleetTime}=await import('/js/film-farewell-nearest-places.mjs');
+  const scene=new T.Scene(), crowd=goodbyes(scene);
+  const gallery=watchers(scene,{departure:fromGallery,keepClear:a=>Math.cos(a)>.55});
+  crowd.plan(gallery,[]);
+  // Read the bodies as drawn. Their nominal courses alone miss the recoil.
+  const swimmers=[],matrix=new T.Matrix4();
+  crowd.root.traverse(mesh=>{
+    if(mesh.isInstancedMesh)for(let i=0;i<mesh.count;i++)swimmers.push({mesh,i});
+  });
+  let entries=0;
+  for(let frame=247*24;frame<=254*24;frame++){
+    const t=frame/24;
+    crowd.at(fleetTime(t));
+    for(const one of swimmers){
+      one.mesh.getMatrixAt(one.i,matrix);
+      const place=new T.Vector3().setFromMatrixPosition(matrix);
+      if(one.last){
+        if(one.last.y>=surface&&place.y<surface)entries++;
+        assert.ok(one.last.y>=surface||place.y<surface,'resurfaced at '+t);
+        const velocity=place.clone().sub(one.last).multiplyScalar(24);
+        if(Math.abs(place.y-surface)<1.4){
+          const nose=new T.Vector3().setFromMatrixColumn(matrix,2).negate();
+          assert.ok(velocity.dot(nose)>0,'reversed course at '+t);
+          // Even a full stroke should not add half a metre per second in one frame.
+          if(one.velocity)assert.ok(velocity.distanceTo(one.velocity)<.5,'abrupt impulse at '+t);
+        }
+        one.velocity=velocity;
+      }
+      one.last=place;
+    }
+  }
+  assert.ok(entries>50,'the converging crowd must actually enter the pool');
+});
+
+test('A swimmer yielding for more than three seconds still starts its wake at actual contact',async()=>{
+  const {crossing}=await import('/js/film-farewell-nearest-places.mjs');
+  const course=t=>[t-250,surface+.65*(251.35-t),2];
+  const [x,,time]=crossing({goes:248,size:1},course,260);
+  assert.ok(Math.abs(time-251.35)<1/24&&Math.abs(x-1.35)<.05,'early wake on a delayed lane');
+});
+
+test('The lamp bearer glides into the final downstroke without stopping short',async()=>{
+  const {T}=await import('./builders-on-paper.mjs');
+  const {bearer}=await import('/js/film-lamp-passage.mjs');
+  const {swimmer}=await import('/js/film-swimmers.mjs');
+  const {crookedLamp}=await import('/js/film-lamp.mjs');
+  const scene=new T.Scene(), lamp=crookedLamp(scene,[-1.5,2.85,9]);
+  const figure=await swimmer(scene,{number:3,kind:'architects',at:[0,3,10],size:1.26});
+  const {course,dip}=bearer({lamp,cast:{figure},glow:new T.PointLight()},false);
+  const at=t=>new T.Vector3(...course(t).place);
+  for(let t=247.5;t<251.5;t+=.125)
+    assert.ok(at(t).z-at(t+.125).z>.012,'lost forward motion at '+t);
+  assert.ok(at(dip[2]-1/24).y>surface&&at(dip[2]).y<=surface,'wake misses entry');
+});
+
 test('three lead swimmers enter together and the largest change in speed lands on the bass attack',async()=>{
   const {T,near,crowd}=await departure();
   const {fleetTime}=await import('/js/film-farewell-nearest-places.mjs');

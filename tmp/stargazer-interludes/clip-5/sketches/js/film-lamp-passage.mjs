@@ -116,13 +116,23 @@ export function bearer({lamp,cast:{figure},glow},empty) {
     at(236.7);
     held=root.position.clone();
     const passage=swimCourse({swimmer:figure,size:1.26,stations:[{at:238.4,place:held.clone().add(near(238.6)).toArray(),nose:carry(238.4),back:level},...goes]});
+    // Coast through the last mark. Carry part of the approach into the
+    // downstroke while keeping the stroke clock and actual crossing intact.
+    const approach=246.95, entry=251.55, from=passage(approach), to=passage(entry);
     // Keep the full glide in the solver, then hold the bearer on its mark
     // up to the first pickup and recover the original track by the bass hit.
     course=t=>{
       const pickup=drum(0), stop=pickup-.49;
       if(t<=stop)return passage(t);
       if(t<pickup)return passage(stop);
-      return passage(t-.49*(1-fade(pickup,pickup+1.05,t)));
+      const now=passage(t-.49*(1-fade(pickup,pickup+1.05,t)));
+      const glide=.45*pulse(approach,248.8,250.6,entry,t);
+      if(glide){
+        const u=(t-approach)/(entry-approach);
+        now.place=now.place.map((x,i)=>T.MathUtils.lerp(x,T.MathUtils.lerp(from.place[i],to.place[i],u),glide));
+        now.turn.slerp(from.turn.clone().slerp(to.turn,u),glide);
+      }
+      return now;
     };
     dip=250;
     while(course(dip).place[1]>surface)dip+=1/24;

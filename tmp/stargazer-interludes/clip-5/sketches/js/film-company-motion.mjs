@@ -91,26 +91,34 @@ const offsets=[0,1.57,2.52],radii=[1.22,.56,.65];
 // displacement of each course, never a replacement for its wing stroke,
 // gaze or a choreographed embrace. Retain corrections through a turn and
 // sample them on the absolute clock so seeking cannot change the motion.
-export function audienceClearance(cast,start,end,pose,limit,{rate=3,clearance=[1.29,.66,.76],fixed=one=>!!one.name}={}){
-  const lanes=cast.map(one=>({one,at:vec(),base:vec(),tail:vec(),drift:vec(),
+// A glide can gradually constrain the change in drift as a crowd sets off.
+export function audienceClearance(cast,start,end,pose,limit,{glide,rate=3,clearance=[1.29,.66,.76],fixed=one=>!!one.name}={}){
+  const lanes=cast.map(one=>({one,at:vec(),base:vec(),tail:vec(),drift:vec(),previous:vec(),
     clearance,keys:[],fixed:fixed(one)}));
   const steps=Math.ceil((end-start)*rate),memory=Math.pow(.88,3/rate);
+  const weights=[];
   for(let i=0;i<=steps;i++){
     const time=start+(end-start)*i/steps;
+    const weight=glide?.(time)??0;
+    weights.push(weight);
     for(const lane of lanes){
       const {one,at,base,tail,drift}=lane;
+      if(weight)lane.previous.copy(at);
       const actor=pose(one,time);
       lane.half=actor.size??one.size;
       tail.set(0,0,1).applyQuaternion(actor.turn);
       base.copy(actor.place);
       at.copy(base).addScaledVector(drift,memory);
     }
-    separate(lanes,limit);
+    separate(lanes,limit,weight);
+    // The last pair can push a swimmer back just as much as the first.
+    if(weight&&limit)for(const lane of lanes)if(!lane.fixed)limit(lane,weight);
     for(const {at,base,drift,keys} of lanes)keys.push(drift.subVectors(at,base).clone());
   }
   const paths=new Map(),delta=vec();
   for(const {one,keys,fixed} of lanes)if(!fixed){
-    paths.set(one,new T.CatmullRomCurve3(keys,false,'catmullrom'));
+    const course=glide?easeSteering(keys,weights,rate):keys;
+    paths.set(one,new T.CatmullRomCurve3(course,false,'catmullrom'));
   }
   return (one,time,actor)=>{
     const path=paths.get(one);
@@ -119,11 +127,28 @@ export function audienceClearance(cast,start,end,pose,limit,{rate=3,clearance=[1
   };
 }
 
-function separate(lanes,limit){
+// Anticipate a neighbour by half a second and carry the turn through.
+// A symmetric kernel on the offsets alone leaves stroke timing intact.
+function easeSteering(keys,weights,rate){
+  const radius=Math.round(rate/2);
+  const taps=Array.from({length:2*radius+1},(_,i)=>1+Math.cos(Math.PI*(i-radius)/(radius+1)));
+  const sum=taps.reduce((a,b)=>a+b,0);
+  return keys.map((point,i)=>{
+    if(!weights[i])return point;
+    const mean=vec();
+    for(let j=0;j<taps.length;j++){
+      const k=T.MathUtils.clamp(i+j-radius,0,keys.length-1);
+      mean.addScaledVector(keys[k],taps[j]);
+    }
+    return point.clone().lerp(mean.divideScalar(sum),weights[i]);
+  });
+}
+
+function separate(lanes,limit,weight){
   const diff=vec();
   for(let pass=0;pass<8;pass++){
     if(limit)for(const lane of lanes)if(!lane.fixed){
-      lane.half=limit(lane.at,lane.half,lane.one,lane.base)??lane.half;
+      lane.half=limit(lane,weight)??lane.half;
     }
     for(let i=0;i<lanes.length;i++){
       const a=lanes[i];

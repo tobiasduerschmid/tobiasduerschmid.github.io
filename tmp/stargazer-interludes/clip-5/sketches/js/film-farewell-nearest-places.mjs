@@ -117,8 +117,11 @@ export function dive({number,size,swimmer,into:[x,z],goes},stations) {
 export const belowView=(y,size)=>y<surface-3.5*size-1.7;
 
 // Measure the contact on the route, including any avoidance of neighbours.
-export function crossing({course,goes,size},sample=t=>course(t).place) {
+export function crossing({course,goes,size},sample=t=>course(t).place,latest=goes+3) {
   let lo=drum(0),hi=goes+3;
+  // A swimmer yielding to another lane can still be above the brine
+  // at its nominal deadline. Find the real contact before starting a wake.
+  if(latest>hi&&sample(hi)[1]>surface)hi=latest;
   while(hi-lo>1/96) {
     const t=(lo+hi)/2;
     if(sample(t)[1]>surface)lo=t;
