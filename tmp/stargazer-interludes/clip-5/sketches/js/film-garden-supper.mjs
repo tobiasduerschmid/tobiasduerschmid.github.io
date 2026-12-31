@@ -107,10 +107,12 @@ export function feeding(parent,garden,guests){
       bowl.rotation.set(.05*sin(.9*t)+.13*rocks*sin(1.9*sinks),.5,.05*sin(1.1*t)+.09*rocks*sin(1.4*sinks));
       const now=bites.findLast(({takes})=>t>=takes-.05);
       bite.visible=!!now&&t<now.gone;
+      // Between bites the child follows the returning fingertips. A hidden
+      // morsel must never leave the gaze at the last frame that was played.
+      bite.position.copy(fromWrist(grown,1,feeds,[0,-.155,.313]));
       if(bite.visible){
         const size=.64*(1-fade(now.gone-.22,now.gone,t));
         bite.scale.set(size,.84*size,1.12*size);
-        bite.position.copy(fromWrist(grown,1,reach(),[0,-.155,.313]));
       }
       // It reaches for the bite with both hands, and claps its wings when it has got it.
       const wants=bites.reduce((sum,{offers,gone})=>sum+pulse(offers-1,offers-.1,gone-.1,gone+.6,t),0);
@@ -190,12 +192,15 @@ export function circling(guests){
           one.root.quaternion.slerp(joined.turn,1-alone);
           one.root.updateMatrix();
         }
+        // Let the turn lead the approach. The palms still join on the
+        // original beat and release at the same point on the far side.
         const share=together(t);
-        if(share){
+        const face=fade(whirl.from-.32,whirl.from+.56,t)*(1-fade(whirl.until,whirl.until+1.1,t));
+        if(face){
           const {place:there,turn}=whirling(t,k);
           one.root.position.lerp(there,share);
           // Face the partner before reaching, while there is space for the elbows.
-          one.root.quaternion.slerp(turn,t<496?fade(0,.66,share):share);
+          one.root.quaternion.slerp(turn,face);
           one.root.updateMatrix();
         }
         this.places[k?'other':'one'].copy(crown(one));
@@ -216,7 +221,12 @@ export function circling(guests){
         const holds=t<496?fade(.58,1,share):fade(.15,.7,share);
         if(share)arms.held={left:between(idle(t),seizes(-1),holds),right:between(idle(t+1),seizes(1),holds)};
         // The wing that touches is held out; the outer one goes on beating.
-        act(t,places,{look:.06*alone,spread:.86,...arms,energy:.12*joy+.45*share,bank:.30*joined,cradle:{left:held*joined}},happy(t,parts[k]));
+        // Keep watching each other as the lens passes behind. Looking out
+        // towards the camera would swing the head through each half-turn.
+        const delight=happy(t,parts[k]);
+        delight.show*=1-.85*pulse(whirl.from-.6,whirl.from+.1,whirl.until+.45,whirl.until+1.25,t);
+        delight.weight=1-.74*pulse(whirl.from-.58,whirl.from-.1,whirl.from+.55,whirl.from+.99,t);
+        act(t,places,{look:.06*alone,spread:.86,...arms,energy:.12*joy+.45*share,bank:.30*joined,cradle:{left:held*joined}},delight);
       }
     }
   };

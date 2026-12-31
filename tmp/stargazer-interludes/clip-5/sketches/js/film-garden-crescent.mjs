@@ -6,35 +6,24 @@ import { lanterns } from './film-garden-lanterns.mjs';
 import { orchard } from './film-garden-bloom.mjs';
 import { daySetting,dayBed,feastBed,portraits } from './film-garden-season.mjs';
 import { intervalMarks } from './film-garden-count.mjs';
-import { travel, ease } from './film-garden-camera.mjs';
+import { travel, ease, heavens } from './film-garden-camera.mjs';
 
 function arrival(camera,frame){
   const {seconds:t,duration:end,cues,from}=frame;
   // Focus begins on the gardener who lifts the stem and ends on the anthers on the near face of the two blossoms.
+  // Leave a little sand and stem below both open flowers for the two periods.
   const seven=cues.seven-from, eleven=cues.eleven-from;
   travel(camera,t,[
-    [0,[-8.72,5.51,9.42],[-1.4,2.42,-5.26],43.6,.23,-.035,10.6],
+    [0,[-8.37,5.82,9.03],[-1.68,.785,-4.21],42.6,.23,-.024,10.6],
     // Near enough to read the worry in the face over the bent stem.
-    [4.9,[-3.35,2.62,6.95],[-1.18,1.02,1.62],38.,.28,-.012,5.1],
-    [6.7,[-2.75,2.55,6.75],[-.92,1.0,1.9],38.6,.29,-.009,5.],
+    [4.79,[-3.28,1.78,6.02],[-1.57,.79,2.52],32.86,.41,-.012,3.8],
+    [6.56,[-2.96,1.86,5.93],[-1.49,1.17,2.38],33.27,.4,-.007,3.7],
     [9.21,[-1.73,2.56,6.45],[-.25,.96,2.85],40.3,.32,-.006],
-    [seven-.26,[-.58,1.59,5.68],[-.372,.986,3.423],36.7,.47,.004,2.279],
-    [seven+1.92,[-.21,1.56,5.41],[-.421,.938,3.45],34.4,.53,.009,1.951],
-    [eleven+.29,[.29,1.55,5.38],[.297,.977,3.342],34.2,.51,.001,2.099],
-    [end,[.97,1.72,5.67],[.065,.955,3.34],37.1,.446,-.004,2.484]
+    [seven-.26,[-.58,1.59,5.68],[-.372,.856,3.423],36.7,.47,.004,2.279],
+    [seven+1.92,[-.21,1.56,5.41],[-.421,.808,3.45],34.4,.53,.009,1.951],
+    [eleven+.29,[.29,1.55,5.38],[.297,.827,3.342],34.2,.51,.001,2.099],
+    [end,[.97,1.72,5.67],[.065,.827,3.34],37.1,.446,-.004,2.484]
   ],[-.55,.29,.33]);
-}
-
-function heavens(camera,frame){
-  // Begin with the same bloom, then one even move up past the towers to the place where the star breaks through the waves.
-  travel(camera,frame.seconds,[
-    [0,[-.44,1.07,4.77],[-.49,.956,3.41],35.21,.28,-.015,1.245],
-    [.55,[-.40,1.19,4.62],[-.50,1.12,3.27],36.2,.26,-.018,1.12],
-    [1.15,[-.21,1.72,4.24],[-.92,3.05,1.36],39.4,.14,-.022,8.],
-    [1.75,[.02,2.86,3.86],[-3.0,8.1,-4.4],43.2,.08,-.022,40.],
-    [2.45,[.18,4.21,3.55],[-6.05,15.3,-11.9],46.4,.045,-.016,75.],
-    [frame.duration,[.262,5.33,3.34],[-7.04,20.4,-15.5],47.2,.038,-.010,85.]
-  ],[.457,.19,.111]);
 }
 
 function lastMeal(camera,frame){

@@ -1,7 +1,8 @@
 // What the Architects at the rings feel, shots 15 and 16, in seconds of the film. Ours sets one bead after the other and
 // enjoys what its universe answers. Two others watch theirs fail: a sigh, a shake of the head, and then they try again.
 import * as T from '/three/three.module.js';
-import {pulse} from './film-architect-camera.mjs';
+import {fade,pulse} from './film-architect-camera.mjs';
+import {touchControl} from './film-swimmers.mjs';
 import {faceFocus} from './film-face-focus.mjs';
 import {feltAt,shake,show} from './film-feelings.mjs';
 import {put,vec} from './film-forms.mjs';
@@ -12,8 +13,8 @@ const ours=[[148,149.9,'up'],[149.9,152.45,'bead'],[152.45,153.3,'universe'],[15
   [160.5,167.25,'failed'],[167.25,168.45,'bead'],[168.45,169.45,'universe'],[169.45,173,'up']];
 const looks={
   ours,
-  strong:[[148,159.6,'universe'],[159.6,161.7,'universe'],[161.7,162.6,'up'],[162.6,163.2,'beads'],[163.2,173,'universe']],
-  dark:[[148,164.2,'universe'],[164.2,165.1,'up'],[165.1,166.2,'beads'],[166.2,173,'universe']],
+  strong:[[148,159.79,'beads'],[159.79,161.7,'universe'],[161.7,162.6,'up'],[162.6,163.2,'beads'],[163.2,173,'universe']],
+  dark:[[148,163.22,'beads'],[163.22,164.2,'universe'],[164.2,165.1,'up'],[165.1,166.2,'beads'],[166.2,173,'universe']],
   neighbour:[[148,173,'universe']]
 };
 
@@ -44,22 +45,44 @@ const no={ours:166.75,strong:161.95,dark:164.45};
 const halfWay=(from,camera)=>from.clone().lerp(camera.position,.55);
 const crossways=vec(1,0,0), turning=new T.Quaternion();
 
+// The first operator raises gravity. The second lowers the star setting.
+// Keep the pad on its glass stop through the stroke, then recoil or sag.
+const wristTurn=new T.Quaternion().setFromAxisAngle(vec(0,1,0),-1.68);
+function operate(one,slider,name,time,start,sinks,again){
+  const strong=name==='strong',end=strong?160.254:163.69;
+  const stroke=fade(end-.54,end,time);
+  const free=1-pulse(end-1.32,end-.61,end+.35,end+1.04,time);
+  slider.bead.y=strong?.438+.264*stroke:.728-.273*stroke;
+  const touch=(1-free)*(.41+.59*Math.sin(Math.PI*stroke));
+  slider.gleam.intensity=.019+.164*touch;
+  slider.amber.emissiveIntensity=.47+3.9*touch;
+  const pad=slider.bead.clone().add(vec(.0505+.185*free,
+    (strong?-.012:.012)+.61*start-.121*sinks*free+.13*again+.05*free*Math.sin(time-end),
+    .006+.18*free-.227*sinks*free-.12*start));
+  return touchControl(one,1,pad,wristTurn,1-free);
+}
+
 /** The two whose universes fail. MAKERS from js/film-trials.mjs. */
-export function failing(makers,camera){
+export function failing(makers,sliders,camera){
   const all=Object.entries(makers).map(([name,one])=>({name,one,at:one.root.position.clone(),upright:one.root.quaternion.clone(),own:one.self.body.w}));
-  const pond={strong:vec(-2.17,.05,-3.81),dark:vec(-4.34,.05,0)};
   // Each universe lights the face that bends over it, and what happens to it happens to this light.
   // What the dark one leaves is the shine of the rings around it.
-  const shines={strong:[0xffa066,4.6,4],dark:[0x9fc0ff,13,4.4]};
-  const glow=Object.fromEntries(all.map(({name,at})=>{
-    const [colour,,range]=shines[name], light=put(makers[name].root.parent,new T.PointLight(colour,0,range),pond[name].clone().lerp(at,.5).setY(.42));
+  // Place the reflected pools of light on opposite sides of the faces so
+  // the warm flash gives way to a cool edge as the lens moves left.
+  const shines={
+    strong:{colour:0xffc689,power:8.4,range:3.9,bounce:vec(-.46,1.74,.62)},
+    dark:{colour:0xa8ccff,power:19.25,range:4.21,bounce:vec(.34,1.72,.56)}
+  };
+  const glow=Object.fromEntries(all.map(({name,one})=>{
+    const {colour,range,bounce}=shines[name];
+    const light=put(one.root.parent,new T.PointLight(colour,0,range),sliders[name].centre.clone().add(bounce));
     light.userData.size=.3;
     light.userData.noHaze=true;
     return [name,light];
   }));
   return (time,{collapse,extinguish})=>{
-    glow.strong.intensity=shines.strong[1]*(1+2.6*Math.sin(Math.PI*collapse)-.45*collapse);
-    glow.dark.intensity=shines.dark[1]*(1-.42*extinguish);
+    glow.strong.intensity=shines.strong.power*(1+2.6*Math.sin(Math.PI*collapse)-.45*collapse);
+    glow.dark.intensity=shines.dark.power*(1-.42*extinguish);
     for(const {name,one,at,upright,own} of all){
       const sinks=pulse(...sigh[name],time), again=pulse(sigh[name][2],sigh[name][2]+.35,sigh[name][3],sigh[name][3]+.6,time);
       const start=name==='strong'?pulse(160.95,161.2,161.45,162.2,time):0, beat=.7*own+.63*(time-168);
@@ -67,11 +90,12 @@ export function failing(makers,camera){
       one.root.quaternion.copy(upright).multiply(turning.setFromAxisAngle(crossways,.34*start-.16*sinks));
       one.root.updateMatrix();
       const arms=.52-.30*sinks+.30*start+.16*again;
-      one.swim(beat,{energy:.22+.45*start+.40*again,spread:.75+.2*start,left:arms,right:arms+.08,look:.55-.2*sinks,
+      const {centre:universe,bead}=sliders[name];
+      const right=operate(one,sliders[name],name,time,start,sinks,again);
+      one.swim(beat,{held:{right},energy:.22+.45*start+.40*again,spread:.75+.2*start,left:arms+.076*sinks,look:.55-.2*sinks,
         gaze:[shake(no[name],time,.55),-.06*sinks],cradle:{left:-.18*start,right:-.18*start}});
-      const universe=pond[name];
       show(one,{looks:looks[name],feelings:feelings[name]},time,
-        {universe,beads:universe.clone().add(vec(.75,.35,1.55)),up:halfWay(universe,camera)},camera.position);
+        {universe,beads:bead,up:halfWay(universe,camera)},camera.position);
     }
   };
 }

@@ -4,6 +4,31 @@ import {renameSync} from 'node:fs';
 import {dirname,join,basename} from 'node:path';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {createHash} from 'node:crypto';
+
+// The view, its cues and both ends of the exposure range identify a take.
+// A trim changes the shots on either side. A dissolve also sees the previous
+// shot. Keep the original numbered reels for the old working cut.
+export function planRolls(edit,{folder,fps=24}) {
+  const end=Math.round(edit.length*fps);
+  // Compare in the same units as sceneAt. Even a cut just after an exact
+  // frame belongs to the next exposure, just as in the live player.
+  const firstOnScreen=shot=>{
+    const frame=Math.floor(shot.from*fps);
+    return frame/fps < shot.from ? frame+1 : frame;
+  };
+  const rolls=edit.scenes.map((shot,i,shots)=>{
+    const first=firstOnScreen(shot),last=shots[i+1]?firstOnScreen(shots[i+1]):end;
+    if(last<=first)throw Error('No frames for '+shot.name);
+    const id=i+1,stem=String(id).padStart(2,'0');
+    const startsWith=shot.dissolve?shots[i-1]:null;
+    const key=JSON.stringify([shot,startsWith,edit.fade,edit.sound,fps,first,last]);
+    const version=edit.sound==='/assets/clip5/film-7.m4a'
+      ? '' : '-'+createHash('sha256').update(key).digest('hex').slice(0,16);
+    return {id,first,last,shot,final:join(folder,stem+version+'.mp4')};
+  });
+  return {end,rolls};
+}
 
 export async function record(roll,lens,{width,fps=24}){
   const exe=process.env.FFMPEG??'ffmpeg';

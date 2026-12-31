@@ -69,14 +69,14 @@ export function deepWater(root){
   }
   const dark=shafts(paths,{loss:[.032,.024,.024]});
   dark.mesh.name='Last blue light over the district';
-  dark.power.value=.78;
+  dark.power.value=1.45;
   root.add(dark.mesh);
   const grains=moteField({parent:root,centre:[.07,-3,24],extent:[48,27,32],
     count:8760,seed:7230,grain:.0097,light:(x,y,z)=>{
       const f=.013+.026*Math.sin(.2*x+.13*y+.56*z)**6;
       return [f*.39,.78*f,f];
     }});
-  const wash=new T.DirectionalLight(0x83d7fd,1.36);
+  const wash=new T.DirectionalLight(0x83d7fd,1.98);
   wash.position.set(-.87,.42,-.66);
   root.add(wash);
   return seconds=>{

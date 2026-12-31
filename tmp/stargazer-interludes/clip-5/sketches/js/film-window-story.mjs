@@ -171,8 +171,8 @@ export async function windowStory(tools) {
   point(held,[1.35,.74,9.48],0x79d2ee,6.4,5.8);
   point(held,[-1.61,-.92,10.91],0x6a9ede,3.2,7);
   const beacon=visit(room,'Single window');
-  put(beacon,new T.HemisphereLight(0x79aede,0x253575,.46));
-  put(beacon,new T.DirectionalLight(0x7cb8ff,1.26),[-.31,.634,-.311]);
+  put(beacon,new T.HemisphereLight(0x79aede,0x253575,.65));
+  put(beacon,new T.DirectionalLight(0x7cb8ff,2.45),[-.55,.68,-.79]);
   // Let the crooked lamp be the only bright point in the whole city.
   // Its return is on the inside of the sill. A light on the water side
   // would appear as another flame in the curved pane on the wide lens.

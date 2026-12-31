@@ -66,6 +66,10 @@ export function witnesses(scene,occasion,{keep=[],guest}={}) {
   const root=put(scene,new T.Group()), evening=evenings[occasion], source=vec(...spring), ring=vec(.6,1.3,.8);
   root.name='The Architects round the ring';
   const all=witnessesAt(occasion,keep);
+  // The open hand lines up with this patch of the far bank in the
+  // question shot. Cast by position so changing the crowd seed is safe.
+  const behindPalm=occasion==='green' ? vec(6,4.35,13) : null;
+  const underHand=vec(-.38,-1.96,-.94);
   const batches=Object.entries(kinds).map(([kind,arms],i)=>{
     const members=all.filter(one=>kindOf(one,all)===kind);
     return members.length&&{kind,members,draw:people(root,'architects',members,{...arms,level:1,strength:.84+.05*i,seed:61+31*i})};
@@ -74,6 +78,7 @@ export function witnesses(scene,occasion,{keep=[],guest}={}) {
     const far=one.place.distanceTo(source);
     one.kind=kind;
     one.start=ROUND*one.second;
+    one.duck=behindPalm ? fade(1.4,.3,one.place.distanceTo(behindPalm)) : 0;
     // The light needs no time to cross the hall. Those far away see less of it and take longer to understand.
     one.late=.2+.62*clamp((far-3)/20)+.22*one.lot;
     one.ahead=vec(0,0,-1).applyQuaternion(one.turn);
@@ -163,6 +168,8 @@ export function witnesses(scene,occasion,{keep=[],guest}={}) {
     else place.y+=.14*fade(4.5,3,place.y)*fade(10,13,Math.hypot(place.x,place.z));
     if(starts)place.addScaledVector(one.ahead,-.82*size*back);
     place.x+=.05*size*sway;
+    // Float back up with the palm as the visitor passes.
+    if(one.duck)place.addScaledVector(underHand,one.duck*(1-fade(206.28,210.92,t)));
     const wings=starts?-.30-.46*shy+.52*open*(1-shy):-.34+.12*breath+(.62+.16*lot)*open*(1-.45*glad);
     const uneven=.10*Math.sin(.29*own+6*second);
     const hands=/Hand$/.test(kind)?fade(.25,1,open)*(.86+.14*second)+.5*care*(1-open):starts?shy+.35*open*(1-shy):.85*open+.35*care*(1-open);

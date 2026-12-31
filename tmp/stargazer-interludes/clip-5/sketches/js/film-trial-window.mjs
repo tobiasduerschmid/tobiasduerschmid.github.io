@@ -14,8 +14,6 @@ export async function newUniverse(set,tools) {
   // sky at its poles. Never repeat pixels outside the edge of the window.
   const wide=sky.camera.clone();
   wide.aspect=1;
-  wide.fov=360/Math.PI*Math.atan(16/9*Math.tan(sky.camera.fov*Math.PI/360));
-  wide.updateProjectionMatrix();
   const width=capture?Math.min(3840,Math.max(1280,capture.width??1920)):1152;
   const lens=new T.WebGLRenderTarget(width,width,{
     type:T.HalfFloatType,minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true
@@ -59,24 +57,34 @@ export async function newUniverse(set,tools) {
   const pearl=put(scene,new T.PointLight(0x8edcfe,0,5),[.39,.24,-.21]);
   pearl.userData.size=.7;
   pearl.userData.noHaze=true;
-  function update(time,arrival) {
-    const enter=fade(169.84,171.82,time);
+  function update(frame,arrival) {
+    const {time,cues,from,duration}=frame;
+    const enter=cues.perfect===undefined?fade(169.84,171.82,time):
+      fade(cues.perfect+.07,from+duration-.23,time);
     uniforms.enter.value=enter;
     uniforms.arrival.value=arrival;
     pearl.intensity=17.5*arrival;
     doorway.visible=arrival>.00001;
+    if(doorway.visible)sky.update(frame);
     for(const [key,start] of Object.entries(source)) {
       if(typeof start==='number'&&typeof grade[key]==='number')
         scene.userData.look[key]=between(start,grade[key],enter);
     }
-    if(!doorway.visible)return;
-    sky.update({time:172});
+    if(!doorway.visible)return false;
+    if(enter===1)return true;
+    // Match the moving planet lens while it is still seen through
+    // the pool. Keep the extra sky above and below the film gate.
+    wide.position.copy(sky.camera.position);
+    wide.quaternion.copy(sky.camera.quaternion);
+    wide.fov=360/Math.PI*Math.atan(16/9*Math.tan(sky.camera.fov*Math.PI/360));
+    wide.updateProjectionMatrix();
     const before=renderer.getRenderTarget();
     try{
       renderer.setRenderTarget(lens);
       renderer.clear();
       renderer.render(sky.scene,wide);
     } finally {renderer.setRenderTarget(before);}
+    return false;
   }
   function release() {
     lens.dispose();

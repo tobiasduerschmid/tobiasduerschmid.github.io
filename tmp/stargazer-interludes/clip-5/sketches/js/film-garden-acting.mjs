@@ -30,7 +30,7 @@ export function actor(one,{size,stations,looks=[]}){
       one.swim(now.swim.seconds,withStrokes(now.swim,{...pose,gaze:[aside+x,lift+y]}));
       if(!feeling)return;
       const {lens,...feels}=feeling, bed=at=>world(at.toArray());
-      one.face({...looks.length&&{lookAt:bed(sightOf(looks,t,places))},...lens&&{toward:bed(lens)},...feels});
+      one.face({...looks.length&&sightOf(looks,t,places,bed),...lens&&{toward:bed(lens)},...feels});
     }
   };
 }

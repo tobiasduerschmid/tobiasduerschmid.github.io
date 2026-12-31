@@ -90,11 +90,22 @@ export function arms(bones, form = grownForm) {
   let twist = 0;
   const q = new T.Quaternion(), r = new T.Quaternion(), half = new T.Quaternion(), none = new T.Quaternion(), spin = new T.Matrix4();
 
-  /** Turns bone I by Q and writes where it carries the skin: to SLOT, and the half turn to the slot before it. */
-  function set(i, by, slot, halved) {
+  // The overhand clasp crosses a half turn. Stay on the same side of it
+  // even on a random seek, distributing the roll over the two skin joints.
+  const overhandShare = .44;
+  /** Write the full turn to the joint and its partial turn to the preceding skin joint. */
+  function set(i, by, slot, halved, overhand = false) {
     const { parent } = bones[i];
     if (parent < 0) world[i].copy(local[i]); else world[i].multiplyMatrices(world[parent], local[i]);
-    if (halved) matrices[slot - 1].copy(world[i]).multiply(spin.makeRotationFromQuaternion(half.copy(none).slerp(by, .5))).scale(shapes[i]).multiply(away[i]);
+    if (halved) {
+      if (overhand) {
+        // Keep one hemisphere through 180 degrees. The shortest arc
+        // would reverse the shoulder while the wrist is still planted.
+        const sign = by.z < 0 ? -overhandShare : overhandShare;
+        half.set(sign*by.x, sign*by.y, sign*by.z, 1 - overhandShare + sign*by.w).normalize();
+      } else half.copy(none).slerp(by, .5);
+      matrices[slot - 1].copy(world[i]).multiply(spin.makeRotationFromQuaternion(half)).scale(shapes[i]).multiply(away[i]);
+    }
     world[i].multiply(spin.makeRotationFromQuaternion(by));
     // Keep joint frames orthogonal. Apply shape once in the bind frame,
     // so a child's bend never inherits shear from a shortened parent.
@@ -164,15 +175,15 @@ export function arms(bones, form = grownForm) {
     }
   }
 
-  function aim(i, slot, direction, back) {
+  function aim(i, slot, direction, back, overhand = false) {
     const parent = bones[i].parent;
     if (parent < 0) r.copy(home[i]);
     else r.setFromRotationMatrix(world[parent]).multiply(home[i]);
-    set(i, lying(direction, back).premultiply(r.invert()), slot, i < 3);
+    set(i, lying(direction, back).premultiply(r.invert()), slot, i < 3, overhand);
   }
 
   /** Solve the elbow with the wrist planted. OUT: the side to which the elbow points. */
-  function plant(first, wrist, side = [1,-.45,0], turn) {
+  function plant(first, wrist, side = [1,-.45,0], turn, overhand = false) {
     const reach = wrist.clone().sub(new T.Vector3(...bones[0].at));
     const length = T.MathUtils.clamp(reach.length(), Math.abs(longs[0]-longs[1])+.001, .995*(longs[0]+longs[1]));
     const axis = reach.lengthSq() > 1e-10 ? reach.clone().normalize() : Z.clone().negate();
@@ -185,17 +196,18 @@ export function arms(bones, form = grownForm) {
     out.addScaledVector(axis,-out.dot(axis)).normalize();
     const upper = axis.multiplyScalar(along).addScaledVector(out, Math.sqrt(max(0, longs[0]**2 - along**2)));
     const fore = reach.sub(upper);
-    aim(0, first+2, upper, fore);
+    aim(0, first+2, upper, fore, overhand);
     // Continue the upper arm's bend plane through the elbow before
     // distributing the wrist roll. A fixed world axis can invert the
     // elbow's half-turn skin when the forearm points along that axis.
     const back = turn ? upper.clone().negate() : new T.Vector3(1,.45,0);
     if (turn) {
-      // Half of what the hand is turned about the forearm is taken by the elbow, half by the wrist: a forearm turns along its whole length.
+      // Roll along the forearm, leaving the remaining turn for the wrist.
       const along_ = fore.clone().normalize(), own_ = back.clone().addScaledVector(along_, -back.dot(along_)).normalize(), wanted = new T.Vector3(0,1,0).applyQuaternion(turn);
       wanted.addScaledVector(along_, -wanted.dot(along_)).normalize();
-      const angle = Math.atan2(own_.clone().cross(wanted).dot(along_), own_.dot(wanted));
-      back.copy(own_).applyAxisAngle(along_, .5*angle);
+      const principal = Math.atan2(own_.clone().cross(wanted).dot(along_), own_.dot(wanted));
+      const angle = overhand && principal > 0 ? principal - 2*Math.PI : principal;
+      back.copy(own_).applyAxisAngle(along_, (overhand ? overhandShare : .5)*angle);
       twist = angle;
     }
     aim(1, first+4, fore, back);
@@ -280,8 +292,8 @@ export function arms(bones, form = grownForm) {
 
   /** The hand at WRIST (a place in the axes of the body), turned by TURN (its x across, y the back of the hand, z towards the fingers), every joint of FINGERS as pair_hands.py found it:
    *  a finger has its spread and the bend of three joints, a thumb its swing, tilt and roll and the bend of two. For a left arm all of this is given as for its mirror picture. */
-  function held(first, { wrist, turn, fingers, out }) {
-    plant(first, wrist, out, turn);
+  function held(first, { wrist, turn, fingers, out, overhand }) {
+    plant(first, wrist, out, turn, overhand);
     r.setFromRotationMatrix(world[1]).multiply(home[2]);
     set(2, q.copy(turn).premultiply(r.invert()), first + 6, true);
     fingers.forEach((bend, digit) => {

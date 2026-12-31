@@ -11,6 +11,7 @@ import {vec} from './film-forms.mjs';
 import {swimCourse} from './film-swim-course.mjs';
 import {courses,looks} from './film-window-places.mjs';
 import {eyesOn,feelings,feltAt,sharp} from './film-window-feelings.mjs';
+import {crown,gazeOf} from './film-glances.mjs';
 import {faceFocus} from './film-face-focus.mjs';
 
 // The same spread of blue lamps remains until the instant a friend chooses.
@@ -78,26 +79,6 @@ function helloFish(fish,t){
   fish.swim(t*11.34-2.31*fade(-.74,.41,t)+2.86*fade(.41,1.67,t),brake);
 }
 
-// The head goes to what somebody looks at (looks, in film-window-places.mjs)
-// before the body does, and never farther than a neck turns.
-const glance=.45;
-function headTowards(one,target){
-  const way=target.clone().sub(one.root.position).applyQuaternion(one.root.quaternion.clone().invert()).divide(one.root.scale);
-  // From the nape. What lies behind draws the head to its side.
-  way.z+=.67;
-  const aside=Math.atan2(way.x,-way.z), lift=Math.atan2(way.y,Math.hypot(way.x,way.z));
-  return [.27*Math.tanh(1.5*aside),.17*Math.tanh(1.3*lift)];
-}
-function gazeOf(one,rows,t,places){
-  const gaze=[0,0];
-  for(const [from,until,what] of rows){
-    const share=fade(from-glance,from+glance,t)*(1-fade(until-glance,until+glance,t));
-    if(share)headTowards(one,places[what]).forEach((angle,i)=>gaze[i]+=share*angle);
-  }
-  return gaze;
-}
-const crown=one=>vec(0,0,-.9).multiply(one.root.scale).applyQuaternion(one.root.quaternion).add(one.root.position);
-
 // They argued every single night. Each gesture answers the last one: the
 // lamp goes up, two arms fly open, a palm knocks twice at the light.
 // And then nobody has anything more to say. Seconds of the film.
@@ -141,6 +122,10 @@ function steady(one,lamp,{support,age,seconds,tap}){
   const below=vec(0,-.34*support*fold-.085*tap,0).applyQuaternion(inv);
   below.x*=-1;
   reach.add(below);
+  // The young arm sweeps clear of the wing on its way under the lamp.
+  const swing=(1-age)*support*fold;
+  reach.y-=.9*swing;
+  reach.x+=.38*swing;
   // Drift forward the last few centimetres rather than pulling the arm
   // past full extension as the lamp swings. Keep a little elbow bend.
   const offset=reach.clone().sub(one.limbs.shoulder);
@@ -155,7 +140,7 @@ function steady(one,lamp,{support,age,seconds,tap}){
     out:[1,-.84,.43],fingers:[thumb,...fingers,thumb]};
 }
 
-const folded=vec(.33,-.29,-.10);
+const folded=vec(.375,-.395,-.127);
 /** The gesture of its greeting. WIDE throws the arm open to the side, for somebody who will not have it. */
 function thrown(t,up,wide){
   const hand=greeting(t,up,false);
@@ -196,6 +181,11 @@ export function conversation({maker,listener,skeptic,lamp,fish,camera}){
     for(const [name,one] of Object.entries({maker,listener,skeptic})){
       const {place,nose,back,swim}=course[name](t);
       stands(one,place,nose,back,between(childhood[name],one.half,age));
+      // Come alongside the light to question it. The supporting hand stays in
+      // lamp space, leaving the face clear when the other two turn to listen.
+      if(name==='skeptic') one.root.position.addScaledVector(vec(.445,.185,.245),pulse(89.52,91.43,92.55,93.71,t));
+      // Bank up into the clear water before turning to greet the fish.
+      if(name==='listener') one.root.position.addScaledVector(vec(.225,.473,-.255),pulse(43.32,44.26,44.47,45.73,t));
       now[name]=swim;
     }
     const reach=pulse(-1.23,2.7,3.9,5.6,lit)+build;
@@ -239,8 +229,24 @@ export function conversation({maker,listener,skeptic,lamp,fish,camera}){
       right:.14+.31*question,spread:.87,palm:.52*question,
       gaze:[-.10*inspect-.20*tilt,.08*greet-.12*question+.06*tilt],cradle:{left:-.175*inspect-.10*peace,right:.094*greet-.10*peace},
       bank:.32*inspect-.25*tilt,look:.56+.30*inspect+.30*peace}));
-    for(const [name,one] of Object.entries({maker,listener,skeptic}))
-      one.face({...feltAt(feelings[name],t),...eyesOn(looks[name],t,places,one.root.parent),toward:camera});
+    for(const [name,one] of Object.entries({maker,listener,skeptic})){
+      const feeling=feltAt(feelings[name],t);
+      if(name==='listener'){
+        // As the body banks to greet the fish or turn back to the Maker, let the eyes lead.
+        const bank=pulse(43.6,43.97,44.32,44.69,t)+pulse(88.31,88.68,89.03,89.40,t);
+        feeling.show*=1-.83*bank;
+      }
+      const sight=eyesOn(looks[name],t,places,one.root.parent);
+      if(name==='maker'){
+        // Hold the first light for a breath. Blink as the eyes leave the bright glass.
+        const share=pulse(41.76,42.54,43.27,44.36,t);
+        feeling.show*=1-.18*share;
+        feeling.tilt=(feeling.tilt??0)-.31*share;
+        feeling.still=pulse(42.02,42.27,43.06,43.36,t);
+        sight.blink=Math.max(sight.blink,pulse(42.96,43.047,43.075,43.21,t));
+      }
+      one.face({...feeling,...sight,toward:camera});
+    }
     camera.userData.focus=faceFocus(camera,sharp,t,{maker,listener,skeptic});
   };
 }

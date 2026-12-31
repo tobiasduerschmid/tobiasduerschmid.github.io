@@ -22,8 +22,14 @@ function stations() {
     const id=odd==='point'?0:odd==='dark'?2:odd==='close'?1:Math.floor(random()*8);
     if(Math.hypot(x,z)>36||row===0&&Math.abs(column)>3)continue;
     // Behind the ring that collapses, somebody works from the far side of the pond, clear of the maker who leans over that ring.
-    const seat=row===2&&column===-1?2.87:undefined;
-    list.push({x,z,id,odd,seat});
+    const rear=row===2&&column===-1;
+    const seat=rear?2.87:undefined;
+    // The two operators work on the far lip. Mount each bow by the
+    // working hand, leaving the near side open to the camera.
+    const maker=odd==='point'?'strong':odd==='dark'?'dark':null;
+    const other=rear||(row===1&&column===-2)?2.08:1.08;
+    const bow=maker?{strong:-2.86,dark:-2.955}[maker]:other;
+    list.push({x,z,id,odd,seat,bow,maker});
   }
   return list;
 }
@@ -69,10 +75,11 @@ async function benches(scene,positions,capture) {
   const crown=await aperture({lights:[vec(0,.26,0),vec(1.44,.84,1.24)],quality:capture?'stage':'distant',
     glow:.15,threads:true});
   crown.name='Woven crown';
+  const controls={},slider=new T.SphereGeometry(.044,32,20);
   const nearby=[], mounts=[], beads=[], threads=[], fingers=[], light=new T.MeshPhysicalMaterial({color:0xeeb869,metalness:.66,roughness:.2,
     emissive:0x937041,emissiveIntensity:.31,clearcoat:.87,clearcoatRoughness:.19});
   const rand=lots(62);
-  for(const {x,z,odd,seat} of positions){
+  for(const {x,z,odd,seat,bow,maker} of positions){
     const near=Math.hypot(x,z)<5.2;
     if(near) {
       const braid=put(scene,crown.clone(),[x,.09,z]);
@@ -101,10 +108,18 @@ async function benches(scene,positions,capture) {
     }
     if(odd==='close') continue;
     for(let i=0;i<3;i++){
-      const a=1.08+.171*i;
+      const a=bow+.171*i;
       const at=[x+Math.cos(a)*1.738,0,z+Math.sin(a)*1.738];
       threads.push(pose([at[0],.47,at[2]]));
-      beads.push(pose([at[0],.29+.22*rand()+.245*(i%2),at[2]]));
+      const y=.29+.22*rand()+.245*(i%2);
+      if(maker&&i===1){
+        // The working stops need a round contact surface under the pad.
+        const knob=form(scene,slider,light.clone(),[at[0],y,at[2]]);
+        knob.name='Trial slider • '+maker;
+        const gleam=put(knob,new T.PointLight(0xffc885,0,.61),[.034,.024,.054]);
+        gleam.userData.noHaze=true;
+        controls[maker]={bead:knob.position,centre:vec(x,.05,z),gleam,amber:knob.material};
+      }else beads.push(pose([at[0],y,at[2]]));
     }
   }
   scatter(scene,new T.SphereGeometry(1,14,8),shelf,mounts);
@@ -117,7 +132,7 @@ async function benches(scene,positions,capture) {
       strength:1.04,phase:4.2+3.61*i,transmission:.33,scattered:.16,
       posture:{energy:.25,spread:.75,left:.52,right:.61,look:.6}}));
   }
-  return {shelf,burnished,quartz,swimmers};
+  return {shelf,burnished,quartz,swimmers,controls};
 }
 
 function measure(scene,body,mat) {
@@ -174,16 +189,18 @@ export async function trials({renderer,capture,fineness,marks}) {
   const makers={};
   for(const [name,number,at,nose] of [['strong',52,[-2.78,.74,-5.22],[.14,-.03,1]],['dark',51,[-4.95,.76,-1.44],[.2,-.03,1]]])
     makers[name]=await swimmer(scene,{number,kind:'architects',level:1,at,nose,back:[0,1,.5],size:1.2,strength:1.3,phase:number,
-      transmission:.33,scattered:.16,posture:{energy:.25,spread:.75,left:.52,right:.61,look:.6}});
+      transmission:.33,scattered:.16,posture:{held:{},energy:.25,spread:.75,left:.52,right:.61,look:.6}});
   const instrument=put(scene,new T.Group());
   instrument.name='Three measures';
   const gauge=measure(instrument,body,mat);
   moteField({parent:scene,centre:[0,1,0],extent:[10,6,12],count:4700,grain:.0026,
     light:(x,y,z)=>{const f=.32/(.074+y*y+.51*x*x+.35*z*z);return [.071+.4*f,.06+.57*f,.11+f];}});
   footlights(scene,[
-    [[2.59,.63,-.06],[1.89,1.71,1.18],5.38,.92,3.7,[2.55,.04,-.07]],
+    // Keep the warm edge light on the next rim, clear of the Architect's chin.
+    [[4.292,.62,1.747],[1.89,1.71,1.18],7.36,.92,3.7,[4.29,.04,1.789]],
     [[3.46,.43,-5.34],[2.91,1,-3.54],8.8,.91,5,[3.56,.04,-5.22]],
-    [[-2.56,.23,-8.04],[-2.72,1.19,-6.59],6.5,1.11,4.5,[-2.56,.04,-8.13]]
+    // The rear lamp stays on the far rim, past the rising wing.
+    [[-4.84,.36,-9.28],[-2.72,1.19,-6.59],7.7,1.11,5,[-4.91,.04,-9.32]]
   ],1,.53);
   waterBounce(scene,[1.33,.58,-2.19],[2.52,.68,-3.46],24.8,4.7);
   waterBounce(scene,[-.09,.82,1.15],[1.82,1.23,1.08],22,4.6,0xa9c6ff);
@@ -199,5 +216,5 @@ export async function trials({renderer,capture,fineness,marks}) {
   }
   place(scene,marks);
   return {...still(set,renderer,{eye,aim,lens:{fov:39,aperture:.27,focus:6.57},probe:[.93,.83,.52],reflections:.25}),
-    desk:{gauge,body,makers,swimmers:mat.swimmers,...specimens}};
+    desk:{gauge,body,makers,sliders:mat.controls,swimmers:mat.swimmers,...specimens}};
 }

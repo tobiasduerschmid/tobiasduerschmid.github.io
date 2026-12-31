@@ -163,16 +163,16 @@ vec3 grownBody(vec3 p, float arm) {
   return p;
 }
 
-${faceForm}
-
 // The blood in the translucent wing follows the same rhythm as the gills.
-float breathPhase() { return 2.16*ownTime + .24*sin(.83*ownTime); }
+float faceClock() { return ownTime + faceOffset; }
+float breathPhase() { return 2.16*faceClock() + .24*sin(.83*faceClock()); }
+
+${faceForm}
 
 // The five pairs of gills lie underneath the breast, from z=-.545 to -.321.
 // The first opens a little before the last. Neither shoulder moves with them.
 void breathe(inout vec3 p, inout vec3 n) {
-  float onHead = LOOK > 0. ? smoothstep(-.58, -.64, p.z) : 0.;
-  if ((abs(p.x) >= .23 && onHead == 0. && !ofHead) || (p.z >= -.12 && !ofHead)) return;
+  if (!ofHead && (p.z >= -.12 || (abs(p.x) >= (LOOK > 0. ? 0.42 : .23) && p.z >= -.56))) return;
   float centre = ofHead ? 0. : 1. - smoothstep(.105, .16, abs(p.x));
   float chest = centre*smoothstep(-.69, -.53, p.z)*(1. - smoothstep(-.33, -.12, p.z));
   float phase = breathPhase() - .72*smoothstep(-.545, -.321, p.z);
@@ -185,16 +185,35 @@ void breathe(inout vec3 p, inout vec3 n) {
   // the rotation into the neck so the badge stays seated. Suppress the
   // idle sampling motion at the glass. The same deformation moves the
   // luminous organs, the shaded skin and the shadow geometry.
-  float neck = max(1.-smoothstep(.145,.23,abs(p.x)),onHead)*(1.-smoothstep(-.811,-.603,p.z));
-  // A round head turns as a whole, on the neck behind it. Eyes and ears go with the place they grow from.
-  // The neck takes up the turn over a third of the breast, so a head can go far round without a crease. The wings beside it stay.
-  if (LOOK > 0.) neck = (1.-smoothstep(-.66,-.36,p.z))*max(1.-smoothstep(.075,.165,abs(restNow.x)), 1.-smoothstep(-.72,-.62,restNow.z));
+  // Spread the bend radially around the nape. A lateral cutoff slices through a child's wider
+  // collar on a banked turn. The eyes and fins turn rigidly, while the shoulders stay anchored.
+  float neck = (1.-smoothstep(.145,.23,abs(p.x)))*(1.-smoothstep(-.811,-.603,p.z));
+  if (LOOK > 0.) {
+    float reach = length(vec3(p.xy, max(p.z+.67, 0.))), socket = mix(0.09, 0.135, child);
+    float bend = smoothstep(1./(0.42 + 0.14), 1./(socket + 0.14), 1./(reach + 0.14));
+    neck = mix(1., bend, smoothstep(-.74, -.56, p.z));
+  }
   if (ofHead) neck = headTurns;
-  float free = 1.-clamp(max(laid.x,laid.y),0.,1.);
-  vec2 drift=vec2(.026*sin(1.09*ownTime + .38*sin(.57*ownTime)),.017*sin(phase-.42));
-  vec2 tilt=neck*(clamp(cradle.zw,vec2(-.29),vec2(.29))+faceHead.xy+free*(vec2(0.,CARRIED)+mix(1.,1.8,child)*drift));
-  // Worry looks to one side, waits, and looks to the other.
-  tilt.x+=neck*free*(1.-faceMore.w)*.17*faceMood.y*tanh(3.*sin(1.3*ownTime));
+  // Follow the short arc from the anchored shoulders to the crown. Turning, looking down
+  // and rolling at once must not wind the collar around three different pivots.
+  if (LOOK > 0. && neck > 0. && neck < 1.) {
+    vec2 angles = neckAngles(phase);
+    vec3 halfTurn = .5*vec3(angles.y, -angles.x, faceHead.z);
+    vec3 s = sin(halfTurn), c = cos(halfTurn);
+    vec4 swung = vec4(s.x*c.y, c.x*s.y, s.x*s.y, c.x*c.y);
+    vec4 full = vec4(c.z*swung.x - s.z*swung.y, c.z*swung.y + s.z*swung.x,
+                      c.z*swung.z + s.z*swung.w, c.z*swung.w - s.z*swung.z);
+    float span = length(full.xyz);
+    float arc = neck*atan(span, full.w);
+    vec3 axis = full.xyz*(sin(arc)/max(span, 1e-6));
+    float real = cos(arc);
+    p.z += .67;
+    p += 2.*cross(axis, cross(axis, p) + real*p);
+    p.z -= .67;
+    n += 2.*cross(axis, cross(axis, n) + real*n);
+    return;
+  }
+  vec2 tilt = neck*neckAngles(phase);
   vec2 c=cos(tilt),s=sin(tilt);
   mat2 turn=mat2(c.x,s.x,-s.x,c.x),lift=mat2(c.y,s.y,-s.y,c.y);
   p.z+=.67;
@@ -242,7 +261,7 @@ void pose(vec3 rest, vec3 straight, out vec3 place, out vec3 facing) {
     }
     // The point itself, and four round it that say which way it faces.
     vec3 m = arm > 0. ? n : straight;
-    float near = arm > 0. ? .012 : .008;
+    float near = arm > 0. ? .012 : mix(.008, .0036, (1. - smoothstep(-.80, -.70, rest.z))*step(.01,LOOK));
     u = abs(m.y) < .8 ? normalize(cross(m, vec3(0,1,0))) : normalize(cross(m, vec3(1,0,0))); v = cross(m, u);
     points[0] = p;
     points[1] = p + near*u; points[2] = p - near*u;
@@ -262,14 +281,16 @@ void pose(vec3 rest, vec3 straight, out vec3 place, out vec3 facing) {
     #ifndef USE_INSTANCING
       if (arm == 0.) breathe(q, unused);
     #endif
-    if (part > 1.5) { if (k == 0) earAt = q; q = yields(q, faceMark.y); }
+    if (part > 1.5 && (k == 0 || i < 3)) { if (k == 0) earAt = q; q = yields(q, faceMark.y); }
     points[i] = flex(q);
   }
   place = points[0];
   if (part > .5) {
     facing = side*normalize(cross(points[1] - place, points[2] - place));
     if (part > 1.5) place += facing*earThick;
-    if (part < 1.5) { irisAcross = points[4] - points[3]; irisUp = points[5] - points[3]; }
+    // The fin shares the iris varying to carry the normal at the socket.
+    irisAcross = points[4] - points[3];
+    if (part < 1.5) irisUp = points[5] - points[3];
     return;
   }
   facing = normalize(cross(points[1] - points[2], points[3] - points[4]));

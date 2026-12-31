@@ -16,9 +16,17 @@ function flowers(root) {
   const ray=beam(root,{from:world([-2.51,3.56,1.387]),to:world([.01,.887,3.61]),
     wide:.458,edge:.86,tint:0xffc276,power:18,far:7});
   return (number,time)=>{
-    low.intensity=number===44 ? 239-179*ease(485.18,490.01,time) : 58;
+    // Follow the flute from the sand to the bent stem, hold on the
+    // hands, then let the same patch of sun return to the two buds.
+    const reach=number===35 ? ease(406.19,407.38,time) : 0;
+    const gather=number===35 ? 1-ease(411.61,414.57,time) : 0;
+    low.intensity=number===44 ? 239-179*ease(485.18,490.01,time) : 58+262*gather;
     ray.visible=number===35||number===39;
-    ray.intensity=number===35 ? 17+17*ease(417.18,419.71,time)+
+    const x=(1.8-3.77*reach)*gather;
+    ray.position.fromArray(world([-2.51-1.21*gather,3.56-.07*gather,1.387+2.37*gather]));
+    ray.target.position.fromArray(world([.01+x,.887,3.61-.83*gather]));
+    const sun=gather*(40+34*reach);
+    ray.intensity=number===35 ? 17+sun+17*ease(417.18,419.71,time)+
       8*ease(421.33,422.32,time) : number===39 ? 31 : 0;
   };
 }
@@ -58,17 +66,19 @@ function probe(root) {
   root.add(scatterFill);
   const cold=new T.Color(0xddefff),pearl=new T.Color(0xffe6b9);
   return ({number,time,cues})=>{
-    // Along the table and up to "Go back" nothing outside the cone may be seen, or one finds the flowers before the lamp does.
-    const found=number===66 ? ease(cues.back+.25,cues.back+3.4,time) : number===64 ? 0 : 1;
-    // Keep the glass dark. The only moving pool of light follows the lens.
-    const wide=number===66;
+    // A little cool spill draws the arc of the empty table. Leave the
+    // flowers below it in shadow until the probe turns on “Go back”.
+    const table=number===64, field=number===66;
+    const found=field ? ease(cues.back+.25,cues.back+3.4,time) : 0;
+    const spill=field ? .099*(.22+.78*found) : table ? .0058 : .056;
     spot.color.copy(cold);
-    if(wide)spot.color.lerp(pearl,.83*ease(cues.back+.64,cues.back+1.75,time));
+    if(table)spot.color.lerp(pearl,.16);
+    if(field)spot.color.lerp(pearl,.83*ease(cues.back+.64,cues.back+1.75,time));
     bounce.position.copy(spot.position);
-    bounce.intensity=spot.intensity*(wide?.099:.056)*(.22+.78*found);
-    bounce.distance=number===63?32:16;
-    spot.intensity*=wide ? 1.22 : 1.37;
-    scatterFill.intensity=number===63?.097:.062*(.1+.9*found);
+    bounce.intensity=spot.intensity*spill;
+    bounce.distance=number===63 ? 32 : 16;
+    spot.intensity*=field ? 1.22 : 1.37;
+    scatterFill.intensity=field ? .062*(.1+.9*found) : table ? .0024 : .097;
   };
 }
 

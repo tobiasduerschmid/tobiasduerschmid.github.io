@@ -16,8 +16,14 @@ globalThis.fetch = async (path, ...how) => {
   const file = roots.map(root => new URL(String(path).slice(1), root)).find(existsSync);
   return file ? new Response(readFileSync(file)) : new Response(null, { status:404 });
 };
-globalThis.createImageBitmap ??= async () => ({ width:1, height:1 });
-const pen = new Proxy({}, { get:(_, name) => name === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => undefined, set:() => true });
+globalThis.location ??= new URL('http://localhost/');
+globalThis.createImageBitmap ??= async () => ({ width:1, height:1, close() {} });
+// The garden loads the water atlas tile by tile. Geometry checks use its
+// camera and lamps only. Pixel comparisons run in the real studio.
+const pen = new Proxy({
+  createRadialGradient: () => ({ addColorStop() {} }),
+  getImageData: (x,y,w,h) => ({data:new Uint8ClampedArray(w*h*4)})
+}, { get:(target, name) => target[name] ?? (() => undefined), set:() => true });
 globalThis.OffscreenCanvas ??= class { constructor(width, height) { Object.assign(this, { width, height }); } getContext() { return pen; } };
 globalThis.document ??= { createElement:() => new OffscreenCanvas(1, 1) };
 
@@ -29,11 +35,29 @@ export { T, createBuilder, finest, shape };
 /** The attributes of a mesh as functions of the corner, filled up as the graphics card does it. */
 const rows = ({ attributes }) => Object.fromEntries(Object.entries(attributes).map(([name, attribute]) => [name, i => [0, 1, 2, 3].map(k => k < attribute.itemSize ? attribute.getComponent(i, k) : +(k === 3))]));
 const programs = new Map();
-const program = (text, gives) => { if (!programs.has(text)) programs.set(text, onPaper(text, { gives })); return programs.get(text); };
+function program(text, gives) {
+  // The same vertex program can be inspected for different outputs.
+  const key = JSON.stringify([text, gives]);
+  if (!programs.has(key)) programs.set(key, onPaper(text, { gives }));
+  return programs.get(key);
+}
 const still = { modelMatrix:{ value:new T.Matrix4() }, viewMatrix:{ value:new T.Matrix4() }, projectionMatrix:{ value:new T.Matrix4() } };
+
+/** Sample the actual posed eyes, eyelids and fin roots in the same coordinate system. */
+export function faceOf(one, geometry) {
+  const run = program(swimming + `
+    varying vec3 place, facing;
+    void main() { pose(position, normal, place, facing); }
+  `, { place:3, facing:3, faceMark:4, irisAcross:3, irisUp:3 });
+  return run({ ...still, ...one.skin.moving }, rows(geometry), geometry.attributes.position.count);
+}
 
 /** VERTEX: for bodies whose shader has been changed, as by js/film-free-wing.mjs. */
 export function bodyOf(one, geometry, vertex = swimming) {
+  // The CPU shader reader understands numeric conditionals. Match the
+  // wrist lock of this skin before sampling a grip in world space.
+  if (one.mesh.material.defines?.BRACED_WRISTS)
+    vertex = vertex.replaceAll('#ifdef BRACED_WRISTS', '#if 1');
   const { position, bones, held } = geometry.attributes, count = position.count, run = program(vertex + '\nvarying vec3 place, facing;\nvoid main() { pose(position, normal, place, facing); }', { place:3 });
   const points = run({ ...still, ...one.skin.moving }, rows(geometry), count).place;
   // Eyeballs and ears are written into a share of the bones that the body never uses: partOf() in js/pair-face-form.mjs. What another bone holds is an arm.

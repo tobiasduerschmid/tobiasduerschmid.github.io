@@ -12,9 +12,11 @@ import {sea} from './film-sea.mjs';
 const centre=-2.1;
 // Most of the far ones lie so that we see their faces, not their backs.
 const posts=[
-  [0,centre,.26],[-3.57,-4.66,1.9],[3.1,-6.24,-2.35],[-4.3,.11,.9],[4.05,-.51,-.95],
-  [-.38,-8.55,2.75],[6.24,-5.14,-2.05],[-7.63,-6.11,2.2],[-6.67,-1.98,2.1],[7.96,-1.92,-1.9],
-  [-9.21,-12.65,1.9],[-4.45,-10.81,2.41],[2.34,-11.42,-2.6],[7.4,-12.69,-1.9],
+  [0,centre,.26],[-3.57,-4.66,1.9],[3.97,-6.1,-2.35],[-4.3,.11,.9],[4.05,-.51,-.95],
+  // Leave a channel of open water behind the raised hand as the lens retreats.
+  [2.12,-9.04,2.75],[6.63,-4.89,-2.05],[-7.63,-6.11,2.2],[-6.67,-1.98,2.1],[7.96,-1.92,-1.9],
+  // Stagger the far pair so their fins clear the pair underneath as the camera lowers.
+  [-9.21,-12.65,1.9],[-4.45,-10.81,2.41],[5.69,-12.55,-2.6],[8.73,-13.34,-1.9],
   [1.17,-18.6,.63],[-6.08,-17.4,-1.4],[13.08,-15.33,-1.1]
 ];
 
@@ -52,11 +54,15 @@ function travelling(camera,t,one,alternate){
 /** How far ours moves away from the lens while its hand is up, and then a little to the side: so the whole face stays beside the hand. */
 const beside=time=>vec(-.03-.09*ease(313,314.4,time),.09,-.38);
 
-// Same timing on every body. The counts emerge as small groups of organic
-// pulses, with one beat of rest between each group.
-const pulses=[.61,1.16,2.26,2.81,3.36,4.46,5.01,5.56,6.11,6.66];
+// The school answers in groups of two, three and five. The last run
+// follows the four string strokes after “go”, then resolves before launch.
+const pulses=[
+  1.37,1.77,
+  3.36,3.77,4.18,
+  5.79,6.20,6.62,7.02,7.43
+];
 function prime(time){
-  return pulses.reduce((base,t)=>base+ease(t-.147,t,time)*(1-ease(t+.071,t+.317,time)),0);
+  return pulses.reduce((sum,t)=>sum+ease(t-.139,t,time)*(1-ease(t+.056,t+.254,time)),0);
 }
 
 async function school(tools,group){
@@ -144,7 +150,7 @@ function listen(swimmers,acting,offset,frame,t){
     const closeLift=i?0:lift;
     const alert=ease(cues.hello-2.04,cues.hello-.21,time)*(1-ease(cues.same,cues.same+1.56,time));
     const {swim}=now, wings=acting.wings(i,time);
-    one.swim(swim.seconds,{energy:swim.energy+.06*breath+(i?0:.5*acting.moves(time)),bank:swim.bank+.12*breath+.54*closeLift,glide:.12,
+    one.swim(swim.seconds,{faceSeconds:time,energy:swim.energy+.06*breath+(i?0:.5*acting.moves(time)),bank:swim.bank+.12*breath+.54*closeLift,glide:.12,
       gaze:[swim.gaze[0]+(i?0:.076*alert),swim.gaze[1]+.14*alert+.041*breath],
       cradle:{left:swim.cradle.left-.094*alert+wings.left,right:swim.cradle.right+.162*alert+wings.right},
       // Let the open arm drift out below the fan as they turn to listen.

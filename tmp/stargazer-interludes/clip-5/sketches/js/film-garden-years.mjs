@@ -6,6 +6,7 @@ import { shoal, scraps } from './film-garden-shoals.mjs';
 import { openFlower, understory } from './film-garden-bloom.mjs';
 import { gardenBed } from './film-garden-roots.mjs';
 import { opening } from './film-garden-season.mjs';
+import { sculptForebank } from './film-garden-furrows.mjs';
 import { yearMarks } from './film-garden-count.mjs';
 
 // Split by connected piece so the two leaders tear away whole petals,
@@ -142,12 +143,12 @@ function calendar(rows,passes,camera,frame){
     pass({time,sites});
   }
   travel(camera,t,[
-    [0,[-1.02,1.66,5.72],[-.18,.85,.035],35.1,.43,.005],
-    [3.3,[-.19,1.17,5.34],[.135,.76,-.013],34.86,.49,-.005],
-    [5.4,[.26,.996,5.11],[.29,.88,-.036],34.45,.54,-.008],
-    [7.75,[.772,.94,4.62],[.55,.76,-.014],34.9,.52,-.007],
-    [9.77,[1.74,.98,3.59],[1.49,.69,.039],35.5,.43,-.005,3.47],
-    [frame.duration,[2.22,1.05,2.85],[1.94,.736,.126],34.5,.421,.004,2.626]
+    [0,[-1.02,1.66,5.72],[-.18,0.18,.035],35.1,.43,.005],
+    [3.3,[-.19,1.17,5.34],[.135,0.136,-.013],34.86,.49,-.005],
+    [5.4,[.26,.996,5.11],[.29,0.148,-.036],34.45,.54,-.008,5.12],
+    [7.75,[.772,.94,4.62],[.55,0.115,-.014],34.9,.52,-.007,4.34],
+    [9.77,[1.74,.98,3.59],[1.49,0.227,.039],35.5,.43,-.005,3.35],
+    [frame.duration,[2.22,1.05,2.85],[1.94,0.342,.126],34.5,.421,.004,2.626]
   ]);
   return {x:mix(-2.32,2.08,ease(-.29,8.53,t)),power:128+161*seventh.amount,width:.158};
 }
@@ -180,10 +181,10 @@ function sieve(rows,passes,camera,frame){
   for(const [period,pass] of passes)pass({time,crowded:true,sites:rows.meals.filter(p=>p.n%period===0)});
   rows.fallen(time);
   travel(camera,t,[
-    [0,[-1.02,1.93,7.86],[-.093,.74,.13],37.3,.63,.005],
-    [2.2,[-.44,1.57,7.58],[.003,.72,.174],37.6,.69,-.005],
-    [5.25,[.111,1.18,7.53],[.08,.62,.18],37.7,.67,-.007],
-    [frame.duration,[.606,1.32,7.48],[.047,.58,.23],38.7,.63,.001]
+    [0,[-1.02,1.93,7.86],[-.093,0.204,.13],37.3,.63,.005],
+    [2.2,[-.44,1.57,7.58],[.003,0.204,.174],37.6,.69,-.005],
+    [5.25,[.111,1.18,7.53],[.08,0.205,.18],37.7,.67,-.007],
+    [frame.duration,[.606,1.32,7.48],[.047,0.204,.23],38.7,.63,.001]
   ],[-.44,.68,.54]);
   // Follow the feeding pass, then settle the canopy shaft on eleven.
   const copper=rows.sites.find(site=>site.n===11);
@@ -192,6 +193,7 @@ function sieve(rows,passes,camera,frame){
 }
 
 export function years(set,library){
+  sculptForebank(set.root.getObjectByName('Garden | Sand'));
   const rows=fixedRows(set.root,library);
   const marks=yearMarks(set.root,rows);
   const ground=gardenBed(set.root);

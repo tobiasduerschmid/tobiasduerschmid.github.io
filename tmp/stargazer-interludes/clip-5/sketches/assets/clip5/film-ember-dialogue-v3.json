@@ -143,7 +143,7 @@
     {
       "name": "signs",
       "at": "#signs scratched",
-      "offset": 0.156,
+      "offset": -0.13,
       "scene": "ember-film-window",
       "view": "signs",
       "title": "Three signs",
@@ -168,6 +168,7 @@
     {
       "name": "experiments",
       "at": "#experiments",
+      "offset": -0.002,
       "scene": "ember-film-invention",
       "view": "experiments",
       "bursts": [
@@ -274,18 +275,31 @@
         },
         "number": {
           "at": "Each time, they analyzed"
+        },
+        "adjust": {
+          "at": "adjusted the design"
+        },
+        "until": {
+          "at": "Until they had one"
+        },
+        "perfect": {
+          "at": "perfect for them"
         }
       },
       "title": "Hundreds",
-      "picture": "Ring beside ring. One falls together into a point, one stays dark. A bead is moved.",
-      "number": 16
+      "picture": "One universe collapses and one stays dark. The next adjustment reveals three blue worlds in the pool.",
+      "number": 16,
+      "held": 0.912
     },
     {
       "name": "paradise",
-      "at": "#paradise",
+      "at": "perfect for them",
       "scene": "ember-film-new-world",
       "view": "paradise",
       "cues": {
+        "perfect": {
+          "at": "perfect for them"
+        },
         "clear": {
           "at": "warm and clear all"
         },
@@ -299,7 +313,8 @@
       "title": "Paradise",
       "picture": "Into the ring: ocean worlds, clear water down to the bottom, a gentle star low over the sea, a night full of stars.",
       "number": 17,
-      "held": 0.821
+      "held": 0.791,
+      "offset": 1.8
     },
     {
       "name": "another universe",
@@ -384,6 +399,7 @@
     {
       "name": "beyond",
       "at": "#beyond",
+      "offset": -0.024,
       "scene": "ember-film-departures",
       "view": "beyond",
       "title": "One look back",
@@ -641,7 +657,7 @@
     {
       "name": "cicadas",
       "at": 41,
-      "offset": -0.02,
+      "offset": -0.655,
       "scene": "ember-film-orchard",
       "view": "cicadas",
       "title": "On Earth",
@@ -691,7 +707,7 @@
     {
       "name": "lit window",
       "at": "It knew the Architect",
-      "offset": -0.3,
+      "offset": 0.06,
       "scene": "ember-film-window",
       "view": "one window",
       "title": "One lit window",
@@ -701,7 +717,7 @@
     {
       "name": "half full",
       "at": 44,
-      "offset": -0.5,
+      "offset": -0.11,
       "scene": "ember-film-archive",
       "view": "half full",
       "title": "The last plate",

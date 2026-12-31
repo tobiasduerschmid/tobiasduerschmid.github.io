@@ -145,7 +145,7 @@ function coralShapes({shapes},live){
 
 // Leave two working lanes between the rows. Move the roots with their buds,
 // before fitting them to the sloping bed, so the same gaps remain at supper.
-function gardenPaths(root){
+function gardenPaths(root,planted){
   const e=root.elements,[left,,front]=world([0,0,0]);
   for(const {at:[x,z]} of [nurslingAt,rippleAt]){
     const depth=z-(e[14]-front);
@@ -156,6 +156,19 @@ function gardenPaths(root){
     const margin=width*Math.min(1,(depth+.45)/.55,(4.3-depth)/1.1);
     e[12]+=(dx<0?-1:1)*Math.max(0,margin-.52*Math.abs(dx));
   }
+  // Where the two paths pinch a row, stagger a crowded bud one planting
+  // interval along the path. The same roots stay put when the flowers open.
+  const room=(dz,space)=>planted.every(([x,z])=>
+    Math.hypot(e[12]-.30*dz-x,e[14]+dz-z)>=space);
+  if(!room(0,.24)){
+    for(const step of [.5,-.5]){
+      if(!room(step,.35))continue;
+      e[12]-=.30*step;
+      e[14]+=step;
+      break;
+    }
+  }
+  planted.push([e[12],e[14]]);
 }
 
 /** Exchange each planted patch for its articulated duplicate.
@@ -164,7 +177,7 @@ function gardenPaths(root){
 export function orchard(parent,library,live,{coral=false}={}){
   const corals=coral && coralShapes(library,live);
   const bed=gardenBed(parent);
-  const flowers=[];
+  const flowers=[],planted=[];
   const carrier=put(parent,new T.Group());
   const weights={morphTargetInfluences:[0,0]};
   parent.traverse(old=>{
@@ -189,7 +202,7 @@ export function orchard(parent,library,live,{coral=false}={}){
     const places=[];
     for(let i=0;i<count;i++){
       root.fromArray(saved,16*i);
-      if(name.startsWith('First ripple '))gardenPaths(root);
+      if(name.startsWith('First ripple '))gardenPaths(root,planted);
       bed.settle(shape,root,{moving:true});
       root.toArray(saved,16*i);
       const [x,,z]=root.elements.slice(12,15);

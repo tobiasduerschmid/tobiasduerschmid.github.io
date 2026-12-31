@@ -43,14 +43,18 @@ function diadem(root){
       grow(neck,crystal,beam,radius===1?.0093:.0037,{steps:3,sides:6}).name='Prism';
     }
     const place=frame(i);
-    const cut=put(neck,new T.Mesh(new T.IcosahedronGeometry(.0194,0),spark),place);
-    cut.rotation.y=tau*i/6;
+    const cut=put(neck,new T.Mesh(new T.IcosahedronGeometry(.0155,0),spark),place);
+    // The faceted crown faces forward. Seat its flat back inside the
+    // frame so a wing can sweep past the setting as the neck turns.
+    cut.rotation.z=tau*i/6;
+    cut.position.z-=.007;
+    cut.scale.z=.57;
     cut.name='Window in the frame';
     const socket=[place,frame(i,.87)];
     grow(neck,crystal,socket,.011,{steps:2,sides:6}).name='Setting';
   }
   for(const side of [-1,1]){
-    const arc=[frame(side,1),[.118*side,.066,.118],[side*.088,.075,.150],[.048*side,.080,.176],[0,.082,.190]];
+    const arc=[frame(side,1),[.118*side,.063,.118],[side*.088,.069,.150],[.048*side,.077,.176],[0,.082,.190]];
     grow(neck,crystal,arc,u=>.006+.0021*u,{steps:32,sides:5}).name='Yoke';
   }
   oval(neck,spark,[0,.082,.190],[.021,.012,.021],14).name='Crystal tongue';

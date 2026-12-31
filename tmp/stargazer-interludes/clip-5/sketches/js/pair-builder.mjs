@@ -79,8 +79,10 @@ export function createBuilder({ number = 1, young = 0, shapes, braced = false, c
   skin.moving.child.value = young;
   const start = ROUND*self.lot(20), pace = .94 + .12*self.lot(21), { swim:moves, laid } = Object.fromEntries(['swim', 'laid'].map(key => [key, skin.moving[key].value])), both = value => typeof value === 'object' ? { left:0, right:0, ...value } : { left:value, right:value };
   const way = new T.Vector3();
-  function swim(seconds, { energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, cradle, gaze, held = {}, grip, touch } = {}) {
+  function swim(seconds, { faceSeconds = seconds, energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, cradle, gaze, held = {}, grip, touch } = {}) {
     const own = start + pace*seconds, against = both(lean);
+    // A wing beat follows the distance covered. A blink keeps its duration, even mid-stroke.
+    skin.moving.faceOffset.value = pace*(faceSeconds - seconds);
     moves.set(own, energy*(1 - glide), bank, look);
     laid.set(against.left, against.right);
     skin.moving.cradle.value.set(cradle?.left ?? 0, cradle?.right ?? 0, gaze?.[0] ?? 0, gaze?.[1] ?? 0);

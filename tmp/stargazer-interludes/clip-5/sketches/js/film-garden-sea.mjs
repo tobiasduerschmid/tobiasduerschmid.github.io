@@ -1,7 +1,7 @@
 // Keep the reef's lighting and caustics. The same city is visible behind all
 // the plant close-ups, at the last meal and on the return after seven years.
 import { water } from '/js/water.mjs';
-import { lightInWater } from './film-garden.mjs';
+import { gardenTime, lightInWater } from './film-garden.mjs';
 import { moteField } from './film-forms.mjs';
 import { ease } from './film-garden-camera.mjs';
 import { dayGarden, lastEvening, lookingUp, seaLight } from './film-sea-light.mjs';
@@ -58,7 +58,7 @@ export function daylight(reef,live){
     for(const part of hidden)part.visible=true;
     scene.userData.sun=sun;
     // Only the searching lamp moves at night.
-    const time=day===abandoned ? 33.1 : 32+.63*frame.seconds;
+    const time=day===abandoned ? 33.1 : gardenTime(frame.seconds);
     reef.update({...frame,name:'draft',time,beats:[]},{day,ride});
     // Nobody looks up in the close-up by day, so nothing pulses there.
     light.shine(moods.get(number)??null,number===35 ? 1 : starOpen(frame.time));

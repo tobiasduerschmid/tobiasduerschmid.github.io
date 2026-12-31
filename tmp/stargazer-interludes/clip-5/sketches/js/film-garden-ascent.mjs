@@ -51,10 +51,11 @@ const spine=vec(0,.42,1).normalize(),upright=vec(0,1,0);
 export const table=vec(4.1,3.7,3.6);          // where the lens stands during the supper
 const eyeAt=t=>head(t).add(vec(...beside(t).slice(0,3)));
 const before=new T.PerspectiveCamera();
+const handover=t=>fade(499.6,501.5,t);
 
 /** Takes over from the camera of the meal, which has set CAMERA for the same moment, while the Skeptic sets out. */
 export function ride(camera,t){
-  const takes=fade(499.6,501.5,t);
+  const takes=handover(t);
   if(!takes)return;
   before.position.copy(camera.position);
   before.quaternion.copy(camera.quaternion);
@@ -81,14 +82,22 @@ export const ahead=t=>above.clone().lerp(eyeAt(t).add(vec(0,.5,-.1)),fade(507,50
 /** What it feels: light-hearted at the table (5 of 10), a start and wonder when the light comes, overjoyed like the others (9),
  *  and then one climb: 8 when it sets out, and 10, the most in the whole film, on "it stopped asking this question". */
 export function feels(t){
-  const sees=fade(489.9,490.25,t), knows=fade(492.6,495,t), sets=fade(499.4,500.6,t), climbs=fade(500.4,512.6,t), summit=fade(510.6,512.9,t);
+  const sees=fade(489.9,490.25,t), knows=fade(492.6,495,t), sets=fade(499.4,500.6,t);
+  const summit=fade(515.78,517.2,t), climbs=.60*fade(500.6,515.78,t)+.40*summit;
   const back=pulse(504.9,505.5,506.7,507.3,t), last=fade(518.6,520,t);
+  // The eyes find us first. Let the shoulders carry the spin, then
+  // present the full smile. Follow the same handover as the camera.
+  const spin=pulse(494.45,494.96,495.42,496.05,t);
+  const takes=handover(t);
+  const lens=takes?eyeAt(t).lerp(table,1-takes):table;
   return {
     joy:.5*(1-sees)+.9*knows-.1*sets+.2*climbs,
+    // The smile gathers on the climb. Save the open laugh for the last words.
+    gape:-.065*sets+.185*fade(515.87,517.27,t)-.06*last,
     wonder:.9*sees-.7*knows+.35*last,
     love:.35*(1-sees)+.5*back,
     excite:.3*sees+.4*knows+.3*climbs,
     tilt:.12*back+.07*summit*sin(.83*(t-511))*(1-last),
-    lens:t>499?eyeAt(t):table,show:.35+.4*knows*(1-sets)+.3*sets+.15*summit-.28*last
+    lens,show:.35+.4*knows*(1-sets)+.3*sets+.15*summit-.28*last-.215*spin
   };
 }

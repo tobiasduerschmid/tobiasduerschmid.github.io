@@ -2,8 +2,8 @@
 
     uv run --offline --no-project --with numpy python tools/models/builder_face.py
 
-Takes the finished bodies of clip 4 and only adds to them. The skin of the head gets more corners, most of them where the lids open and close; then come two eyeballs and two ears.
-The old corners keep their numbers and places. The form of the face itself is worked out on the graphics card, in js/pair-face-form.mjs, so that the look can be chosen by one number.
+Reads the finished bodies of clip 4 and builds separate meshes for clip 5. The skin of the head gets more corners, most of them where the lids open and close; then come two eyeballs and two ears.
+The old corners keep their numbers. Only two small creases beside the nape are relaxed. The form of the face itself is worked out on the graphics card, in js/pair-face-form.mjs, so that the look can be chosen by one number.
 An eyeball or ear is packed into a small ball round the place where it grows; a share of the bones that the body never uses (the second) says which of the two a corner belongs to."""
 import gzip
 import json
@@ -20,11 +20,11 @@ EYE, EAR, PACKED = np.array([0.0663, 0.0190, -0.9045]), np.array([.0722, .0310, 
 EYEBALL, EAR_FIN = 80, 160                      # of 255, in the second share of the bones
 FACE_FROM = -.60                                # the head begins here, z points to the tail
 LEVELS = {
-    # longest edge at the lids, round the eye, on the rest of the head; rings and spokes of an eyeball; rows and columns of an ear
-    'near0':dict(edges=(.0072, .011, .016), ball=(6, 14), ear=(6, 14)),
-    'near1':dict(edges=(.0032, .006, .009), ball=(12, 28), ear=(12, 32)),
-    'near2':dict(edges=(.0017, .0034, .0055), ball=(22, 52), ear=(22, 72)),
-    'operator':dict(edges=(.0009, .0021, .0036), ball=(40, 96), ear=(40, 144)),
+    # longest edge at the lids, round the eye, on the rest of the head; rings and spokes of an eyeball; rows and columns of an ear; collar spacing, half width, rear limit, smoothing passes
+    'near0':dict(edges=(.0072, .011, .016), ball=(6, 14), ear=(6, 14), collar=(.018, .195, .534, 11)),
+    'near1':dict(edges=(.0032, .006, .009), ball=(12, 28), ear=(12, 32), collar=(.0115, .178, .540, 9)),
+    'near2':dict(edges=(.0017, .0034, .0055), ball=(22, 52), ear=(22, 72), collar=(.009, .176, .554, 11)),
+    'operator':dict(edges=(.0009, .0021, .0036), ball=(40, 96), ear=(40, 144), collar=(.009, .176, .554, 11)),
 }
 KINDS = { 'position':('float32', 3), 'normal':('int8', 4), 'uv':('uint16', 2), 'bones':('uint8', 4), 'held':('uint8', 4) }
 
@@ -62,21 +62,35 @@ def by_mouth(p):
     return (p[..., 2] < -.86) & (abs(x) < .74) & (y < .30) & (y > -.52) & (y < -.12 + 1.4*np.maximum(abs(x) - .3, 0))
 
 
-def refined(parts, faces, edges, rounds=14):
-    """Halves every edge of the head that is too long for its place. A triangle is cut according to which of its edges were halved, so no gap opens."""
+def head_limits(middle, edges):
     lids, near, rest = edges
+    away = np.linalg.norm(np.concatenate([abs(middle[..., :1]), middle[..., 1:]], 2) - EYE, axis=2)
+    allowed = np.where(away < .026, lids, np.where(away < .054, near, rest))
+    allowed = np.where(by_mouth(middle), np.minimum(allowed, lids*(.55 + 2.2*np.minimum(abs(middle[..., 0])/.05, .3))), allowed)
+    region = (middle[..., 2] < FACE_FROM) & (abs(middle[..., 0]) < .16)
+    return np.where(region, allowed, np.inf)
+
+
+def collar_limits(middle, spacing):
+    """Ease the change in edge length from the fine head to the coarser shoulders."""
+    side, back = abs(middle[..., 0]), middle[..., 2]
+    reach = np.maximum(side - .16, back + .60)
+    region = (back > -0.697) & (back < -.38) & (side < .312)
+    return np.where(region, spacing + 0.22*np.maximum(0., reach), np.inf)
+
+
+def refined(parts, faces, limits, spacing, rounds=14):
+    """Bisect long edges in both incident triangles to keep the surface closed."""
     body = (parts['held'][:, 0] == 255) & (parts['bones'][:, 0] == 0)
     for _ in range(rounds):
         p = parts['position']
         sides = faces[:, [[0, 1], [1, 2], [2, 0]]]; low, high = sides.min(2), sides.max(2); a, b = p[low], p[high]
         middle, long_ = (a + b)/2, np.linalg.norm(a - b, axis=2)
-        away = np.linalg.norm(np.concatenate([abs(middle[..., :1]), middle[..., 1:]], 2) - EYE, axis=2)
-        allowed = np.where(away < .026, lids, np.where(away < .054, near, rest))
-        allowed = np.where(by_mouth(middle), np.minimum(allowed, lids*(.55 + 2.2*np.minimum(abs(middle[..., 0])/.05, .3))), allowed)
-        cut = (long_ > allowed) & (middle[..., 2] < FACE_FROM) & (abs(middle[..., 0]) < .16) & body[low] & body[high]
+        cut = (long_ > limits(middle, spacing)) & body[low] & body[high]
         if not cut.any(): break
         key = low.astype(np.int64)*len(p) + high
-        keys, first = np.unique(key[cut], return_index=True); one, two = low[cut][first], high[cut][first]
+        keys, first = np.unique(key[cut], return_index=True)
+        one, two = low[cut][first], high[cut][first]
         added = np.searchsorted(keys, key).clip(0, len(keys) - 1); at = np.where(keys[added] == key, added + len(p), -1)
         for name, values in parts.items():
             half = (values[one] + values[two])/2
@@ -85,7 +99,7 @@ def refined(parts, faces, edges, rounds=14):
             parts[name] = np.concatenate([values, half])
         body = np.concatenate([body, np.ones(len(one), bool)])
         new = []
-        for (i, j, k), (ij, jk, ki), long3 in zip(faces.tolist(), at.tolist(), long_.tolist()):
+        for (i, j, k), (ij, jk, ki) in zip(faces.tolist(), at.tolist()):
             many = (ij >= 0) + (jk >= 0) + (ki >= 0)
             if many == 0: new.append((i, j, k)); continue
             if many == 3: new += [(i, ij, ki), (ij, j, jk), (ki, jk, k), (ij, jk, ki)]; continue
@@ -148,10 +162,45 @@ def write(name, meshes, about):
     print(f'{name}: {size/1e6:.2f} MB,', ', '.join(f"{m['name']} {m['triangles']} triangles" for m in rows))
 
 
+def settle_collar(parts, faces, half_width, rear_limit, passes):
+    """Share neighbours across the UV cuts, keeping the old positions outside the two collar folds."""
+    p = parts['position']
+    width = np.minimum.reduce([abs(p[:, 0]) - .063, half_width - abs(p[:, 0]), p[:, 2] + .703, -rear_limit - p[:, 2]])
+    patch = faces[(width[faces] > 0.).any(1)]
+    # Each corner has two graph neighbours per touching triangle.
+    point, first, back = np.unique(p[patch].reshape(-1, 3).astype('f'), axis=0, return_index=True, return_inverse=True)
+    gain = 0.49*np.clip(width[patch.ravel()[first]]/.018, 0., 1.)
+    corners = back.reshape(-1, 3)
+    i = np.repeat(corners.ravel(), 2)
+    j = corners[:, [1, 2, 2, 0, 0, 1]].ravel()
+    degree = np.bincount(i)
+    for _ in range(passes):
+        mean = np.stack([np.bincount(i, weights=axis[j])/degree for axis in point.T], axis=1)
+        point += (mean - point)*gain[:, None]
+    changed = gain[corners] > 0.
+    p[patch[changed]] = point[corners[changed]]
+
+
+def graded_collar(parts, faces, spacing, half_width, rear_limit, passes):
+    """Split the few long edges at the end of the fine head. Every old corner keeps its index."""
+    # A coarse shoulder needs more support behind the ear. Keep the medium wing root
+    # outside this band so its existing joint correction remains on its original edge.
+    # Work on a padded patch so both triangles adjacent to a cut edge are included.
+    p = parts['position'][faces]
+    front, rear = p[:, :, 2].min(1), p[:, :, 2].max(1)
+    lower, upper = p[:, :, 0].min(1), p[:, :, 0].max(1)
+    skin = (parts['bones'][:, 1] == 0) & (parts['held'][:, 0] == 255) & (parts['bones'][:, 0] == 0)
+    eligible = skin[faces].any(1) & (front < -.38) & (rear > -.71) & (lower < .312) & (upper > -.312)
+    parts, patch = refined(parts, faces[eligible], collar_limits, spacing)
+    settle_collar(parts, patch, half_width, rear_limit, passes)
+    return parts, np.concatenate([faces[~eligible], patch])
+
+
 def faced(parts, faces, level):
-    parts, faces = refined(parts, faces, level['edges'])
+    parts, faces = refined(parts, faces, head_limits, level['edges'])
     parts, faces = with_part(parts, faces, *eyeball(*level['ball']), EYE, EYEBALL)
-    return with_part(parts, faces, *ear(*level['ear']), EAR, EAR_FIN)
+    parts, faces = with_part(parts, faces, *ear(*level['ear']), EAR, EAR_FIN)
+    return graded_collar(parts, faces, *level['collar'])
 
 
 if __name__ == '__main__':

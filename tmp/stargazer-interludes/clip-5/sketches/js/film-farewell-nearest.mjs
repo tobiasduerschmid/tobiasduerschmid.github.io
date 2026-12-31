@@ -97,12 +97,15 @@ export async function nearest(scene,seen) {
     const atLamp=name==='child'?pulse(233.8,234.8,237.6,238.4,t):0;
     const [x,z]=leader.into;
     const aim=vec(x,surface-.42,z);
-    if(name==='child')aim.lerp(lampAt,atLamp);
+    // The pool is far behind the lamp. Blending their positions sends the
+    // target through the child's neck. Let the eyes find the wick before
+    // the head follows, turning between sight lines in the child's frame.
+    const glance=atLamp ? {from:aim,eyes:pulse(233.96,234.25,237.68,237.92,t),follow:atLamp} : undefined;
     if(name==='catcher')aim.lerp(actors.child.one.root.position,1-focus);
     if(follows)aim.addScaledVector(side,-actor.beside).lerp(leader.one.root.position,1-focus);
     const ears=flaps(t,own)*(1-.8*hold);
     one.face({joy:glad-.25*atLamp,wonder:.12+.45*atLamp,love:name==='catcher'?.25:0,excite:.35+ears-.15*hold,ears,
-      lookAt:aim,weight:.92*(1-fade(leader.goes-.65,leader.goes+.2,when)),lift:-.19*focus});
+      lookAt:glance ? lampAt : aim,glance,weight:.92*(1-fade(leader.goes-.65,leader.goes+.2,when)),lift:-.19*focus});
   }
   function whirls({one,goes:at,course,entry},i,t) {
     const hold=poised(t), focus=ready(t,2.1+.13*i);

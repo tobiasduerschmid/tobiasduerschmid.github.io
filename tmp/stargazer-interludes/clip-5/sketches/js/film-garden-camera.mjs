@@ -47,6 +47,36 @@ export function travel(camera,t,keys,parallax=[-.62,.13,.14]){
   look(camera,world(start),world(aim),{fov,aperture,roll,focus:Math.max(.1,focused)});
 }
 
+// A focus pull from a flower to the towers crosses two orders of
+// magnitude. Moving a look-at point through that distance would
+// turn the camera too quickly near the flower. Interpolate unit directions
+// and pull focus independently in reciprocal metres.
+function sight(eye,aim,focus){
+  const start=vec(...eye), subject=vec(...aim);
+  const position=start.clone();
+  if(side)position.addScaledVector(vec(.457,.19,.111),Math.min(1,focus*.41));
+  const distance=focus+position.distanceTo(subject)-start.distanceTo(subject);
+  return {position,axis:subject.sub(position).normalize(),power:1/distance};
+}
+
+const flower=sight([-.44,1.07,4.77],[-.49,.956,3.41],1.245);
+const canopy=sight([.262,5.33,3.34],[-7.04,20.4,-15.5],85);
+
+export function heavens(camera,{seconds:t,duration}){
+  const u=T.MathUtils.clamp(t/duration,0,1);
+  // Reach the sky before the two pulses above the city.
+  const tilt=T.MathUtils.smoothstep(mix(u,1,.72*u*u),0,1);
+  const eye=flower.position.clone().lerp(canopy.position,tilt);
+  // Clear the petals before rising through the towers.
+  eye.y=mix(flower.position.y,canopy.position.y,.08*u+.92*ease(.21,1,u));
+  const aim=flower.axis.clone().lerp(canopy.axis,tilt).add(eye);
+  const focus=1/mix(flower.power,canopy.power,ease(.35,1.75,t));
+  look(camera,world(eye.toArray()),world(aim.toArray()),{
+    focus,fov:mix(35.21,47.2,tilt),aperture:mix(.28,.038,ease(.32,2.25,t)),
+    roll:mix(-.015,-.010,tilt)
+  });
+}
+
 export function steady(root){
   root.updateMatrix();
   const position=root.position.clone(), orientation=root.quaternion.clone(), scale=root.scale.clone();

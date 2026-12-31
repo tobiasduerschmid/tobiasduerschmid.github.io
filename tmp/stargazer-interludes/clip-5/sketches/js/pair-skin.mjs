@@ -45,16 +45,30 @@ uniform float lampStrength;
 ${wonder}
 
 struct Skin { vec3 colour, glow, through, reflection; float rough, open, deep, eye, sharp; vec3 bowl, iris, mirror; } skin;      // deep: metres of flesh behind this point; eye: 1 on an eyeball, and what its iris and its cornea do with a lamp, see readEye()
-vec3 glints = vec3(0.); float brightest = 0.;
+vec3 glints = vec3(0.);
 
 // What a millimetre of flesh, a full vessel, a full ray and a cell of pigment take of red, green and blue.
 const vec3 FLESH = vec3(.058,.168,.520), BLOOD = vec3(.38,1.75,2.4), GRISTLE = vec3(.95,1.55,2.1), INK = vec3(.60,1.15,1.6);
 
 ${faceSkin}
+/** Small light organs in the same tissue as the wings. Use a volume in the rested body:
+ *  no UV seam, no sliding when the creature blinks or its throat rolls into the light. */
+float plankton(vec3 position, float seed) {
+  vec3 p = position*vec3(1.24, 1.62, 1.) + seed;
+  vec3 cell = floor(p), delta = fract(p) - .5;
+  vec3 hash = fract(cell*vec3(.1031,.1030,.0973));
+  hash += dot(hash, hash.yzx + 33.33);
+  vec3 place = fract((hash.xxy + hash.yzz)*hash.zyx);
+  delta -= (place - .5)*.63;
+  float a = fract(dot(place, vec3(17.31,47.17,23.16)));
+  float r = .038 + .086*a*a, footprint = dot(fwidth(p), fwidth(p))*.065, width = r*r + footprint;
+  float d = dot(delta, delta);
+  return (exp(-d/width) + .089*exp(-d/(width*4.)))*(r*r/width)*smoothstep(.16, .86, a);
+}
 /** Grain for the head, laid on from the sides, from above and from the front, by the place on the resting body. The square of the skin is drawn out long where back and belly meet, and grain laid on by it would be hairs. */
 vec3 headGrain(float often) {
   vec3 at = often*vRest, w = vec3(vRest.x*vRest.x, 1.6*(vRest.y + .012)*(vRest.y + .012), 0.);
-  w = w/max(w.x + w.y, 1e-6)*(1. - smoothstep(-.97, -1.04, vRest.z)); w.z = 1. - w.x - w.y;
+  w = w/max(w.x + w.y, 1e-6)*smoothstep(-1.04, -.97, vRest.z); w.z = 1. - w.x - w.y;
   return texture2D(fine, at.zy).xyz*w.x + texture2D(fine, at.zx + .37).xyz*w.y + texture2D(fine, at.xy + .71).xyz*w.z;
 }
 // Reads everything about one point of the skin and gives back which way it faces. EYE is its place before the camera, N the smooth normal.
@@ -65,7 +79,7 @@ vec3 readSkin(vec3 eye, vec3 n) {
   skin.sharp = .98;
   if (vFace.x > .5) return vFace.x < 1.5 ? readEye(eye, n) : readEar(eye, n);
   // The skin of the round head is stretched over more room, so its grain is laid on once more, finer; its old rows of pits fade.
-  float head = min(1., 1.5*LOOK_)*smoothstep(-.60, -.76, vRest.z)*step(vSkin.x, .634);
+  float head = min(1., 1.5*LOOK_)*(1. - smoothstep(-.76, -.60, vRest.z))*step(vSkin.x, .634);
   vec3 dx = dFdx(eye), dy = dFdy(eye);
   vec2 sx = dFdx(vSkin), sy = dFdy(vSkin);
   // One way across the square, one up, both lying in the skin.
@@ -94,7 +108,7 @@ vec3 readSkin(vec3 eye, vec3 n) {
   // On the head it goes by the height on the round skull, not by the way the old flat snout faced: that turned from back to belly along one edge.
   vec2 skull = vec2(vRest.x/.0855, (vRest.y + .012)/(vRest.y < -.012 ? .052 : .0645));
   float high = skull.y/max(length(skull), .85);
-  belly = mix(belly, .52*smoothstep(.62, -.92, high + .08*(layers.g - .5)), head);
+  belly = mix(belly, .41*(1. - smoothstep(-.92, .62, high + .10*(layers.g - .5))), head);
 
   // ---- what the light meets inside
   // No two wings are alike: a slow bend of the map moves its vessels by a finger's width, and each side has its own.
@@ -110,7 +124,10 @@ vec3 readSkin(vec3 eye, vec3 n) {
   vec3 sheet = (mm*body.x*FLESH + inside.g*body.z*BLOOD + inside.b*GRISTLE*mix(1., body.x, .5) + ink*body.y*INK)*slant;
   vec3 round_ = through_*body.x*towards*FLESH*1.15 + .35*INK*(1. - .5*layers.g);
   skin.through = exp(-mix(round_, sheet, wing));
-  skin.deep = .001*mix(through_, mm, wing);
+  skin.deep = mix(.001*mix(through_, mm, wing), .087, head);
+  // The translucent fin meets thick cheek tissue. A grazing ray should not go through
+  // the whole skull as though it passed through the edge of the membrane.
+  skin.through *= mix(vec3(1.), vec3(.16,.36,.61), head);
 
   // ---- what lies on the surface, seen by the light of the night and of their own lamps
   float tip = limb*smoothstep(.20, .37, length(vec3(u, vRest.yz) - palmAt))*step(vRest.z, palmAt.z + .05);
@@ -135,12 +152,20 @@ vec3 readSkin(vec3 eye, vec3 n) {
   skin.colour = mix(skin.colour, mix(vec3(.024,.066,.092), vec3(.120,.135,.140), smoothstep(.25, -.7, vUp))*(.8 + .4*cells.z), .62*hand);
 
   // Velvet: a very fine nap that is pale where one looks along it, and specks as small as dust.
+  vec3 stars = vec3(0.);
   if (head > 0.) {
-    vec3 nap = headGrain(52.);
+    vec3 nap = headGrain(38.);
     float along_ = 1. - towards;
     skin.colour *= 1. + head*near*(.34*(nap.z - .5) + .22*(cells.z - .5));
     skin.colour += head*vec3(.020,.050,.062)*along_*along_*(.55 + .9*nap.z);
     skin.colour += head*near*vec3(.030,.075,.080)*smoothstep(.70, .92, nap.x*cells.y*1.7)*smoothstep(-.5, .3, vUp);
+    float crest = smoothstep(-.49, .43, high + .20*(layers.g - .5));
+    float blue = .001 + .88*plankton(vRest*92., body.w*.73);
+    #ifndef SIMPLE
+      blue += .24*plankton(vRest*203., 17. + body.w*.93);
+    #endif
+    stars = vec3(.034,.79,.89)*blue*head*(.12 + .88*crest)*(.40 + .60*layers.g);
+    skin.colour += head*vec3(.004,.013,.016)*(.66 + .55*crest)*(.52 + .93*nap.z);
     cells = mix(cells, nap, .40*head);
   }
 
@@ -153,8 +178,8 @@ vec3 readSkin(vec3 eye, vec3 n) {
   float hollow = folds.z*(1. - .5*healed)*(1. - .7*outer);
   skin.colour *= (1. - .82*hollow)*(1. - .5*outer*smoothstep(.55, .95, form.z));
   skin.rough = mix(.55, .46, wide.z*near) + .10*belly - .20*hollow*near + .06*(1. - near) - .13*limb - .06*outer;
-  skin.rough += .09*head;
-  skin.open = inner.b;
+  skin.rough += (.045 + .065*(wide.z - .5))*head;
+  skin.open = mix(inner.b, .98, head);
   // The light of the lamps on the skin round them. It shows the grain of the skin and nothing else of the back.
   vec3 shine = texture2D(lampLight, vec2(vRest.x*.5 + .5, (vRest.z + 1.1)/2.6)).rgb;
   float crest = wonderAt(vRest, vWake.y);
@@ -179,8 +204,9 @@ vec3 readSkin(vec3 eye, vec3 n) {
   skin.rough = clamp(skin.rough-.17*lens*clear,.22,.75);
 
   // The lights of the brows and cheeks fall on the face between them. Without that a face in front of a lamp would be a black shape.
-  skin.glow += skin.colour*vec3(.75,1.,1.05)*.50*min(moodGlow(vWake.x), 1.2)*LOOK_*smoothstep(-.70, -.86, vRest.z)*step(vSkin.x, .634);
-  readCheek(vFace.yz, near);
+  skin.glow += skin.colour*vec3(.75,1.,1.05)*.50*min(moodGlow(vWake.x), 1.2)*LOOK_*(1. - smoothstep(-.86, -.70, vRest.z))*step(vSkin.x, .634);
+  skin.glow += stars*min(1.55, moodGlow(vWake.x))*(.52 + .48*min(lampStrength, 1.36));
+  readCheek(vFace.yz);
   if (head > 0.) { readBrow(); readMouth(); }
 
   if (head > 0.) { vec3 a = normalize(cross(n, vec3(.31,.93,.19))); across = mix(across, a, head); up = mix(up, cross(a, n), head); slope *= 1. - .50*head; }
@@ -266,7 +292,7 @@ export function livingSkin(matrices, { build, nicks, own, scar, body, young }, p
       .replace('#include <beginnormal_vertex>', `vec3 placeNow, objectNormal;
         pose(position, normal, placeNow, objectNormal);
         vRest = position; vUp = normal.y; vSkin = uv; vLeaf = leafOf(position);
-        vWake = vec2(ownTime, wake);
+        vWake = vec2(faceClock(), wake);
         vFace = faceMark; vFaceDeep = faceDeep; vBrow = browMark; vBrowHow = browHow; vMouth = mouthMark; vSkew = mouthSkew;
         #ifdef USE_INSTANCING
           irisAcross = mat3(instanceMatrix)*irisAcross; irisUp = mat3(instanceMatrix)*irisUp;

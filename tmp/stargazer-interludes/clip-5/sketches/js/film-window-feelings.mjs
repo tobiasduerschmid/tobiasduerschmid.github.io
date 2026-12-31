@@ -1,7 +1,7 @@
 // What the three friends feel at the window, second by second, and how it shows. The scene by scene list is review-film-2026-12-30/fixes/FEELINGS.md.
 // Seconds of the film. One line is one feeling: [from, until, what face() of js/pair-face.mjs takes]. Neighbours melt into each other over MELT seconds
 // on either side of their border, so a feeling turns at a moment one can name, and never jumps.
-import * as T from '/three/three.module.js';
+import {sightOf} from './film-glances.mjs';
 import {fade,pulse} from './film-architect-camera.mjs';
 import {arriving} from './pair-face.mjs';
 
@@ -15,7 +15,7 @@ const maker=[
   // Play, and then the tongue between the teeth.
   [20,33.2,{joy:.3,wonder:.2}], [33.2,40.1,{doubt:.35,smile:-.1,open:-.1}],
   // It fails once, and it winces. Then it lights, and it shows the others.
-  [40.1,41.3,{doubt:.3,wonder:.25}], [41.3,42.25,{sorrow:.35,worry:.4,open:-.35,ears:-.2,show:.75}], [42.25,42.8,{wonder:.85,show:.8}],
+  [40.1,41.3,{doubt:.3,wonder:.25}], [41.3,42.25,{sorrow:.35,worry:.4,open:-.35,ears:-.2,show:.75}], [42.25,42.8,{wonder:.85,show:.94}],
   [42.8,44.6,{joy:.6,wonder:.35,excite:.4,show:.9}], [44.6,48.2,{joy:.4,show:.7}],
   [48.2,53,{love:.35,joy:.2}], [53,58.6,{love:.3,joy:.15,show:.4}],
   // It becomes an Architect: certain, proud.
@@ -81,14 +81,11 @@ function mixture(rows,t) {
 
 /** Where the eyes are, between the last thing and the next: they go a little ahead of the head. PLACES are in the axes of FRAME. */
 export function eyesOn(rows,t,places,frame) {
-  const at=new T.Vector3(),ahead=t+.16;
-  let sum=0;
-  for(const [from,until,what] of rows) {
-    const share=fade(from-.16,from+.16,ahead)*(1-fade(until-.16,until+.16,ahead));
-    sum+=share;
-    at.addScaledVector(places[what],share);
-  }
+  const sight=sightOf(rows,t+.11,places,point=>frame.localToWorld(point.clone()));
   // With a large change of gaze goes a blink, two times out of three.
-  const blink=rows.reduce((most,[from],i)=>i%3===2?most:Math.max(most,pulse(from-.20,from-.09,from-.05,from+.16,t)),0);
-  return sum>.01?{lookAt:frame.localToWorld(at.divideScalar(sum)),weight:Math.min(1,sum),blink}:{};
+  const blink=rows.reduce((most,[from,,what],i)=>{
+    if(!i||rows[i-1][2]===what||i%3===2)return most;
+    return Math.max(most,pulse(from-.22,from-.13,from-.09,from+.08,t));
+  },0);
+  return {...sight,blink};
 }

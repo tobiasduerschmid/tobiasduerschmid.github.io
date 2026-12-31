@@ -79,8 +79,8 @@ export function company(swimmers){
     /** While it says hello, ours comes nearer to its own hand. MOVES: the strokes for the way there and back. */
     near:t=>pulse(311.3,312.7,315.9,317.4,t),
     moves:t=>pulse(311.2,311.6,312.1,312.8,t)+pulse(315.8,316.2,316.7,317.4,t),
-    /** From 0 to 1: its hand is up before the sky. */
-    greets:t=>pulse(311.4,312.9,315.7,317.1,t),
+    /** The last edge of dusk on the fingertips as the hand falls below the horizon. */
+    greets:t=>pulse(311.4,312.9,316.35,317.94,t),
     /** From 0 to 1: the two nearest ones have only eyes for each other. */
     asking:t=>pulse(318.9,319.8,322.1,323,t),
     /** What the wings say of player I: there, perhaps? And then the shrug: both go up, are held for a moment, and drop. */

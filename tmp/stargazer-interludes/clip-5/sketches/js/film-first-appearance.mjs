@@ -180,7 +180,7 @@ export async function firstAppearance(tools){
     // It has waited for years. Awe, then joy; in the dark it does not dare to breathe; and then it counts, and it is true.
     const now=frame.time, awed=pulse(129.7,130,130.8,132,now), first=pulse(130.4,131,131.5,133,now), dark=pulse(131.5,132.4,137.4,137.7,now), sure=fade(138,139.4,now);
     guide.face({wonder:Math.max(.75*awed,.3+.15*dark,.25*sure),worry:.25*fade(119,120,now)*(1-fade(129.6,129.8,now))+.28*dark,joy:Math.max(.5*first,.54*sure+.18*fade(140.4,144.4,now)),excite:.35*sure,
-      lookAt:now<136?source:heart,toward:camera,show:.35*first+.5*sure});
+      lookAt:source.clone().lerp(heart,fade(135.85,136.15,now)),toward:camera,show:.35*first+.5*sure});
     camera.userData.focus=faceFocus(camera,sharp.light,now,{maker:guide});
     reflection();
   }};

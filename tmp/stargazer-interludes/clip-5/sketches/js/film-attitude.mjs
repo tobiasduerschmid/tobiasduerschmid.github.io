@@ -1,5 +1,6 @@
 // How a body lies in the water, where its head has to turn, and where a hand is.
 // Only numbers: whoever places people needs no model for this.
+import {reachableAngle} from './film-neck.mjs';
 import * as T from '/three/three.module.js';
 
 // Attitude of a body from three angles: where it faces round the hall (0 is
@@ -20,7 +21,7 @@ const away=new T.Vector3(), back=new T.Quaternion();
 export function glance(place,turn,target,size=1) {
   away.copy(target).sub(place).applyQuaternion(back.copy(turn).invert()).divideScalar(size);
   away.z+=.67;
-  const aside=Math.atan2(away.x,-away.z), lift=Math.atan2(away.y,Math.hypot(away.x,away.z));
+  const aside=reachableAngle(away.x,-away.z,away.length()), lift=Math.atan2(away.y,Math.hypot(away.x,away.z));
   return [.29*Math.tanh(1.5*aside),.26*Math.tanh(1.3*lift)];
 }
 

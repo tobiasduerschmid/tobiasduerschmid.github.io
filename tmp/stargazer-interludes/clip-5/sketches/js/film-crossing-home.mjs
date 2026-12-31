@@ -99,15 +99,17 @@ export async function crossingHome(tools,empty){
     [261.18,[-1.21,2.53,-7.43],[-.25,-1.09,-13.35],49.11,3.3,.104,5.21]
   ]);
   const backward=dolly(camera,[
-    [261.18,[-2.72,1.71,-16.72],[-.36,.08,-10.29],46.2,-2.1,.109,6.06],
+    [261.156,[-2.72,1.71,-16.72],[-.36,.08,-10.29],46.2,-2.1,.109,6.06],
     [264.57,[-2.57,1.59,-17.45],[-.36,.08,-12.33],44.5,-1.07,.102,4.78],
     [266.98,[-2.69,1.45,-18.43],[-.34,.06,-12.63],42.12,-.61,.086,5.61],
     [268.43,[-3.73,.94,-18.8],[-1.12,.21,-12.06],41.96,.72,.064,14.8],
     [270.75,[-4.32,.54,-19.41],[-2.15,.67,-10.43],43.42,1.32,.053,30.37]
   ]);
   const probe=mirrors(tools.renderer);
-  const set={scene,camera,update({time:t}){
-    (t<261.18?forward:backward)(t);
+  const set={scene,camera,update({time:t,view}){
+    // The cut owns the change of direction. A retimed swimming stroke
+    // must never put a second angle into the first exposure.
+    (view==='beyond'?backward:forward)(t);
     night.update(t-251.55);
     returnLight.update(t-260);
     crowd(t-253.13);

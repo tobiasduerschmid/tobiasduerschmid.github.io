@@ -10,9 +10,42 @@ import * as T from '/three/three.module.js';
 import { sceneAt } from '/js/voidbound/film-in-words.mjs';
 // The lens of clip 4 with the water of the Listeners' ship. For every other scene it does the same.
 import { lens } from '/js/whirl-lens.mjs';
-import { running } from '/js/light-fineness.mjs';
-import { nextPicture, rests, strike } from '/js/light-prepare.mjs';
+import { running, atWork } from '/js/light-fineness.mjs';
+import { rests, strike } from '/js/light-prepare.mjs';
 import { createSlate, scenes } from './clip5-scenes.mjs';
+import { firstViews, nextRun, openingViews, runsFrom, withinReach } from './clip5-playback.mjs';
+
+// A film can use the entire GPU and leave no idle window until after
+// the cut. Give the next set a short turn even on those frames.
+function betweenPictures() {
+  let began = performance.now();
+  return async () => {
+    const live = running();
+    if (performance.now() - began < (live ? 3 : 24)) return false;
+    await new Promise(done => setTimeout(done, live ? 4 : 0));
+    atWork();
+    began = performance.now();
+    return true;
+  };
+}
+
+// A compilation request can finish on the CPU with several full scenes
+// still queued for the GPU. Yield between layouts instead of queuing all
+// five back-to-back and stalling the first frames on the soundtrack.
+async function finishLayout(renderer, stop) {
+  const gl = renderer.getContext();
+  if (stop() || gl.isContextLost()) return;
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!fence) return;
+  try {
+    gl.flush();
+    while (!stop() && !gl.isContextLost() && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) {
+      await new Promise(done => setTimeout(done, 12));
+    }
+  } finally {
+    gl.deleteSync(fence);
+  }
+}
 
 const ease = (from, to, x) => T.MathUtils.smoothstep(x, from, to);
 /** What makes the set of a shot. All that have no scene yet share the empty one. */
@@ -48,7 +81,7 @@ export function createFilm(host, timeline, capture) {
       // A direct seek into the continuation needs the same cast as playback.
       const frame = preceding.get(make);
       const previous = frame && { frame, set:await prepare(frame) };
-      return await make({ renderer:lensOf.renderer, rest:rests(), fineness:lensOf.best, capture, previous });
+      return await make({ renderer:lensOf.renderer, rest:capture ? rests() : betweenPictures(), fineness:lensOf.best, capture, previous });
     }
     catch (error) {
       // Whoever plays the film sees what is wrong and goes on. A recording stops.
@@ -85,6 +118,9 @@ export function createFilm(host, timeline, capture) {
     try { return await now; } finally { work.delete(now); }
   }
   const opened = new WeakSet();
+  const momentsOf = (set, frame) => !capture && set.warmAt
+    ? set.warmAt.map(offset => frameAt(frame.from + offset))
+    : [frame];
   let asked = 0;
   /** Gets a second ready to be shown. Until then the picture before it stays. */
   function open(time) {
@@ -97,28 +133,64 @@ export function createFilm(host, timeline, capture) {
         const set = await prepare(at);
         if (gone || opened.has(set)) continue;
         opened.add(set);
-        const moments = !capture && set.warmAt ? set.warmAt.map(t => frameAt(at.from + t)) : [at];
-        await lensOf.warm(set, moments, rests(24), () => gone);
+        await lensOf.warm(set, momentsOf(set, at), rests(24), () => gone);
       }
     });
   }
   async function still(time) { await open(time); return show(time); }
 
   // --- What comes next ------------------------------------------------------------------------------------------------------
-  /** What comes from TIME on, as runs of shots with one set after the other. */
-  function runsFrom(time) {
-    const runs = [];
-    for (const shot of shots) if (shot.from + shot.duration > time) {
-      const make = makerOf(shot);
-      if (runs.at(-1)?.make === make) runs.at(-1).shots.push(shot); else runs.push({ make, shots:[shot] });
-    }
-    return runs;
+  const rehearsed = new WeakMap();
+  function due(shot) {
+    const set = sets.get(makerOf(shot));
+    return !set || !rehearsed.get(set)?.has(shot);
   }
+  async function rehearse(views, stop, rest) {
+    for (const shot of views) {
+      if (stop()) return;
+      const set = await prepare(shot);
+      if (stop()) return;
+      if (!rehearsed.has(set)) rehearsed.set(set, new Set());
+      if (!due(shot)) continue;
+      await lensOf.warm(set, momentsOf(set, frameAt(shot.from)), rest, stop);
+      await finishLayout(lensOf.renderer, stop);
+      if (!stop()) {
+        opened.add(set);
+        rehearsed.get(set).add(shot);
+      }
+    }
+  }
+
+  // Only for an interactive start or seek. The current picture is already
+  // on screen. Leave the soundtrack at the same position during preparation.
+  function cue(time, cancelled = () => false) {
+    if (gone || capture) return;
+    const runs = runsFrom(shots, makerOf, time);
+    const views = openingViews(time, runs).filter(due);
+    const reserve = new Set();
+    if (!navigator.connection?.saveData) for (const { make, shots } of runs.slice(1)) {
+      if (make.reserve && !pending.has(make) && !views.includes(shots[0]) && shots[0].from - time <= make.reserveLead) reserve.add(make);
+    }
+    if (!reserve.size && !views.length) return;
+    return working(() => Promise.all([
+      rehearse(views, () => gone || cancelled(), rests(24)),
+      // Prefetching must never stop the current scene. The real load reports any failure.
+      ...Array.from(reserve, make => make.reserve(lensOf.best).catch(() => {}))
+    ]));
+  }
+
+  async function coming(run) {
+    const since = asked;
+    const stale = () => gone || since !== asked || makerOf(frameAt(shown)) === run.make;
+    if (stale()) return;
+    if (run.make.layout) await rehearse(firstViews(run), stale, betweenPictures());
+    else await prepare(run.shots[0]);
+  }
+
   const ready = new Set();
-  async function makeReady({ make, shots:mine }) {
+  async function behindTitle({ shots:mine }) {
     const since = asked, stale = () => gone || since !== asked;
-    if (running()) await nextPicture();
-    if (stale() || running() && makerOf(frameAt(shown)) === make) return;
+    if (stale() || running()) return;
     const set = await prepare(mine[0]), stop = () => stale() || running();
     // While the film runs, its card belongs to the picture. Trial pictures are for a film that stands.
     if (stop()) return;
@@ -142,21 +214,21 @@ export function createFilm(host, timeline, capture) {
   const roomy = () => !capture && lensOf.fineness === 2 && navigator.deviceMemory >= 8;
   let next;
   /** Begins with the next set that is not ready, if it is needed within so many seconds. Returns the work, or nothing when there is none. */
-  function goOn(time, soon = Infinity) {
+  function goOn(time, playing = false) {
     if (gone || capture) return;
     if (next) return next;
-    const runs = runsFrom(time).slice(0, [2, 3, 4][lensOf.fineness]);
+    const runs = withinReach(runsFrom(shots, makerOf, time), time, [2, 3, 4][lensOf.fineness]);
     if (!roomy()) keep(new Set([...neededAt(time), ...runs.map(({ make }) => make)]));
-    const run = runs.find((run, i) => (!running() || i === 1 && !sets.has(run.make)) && !ready.has(run.shots.at(-1)) && run.shots[0].from < time + soon);
+    const run = playing ? nextRun(runs, time, sets, due) : runs.find(item => !ready.has(item.shots.at(-1)));
     if (!run) return;
     // Whatever goes wrong here shows itself again when the set is needed.
-    return next = working(() => makeReady(run)).catch(error => { ready.add(run.shots.at(-1)); console.error(error); }).finally(() => { next = undefined; });
+    return next = working(() => playing ? coming(run) : behindTitle(run)).catch(error => { ready.add(run.shots.at(-1)); console.error(error); }).finally(() => { next = undefined; });
   }
   let looked = -1;
   function anticipate(time) {
     if (Math.abs(time - looked) < .5) return;
     looked = time;
-    void goOn(time, running() ? 10 : Infinity);
+    void goOn(time, true);
   }
   /** Behind the title page: gets ready what this computer has room for, until SIGNAL says that the film begins. */
   async function settle(signal) {
@@ -175,7 +247,7 @@ export function createFilm(host, timeline, capture) {
     lensOf.dispose();
   }
   // Tooling reads the actual set last projected by the lens, including the current pose.
-  return { get stage() { return sets.get(makerOf(frameAt(shown))); }, shots, open, show, still, anticipate, settle, rest:() => anticipate(shown), discard, dispose, lens:lensOf,
+  return { get stage() { return sets.get(makerOf(frameAt(shown))); }, shots, open, show, still, cue, anticipate, settle, rest:() => anticipate(shown), discard, dispose, lens:lensOf,
     /** Names of the shots that nobody has built yet, and [scene, reason] of those that do not work. */
     get unbuilt() { return shots.filter(shot => makerOf(shot) === createSlate).map(({ name }) => name); }, get broken() { return [...broken]; } };
 }

@@ -85,76 +85,133 @@ function swallow(lip,mouth,age,sign){
   silk.position.negate().add(mouth);
 }
 
+// Keep the original ease into the flower. Beyond its midpoint the
+// fish coasts at the tangent speed until it has cleared even the wide
+// shot. At the midpoint the slope is 6.4 × 1.875.
+function travel(u){
+  return u<.5 ? 6.4*ease(0,1,u) : 3.2+12*(u-.5);
+}
+
+// The schools pass at different heights above the flowers. In the
+// longer row they cross in depth as they spill out around the flowers.
+function lanes(period,crowded){
+  const cold=period===2;
+  return crowded ? {crowded,height:cold ? 1.045 : 1.3,rise:.094,step:cold ? .132 : .047,spacing:.45}
+    : {crowded,height:cold ? .984 : 1.17,rise:.067,step:.047,spacing:.32};
+}
+
+// On the shorter row some fish wait at empty buds. The longer row is
+// a relay. Approach behind the bed, take the petal, then peel forward
+// so the next group can reach the next stalk without overtaking.
+function crossingDepth(age,j){
+  const inWater=1-ease(-1.22,-.18,age-.04*j);
+  return -1.35*inWater+1.5*ease(.25,1.04,age-.07*j);
+}
+
+// Advance on the flower's clock. Leave the lead fish on the petal
+// long enough to pull it free, with the two followers just behind.
+function approach(site,time,slot){
+  const {at,comes,leaves}=site;
+  const feeding=slot===0&&!!site.lips;
+  const depart=feeding?Math.max(leaves,at+.285):leaves;
+  const incoming=(comes+.19+.11*slot-time)/2.02;
+  const outgoing=(time-depart-.085*slot)/1.77;
+  const along=travel(outgoing)-travel(incoming);
+  if(Math.abs(along)>=11)return null;
+  const age=time-at, dip=age-.055*slot, down=ease(-.64,-.105,dip);
+  return {time,site,age,feeding,along,
+    entering:ease(0,1,incoming),away:ease(0,1,outgoing),
+    peck:down*(1-ease(.11,.61,dip)),hold:down*(1-ease(.23,.79,age))};
+}
+
+// The outer blue fish lift away from the next group swimming in.
+// The last gold follower peels down beside the surviving copper bloom.
+function outwardArc({slot,sign},age,last){
+  if(slot!==2)return 0;
+  if(sign>0)return .09*ease(.41,.79,age);
+  return last ? -.223*ease(.31,.62,age) : 0;
+}
+
+function passStalk(member,stroke,lane,last){
+  const {fish,phase,slot,sign,site}=member;
+  const {site:{x,y,z},time,age,along,entering,away,peck,feeding}=stroke;
+  // At the first closed bud the outer fish hangs back. The two
+  // followers can then be seen on either side of the leader's tail.
+  const trail=site===0&&slot===2&&!stroke.site.lips ? .237 : 0;
+  const dx=sign*(along-.17*slot-.154-.07*peck-trail)+.083*Math.sin(phase+time*2);
+  const lift=lane.rise*Math.sin(phase+time*1.36);
+  // The blue leader arcs over the returning gold fish before diving.
+  const over=lane.crowded&&feeding&&sign>0
+    ? .12*ease(-.94,-.53,age)*(1-ease(-.42,-.16,age)) : 0;
+  const peel=lane.crowded ? outwardArc(member,age,last) : 0;
+  const height=lane.height+lift+over+lane.step*slot-.06*away+.014*entering+peel;
+  const cross=lane.crowded ? crossingDepth(age,slot) : -(.65*sign+.18*slot)*entering;
+  const dz=(slot ? -lane.spacing*slot : .024)+sign*.125+.072*Math.cos(phase+time*1.73)*(1-peck);
+  fish.position.set(...world([x+dx,mix(height,y+.167+.084*slot,peck),z+dz+cross]));
+
+  // Fan the two followers around the leader's tail on different planes.
+  if(!slot||!peck)return;
+  const rise=slot===1 ? .261:(sign>0 ? .087:.236);
+  const room=lane.crowded ? .38:1;
+  fish.position.x-=sign*peck*(slot===1 ? .186:.308)*room;
+  fish.position.y+=peck*(room*rise+.035*Math.sin(phase));
+  fish.position.z-=peck*(.078+.047*slot);
+}
+
+function finStroke({fish,phase,sign},{time,age,entering,away,peck,feeding},crowded){
+  const bank=.09*Math.cos(phase+time*3.17)+.22*away;
+  const lift=feeding ? .29*ease(.01,.35,age)*(1-ease(.36,.86,age)):0;
+  const dive=-.58*peck+lift-.053*away+.063*Math.sin(phase+time*2.71);
+  // Fan the tails apart while the two mouths meet opposite petals.
+  const turn=crowded&&feeding ? .47*peck : 0;
+  fish.rotation.set(bank,(sign>0?0:Math.PI)+turn+.203*Math.sin(phase+time*1.27),dive,'YZX');
+  const tail=phase+time*(14.2+.86*Math.sin(phase))+.48*Math.sin(3.3*time+phase);
+  const kick=feeding ? .26*ease(0,.17,age)*(1-ease(.17,.45,age)):0;
+  const stroke=.67+.23*(entering+away)-.32*peck+kick;
+  fish.morphTargetInfluences[0]=stroke*Math.cos(tail);
+  fish.morphTargetInfluences[1]=stroke*Math.sin(tail);
+}
+
+// The mouth is the first axial station in shoals.py. Use the same
+// attachment for the bite, the petal breaking off and the swallow.
+function bite({fish,jaw,contact,sign,period},{site,age,hold}){
+  jaw.set(.459,0,-.0004).multiply(fish.scale).applyQuaternion(fish.quaternion);
+  const lip=site.lips[period],tug=ease(0,.36,age);
+  contact.copy(lip.point);
+  contact.x-=sign*.114*tug;
+  contact.y+=.138*tug;
+  contact.z+=sign*.054*tug;
+  fish.position.lerp(contact.sub(jaw),hold);
+  swallow(lip,contact.copy(fish.position).add(jaw),age,sign);
+}
+
 export function shoal(root,name,period){
   const sample=root.getObjectByName('Garden | '+name);
   sample.visible=false;
   const group=put(root,new T.Group()), shape=sweep(sample.geometry);
   group.name='Garden | Shoal of '+period;
   const count=period===2?5:3, swimmers=[];
+  const sign=period===2 ? 1 : -1;
   for(let i=0;i<count*3;i++){
     const fish=put(group,new T.Mesh(shape,sample.material));
     fish.name='Garden | '+name+' '+i;
     fish.castShadow=fish.receiveShadow=true;
-    swimmers.push(fish);
+    const slot=i%3;
+    const size=slot ? .211+.049*Math.sin(i):.427+.025*Math.cos(i);
+    fish.scale.set(size,size*(sign>0 ? 1.18 : 1),size);
+    swimmers.push({fish,period,slot,sign,site:Math.floor(i/3),phase:period+i*2.3999,
+      jaw:vec(),contact:vec()});
   }
-  const sign=period===2 ? 1 : -1;
-  const jaw=vec(),contact=vec();
   return function pass({time,sites,crowded=false}){
-    for(let i=0;i<swimmers.length;i++){
-      const fish=swimmers[i], site=sites[Math.floor(i/3)];
-      if(!site){fish.visible=false;continue;}
-      const {x,y,z,at,comes,leaves}=site;
-      const j=i%3, follower=j>0;
-      const enter=ease(comes-1.83,comes+.19,time-.11*j);
-      const feeding=!follower&&site.lips;
-      const depart=feeding?Math.max(leaves,at+.285):leaves;
-      const away=ease(depart,depart+1.77,time-.085*j);
-      fish.visible=enter>0 && away<1;
-      if(!fish.visible)continue;
-      const age=time-at;
-      const approach=ease(-.64,-.105,age-.055*j);
-      const peck=approach*(1-ease(.11,.61,age-.055*j));
-      const hold=approach*(1-ease(.23,.79,age));
-      const phase=period+i*2.3999;
-      const lift=.15*Math.sin(phase+time*1.36);
-      const wait=period===2 ? .51 : .89;
-      const size=follower?.211+.049*Math.sin(i):.427+.025*Math.cos(i);
-      const dx=sign*(-6.4*(1.-enter)+6.4*away-.17*j-.154-.07*peck)+.083*Math.sin(phase+time*2.);
-      const dy=wait+lift+.115*j+away*.61+(1.-enter)*.21;
-      const dz=(follower ? -.19*j : .024)+sign*.048+.17*Math.cos(phase+time*1.73)*(1.-peck);
-      fish.position.set(...world([x+dx,y+mix(dy,.167+.084*j,peck),z+dz]));
-      // Only the lead fish takes a petal. Its two companions clear the
-      // tail on different planes, keeping both schools legible in profile.
-      if(follower&&peck){
-        const rise=j===1?.261:(sign>0?.087:.236);
-        const room=crowded?.38:1;
-        fish.position.x-=sign*peck*(j===1?.186:.308)*room;
-        fish.position.y+=peck*(room*rise+.035*Math.sin(phase));
-        fish.position.z-=peck*(.078+.047*j);
-      }
-      fish.scale.set(size,size*(sign>0 ? 1.18 : 1),size);
-      const bank=.09*Math.cos(phase+time*3.17)+.22*away;
-      const liftHead=feeding?.29*ease(.01,.35,age)*(1-ease(.36,.86,age)):0;
-      const dive=-.58*peck+liftHead+.27*away+.063*Math.sin(phase+time*2.71);
-      fish.rotation.set(bank, (sign>0?0:Math.PI)+.203*Math.sin(phase+time*1.27),dive,'YZX');
-      if(hold&&feeding){
-        // The mouth is the first axial station in shoals.py. The two
-        // leaders take opposite sides while their trailing fins settle.
-        jaw.set(.459,0,-.0004).multiply(fish.scale).applyQuaternion(fish.quaternion);
-        const lip=site.lips[period];
-        const tug=ease(0,.36,age);
-        contact.copy(lip.point);
-        contact.x-=sign*.114*tug;
-        contact.y+=.138*tug;
-        contact.z+=sign*.054*tug;
-        fish.position.lerp(contact.sub(jaw),hold);
-        swallow(lip,contact.copy(fish.position).add(jaw),age,sign);
-      }
-      const tail=phase+time*(14.2+.86*Math.sin(phase))+.48*Math.sin(3.3*time+phase);
-      const kick=feeding?.26*ease(0,.17,age)*(1-ease(.17,.45,age)):0;
-      const stroke=.67+.23*(1-enter+away)-.32*peck+kick;
-      fish.morphTargetInfluences[0]=stroke*Math.cos(tail);
-      fish.morphTargetInfluences[1]=stroke*Math.sin(tail);
+    const lane=lanes(period,crowded);
+    for(const member of swimmers){
+      const site=sites[member.site];
+      const stroke=site&&approach(site,time,member.slot);
+      member.fish.visible=!!stroke;
+      if(!stroke)continue;
+      passStalk(member,stroke,lane,member.site===sites.length-1);
+      finStroke(member,stroke,crowded);
+      if(stroke.feeding&&stroke.hold)bite(member,stroke);
     }
   };
 }

@@ -21,6 +21,9 @@
 // A shot that hangs on words that nobody says (any more), or that are said twice, is left out and named in `problems`. A scene of the script on whose words
 // no shot hangs gets an empty one. So a new script can be played from its first to its last second at once.
 
+// Both the workshop and the offline recorder follow this edit by default.
+export const currentCut = 'film-ember-dialogue-v3';
+
 /** The words of a text without points and capitals. "Twenty-four" is two of them. */
 const wordsIn = text => text.toLowerCase().replace(/[’‘]/g, '\'').replace(/[^\p{L}\p{N}']+/gu, ' ').trim().split(' ').filter(Boolean);
 
@@ -165,6 +168,6 @@ export async function readScript(path) {
     if (!answer.ok) throw Error(file + ' answered ' + answer.status);
     return answer.json();
   };
-  const script = await read(path);
+  const script = await read(path ?? '/assets/clip5/' + currentCut + '.json');
   return timelineOf(script, typeof script.lines === 'string' ? await read(script.lines) : undefined);
 }

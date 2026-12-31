@@ -50,6 +50,8 @@ function guest(one,index,party){
     t+=every;
   }
   const end=501.2+1.6*own(3);
+  // The runner rounds the far end of the table at the fourth mark.
+  const corner=index===15?dances[index][3].at:null;
   const move=actor(one,{size,
     looks:[[470,first,'neighbour'],[first,493.4+own(4),'light'],[493.4+own(4),496+own(4),'neighbour'],[496+own(4),498+own(4),'child'],[498+own(4),500.7,'light'],[500.7+.8*own(5),530,'skeptic']],
     stations:stations([
@@ -77,9 +79,12 @@ function guest(one,index,party){
       const rate=(child?3.6:2.9)+.6*own(8),swing=k=>.5+.5*sin(rate*t+6.3*own(9)+k);
       // Talking hands before; afterwards both open, and never at the same height.
       const talking=(1-sees)*.34*swing(0);
+      const delight=happy(t,first,own(2));
+      // Carry the crown with the bank instead of fighting to face the lens.
+      if(corner!==null)delight.show*=1-.52*pulse(corner-.82,corner-.08,corner+.50,corner+1.35,t);
       move.act(t,{...places,light,skeptic,child},{look:.16*(1-joy),spread:.74+.2*sees,energy:.40*joy,
         left:.24+talking+sees*(.20+.42*joy*swing(1)+.24*waves*swing(3)),
-        right:.22+.6*talking+sees*(.16+.42*joy*swing(2.6)+.40*waves*swing(4.4)),palm:.3*sees},happy(t,first,own(2)));
+        right:.22+.6*talking+sees*(.16+.42*joy*swing(2.6)+.40*waves*swing(4.4)),palm:.3*sees},delight);
     }
   };
 }

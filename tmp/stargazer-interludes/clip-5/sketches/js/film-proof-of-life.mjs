@@ -17,6 +17,7 @@ import {shape} from './pair-builder.mjs';
 import {stands} from './draft-kit.mjs';
 import {vec,put} from './film-forms.mjs';
 import {seedWorld} from './film-seed-world.mjs';
+import {changeOfSight} from './film-glances.mjs';
 import {sprig,gripShade} from './film-seagrass.mjs';
 import {surface} from './film-pond.mjs';
 import {offering,palmUp,cast,release,entry} from './film-offering.mjs';
@@ -62,6 +63,7 @@ function lenses(camera){
     [207.39,[-.53,6.46,2.3],[4.08,4.36,8.4],44.74,1.08,.15,7.86],
     [209.52,[-2.89,5.66,5.38],[1.18,4.,6.95],39.4,.27,.128,4.53]
   ]);
+  // The cut is to the hand. The ascent to the meadow is one continuous move.
   const sink=dolly(camera,[
     [209.52,[3.49,5.72,5.51],[.87,3.71,6.36],46.7,-1.25,.107,3.07],
     [211.69,[2.34,4.28,6.04],[.36,3.23,5.66],44.6,-.77,.108,2.17],
@@ -70,15 +72,12 @@ function lenses(camera){
     [216.38,[3.17,5.38,6.71],[-.47,1.19,2.34],46.96,1.81,.087,6.34],
     [218.68,[3.81,8.73,10.47],[-.56,1.48,1.34],48.94,.7,.084,12.1],
     [220.69,[2.26,10.27,12.67],[-.28,1.69,1.08],49.23,-.43,.086,14.3],
-    [223.85,[2.71,14.74,16.19],[.01,1.64,1.1],44.06,.28,.096,19.69]
-  ]);
-  const green=dolly(camera,[
     [223.85,[2.71,14.74,16.19],[.01,1.64,1.1],44.06,.28,.096,19.69],
     [225.02,[2.61,14.72,15.71],[.24,1.66,1.23],43.81,.39,.105,19.11],
     [227.58,[1.82,13.07,13.34],[.45,1.83,1.91],43.62,.61,.128,14.54],
     [229.25,[1.26,10.6,11.44],[.28,2.91,3.63],42.32,1.04,.153,9.57]
   ]);
-  return t=>(t<209.52?approach:t<223.85?sink:green)(t);
+  return t=>(t<209.52?approach:sink)(t);
 }
 
 // The Skeptic: worried from the first moment. Its glances go from the ring to
@@ -88,13 +87,13 @@ const glances=[[202,'maker'],[203.3,'ring'],[204.8,'crowd'],[205.6,'maker'],[206
 const seen={maker:vec(4,5.2,9.6),ring:vec(0,1.3,.5),crowd:vec(8.5,3.2,5)};
 function glancing(t,seagrass){
   const i=Math.max(0,glances.findLastIndex(([at])=>t>=at)), [at,what]=glances[i], place=what=>what==='seagrass'?seagrass:seen[what];
-  return place(glances[Math.max(0,i-1)][1]).clone().lerp(place(what),fade(at,at+.4,t));
+  return changeOfSight(place(glances[Math.max(0,i-1)][1]),place(what),t-at-.2);
 }
 async function arrival(scene,pool,camera,seen){
   const fears=(t,seagrass)=>{
     const start=pulse(223.9,224.2,224.9,225.8,t), relief=fade(224.4,225.9,t);
     return {worry:(1-.72*relief)*(.50+.12*fade(211,213,t)),doubt:.25*pulse(204.4,204.9,205.6,206.1,t),wonder:.5*start,
-      joy:.20*relief,lookAt:glancing(t,seagrass),weight:.85,
+      joy:.20*relief,...glancing(t,seagrass),weight:.85,
       toward:camera,show:.55*pulse(202,203,207.6,209.2,t)+.45*waiting(t)*(1-fade(223,223.8,t))+.55*fade(225.2,226.6,t)};
   };
   const guest=await swimmer(scene,{kind:'skeptics',number:14,at:enter(203),size:1.26,
@@ -135,7 +134,7 @@ async function arrival(scene,pool,camera,seen){
   function perform(t){
     const {hold,body,present,talk,swim,focus,green,send,free,now}=gesture(t);
     const stroke=now.swim, own=(was,strokes)=>was+(strokes-was)*free, clasped=fade(216.4,217.6,t)*(1-fade(225.4,226.8,t));
-    guest.swim(clock(t),{look:own(.72+.23*present,.30),energy:own(.34+.31*swim,stroke.energy),bank:own(.05,stroke.bank),spread:.75,
+    guest.swim(clock(t),{faceSeconds:t,look:own(.72+.23*present,.30),energy:own(.34+.31*swim,stroke.energy),bank:own(.05,stroke.bank),spread:.75,
       gaze:[free*stroke.gaze[0]-.185*talk+.16*present-.27*pulse(210.69,211.89,212.91,213.56,t),free*stroke.gaze[1]+.095*talk-.22*focus+.17*green],
       cradle:{left:free*stroke.cradle.left+.185*talk-.093*focus,right:free*stroke.cradle.right-.09*present+.145*send},
       right:.86,held:{right:blended(hold,[[folded,clasped]]),left:blended(resting,[[folded,clasped]])}});

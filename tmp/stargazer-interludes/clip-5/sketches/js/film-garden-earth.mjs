@@ -54,7 +54,7 @@ function dress(scene,model){
 }
 
 export async function cicadas(){
-  const shapes=await model('film-garden-cicadas'), {fps,sky,lights,camera:marks}=shapes.about;
+  const shapes=await model('film-garden-cicadas'), {sky,lights,camera:marks}=shapes.about;
   const {scene,camera}=stage({back:new T.Color(...sky),near:.024,far:160,density:0,
     grade:{exposure:1.16,haze:0,lampHaze:0,shade:1.15,reach:.126,bloom:.84,clarity:.93,
       warmth:.91,vibrance:.22,vignette:.77,grain:.49}});
@@ -64,7 +64,9 @@ export async function cicadas(){
   for(const lamp of lights)sun(scene,lamp);
   scene.add(new T.HemisphereLight(0xd8e3ff,0x65432d,.24));
   return {scene,camera,update(frame){
-    const at=Math.max(0,Math.min(marks.length-1,frame.seconds*fps));
+    // The cut starts on the percussion before Kite speaks. Carry both
+    // the lens and the insects through the entire insert at the same rate.
+    const at=T.MathUtils.clamp(frame.progress,0,1)*(marks.length-1);
     const i=Math.min(marks.length-2,Math.floor(at)),u=at-i;
     for(const pose of poses)pose(i,u);
     const lens=marks[i].map((n,j)=>n+u*(marks[i+1][j]-n));

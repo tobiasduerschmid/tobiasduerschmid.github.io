@@ -138,7 +138,8 @@ export async function homecoming(root,lamp,camera) {
     const away=ease(5.64,6.57,t);
     hold.wrist=vec(.487+.046*release,-.317+.092*release,-.856+.16*release);
     hold.out=[1,-.42,-.06];
-    one.swim(t+3.8,{energy:.31-.12*release,bank:-.13,left:.32-.12*release,
+    // Keep the free hand close to the breast, clear of the fins in profile.
+    one.swim(t+3.8,{energy:.31-.12*release,bank:-.13,left:.177+.023*release,
       gaze:[.183*release,-.164*away+.084*depart],cradle:{right:-.12*away,left:.08*depart},
       held:{right:hold},look:.44+.36*release});
     const wrist=hold.wrist.clone().multiplyScalar(one.half).applyQuaternion(one.root.quaternion);

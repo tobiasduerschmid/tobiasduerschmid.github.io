@@ -5,6 +5,7 @@ import * as T from '/three/three.module.js';
 import {brine} from '../film-trial-brine.mjs';
 import {lots} from '../draft-kit.mjs';
 import {pulse,fade} from '../film-architect-camera.mjs';
+import {orbit} from './orbit.mjs';
 import {scatter} from './scatter.mjs';
 import {calibratedWells} from './trial-calibration.mjs';
 
@@ -25,9 +26,9 @@ function matter(scene,clock) {
   geometry.setAttribute('speck',new T.BufferAttribute(speck,3));
   const material=new T.ShaderMaterial({
     depthWrite:false,transparent:true,blending:T.AdditiveBlending,
-    uniforms:{collapse:clock.collapse,night:clock.night,brineTime:clock.brineTime,height:{value:1080}},
+    uniforms:{collapse:clock.collapse,night:clock.night,brineTime:clock.brineTime,density:{value:1},height:{value:1080}},
     vertexShader:brine+`
-      uniform float collapse,night,height;
+      uniform float collapse,night,density,height;
       attribute vec3 speck;
       varying vec3 lit;
       void main(){
@@ -48,7 +49,7 @@ function matter(scene,clock) {
         vec3 dusty=vec3(.054,.108,.182)*(1.-.67*night);
         float ignition=.013+.16*speck.x+.27*fall*fall;
         float dust=1.-smoothstep(.81,.997,stepIn);
-        lit=(empty?dusty*.188:ember*ignition*dust)*min(1.,size/gl_PointSize);
+        lit=density*(empty?dusty*.188:ember*ignition*dust)*min(1.,size/gl_PointSize);
         gl_Position=projectionMatrix*view;
       }`,
     fragmentShader:`
@@ -70,6 +71,7 @@ function matter(scene,clock) {
 export function trials(set) {
   const {scene,update}=set;
   calibratedWells(scene);
+  set.orbit.update=orbit(set.orbit);
   const seeds=scene.children.find(o=>o.isPoints&&o.geometry.attributes.trial);
   const clock=seeds.material.uniforms;
   const clouds=matter(scene,clock);
@@ -87,7 +89,11 @@ export function trials(set) {
     const {time:t,number}=frame;
     update(frame);
     const falling=number===16;
-    clouds.visible=falling&&t<167.55;
+    // These wells are already in view while the Architect sets the controls.
+    // Leave their dust suspended across the cut and let the cold one recede.
+    const density=1-fade(166.62,167.55,t);
+    clouds.material.uniforms.density.value=density;
+    clouds.visible=density>0;
     const dark=pulse(162.1,164.17,165.06,166.66,t);
     const light=falling?pulse(160.19,161.62,161.73,162.68,t):0;
     const power=1-.46*dark;

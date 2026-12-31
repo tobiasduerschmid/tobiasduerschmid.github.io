@@ -6,35 +6,76 @@
 //   const lamps = createLamps({ number, young, moving, wake, count });      MOVING: the uniforms that move the skin
 //   lamps.glow({ strength, screen });                                       SCREEN: height of the picture in pixels
 import * as T from '/three/three.module.js';
+import { cupRadius } from './pair-lamp-surface.mjs';
 import { model } from '/js/assets.mjs';
 import { ROUND, swimming } from './pair-stroke.mjs';
 
-const { near0, near1, near2:body } = await model('builder'), { sin, cos, min, max, floor, exp, hypot } = Math;
+const { near0, near1, near2:body } = await model('builder'), { sin, min, max, floor, exp, hypot } = Math;
 const soft = (a, b, x) => { const t = min(1, max(0, (x - a)/(b - a))); return t*t*(3 - 2*t); };
 function lots(seed) { let a = seed; return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; }
 
-/** How crowded the lamps are at a place on the back of the resting body. */
-function crowd(x, z, drift) {
-  const s = Math.abs(x), trunk = exp(-((s/(.105 + .02*sin(5*z)))**2))*soft(-1.08, -.92, z)*(1 - .75*soft(.7, 1.5, z)), shoulder = .50*exp(-(((s - .20)/.13)**2) - ((z + .12)/.42)**2), wing = .17*soft(.16, .30, s)*(1 - soft(.55, .92, s));
-  return (trunk + shoulder + wing)*(.45 + .55*sin(7.3*x + 3.1*z + drift)*sin(5.7*z - 4.1*x + 2*drift) + .35);
+// Only the density on each triangle varies between animals. Compute
+// eligibility, area and the parts of the pattern tied to anatomy once.
+function upperBack() {
+  const { position:p, normal:n, bones, held } = body.attributes;
+  const index = body.index.array, faces = [];
+  const corner = Array.from({ length:3 }, () => new T.Vector3());
+  for (let t = 0; t < index.length; t += 3) {
+    let limb = false, high = 0;
+    for (let k = 0; k < 3; k++) {
+      const i = index[t+k];
+      corner[k].fromBufferAttribute(p, i);
+      high += n.getY(i)/3;
+      if (bones.getX(i) > .001 || held.getX(i) < .99) limb = true;
+    }
+    if (limb || high < .30) continue;
+    const [a, b, c] = corner, x = (a.x + b.x + c.x)/3, z = (a.z + b.z + c.z)/3;
+    const area = .5*b.sub(a).cross(c.sub(a)).length();
+    if (!area) continue;
+    const s = Math.abs(x);
+    const trunk = exp(-((s/(.105 + .02*sin(5*z)))**2))*soft(-1.08, -.92, z)*(1 - .75*soft(.7, 1.5, z));
+    const shoulder = .50*exp(-(((s - .20)/.13)**2) - ((z + .12)/.42)**2);
+    const wing = .17*soft(.16, .30, s)*(1 - soft(.55, .92, s));
+    const spine = exp(-((x/.055)**2))*soft(-1, -.8, z)*(1 - soft(.9, 2.2, z));
+    faces.push({ t, area, spine, weight:trunk + shoulder + wing, u:7.3*x + 3.1*z, v:5.7*z - 4.1*x });
+  }
+  return faces;
 }
 
-/** Places on the skin of the back, in the axes of the resting body, with the way out of the skin. */
-function places({ seed, many, gap, thin }) {
-  const random = lots(seed), drift = 6.28*random(), p = body.attributes.position, n = body.attributes.normal, index = body.index.array, bones = body.attributes.bones, held = body.attributes.held, share = [], corner = [0, 1, 2].map(() => new T.Vector3()), up = [0, 1, 2].map(() => new T.Vector3());
+let back;
+function distribution(drift, thin) {
+  back ??= upperBack();
+  const share = new Float64Array(back.length);
   let sum = 0;
-  for (let t = 0; t < index.length; t += 3) {
-    let own = 0, high = 0;
-    for (let k = 0; k < 3; k++) { const i = index[t + k]; corner[k].fromBufferAttribute(p, i); high += n.getY(i)/3; if (bones.getX(i) > .001 || held.getX(i) < .99) own = 1; }
-    const area = own || high < .30 ? 0 : .5*corner[1].clone().sub(corner[0]).cross(corner[2].clone().sub(corner[0])).length(), x = (corner[0].x + corner[1].x + corner[2].x)/3, z = (corner[0].z + corner[1].z + corner[2].z)/3;
-    share.push(sum += area*max(0, thin ? exp(-((x/.055)**2))*soft(-1.0, -.8, z)*(1 - soft(.9, 2.2, z)) + .10*crowd(x, z, drift) : crowd(x, z, drift)));
+  for (let i = 0; i < back.length; i++) {
+    const { area, weight, spine, u, v } = back[i];
+    const density = weight*(.45 + .55*sin(u + drift)*sin(v + 2*drift) + .35);
+    sum += area*max(0, thin ? spine + .10*density : density);
+    share[i] = sum;
   }
+  return random => {
+    const at = random()*sum;
+    let low = 0, high = share.length - 1;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (share[middle] < at) low = middle + 1;
+      else high = middle;
+    }
+    // Preserve the zero draw of the original cumulative table.
+    return at === 0 ? 0 : back[low].t;
+  };
+}
+
+/** Places on the skin of the back, in the axes of the resting body. */
+function places({ seed, many, gap, thin }) {
+  const random = lots(seed), choose = distribution(6.28*random(), thin);
+  const { position:p, normal:n } = body.attributes, index = body.index.array;
+  const corner = Array.from({ length:3 }, () => new T.Vector3()), up = corner.map(() => new T.Vector3());
   const cells = new Map(), key = (x, z) => floor(x/gap)*4096 + floor(z/gap), found = [];
   for (let tries = 0; tries < 30*many && found.length < many; tries++) {
-    const at = random()*sum; let low = 0, high = share.length - 1;
-    while (low < high) { const middle = low + high >> 1; if (share[middle] < at) low = middle + 1; else high = middle; }
+    const face = choose(random);
     let a = random(), b = random(); if (a + b > 1) { a = 1 - a; b = 1 - b; }
-    for (let k = 0; k < 3; k++) { corner[k].fromBufferAttribute(p, index[3*low + k]); up[k].fromBufferAttribute(n, index[3*low + k]); }
+    for (let k = 0; k < 3; k++) { corner[k].fromBufferAttribute(p, index[face+k]); up[k].fromBufferAttribute(n, index[face+k]); }
     const place = corner[0].clone().multiplyScalar(1 - a - b).addScaledVector(corner[1], a).addScaledVector(corner[2], b), out = up[0].clone().multiplyScalar(1 - a - b).addScaledVector(up[1], a).addScaledVector(up[2], b).normalize();
     let free = true;
     for (let i = -1; i <= 1 && free; i++) for (let j = -1; j <= 1 && free; j++) free = !(cells.get(key(place.x + i*gap, place.z + j*gap)) ?? []).some(q => hypot(q.x - place.x, q.z - place.z) < gap*(.4 + .9*q.wide));
@@ -46,59 +87,17 @@ function places({ seed, many, gap, thin }) {
   return found;
 }
 
-/** Highest point of a body at a place seen from above, or undefined beside it. Only what looks up counts. */
-function above({ attributes:{ position:p, normal:n }, index:{ array:index } }) {
-  const cell = .02, cells = new Map(), key = (i, j) => i*4096 + j, at = v => floor(v/cell);
-  for (let t = 0; t < index.length; t += 3) {
-    const [a, b, c] = [index[t], index[t + 1], index[t + 2]];
-    if (n.getY(a) + n.getY(b) + n.getY(c) <= 0) continue;
-    const xs = [p.getX(a), p.getX(b), p.getX(c)], zs = [p.getZ(a), p.getZ(b), p.getZ(c)];
-    for (let i = at(min(...xs)); i <= at(max(...xs)); i++) for (let j = at(min(...zs)); j <= at(max(...zs)); j++) { const list = cells.get(key(i, j)); if (list) list.push(t); else cells.set(key(i, j), [t]); }
-  }
-  return (x, z) => {
-    let high;
-    for (const t of cells.get(key(at(x), at(z))) ?? []) {
-      const a = index[t], b = index[t + 1], c = index[t + 2], ax = p.getX(a), az = p.getZ(a), bx = p.getX(b) - ax, bz = p.getZ(b) - az, cx = p.getX(c) - ax, cz = p.getZ(c) - az, area = bx*cz - cx*bz;
-      const v = ((x - ax)*cz - cx*(z - az))/area, w = (bx*(z - az) - (x - ax)*bz)/area;
-      if (v < -1e-4 || w < -1e-4 || v + w > 1.0001 || !area) continue;
-      const y = p.getY(a) + v*(p.getY(b) - p.getY(a)) + w*(p.getY(c) - p.getY(a));
-      if (high === undefined || y > high) high = y;
-    }
-    return high;
-  };
-}
-const skins = new Map(), from = shape => skins.get(shape) ?? skins.set(shape, above(shape)).get(shape);
-const LEAST = .0007, MOST = .064, STEPS = 28, INSIDE = .025, HEAD = -.64;      // the smallest dust, and the farthest that a light reaches. Before HEAD the skin lies on the round head of js/pair-face-form.mjs, which has no edge
-/** Radius of the largest flat round piece that lies on the resting back at this place, on every one of the BODIES. The skin may fall away under it by a sixth of the way, not more: a rim is round, and a flat piece on it would stand off.
- *  Without OUT, the way out of the skin, it is a light that is painted on: that one cannot stand off and has only to stay inside the outline. */
-export function room({ x, z, out }, bodies = out ? [body, near1] : [body]) {
-  if (z < HEAD) return MOST;
-  // Well inside the outline the skin has rays and folds, but no edge.
-  if (out) { const inside = room({ x, z }, bodies); if (inside > INSIDE) return inside; }
-  const way = out ?? new T.Vector3(0, 1, 0), u = new T.Vector3(1, 0, 0).addScaledVector(way, -way.x).normalize(), v = u.clone().cross(way);
-  let wide = MOST;
-  for (const shape of bodies) for (let k = 0; k < 12; k++) {
-    const height = from(shape), y = height(x, z);       // on a coarser body the same place lies a few millimetres higher or lower
-    if (y === undefined) return 0;
-    const a = k*Math.PI/6, dx = cos(a)*u.x + sin(a)*v.x, dy = cos(a)*u.y + sin(a)*v.y, dz = cos(a)*u.z + sin(a)*v.z;
-    for (let i = 0; i <= STEPS; i++) {
-      const r = LEAST*(MOST/LEAST)**(i/STEPS);
-      if (r > wide) break;
-      const falls = r => { const skin = height(x + r*dx, z + r*dz); return skin === undefined ? Infinity : out ? (y + r*dy - skin)*out.y : 0; };
-      // Behind a groove the skin comes back, behind an edge it does not.
-      if (falls(r) === Infinity || min(falls(r), falls(r + .004)) > .16*r + .0013) { wide = i ? r*(LEAST/MOST)**(1/STEPS) : 0; break; }
-    }
-  }
-  return wide;
-}
-const known = new Map();
+const plain = [body], close = [body, near1], coarse = [body, near1, near0];
+export function room(point, bodies = point.out ? close : plain) {
+  return cupRadius(point, bodies);
+}const known = new Map();
 /** Large and small lamps and dust of one pattern. Several builders may share a pattern: each lights others of its lamps. SCHOOL: drawn on the coarsest body, too, whose outline is simpler. */
 function pattern(seed, young, school = false) {
   const name = [seed, young, school].join(' ');
   if (!known.has(name)) known.set(name, [
     ...places({ seed:9001 + 7*seed, many:young ? 170 : 300, gap:.026 }).map(one => ({ ...one, size:(young ? 1.35 : 1)*(.0028 + .0062*one.wide), strong:.55 + 1.1*one.wide })),
     ...places({ seed:5003 + 7*seed, many:young ? 300 : 620, gap:.0075, thin:true }).map(one => ({ ...one, size:.0011 + .0010*one.wide, strong:.5 })),
-  ].map(one => ({ ...one, room:room(one, school ? [body, near1, near0] : undefined) })).filter(one => one.room > 0));
+  ].map(one => ({ ...one, room:room(one, school ? coarse : undefined) })).filter(one => one.room > 0));
   return known.get(name);
 }
 
@@ -153,11 +152,11 @@ const vertexShader = many => /* glsl */`
     float far = length(seen.xyz), towards = dot(mat3(viewMatrix)*up, -seen.xyz/far), size = length(at[0].xyz);
     // Nobody shines like a row of diodes: many rest, a few are bright, and each breathes in a rhythm of its own.
     float mine = fract(lot.x + .7548*being), wakes = smoothstep(.40, .50, mine), power = .035 + wakes*(.10 + 1.9*pow(fract(lot.y + .5698*being), 5.));
-    float breath = .80 + .20*sin(ownTime*(.4 + .9*lot.z) + 40.*lot.y), crest = wonderAt(position, wake);
+    float breath = .80 + .20*sin(faceClock()*(.4 + .9*lot.z) + 40.*lot.y), crest = wonderAt(position, wake);
     // Joy wakes the resting lamps too, first on the head and then down the back, and lets a pulse run; sorrow and fear dim all of them.
     float lively = clamp(faceLids.z + faceMood.z, 0., 1.), glad = 1.5*faceLids.z + .7*faceLids.y + .7*faceMood.x + .8*faceMood.z, dim = clamp(.80*faceLids.w + .65*faceMood.y, 0., .88);
     power += .32*glad*fract(lot.y*5.3 + .21*being);
-    power *= (1. + glad*(.55 + .45*sin(6.4*ownTime - 7.*(position.z + 1.))*lively))*(1. - dim);
+    power *= (1. + glad*(.55 + .45*sin(6.4*faceClock() - 7.*(position.z + 1.))*lively))*(1. - dim);
     power = power*breath + crest*(.55 + 2.2*pow(fract(lot.y + .37*being), 2.));
     // The dark cup, 1.75 times as wide as the lens, ends a little before the edge.
     float lens = min(own.x*(1. + .25*crest), seat.free/2.1), fits = smoothstep(.35, .55, lens/own.x), wide = lens*size, px = wide*projectionMatrix[1][1]*.5*screen/far, seenAs = max(px, .62*screen/1080.);

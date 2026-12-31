@@ -79,6 +79,9 @@ export function suspended(parent,lamps,evening) {
   });
 }
 
+// The exterior and the feast use the same current. Zero is the cut to the table.
+export const gardenTime=seconds=>32+.63*seconds;
+
 async function eveningOrAfter(tools,id) {
   const evening=id===44, preview=!tools.capture;
   const {createReef}=await import('./film-reef.mjs');
@@ -91,7 +94,7 @@ async function eveningOrAfter(tools,id) {
     banquet=await guests(set.root,preview);
     lightInWater(set.root,set.lights);
   }
-  suspended(set.root,set.lights,evening);
+  const litGrains=suspended(set.root,set.lights,evening);
   // Returning home is a single source. Keep the shell of the city, switch all lights off.
   const darkened=[];
   scene.traverse(part=>{
@@ -113,10 +116,15 @@ async function eveningOrAfter(tools,id) {
   const day=evening ? {hour:.604,sun:.21,light:.54,bed:.20,lantern:.95,clear:.33}
     : {hour:0,sun:0,light:.029,bed:1.18,lantern:0,clear:0};
   const originalSun=scene.userData.sun;
-  return {scene,camera,dispose:reef.dispose,update(frame){
-    set.aim(camera);
-    if(frame.number===43)banquet?.({...frame,seconds:frame.seconds-frame.duration});
-    reef.update({...frame,name:'draft',time:33.1,beats:[]},{day});
+  return {scene,camera,dispose:reef.dispose,update(frame,place){
+    if(!place)set.aim(camera);
+    const outside=frame.number===43;
+    const seconds=frame.seconds-frame.duration;
+    if(outside)banquet?.({...frame,seconds});
+    // No grains from the visitors' beams until those beams arrive.
+    litGrains.visible=!outside;
+    const time=outside?gardenTime(seconds):33.1;
+    reef.update({...frame,name:'draft',time,beats:[]},{day,place});
     star.shine(evening?lastEvening:null,starOpen(frame.time));
     for(const part of darkened)part.visible=false;
     if(!evening)originalSun.intensity=0;

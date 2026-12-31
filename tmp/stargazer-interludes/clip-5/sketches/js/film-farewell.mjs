@@ -120,13 +120,16 @@ export async function shoreScene(tools,empty){
     .sort((a,b)=>a[2]-b[2]));
   const contact=empty?null:passage(set,tools.renderer);
   const path=(empty?collect:parting)(camera,seat);
+  const glass=vec();
   const relight=scene.children.filter(o=>o.isLight&&o!==glow).map(o=>[o,o.intensity]);
   return {...set,dispose(){contact?.dispose();set.dispose();},update({time}){
     path(time);
     const open=empty?1-fade(273.24,276.36,time):1;
     const swim=empty?time:fleetTime(time);
     lamp.at(swim,camera);crowd?.(swim);close?.at(swim,bank.lamp.position);
-    camera.userData.focus=empty?faceFocus(camera,sharp.alone,time,{skeptic:cast.figure}):faceFocus(camera,sharp.evening,time,{maker:cast.figure,...close.actors});
+    camera.userData.focus=empty
+      ? faceFocus(camera,sharp.alone,time,{lamp:bank.lamp.getWorldPosition(glass),skeptic:cast.figure})
+      : faceFocus(camera,sharp.evening,time,{maker:cast.figure,...close.actors});
     if(empty){
       cast.figure.root.visible=time>=278;
       for(const [light,power] of relight)light.intensity=power*(1+open*2.76);

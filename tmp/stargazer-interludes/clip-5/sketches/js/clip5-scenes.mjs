@@ -93,6 +93,40 @@ for (const [name, build] of Object.entries(scenes)) {
   };
 }
 
+// The first long shot inside the ship leads straight into the reef, then
+// the specimen row and the Earth insert. All three use different shaders.
+// Leave enough time to build the garden during the one unbroken orbit.
+for (const name of ['film-orchard', 'ember-film-orchard']) {
+  scenes[name].lead = 60;
+  scenes[name].reserveLead = 110;
+  scenes[name].layout = shot => shot.view;
+  scenes[name].reserve = async best => {
+    // A jump into the flight can bypass every earlier visit to the reef.
+    // The model cache is shared with those scenes. No WebGL work here.
+    const { model } = await import('/js/assets.mjs');
+    await Promise.all([import('./film-garden-story.mjs'), model('deep-works'),
+      best === 2 && model('recording-swimmer'), model('film-garden-cicadas'), model('film-garden-bloom')]);
+  };
+}
+
+for (const name of ['film-window', 'ember-film-window', 'film-archive', 'ember-film-archive', 'film-old-star', 'ember-film-old-star']) {
+  scenes[name].layout = shot => shot.view;
+}
+
+// On a direct jump the small plate insert can be the first visit to the
+// lounge. Decode its parts before the film competes for every idle frame.
+for (const name of ['film-archive', 'ember-film-archive']) {
+  scenes[name].reserveLead = 165;
+  scenes[name].reserve = async () => {
+    const { model } = await import('/js/assets.mjs');
+    await Promise.all([model('film-lounge'), model('film-annex'), model('glass-plate')]);
+  };
+}
+
+// The plate is on screen for four seconds. Start building the view
+// beyond it while our eye is still on the window.
+for (const name of ['film-old-star', 'ember-film-old-star']) scenes[name].lead = 19;
+
 // Two editorial cues share a camera move. Load the outer window and hull
 // before playing the lamp cue, including when playback starts on a deep link.
 for (const name of ['film-exterior','ember-film-exterior']) {

@@ -22,7 +22,8 @@
 // now.place, now.nose, now.back   for stands(). The bank is already in them.
 // now.turn, now.bank, now.pitch   the same as a quaternion, the roll in radians, the climb in radians
 // now.speed, now.push             units a second, and how hard the wings push just now (0 to 1)
-// now.swim                        { seconds, energy, bank, gaze, cradle } for swim(). Its `bank` is
+// A glance and the movement of ears keep the scene clock, independent of the speed of each push.
+// now.swim                        { seconds, faceSeconds, energy, bank, gaze, cradle } for swim(). Its `bank` is
 //   the bend of the body to the side. A scene that has its own gaze or cradle adds it to these.
 //
 // Bodies that never arrive, such as a crew that circles for a minute, have no stations. Their scene says when they
@@ -217,7 +218,7 @@ export function strokePace({swimmer,number=swimmer?.self.body.w??1,pushes,from,u
   return t=>{
     const own=ownAt(t);
     return {shares:moved.map(row=>readAt(row,from,t)), push:readAt(wings.all,from,t)/strongest, own,
-      swim:{seconds:(own-clock.start)/clock.pace, energy:readAt(wings.energy,from,t)}};
+      swim:{seconds:(own-clock.start)/clock.pace, faceSeconds:t, energy:readAt(wings.energy,from,t)}};
   };
 }
 
@@ -259,7 +260,7 @@ export function swimCourse({swimmer,number=swimmer?.self.body.w??1,size=1.25,sta
       pitch:Math.asin(Math.max(-1,Math.min(1,nose.dot(above)))),
       speed:placeAt(t+.02).distanceTo(placeAt(t-.02))/.04, push:read(all,t)/strongest, own,
       swim:{
-        seconds:(own-clock.start)/clock.pace, energy:read(energy,t),
+        seconds:(own-clock.start)/clock.pace, faceSeconds:t, energy:read(energy,t),
         bank:1.25*Math.tanh(2.2*(summed('y',t-TAIL_FOLLOWS)-left)),
         gaze:[neck(left-summed('y',t+HEAD_LEADS)),neck(summed('x',t+HEAD_LEADS)-summed('x',t))],
         cradle:{left:lean>0?brakes:0,right:lean<0?brakes:0}

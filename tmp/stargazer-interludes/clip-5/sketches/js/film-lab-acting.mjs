@@ -36,7 +36,7 @@ const feelings={
     [113.26,113.62,flinch,.12], [113.62,114.35,stubborn,.25],
     // The light swells once more. It shuts its eyes and waits for the blow. Then it looks out with one eye.
     [114.35,115.75,{fear:.6,blink:1,show:.9},.35], [115.75,116.3,{doubt:.7,wonder:.3,show:1},.3],
-    [116.3,117.2,{wonder:.75,gape:.3,show:1},.3], [117.2,121,{joy:.7,wonder:.15,excite:.35,show:1},.4]
+    [116.3,117.2,{wonder:.75,gape:.3,show:1},.3], [117.2,121,{joy:.7,wonder:.15,excite:.35,tilt:-.18,show:1},.4]
   ],
   right:[
     [96,102.6,absorbed], [102.6,104.7,{joy:.4,smile:.15,show:1}],
@@ -112,16 +112,16 @@ export function architects({cast,anchor,meter},camera){
       const brace=bursts.concat(115.3).reduce((sum,b)=>sum+pulse(b-1.15,b-.35,b-.05,b+.3,t),0);
       const cheer=fade(role==='right'?116.45:117.1,role==='right'?117.25:117.9,t), turned=agreement(role,t), working=atWork(role,t), nod=nods(role,t);
       // The front two come round to us and to each other whenever they have something to say.
-      const round=fore?side*(.14+(role==='right'?1.0:.8)*turned+(role==='left'?.30:.62)*cheer+.24*sorrow):0;
+      const round=fore?side*(.14+(role==='right'?1.0:.8)*turned+(role==='left'?.39:.62)*cheer+.24*sorrow):0;
       const root=body.root, away=at.clone().sub(anchor).normalize();
       root.quaternion.copy(upright[i]).premultiply(turning.setFromAxisAngle(up,round))
-        .multiply(turning.setFromAxisAngle(across,-.24*sorrow-.40*turned-.34*nod+.16*brace+({left:-.16,right:-.62}[role]??.10)*cheer+.20*blow));
+        .multiply(turning.setFromAxisAngle(across,-.24*sorrow-.40*turned-.34*nod+.16*brace+({left:-.085,right:-.62}[role]??.10)*cheer+.20*blow));
       root.position.copy(at).addScaledVector(away,(fore?.30:.46)*blow+.07*brace-(fore?.10:.04)*working);
       root.position.y+=(fore?.019:.082)*Math.sin(phase)-.085*sorrow+(fore?.20:.26)*cheer+.018*cheer*Math.sin(5.3*t+2*i);
       // The right one is drawn to its friend, past the edge of the frame.
       if(role==='right')root.position.addScaledVector(vec(-.34,0,.16),cheer);
-      // The left one leans back from the lever, so that its arm is long and passes under its chin.
-      if(role==='left')root.position.addScaledVector(vec(-.16,-.10,.10),cheer);
+      // Rise just enough to see the other worker over the arm. follow() keeps the hand on the lever.
+      if(role==='left')root.position.addScaledVector(vec(-.16,.085,.10),cheer);
       root.updateMatrix();
 
       const held={}, attend=Math.max(Math.min(1,reach),working)*(1-.9*Math.min(1,1.6*blow));
@@ -152,10 +152,14 @@ export function architects({cast,anchor,meter},camera){
         held[arm>0?'right':'left']=hold;
       }
       const no=shake(role==='right'?110.8:111.1,t,.62)+(role==='left'?shake(113.75,t,.35):0);
-      body.swim(phase,{held,energy:.24+.55*back+.62*cheer+(fore?.5*pulse(102.4,102.75,103.1,103.6,t):0),left:.67,right:.69,
+      body.swim(phase,{faceSeconds:time,held,energy:.24+.55*back+.62*cheer+(fore?.5*pulse(102.4,102.75,103.1,103.6,t):0),left:.67,right:.69,
         gaze:[no+.08*cheer*Math.sin(4.1*t+1.7*i),-.05*blow],cradle:{left:-.24*brace-.30*blow+.14*cheer,right:-.24*brace-.30*blow+.14*cheer},
         point:0,spread:.72+.19*blast,look:.39+.25*attend-.23*Math.min(1,blow),bank:.061*Math.sin(phase)});
-      places.other=fore?crown(cast[1-i].body):anchor;
+    }
+    // Place both partners first, so each looks at the other in this same frame on a seek.
+    for(const [i,{body,at,control}] of cast.entries()){
+      const role=roles[i],t=time-late(i),away=at.clone().sub(anchor).normalize();
+      places.other=control?crown(cast[1-i].body):anchor;
       places.joy=places.other.clone().lerp(camera.position,.5).add(vec(0,-.35,0));
       places.away=at.clone().addScaledVector(away,2).add(vec(0,-.8,.9));
       show(body,{looks:looks[role],feelings:feelings[role]},t,places,camera.position);

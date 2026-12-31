@@ -3,34 +3,30 @@
 // `what` names a place in PLACES, in the space in which the body stands.
 import {fade} from './film-architect-camera.mjs';
 import {vec} from './film-forms.mjs';
-
-const glance=.45;
-
-function headTowards({root},target){
-  const way=target.clone().sub(root.position).applyQuaternion(root.quaternion.clone().invert()).divide(root.scale);
-  // From the nape. What lies behind draws the head to its side.
-  way.z+=.67;
-  const aside=Math.atan2(way.x,-way.z), lift=Math.atan2(way.y,Math.hypot(way.x,way.z));
-  return [.27*Math.tanh(1.5*aside),.17*Math.tanh(1.3*lift)];
-}
+import {gazeOf as lookFrom} from './film-glance.mjs';
 
 /** What the head adds to the gaze for swim() at second T, once the body has been placed. */
 export function gazeOf(one,rows,t,places){
-  const gaze=[0,0];
-  for(const [from,until,what] of rows){
-    const share=fade(from-glance,from+glance,t)*(1-fade(until-glance,until+glance,t));
-    if(!share)continue;
-    if(!places[what])throw Error('Nobody told the garden where to find '+what);
-    headTowards(one,places[what]).forEach((angle,i)=>gaze[i]+=share*angle);
-  }
-  return gaze;
+  one.root.updateMatrix();
+  return lookFrom(rows,t,one.root.matrix,what=>{
+    if(!places[what])throw Error('A target is missing for '+what);
+    return places[what];
+  });
 }
 
-/** Where the eyes are at second T. They go from one thing to the next in a quarter of a second, long before the head has turned. */
-export function sightOf(rows,t,places){
-  const i=Math.max(0,rows.findLastIndex(([from])=>t>=from-.12)), [from,,what]=rows[i];
-  const at=places[what].clone(), was=rows[i-1]?.[2];
-  return was ? at.lerp(places[was],1-fade(from-.12,from+.14,t)) : at;
+/** The eyes lead, taking about a quarter of a second. The neck follows at half that speed.
+ *  Each joins the directions from this frame's body, even when one of the targets is moving. */
+export function changeOfSight(from,lookAt,elapsed,span=.29) {
+  return {lookAt,glance:{from,eyes:fade(-.12,.11,elapsed),follow:fade(-span,span,elapsed)}};
+}
+
+export function sightOf(rows,t,places,world=point=>point){
+  // Short exchanged glances can abut. A head turn may use at most half of each look.
+  const width=i=>Math.min(.30,(rows[i][1]-rows[i][0])/2,i?(rows[i-1][1]-rows[i-1][0])/2:.30);
+  const i=Math.max(0,rows.findLastIndex(([at],k)=>t>=at-width(k)));
+  const [at,,what]=rows[i], was=rows[i-1]?.[2], lookAt=world(places[what]);
+  if(!was||was===what||t>=at+width(i))return {lookAt};
+  return changeOfSight(world(places[was]),lookAt,t-at,width(i));
 }
 
 export const crown=({root})=>vec(0,0,-.9).multiply(root.scale).applyQuaternion(root.quaternion).add(root.position);

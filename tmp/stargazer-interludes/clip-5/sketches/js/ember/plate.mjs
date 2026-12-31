@@ -43,7 +43,8 @@ export async function plate(tools) {
     tint+=vec3(.07,.169,.274)*(.18+.22*wear)*grazing*grazing;
     tint+=ghost*(fresnel+.043)`);
   set.update=frame=>{
-    update(frame);
+    // The glass resumes at the same angle and scintillation after the recording.
+    update({...frame,time:frame.number===42 ? frame.seconds-frame.duration : frame.seconds});
     engraving.uniforms.light.value=1.231;
     Object.assign(scene.userData.look,{exposure:1.246,bloom:.93,clarity:.77,grain:.47});
   };

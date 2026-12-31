@@ -30,8 +30,8 @@ function flight(camera, end) {
     // Two faces and four hands in the dark. Stay with them, then come in as the hands hold tighter.
     [400.9,[.05,8.6,-.7],[.16,.5,.12],34,.4,.104,7.9],
     [401.9,[.3,4.4,-.34],[.24,.7,.10],32,.2,.11,4.1],
-    [404,[.36,3.7,-.22],[.25,.7,.13],32,.4,.106,3.3],
-    [end,[.42,3.25,-.16],[.27,.6,.13],32,.9,.1,2.5]
+    [404,[.36,3.77,-.22],[.25,.7,.15],32,.4,.106,3.3],
+    [end,[.42,3.47,-.16],[.27,.6,.181],32,.9,.1,2.7]
   ], [0,0,1]);
   const eye = new T.Vector3(), turn = new T.Quaternion();
   return time => {
@@ -82,9 +82,13 @@ function windowLight(scene) {
   };
 }
 
-function together(set,star) {
+function together(set,star,live) {
   const {scene, camera, crew} = set;
   const stage = choreography(set);
+  // Once the eclipsed star is down to two percent and the lens has
+  // passed through the school, only the two foreground swimmers cast a
+  // visible shadow. Keep both of them and the window at full precision.
+  const outer = live ? crew.members.map(({builder}) => builder.mesh).filter(mesh => mesh.castShadow) : [];
   let move;
   const enter = glassPassage(camera);
   const illuminate = windowLight(scene);
@@ -109,11 +113,13 @@ function together(set,star) {
     move(t);
     enter(frame.seconds);
     reflect(act.dark);
+    const inClose = act.dark > .975 && camera.position.y < 8;
+    for (const mesh of outer) mesh.castShadow = !inClose;
     const {lean:answer,near} = acting(t);
     const swept = converse(act.pair.gesture,t);
     // Both hands move in one coordinate system. Lift them together just as
     // the bowed note rises, keep contact and let the last movement settle.
-    const lift = .21*answer + .3*near + fade(402.13,404.47,t) - .18*fade(404.5,406.0,t);
+    const lift = .21*answer + .3*near + fade(402.13,404.205,t) - .18*fade(404.994,405.802,t);
     hands.at[2] += .037*lift;
     hands.at[1] += .021*lift;
     hands.fingers[1] -= .102*lift;
@@ -128,7 +134,8 @@ function together(set,star) {
       camera.userData.aperture *= lensOpen(t);
     };
     touch.position.set(hands.at[0]+.28,hands.at[1]+.38,hands.at[2]+.22);
-    touch.intensity = .021+.13*fade(400.47,402.84,t)+.049*answer;
+    // Warm light from the adult's wing falls on their hands as the grip settles.
+    touch.intensity = .021+.13*fade(400.47,402.84,t)+.049*answer+.65*lift;
     const reveal = illuminate(frame,act.dark);
     // Subdue the shell's mirror facets while the rose is small in frame.
     star.exposure = 1-.14*reveal;
@@ -160,7 +167,7 @@ function together(set,star) {
 
 export function cabin(tools) {
   const star = {};
-  return createWhirl({...tools, choreography:set => together(set,star), try:{
+  return createWhirl({...tools, choreography:set => together(set,star,!tools.capture), try:{
     star, drift:true, water:{lanes:.0102}, look:{grain:.55, vignette:.52, clarity:.61}
   }});
 }

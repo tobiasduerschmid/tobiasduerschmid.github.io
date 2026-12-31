@@ -162,6 +162,25 @@ const print = `
     screen=numbers(c,gain,grain,moment);
   }`;
 
+// The reflection probe paints its tiny lamps with fresh, short-lived
+// materials. Keep their shared program resident while the lens exists.
+function probeLamp(renderer, target) {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera();
+  const material = new T.MeshBasicMaterial(), lamp = new T.Mesh(new T.SphereGeometry(1, 3, 2), material);
+  scene.add(lamp);
+  const before = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  try {
+    renderer.compile(scene, camera);
+    scene.fog = new T.FogExp2();
+    renderer.compile(scene, camera);
+  } finally {
+    renderer.setRenderTarget(before);
+    lamp.geometry.dispose();
+  }
+  return material;
+}
+
 export function lens(host, capture, shots){
   const renderer = new T.WebGLRenderer({ powerPreference:'high-performance', preserveDrawingBuffer:true, antialias:false, depth:false, stencil:false });
   renderer.shadowMap.enabled = true;
@@ -176,6 +195,7 @@ export function lens(host, capture, shots){
   trial.depthTexture = new T.DepthTexture(64, 36, T.FloatType);
   trial.setSize(64, 36);
   const master = !!capture?.ultra;
+  const probe = capture ? null : probeLamp(renderer, trial);
   const mostLamps = lampLimit(master);
   const now = canvas(), before = canvas(), dark = corners(master), hanging = air(master), soft = blur(master), glow = bloom(), mirror = mirrors(renderer), fine = fineness(renderer, capture, shots);
   const seen = () => ({ picture:negative.texture, depth:negative.depthTexture, distances:dark.distances, corners_:dark.texture, air_:hanging.texture,
@@ -333,7 +353,7 @@ export function lens(host, capture, shots){
   function dispose(){
     if (master) capture.dispose();
     fine.dispose();
-    for (const thing of [negative, trial, now, before, dark, hanging, soft, glow, mirror, film, direct, printer, limiter, renderer]) thing?.dispose();
+    for (const thing of [probe, negative, trial, now, before, dark, hanging, soft, glow, mirror, film, direct, printer, limiter, renderer]) thing?.dispose();
     renderer.forceContextLoss();
     renderer.domElement.remove();
   }

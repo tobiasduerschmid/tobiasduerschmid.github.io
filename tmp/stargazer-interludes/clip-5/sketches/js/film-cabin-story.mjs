@@ -4,7 +4,8 @@
 import * as T from '/three/three.module.js';
 import {fade,pulse} from './film-architect-camera.mjs';
 import {upright} from './film-neck.mjs';
-import {arriving} from './pair-face.mjs';
+import {feltAt} from './film-feelings.mjs';
+import {arriving,headFrame} from './pair-face.mjs';
 
 /** Who looks at what, for eyes and heads: [from, until, what]. 'star' is their star outside the window,
  * 'crew' the others who circle behind them. All of the crew look where they swim, until the light of the little one reaches them. */
@@ -61,14 +62,16 @@ export function crewFeels(t,late) {
   return {joy:.2+.2*reached,love:.1*(1-start),wonder:.3*reached,fear:.5*start*(1-reached),posture:.6};
 }
 /** The feelings of WHO at second T, all together, as they come to a living face: the eyes first, then the mouth, then the ears and the head. */
-export const feelingOf=(who,t)=>arriving(at=>mixture(who,at),t);
-function mixture(who,t) {
-  const now={};
-  for(const [from,until,much,ease=.5] of feelings[who]) {
-    const share=fade(from-ease/2,from+ease/2,t)*(1-fade(until-.25,until+.25,t));
-    if(share)for(const [name,value] of Object.entries(much))now[name]=Math.min(1,(now[name]??0)+share*value);
+export function feelingOf(who,t) {
+  const feeling=arriving(at=>feltAt(feelings[who],at),t);
+  // The child watches for the answer. Only the parent closes its eyes
+  // with the answering squeeze, then meets the child's gaze again.
+  const watch=pulse(403.92,404.32,405.16,405.58,t);
+  if(watch){
+    feeling.still=watch;
+    if(who==='big')feeling.blink=pulse(404.60,404.737,404.79,405.01,t);
   }
-  return now;
+  return feeling;
 }
 
 /** The lamps on a head light the face beside it: gold from the grown one, blue from the little one. Without them the faces would be black before their star. */
@@ -77,20 +80,24 @@ export function lampsOfTheHeads(scene) {
   for(const light of lights){light.userData.noHaze=true;scene.add(light);}
   const at=new T.Vector3(), way=new T.Vector3();
   return (pair,viewer,t,dark)=>{
-    const [big,little]=[pair.big,pair.little].map(crown);
+    const [big,little]=[pair.big,pair.little].map(faceAt);
     // Against the blazing star an eye needs more light on a face than in the dark.
     const near=(.35+.65*fade(358,363,t))*(3.8-2.8*dark);
+    // Each companion receives a little more light from the other's
+    // glowing wing as they squeeze one another's hand.
+    const {asks,holds} = acting(t);
     [[lights[0],little,big],[lights[1],big,little]].forEach(([light,face,from],i)=>{
       way.copy(viewer).sub(face).normalize();
       at.copy(face).addScaledVector(way,.9).addScaledVector(from.clone().sub(face).normalize(),.34);
       light.position.copy(at);
-      light.intensity=(i?.6:.62)*near;
+      light.intensity=(i?.6:.62)*near*(1+(i?.48*asks:.73*holds));
     });
   };
 }
 const star=new T.Vector3(1,-60,1.4);
 const crown=one=>new T.Vector3(0,.05,-.92).applyMatrix4(one.root.matrixWorld);
-const glance=.35;
+const faceAt=one=>new T.Vector3(0,.03,-.91).applyMatrix4(headFrame(one,new T.Matrix4())).applyMatrix4(one.root.matrixWorld);
+const glance=.99;
 /** Turns the two faces: eyes and heads follow `looks`, the faces show `feelings`. PAIR of js/pair.mjs, after pose(). VIEWER is the camera. */
 export function showFaces(pair,t,viewer,extra={}) {
   pair.root.updateWorldMatrix(true,true);
@@ -98,14 +105,31 @@ export function showFaces(pair,t,viewer,extra={}) {
   for(const who of ['little','big']) {
     // The place that is looked at glides from one thing to the next.
     const row=looks[who].findLast(([from])=>from-glance/2<=t)??looks[who][0], before=looks[who][looks[who].indexOf(row)-1]??row;
-    const near=what=>what==='star'?places.star.clone().sub(places[who]).setLength(3).add(places[who]):places[what];
-    const over=fade(row[0]-glance/2,row[0]+glance/2,t);
-    const lookAt=near(before[2]).clone().lerp(near(row[2]),over);
-    // The star lies straight behind them, as we see them. Whoever looks at it shows us the side of the face.
-    const facing=what=>what==='star'?new T.Vector3(1,0,who==='little'?.3:-.3):places[what].clone().sub(places[who]).normalize();
-    const nose=facing(before[2]).lerp(facing(row[2]),over);
+    const grown=who==='big', friend=grown?'little':'big';
     const {show=0,...feeling}=feelingOf(who,t);
-    pair[who].face({lookAt,head:false,posture:.55,...upright(pair[who],nose,viewer,show,who==='little'?.7:.8),...feeling,...extra[who]});
+    const toward=(duration,lead=0)=>T.MathUtils.lerp(+(before[2]===friend),+(row[2]===friend),fade(row[0]-duration/2,row[0]+duration/2,t+lead));
+    // Solve the two attainable orientations before interpolating. The star is behind the pair.
+    // Interpolating the wish itself would send a nose through the wrong side of the neck.
+    const toStar=upright(pair[who],new T.Vector3(1,0,grown?-.3:.3),viewer,show,grown?.8:.7);
+    const close=upright(pair[who],places[friend].clone().sub(places[who]),viewer,show,grown?.8:.7);
+    if(grown) {
+      // Bow over the little one, with the near ear held back from the sight line.
+      close.turn-=.14*show;
+      close.tilt+=.22*show;
+    } else {
+      // At the first eclipse the little one shrinks back from the glass, then
+      // tips its nose up for reassurance. Keep the eyes on the parent throughout.
+      const startle=pulse(381.69,381.97,382.22,383.1,t);
+      close.turn-=.33*startle;
+      close.lift+=.31*startle;
+      close.tilt+=.14*startle;
+    }
+    const head=toward(grown?.68:glance), eyes=toward(.27,.12);
+    const pose={...feeling,head:false,posture:.55,...extra[who]};
+    for(const angle of ['turn','lift','tilt'])pose[angle]=T.MathUtils.lerp(toStar[angle],close[angle],head);
+    const at=grown?faceAt(pair.little):places.big;
+    const lookAt=star.clone().sub(places[who]).setLength(at.distanceTo(places[who])).add(places[who]).lerp(at,eyes);
+    pair[who].face({...pose,lookAt});
   }
 }
 
@@ -129,9 +153,9 @@ export function acting(t) {
     // In the lasting dark it comes down to it altogether, head to head.
     stoop:.62*pulse(376.4,379.4,386,390.6,t)+fade(396.2,399.6,t),
     wraps:fade(396.2,399.6,t),
-    // At the very end the small hand holds tighter, and the big one answers.
-    asks:fade(403.9,404.35,t),
-    holds:fade(404.5,405.1,t)
+    // Two short bows. The small hand closes first, the parent answers on the next pair.
+    asks:fade(403.806,404.205,t),
+    holds:fade(404.595,404.994,t)
   };
 }
 
@@ -162,7 +186,9 @@ export function together(gesture,t) {
   hands.at[0]+=aside;
   hands.at[2]+=up;
   // Where the small head comes over, the joined hands make room for it, or a finger would lie in its cheek.
-  hands.at[0]-=.05*tip+.04*close+.03*near;
+  const recoil=near*start;
+  hands.at[0]-=.05*tip+.04*close+.03*near+.043*recoil;
+  hands.at[2]-=.028*recoil;
   // Twice the small elbow comes so near that the long fingers straighten a little, or their tips would lie in it.
   gesture.opens=.16*(pulse(367.9,369,373.6,374.8,t)+pulse(396.6,397.3,398.3,399.1,t));
   gesture.glass=[aside,.05*start+.012*close+.03*stoop,up];
@@ -171,6 +197,7 @@ export function together(gesture,t) {
   big.at[0]+=.05*shelter-.03*wraps;
   big.cradle.left-=.20*shelter;
   // So near, its elbow goes up beside the head instead of hanging down, or the wrist would have to fold.
+  big.overhand=true;
   big.elbow=[.55-.35*stoop,-.8+.2*stoop,.1-1.1*stoop];
   // Until the skin gives by a millimetre or two. More would push a finger through the other hand.
   gesture.squeeze={little:[.02,.008,0,.01,.01,.02].map(by=>by*asks),big:[.04,.14,.08,.16,.16,.04].map(by=>by*holds)};

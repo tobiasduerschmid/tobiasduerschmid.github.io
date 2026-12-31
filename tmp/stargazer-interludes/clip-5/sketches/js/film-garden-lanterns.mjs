@@ -64,6 +64,7 @@ function fixtures(set){
   spill.position.copy(incoming[0].origin);
   spill.userData.noHaze=true;
   set.root.add(spill);
+  const petalLight=new T.Vector3(...world([3.12,3.23,-3.12]));
   const silt=moteField({parent:set.root,centre:[9,-18.6,56],extent:[24,11,24],
     seed:871,count:22600,grain:.0051,light:()=>[.79,.89,1.03]});
   scatterLight(silt,incoming.map(({lamp})=>lamp),.015);
@@ -77,7 +78,12 @@ function fixtures(set){
   return (t,cue,evening,ascent)=>{
     const strength=evening?ease(cue-.96,cue+1.51,t):0;
     spill.visible=evening;
-    spill.intensity=ascent*incoming[0].power*.126;
+    // The open flowers reflect onto the hands above them. This light
+    // goes dark before it serves as the spill at the top of the ascent.
+    const bounce=evening ? ease(cue-3.9,cue-2.42,t)*(1-ease(cue+.13,cue+1.92,t)) : 0;
+    spill.position.copy(bounce ? petalLight : incoming[0].origin);
+    spill.distance=bounce ? 3.11 : 23;
+    spill.intensity=bounce ? 7.2*bounce : ascent*incoming[0].power*.126;
     high.visible=evening;
     high.position.set(.19*Math.sin(.32*t),.088*Math.cos(.65*t),.153*Math.cos(.25*t));
     shafts.mesh.visible=strength>0;

@@ -42,91 +42,112 @@ vec3 irisOf(float n) {
   vec3 tint = lot < 1. ? vec3(.010,.520,.430) : lot < 2. ? vec3(.045,.500,.060) : lot < 3. ? vec3(.006,.150,.800) : lot < 4. ? vec3(.330,.050,.760) : lot < 5. ? vec3(.130,.260,.400) : vec3(.150,.052,.030);
   return mix(tint*shade, vec3(1.,.37,.016), irisGold);
 }
-/** Lets the light in: a clear cornea, water behind it, and a hollow iris a third of a radius further in. */
+/** Refract through the corneal dome into a layered iris. All detail is in the turning eye's
+ *  coordinates. Fine fibres average out before they can shimmer on a distant swimmer. */
 vec3 readEye(vec3 eye, vec3 n) {
   vec3 across = normalize(vAcross), up = normalize(vHigh - across*dot(vHigh, across)), axis = cross(across, up), v = -normalize(eye);
-  vec3 at = vec3(vFace.yz, 0.);
-  at.z = sqrt(max(1. - dot(at.xy, at.xy), 0.));
+  vec3 at = vec3(vFace.yz, sqrt(max(1. - dot(vFace.yz, vFace.yz), 0.)));
   if (dot(n, axis) < 0.) at.z = -at.z;
-  vec3 from = vec3(dot(v, across), dot(v, up), max(dot(v, axis), .05)), into = refract(-normalize(from), at, .80);
-  const float WIDE = .80, FLOOR = .54;                       // radius of the iris, and how far before the middle of the ball it lies
-  vec2 seen = at.xy + into.xy*max(at.z - FLOOR, 0.)/max(-into.z, .15);
-  float r = length(seen)/WIDE, turn = atan(seen.y, seen.x), px = fwidth(at.x) + fwidth(at.y);
-  float pupil = .44 + .14*faceLids.y - .02*faceLids.z + .07*faceLids.w + .12*faceMood.x - .16*faceMood.y + .012*sin(1.3*vWake.x);
-  float inside = 1. - smoothstep(1. - .06 - px, 1. + .04 + px, r), hole = 1. - smoothstep(pupil - .022 - px, pupil + .022 + px, r);
-  // Threads run from the pupil outwards; round the pupil they are lighter, at the rim nearly black.
-  float threads = .5 + .5*sin(turn*37. + 3.*sin(turn*5.) + 7.*r), fine_ = .5 + .5*sin(turn*83. + 9.*r + 2.*sin(turn*11.));
-  float ring = smoothstep(pupil, pupil + .12, r)*(1. - smoothstep(.60, 1., r)), rim = smoothstep(.86, .99, r);
-  vec3 tint = irisOf(body.w), iris = mix(tint*.36, tint, ring*(.45 + .35*threads + .30*fine_));
-  iris = mix(iris, mix(tint*1.15 + .10, vec3(1.,.22,.012), irisGold), .55*ring*(1. - smoothstep(pupil + .05, pupil + .26, r)));
-  // A bright ring round the threads: it is what one still sees of an eye from far away.
-  iris += mix(tint*.95, vec3(1.,.47,.050), irisGold)*exp(-pow((r - .76)/.11, 2.));
-  iris = mix(iris, vec3(.002,.012,.018), rim);
+  vec3 from = vec3(dot(v, across), dot(v, up), max(dot(v, axis), .02)), into = refract(-normalize(from), at, .91);
+  vec2 seen = at.xy + into.xy*max(at.z - .61, 0.)/max(-into.z, .22);
+  float r = length(seen)/.83, turn = atan(seen.y, seen.x + 1e-6), px = max(1e-4, .65*length(fwidth(at.xy)));
+  float small_ = smoothstep(.025, .16, px), aslant = smoothstep(.00, .57, from.z);
+  float pupil = .52 + .13*faceLids.y + .065*faceLids.z + .06*faceLids.w + .12*faceMood.x - .18*faceMood.y + .009*sin(1.3*vWake.x);
+  float inside = 1. - smoothstep(.965 - px, 1.025 + px, r);
+  float hole = 1. - smoothstep(pupil - .018 - px, pupil + .018 + px, r);
+  vec3 fleck = texture2D(fine, seen*.33 + .37).xyz;
+  float grain = (fleck.z - .5)*(1. - small_);
+  float lobe = sin(7.*turn + 2.*sin(3.*turn + .63*body.w) + .85*r);
+  float twist = turn + .019*lobe + .016*sin(11.*turn + 1.7*r);
+  float threads = .30*sin(39.*twist + 2.7*r)*exp(-370.*px*px) +
+                  .19*sin(97.*twist - 5.*r + 3.*grain)*exp(-1450.*px*px);
+  float band = smoothstep(pupil, pupil + .14, r)*(1. - smoothstep(.72, .99, r));
+  float edge = (r - pupil - .088 - .018*lobe - .024*grain)/(.042 + px);
+  vec3 tint = irisOf(body.w), warm = mix(tint.bgr*vec3(.19,.20,.09) + tint, vec3(1.,.57,.125), irisGold);
+  vec3 iris = mix(tint, warm, .40 + .23*lobe + .24*exp(-edge*edge));
+  iris *= (.23 + .52*band + .21*exp(-edge*edge))*(.89 + .14*lobe + threads + .42*grain);
+  iris = mix(iris, vec3(.003,.011,.015), smoothstep(.84, .994, r));
   iris = mix(iris, vec3(.0008,.0022,.0030), hole);
-  // The white of the eye is not white: slate blue, with a pale line where the iris ends, so that one reads where it looks.
-  vec3 white = mix(vec3(.006,.016,.024), vec3(.055,.105,.115), smoothstep(1.22, 1.02, r));
-  // Under the lid it is dark, and wet along its edge.
-  float shade = smoothstep(-.02, .34, vFace.w), wet = smoothstep(.09, .03, vFace.w)*smoothstep(-.02, .02, vFace.w);
-  // Seen from far aside the bowl of the iris hides its own ground.
-  float aslant = smoothstep(.02, .55, from.z);
-  skin.colour = mix(white, iris, inside)*mix(.16, 1., shade)*mix(.25, 1., aslant);
+  // A soft contact shadow from the upper lid. The wet margin follows the moving aperture.
+  float shade = smoothstep(-.02, .32, vFace.w), wet = (1. - smoothstep(.018, .12, vFace.w))*smoothstep(-.055, .012, vFace.w);
+  vec3 white = mix(vec3(.005,.014,.022), vec3(.029,.052,.073), 1. - smoothstep(.96, 1.36, r));
+  skin.colour = mix(white, iris, inside)*mix(.20, .86, shade)*mix(.42, 1., aslant);
   skin.eye = 1.;
-  // The far side of the iris catches what falls in through the cornea.
-  skin.bowl = normalize(across*seen.x + up*seen.y - axis*.35);
-  skin.iris = tint*.15*inside*(1. - hole)*(.4 + .6*threads)*shade*aslant;
-  // Where a lamp has to stand to be mirrored here. A lamp is no point, so its picture has a size.
+  skin.bowl = normalize(across*seen.x + up*seen.y - axis*.40);
+  skin.iris = iris*.085*inside*shade*aslant;
   skin.mirror = reflect(-v, n);
-  skin.sharp = .980 - .9*length(fwidth(n));
-  // Animals of the deep have a mirror behind the retina. It sends back a breath of teal, never a glow.
-  float small_ = clamp(px*5., 0., 1.);
-  skin.glow = iris*mix(.15, .62*IRIS_LIGHT, small_*small_)*inside*mix(shade, 1., .5*small_)*mix(aslant, 1., small_)*(1. - hole);
-  // The pale water above is mirrored on every wet eye, a little higher than where one looks from.
-  vec3 above = normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz + .80*v);
-  skin.glow += vec3(.62,.86,.92)*mix(.75, .60, small_)*smoothstep(.984 - .05*small_, .992, dot(reflect(-v, n), above))*smoothstep(-.02, .10, vFace.w);
+  float blur = min(length(fwidth(n)), .39);
+  skin.sharp = .995 - .51*blur*blur;
+  // A subdued retinal return carries the eye colour through dark water.
+  skin.glow = iris*mix(.115, .57*IRIS_LIGHT, small_)*inside*mix(shade, 1., .42*small_)*mix(.42 + .58*aslant, 1., small_);
+  vec3 above = normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz + .68*v);
+  float sky = max(dot(skin.mirror, above), 0.);
+  // A soft patch of the lit water, with the narrow upper edge reflected above the pupil.
+  float strip = max(dot(skin.mirror, normalize(above + .60*up)), 0.);
+  skin.glow += (vec3(.023,.046,.061)*pow(sky, 10.) + vec3(.30,.53,.61)*pow(strip, 128.))*shade;
+  skin.glow += vec3(.045,.061,.077)*wet*smoothstep(.05, .40, -vFace.z);
   skin.through = vec3(0.);
   skin.deep = .05;
-  skin.rough = .06;
-  skin.open = mix(.25, 1., shade);
-  skin.reflection = vec3(.030,.034,.036) + .05*wet;
+  skin.rough = .17;
+  skin.open = mix(.19, 1., shade) + .20*wet;
+  skin.reflection = vec3(.004,.006,.008) + .013*wet;
   return n;
 }
 
-/** An ear is a small wing: thick and dark at the root, a clear frilled skin between ribs at the rim. */
+/** A fin grows from thick, blue skin to an opalescent film between branching rays.
+ *  U runs along its length and V across it. The two faces meet at the same wet rim. */
 vec3 readEar(vec3 eye, vec3 n) {
-  float u = clamp(vFace.y, 0., 1.), v = vFace.z, along = smoothstep(.16, .62, u), towards = max(abs(dot(n, normalize(eye))), .05);
-  float px = fwidth(v*15.) + 1e-4, soft = clamp(1.4 - 2.*px, 0., 1.);
-  // Ribs that part in two on their way out.
-  float ribs = abs(fract(v*8.5 + .10*sin(5.*u + 4.*v)) - .5)*2., small = abs(fract(v*25.5 + .16*sin(7.*u + 9.*v)) - .5)*2.;
-  float rib = smoothstep(.72, .97, ribs)*(1. - .4*u)*soft, thread = smoothstep(.55, 1., small)*smoothstep(.25, .6, u)*clamp(1.5 - 5.*px, 0., 1.);
-  vec3 grain = texture2D(fine, vec2(v*2.1 + body.w*.37, u*2.6)).xyz, spots_ = texture2D(fine, vec2(u*.9, v*.8 + body.w*.21)).xyz;
-  float mm = mix(26., 5.0, smoothstep(.02, .75, u)) + 1.6*(spots_.y - .5);
-  vec3 way = (max(mm, .7)*FLESH*body.x + (.50*rib + .22*thread)*GRISTLE + .12*INK*(1. - along))/max(towards, .34);
-  way += (.55*INK + 6.*FLESH)*smoothstep(.95, .35, u);
-  skin.through = exp(-way)*.46*along;
-  vec3 root = mix(vec3(.0062,.0190,.0480), vec3(.0260,.0490,.0860), .35 + .5*grain.z), web = mix(mix(vec3(.022,.075,.105), vec3(.050,.058,.120), smoothstep(.28, .62, u + .12*(spots_.x - .5))), vec3(.260,.120,.075), smoothstep(.62, 1., u + .12*(spots_.x - .5)));
-  skin.colour = mix(root, web, along)*(1. - .45*rib - .20*thread)*(.72 + .5*grain.z);
-  // The ears of a Listener are gold: clear between seventeen strong rays, with a line of light along each and a lamp at its end.
-  float golden = clamp(vFace.w - 1., 0., 1.);
-  if (golden > 0.) {
-    float ray = v*8.5, off_ = abs(fract(ray) - .5), line = exp(-off_*off_/(.0030 + .25*px*px)), pale = smoothstep(.16, .80, u);
-    vec3 amber = mix(vec3(.018,.050,.080), mix(vec3(.21,.055,.050), vec3(.20,.105,.042), smoothstep(.35, .95, u)), pale);
-    skin.colour = mix(skin.colour, amber*(.55 + .7*grain.z)*(1. - .72*line)*(1. - .28*thread), golden);
-    skin.through = mix(skin.through, mix(vec3(.17,.060,.060), vec3(.185,.105,.050), smoothstep(.30, 1., u))*pale*(1. - .55*line)*(1. - .45*thread)*(.35 + .75*spots_.x)*(.55 + .45*towards), golden);
-  }
-  // Its rim holds a little light of its own, like the rims of the wings before a lamp.
-  float rim = smoothstep(.70, .98, max(u, .55 + .43*v*v*smoothstep(.1, .5, u)));
-  skin.glow = vec3(.30,.115,.050)*(.20*along + .85*rim*rim)*(.45 + .55*(1. - rib))*(.35 + .65*moodGlow(vWake.x))*.12;
-  vec2 cell = vec2(u*9., v*11.), id = floor(cell + .5), off = cell - id - .5*(vec2(fract(sin(dot(id, vec2(12.99,78.23)))*43758.5), fract(sin(dot(id, vec2(39.35,11.14)))*24634.6)) - .5);
-  float lit = step(.66, fract(sin(dot(id, vec2(27.17,61.7)))*9137.3))*smoothstep(.1, .3, u)*(1. - smoothstep(.85, .95, u));
-  if (golden > 0.) {
-    float to_ = abs(fract(v*8.5) - .5), line = exp(-to_*to_/(.0030 + .25*px*px)), pale = smoothstep(.16, .80, u), lamp_ = exp(-pow((u - .90)/.030, 2.) - pow(to_/.13, 2.));
-    skin.glow += golden*(vec3(1.,.50,.12)*(.004*pale*pale + .06*line*pale*u + .10*rim*rim) + vec3(1.,.70,.34)*.20*lamp_)*mix(1., moodGlow(vWake.x), .6);
-  }
-  skin.glow += (1. - .8*golden)*vec3(.05,.75,.68)*lit*exp(-dot(off, off)*190.)*min(lampStrength, 1.6)*moodGlow(vWake.x);
+  float u = clamp(vFace.y, 0., 1.), v = vFace.z, gold = clamp(vFace.w - 1., 0., 1.);
+  float web = smoothstep(.16, .65, u), socket = 1. - smoothstep(.07, .31, u);
+  vec3 root = normalize(vAcross), join_ = mix(n, root, .78*socket);
+  n = join_/max(length(join_), 1e-5);
+  float towards = max(abs(dot(n, normalize(eye))), .05);
+  vec3 grain = texture2D(fine, vec2(v*1.50 + body.w*.37, u*2.80)).xyz;
+  vec3 fleck = texture2D(fine, vec2(u*.91, v*.76 + body.w*.21)).xyz;
+
+  // The Listener carries the distinctive seventeen spokes of the window sign.
+  // On the others, small differences in curvature separate the fans of capillaries.
+  float flow = .18*sin(4.4*u + 3.45*v) + .095*sin(8.7*v - 3.6*u) + .046*(grain.y - .5);
+  float ray = v*8.5 + (1. - .91*gold)*flow, toRay = abs(fract(ray) - .5);
+  float px = fwidth(ray) + .0001, near = 1. - smoothstep(.12, .66, px);
+  float rib = exp(-toRay*toRay/(.0050 + .19*px*px))*near;
+  float split = ray*3. + .24*sin(4.1*u + v*3.) + .1*sin(17.*v - 6.*u);
+  float strand = abs(fract(split) - .5);
+  float thread = exp(-strand*strand/(.009 + px*px))*web*(1. - smoothstep(.035, .20, px));
+  float warm = smoothstep(.39, .88, u + .12*fleck.y - .11*v*v + .06*sin(5.*v));
+  float mm = mix(31., 4.8, smoothstep(.11, .80, u)) + 2.1*(fleck.y - .5);
+  vec3 way = (mm*FLESH*body.x + (.62*rib + .22*thread)*GRISTLE + .42*INK*(1. - web))/max(towards, .34);
+  vec3 bronze = mix(vec3(.035,.070,.105), vec3(.24,.082,.065), warm);
+  vec3 amber = mix(vec3(.16,.051,.044), vec3(.25,.128,.049), smoothstep(.35,.95,u));
+  vec3 base = mix(vec3(.009,.032,.061), vec3(.040,.103,.145), .45 + .55*grain.z);
+  skin.colour = mix(base, mix(bronze, amber, gold), web)*(.71 + .58*grain.z)*(1. - (.39*rib + .19*thread)*web);
+  vec3 clear = exp(-way)*.42;
+  vec3 gilded = mix(vec3(.16,.048,.045), vec3(.195,.115,.047), warm)*(.35 + .75*fleck.x)*(.55 + .45*towards);
+  skin.through = mix(clear, gilded*(1. - .52*rib - .45*thread), gold)*web;
+
+  // Raised fibres gather light on the lip of the web, tapering towards the root.
+
+  float lip = max(u, .56 + .44*v*v*smoothstep(.18,.53,u));
+  float edge = 1. - lip, soft = fwidth(lip);
+  float border = exp(-edge*edge/(.00014 + soft*soft))*.012/max(.012, soft);
+  float rim = smoothstep(.70, .98, lip);
+  float pulse = mix(1., moodGlow(vWake.x), .56);
+  vec3 silk = mix(vec3(.29,.65,.80), vec3(1.,.49,.20), warm);
+  skin.glow = .13*base*socket + silk*(.013*web + .078*rim*rim + .066*border + web*(.063*rib + .021*thread))*pulse;
+  vec2 lamp = vec2((u - .90)/.030, toRay/.13);
+  skin.glow += gold*pulse*(vec3(1.,.55,.16)*(.009*web + .074*rim*rim) + vec3(1.,.70,.34)*.17*exp(-dot(lamp,lamp))*near);
+  vec2 cell = vec2(u*10., v*9.) + .24*vec2(sin(7.*v), sin(5.*u)), id = floor(cell), off = fract(cell) - .5;
+  vec3 pick = fract(vec3(id.xyx)*vec3(.1637,.145,.193));
+  pick += dot(pick, pick.yzx + 17.64);
+  pick = fract((pick.xxy + pick.yzz)*pick.zyx);
+  off -= .59*(pick.xy - .5);
+  float light = smoothstep(.49, .95, pick.z)*smoothstep(.12, .30, u)*(1. - smoothstep(.85,.97,u));
+  float size = .003 + .003*pick.y, area = size + .14*dot(fwidth(cell), fwidth(cell));
+  skin.glow += mix(vec3(.09,.73,.78),vec3(1.,.68,.42),.72*warm + .24*gold)*light*exp(-dot(off,off)/area)*(size/area)*min(lampStrength,1.6)*pulse;
   skin.deep = .001*mm;
-  skin.rough = mix(.55, .60, along);
-  skin.open = mix(.8, 1., along);
-  skin.reflection = vec3(.006,.014,.020)*along*(1. - towards);
+  skin.rough = mix(.59, .47, web) - .06*thread - .045*border;
+  skin.open = mix(.81, 1., web);
+  skin.reflection = vec3(.009,.018,.025)*web*(1. - towards + .43*rib + .61*border);
   return n;
 }
 
@@ -136,13 +157,15 @@ ${browLine}
 void readBrow() {
   if (vBrow.z <= 0. || abs(vBrow.x) > 1.5) return;
   float d = vBrow.y - browAt(vBrow.x, vBrowHow), ends = vBrow.z*(1. - smoothstep(.80, 1.12, abs(vBrow.x))), px = fwidth(vBrow.x) + fwidth(vBrow.y);
-  float crest = exp(-d*d/(.022 + .3*px*px)), below = exp(-pow((d + .24)/.17, 2.));
+  float crest = exp(-d*d/(.022 + .3*px*px)), below = exp(-(d + .24)*(d + .24)/.0289);
   // A fold of skin: pale where it stands up, a soft shadow under it.
   skin.colour *= 1. - .40*below*ends;
   skin.colour += vec3(.014,.036,.045)*crest*ends;
-  float bead = (vBrow.x + 1.)*3.5, at = (fract(bead) - .5)/3.5, size = .055 + .55*px;
+  float bead = (vBrow.x + 1.)*3.5 + .126*sin(7.*vBrow.x + 1.6);
+  float at = (fract(bead) - .5)/3.5, size = .044 + .015*sin(19.*vBrow.x) + .43*px;
+  d += .024*sin(12.*vBrow.x + .75);
   float lights = exp(-(at*at + d*d)/(size*size)), line = exp(-d*d/(size*size));
-  skin.glow += BROW_COLOUR*ends*(mix(lights, .55*line, smoothstep(.05, .16, px))*BROW_LIGHT*mix(.10, .24, smoothstep(.04, .14, px))*min(1., .25 + 2.*abs(vBrowHow.x) + 1.6*abs(vBrowHow.y - .04)) + .05*crest)*moodGlow(vWake.x);
+  skin.glow += BROW_COLOUR*ends*(mix(lights, .29*line, smoothstep(.05, .16, px))*BROW_LIGHT*mix(.10, .24, smoothstep(.04, .14, px))*min(1., .25 + 2.*abs(vBrowHow.x) + 1.6*abs(vBrowHow.y - .04)) + .021*crest)*moodGlow(vWake.x);
 }
 /** The fold of the mouth: a soft dark line that ends softly, and a warm dark inside when it falls open. */
 void readMouth() {
@@ -151,48 +174,65 @@ void readMouth() {
   vec3 how = vec3(vMouth.zw, vSkew.x);
   float d = at.y - mouthAt(at.x, how), px = fwidth(at.y) + 1e-5, ends = 1. - smoothstep(MOUTH*(.66 - .16*max(how.x, 0.)), MOUTH*(1.04 - .22*max(how.x, 0.)), abs(at.x)), wide = .0135 + .8*px;
   float line = exp(-d*d/(wide*wide))*min(1., .0150/wide*1.2), shade = exp(-d*d/.0030);
-  float inside = smoothstep(.22, .62, vSkew.y);
-  skin.colour *= 1. - ends*(.92*line + .34*shade);
-  skin.colour = mix(skin.colour, mix(vec3(.120,.040,.040), vec3(.006,.002,.003), smoothstep(.40, .92, vSkew.y + .06*step(0., d))), inside);      // rosy behind the lips, dark towards the throat
+  float inside = smoothstep(.17, .66, vSkew.y)*ends;
+  skin.colour *= 1. - ends*(.73*line + .24*shade);
+  skin.colour = mix(skin.colour, mix(vec3(.093,.035,.041), vec3(.008,.003,.006), smoothstep(.25, .90, vSkew.y + .045*tanh(18.*d))), inside);      // rosy behind the lips, dark towards the throat
   skin.through *= 1. - inside; skin.reflection = mix(skin.reflection, vec3(-.013,-.017,-.023), inside); skin.open *= 1. - .85*inside;
   // The lower lip is a little lighter.
-  skin.colour += vec3(.030,.034,.036)*ends*(1. - inside)*exp(-pow((d + .045)/.028, 2.));
+  skin.colour += vec3(.018,.019,.023)*ends*(1. - inside)*exp(-(d + .045)*(d + .045)/.0014);
   skin.rough = mix(skin.rough, .36, ends*shade);
   skin.rough = mix(skin.rough, .75, inside);
   skin.glow *= (1. - ends*line)*(1. - inside);
 }
 
 /** What the face adds to the skin of the head. AT is the place before the eye, in radii of the ball. */
-void readCheek(vec2 at, float near) {
+void readCheek(vec2 at) {
   if (vFace.w <= 0.) return;
-  // The cheek bends away from the plane before the eye. Measured along the skin the lights stay round.
-  // The lights stay where they are when the lids move, and only rise a little with a smile: stretched with the skin they would run into lines.
-  at = vBrow.xy - vec2(0., .30*faceLids.z);
-  float far = length(at);
-  at *= sqrt(far*far + 1.1*vFaceDeep*vFaceDeep)/max(far, 1e-3);
+  // Map distance along the face about the centre of the orbit, even where the cheek turns
+  // away from the lid. The spots live on the rested tissue and ride the cheek up a little.
+  float radius = length(at);
+  at *= 1.82*atan(radius, 1.82 + vFaceDeep)/max(radius, 1e-4);
+  at.y -= .12*faceLids.z;
   vec2 d, cheeks = vec2(0.);
   float r;
+  at.y *= 1.14;
   ${eachFreckle}
-  float gone = vFace.w;
-  skin.glow *= mix(1., smoothstep(1.3, 3., far), gone);
-  skin.glow += (vec3(1.,.50,.15)*cheeks.x*1.45 + vec3(1.,.38,.11)*cheeks.y*.36)*gone*(.62*moodGlow(vWake.x) + .15*wonderAt(vRest, vWake.y))*mix(.75, 1.15, clamp(.3*lampStrength, 0., 1.))*LOOK_;
+  float gone = vFace.w*(1. - smoothstep(.36, .86, at.x));
+  skin.glow *= mix(1., smoothstep(.72, 1.95, radius), vFace.w);
+  skin.glow += (vec3(1.,.50,.15)*cheeks.x*1.06 + vec3(1.,.38,.11)*cheeks.y*.36)*gone*(.62*moodGlow(vWake.x) + .15*wonderAt(vRest, vWake.y))*mix(.75, 1.15, clamp(.3*lampStrength, 0., 1.))*LOOK_;
   // A dark wet line where the lid ends.
-  float up_ = vFace.z > 0. ? .90 : .78, line = pow(1. - smoothstep(.98, 1.42, length(vFace.yz/vec2(.93, up_))), 1.5);
-  skin.colour *= 1. - .80*line*vFace.w;
-  skin.through *= 1. - .95*line*vFace.w;
-  skin.rough = mix(skin.rough, .30, line*vFace.w);
+  float blush = smoothstep(.86,1.,faceLids.z)*vFace.w*exp(-.94*dot(at + vec2(.64,1.57), at + vec2(.64,1.57)));
+  skin.colour += vec3(.055,.016,.003)*blush;
+  skin.glow += vec3(.088,.026,.003)*blush*(.16 + cheeks.x);
+  float band = (radius - .61)/.21;
+  // The wet rim tapers into the outer corner. Keep scattered light in
+  // the thin tissue as a high cheek compresses the lower lid.
+  float corner = smoothstep(.46, .90, -vBrow.x)*(1. - smoothstep(.06, .42, abs(vBrow.y)));
+  float line = exp(-band*band)*smoothstep(-1.6, -.45, vFaceDeep)*(1. - .83*corner);
+  skin.colour *= 1. - .67*line;
+  skin.through *= 1. - .95*line;
+  skin.rough = mix(skin.rough, .29, line);
+  skin.open *= 1. - .32*line;
 }
 `;
 
 /** Before each light of three.js: the lamp's picture on the wet cornea, and its light in the bowl of the iris. These words stand in the program once for every lamp of a scene, and the hall
  *  has so many that the graphics card's compiler gave up on longer ones. So all that does not depend on the lamp is worked out in readEye(). */
 export const eyeLight = look ? /* glsl */`
-  // The strongest lamp is mirrored in full, the others faintly: four equal lights in a row on an eye look like teeth.
-  { float power = max(directLight.color.r, directLight.color.g), first = step(brightest, power); brightest = max(brightest, power);
-    glints = glints*mix(1., .02, first) + directLight.color*(smoothstep(skin.sharp, .991, dot(skin.mirror, directLight.direction))*mix(.02, 1., first)); }
+  // Accumulate the lights that reach the cornea here. A lamp outside its reflection
+  // can no longer erase a catchlight when the relative intensities change.
+  glints += directLight.color*smoothstep(skin.sharp, .9996, dot(skin.mirror, directLight.direction));
   { float bowl = saturate(-dot(skin.bowl, directLight.direction)); reflectedLight.directDiffuse += directLight.color*skin.iris*(bowl*bowl); }
 ` : '';
-/** After all lights. However bright a lamp is, its picture on the eye is never brighter than this. */
+/** Resolve the wet lobe once. The finite image of a lamp replaces the point glint from the standard material. */
 export const eyeGlints = look ? /* glsl */`
-  if (skin.eye > .5) { float most = max(max(glints.r, glints.g), max(glints.b, 1e-4)); reflectedLight.directSpecular += mix(glints/most, vec3(1.), .25)*min(5.*most, mix(3.2, 1.1, clamp(4.*length(fwidth(normal)), 0., 1.)))*skin.open; }
+  if (skin.eye > .5) {
+    float energy = max(max(glints.r, glints.g), glints.b);
+    float extent = max(.995 - skin.sharp, 0.);
+    float soft = 1. + 58.*extent;
+    vec3 gleam = mix(glints, vec3(energy), .23)*1.5/(.53*soft + energy);
+    vec3 diffuse = reflectedLight.directDiffuse;
+    reflectedLight.directDiffuse = diffuse/(1. + .77*max(max(diffuse.r, diffuse.g), diffuse.b));
+    reflectedLight.directSpecular = (gleam + min(reflectedLight.directSpecular*.24, vec3(.072)))*skin.open;
+  }
 ` : '';

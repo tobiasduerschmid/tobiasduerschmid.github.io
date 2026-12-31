@@ -1,5 +1,6 @@
 // The offline lens used by both contiguous shot tests and projection masters.
 import {chromium} from 'playwright';
+import {existsSync} from 'node:fs';
 
 // A long master can outlive a graphics process. The set is a function of
 // absolute film time, so reopening on the failed exposure is safe. Never
@@ -33,9 +34,15 @@ function recoverable(error){
 async function launch({script,first,width,master,shutter=0,angle='A',quality=.98}){
   const height=width*9/16;
   const query=new URLSearchParams({bare:'',fine:2,script:'/assets/clip5/'+script+'.json',at:first,master,shutter,angle});
-  const browser=await chromium.launch({headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']});
+  const executablePath=process.env.CHROME_PATH;
+  const channel=executablePath||existsSync(chromium.executablePath())?undefined:'chrome';
+  const browser=await chromium.launch({headless:true,executablePath,channel,
+    args:['--mute-audio','--enable-gpu',...(process.platform==='darwin'?['--use-angle=metal']:[]),'--ignore-gpu-blocklist']});
   try {
     const page=await browser.newPage({viewport:{width,height}});
+    // Desktop Chrome also requests a tab icon for a bare, offscreen stage.
+    // Keep every error from the film itself fatal to the take.
+    await page.route('http://127.0.0.1:4795/favicon.ico',r=>r.fulfill({status:204}));
     const problems=new Set();
     page.on('pageerror',e=>problems.add(e.message));
     page.on('console',m=>{if(m.type()==='error')problems.add(m.text());});

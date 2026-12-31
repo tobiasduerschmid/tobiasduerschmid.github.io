@@ -69,6 +69,16 @@ test('A place in the world will do for somebody in a school',()=>{
   assert.ok(Math.abs(faceFocus(lens(9),[[0,'one']],3,{one:new T.Vector3(.4,.2,-6)})-6)<1e-9);
 });
 
+test('The last chord leaves the glass in focus until the Skeptic arrives',async()=>{
+  const {sharp}=await import('/js/film-hall-focus.mjs');
+  const camera=lens(12), lamp=new T.Vector3(-1,1,-7), skeptic=being(-4);
+  const focus=t=>faceFocus(camera,sharp.alone,t,{lamp,skeptic});
+  assert.ok(Math.abs(focus(275.55)-12)<1e-6);
+  for(const t of [276.767,278,281.16])
+    assert.ok(Math.abs(focus(t)-eyeDistance(camera,lamp))<.001,'lamp at '+t);
+  assert.ok(Math.abs(focus(282.22)-eyeDistance(camera,skeptic))<.001);
+});
+
 test('A name that nobody has is reported',()=>{
   assert.throws(()=>faceFocus(lens(9),[[0,'nobody']],3,{}),/nobody/);
 });

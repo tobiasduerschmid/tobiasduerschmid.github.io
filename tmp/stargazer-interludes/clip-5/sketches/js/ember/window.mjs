@@ -78,6 +78,11 @@ function stillWaiting(room){
   const lamp=lit.children.find(o=>o.isPointLight);
   const rim=beam(waiting,{from:[.64,-.51,6.61],to:[-.69,-1.06,8.45],
     tint:0xffb257,power:7,wide:.87,edge:.74,far:4.51});
+  // The curved pane returns a little of the lamp to the cheek as it
+  // settles onto the hook. The reflection falls away before the last look.
+  const bounce=beam(waiting,{from:[1.05,-1.46,8.84],to:[.30,-.565,8.01],
+    tint:0xffb869,power:0,wide:.505,edge:.89,far:2.73});
+  bounce.userData.noHaze=true;
   const halo=scatter(lit,1,'Last light through the wet glass');
   const suspended=lanternDust(waiting,lit,736);
   const inspect=probeDust(abandoned,spot);
@@ -94,6 +99,7 @@ function stillWaiting(room){
       const release=pulse(458.36,460.94,461.12,463.51,t);
       lamp.intensity*=1.026+.227*release;
       rim.intensity=5.46+8.32*release;
+      bounce.intensity=lamp.intensity*.68*pulse(458.31,459.84,461.22,462.5,t);
       halo.set(0,lamp.position,1.21,amber,.91+.343*release);
       halo.show();
       suspended(seconds,.263*lamp.intensity);
@@ -148,6 +154,8 @@ export function windows(set) {
   const old=stillWaiting(room);
   set.update=frame=>{
     const {time:t,number}=frame;
+    // Reset the close focus framing before the dolly and reef build the frustum.
+    camera.zoom=1+(number===40?.076*pulse(457.5,460.94,461.4,463.91,t):0);
     if(number===9){
       const [time]=choices(t),seconds=time-frame.from;
       update({...frame,time,seconds,progress:seconds/frame.duration});
@@ -155,7 +163,6 @@ export function windows(set) {
     const look=scene.userData.look;
     const together=number===8||number===9;
     transmission.value=1;
-    let close=0;
     if(together){
       const firstLight=pulse(35.56,41.58,43.92,49.52,t);
       const offer=pulse(46.55,48.98,50.29,52.84,t)+fade(87.22,91.76,t);
@@ -168,13 +175,10 @@ export function windows(set) {
     if(together)Object.assign(look,{vibrance:.342,warmth:.762,grain:.73,
       exposure:1.071,clarity:.829,lampHaze:.078});
     if(number===40){
-      close=.076*pulse(457.5,460.94,461.4,463.91,t);
       Object.assign(look,{exposure:1.127,bloom:.841,warmth:.739});
     }
     if(number===41)Object.assign(look,{exposure:1.46,bloom:.87});
     if(number===68)Object.assign(look,{exposure:1.28,clarity:.811,bloom:.65,warmth:.193});
-    camera.zoom=1+close;
-    camera.updateProjectionMatrix();
   };
   return set;
 }

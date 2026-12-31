@@ -280,7 +280,7 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
   const [road, lantern, life, ground] = await Promise.all([movingWater(town, city.material, shared.seconds, rest), reefLantern(scene, rest, glass, format), reefLife(town, rest, format, channel.clearance), reefGround(town, rest)]);
   const identify=channelInstances(town,route.length);
   // The take ends on the way down into the trench, where the telescope's own set takes over. So the way down is already here.
-  const shaft = await createShaft(), drift = diveLights(shaft.root, plankton(shaft.root));
+  const shaft = await createShaft(rest), drift = diveLights(shaft.root, plankton(shaft.root));
   scene.add(shaft.root);
   // The open water of the trench has the blue in which the way down begins (detector.mjs).
   const trench = new T.Mesh(new T.SphereGeometry(9, 24, 12), new T.ShaderMaterial({

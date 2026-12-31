@@ -9,6 +9,7 @@ export const sharp={
   evening:[[228,'maker'],[230.5,'child'],[232.2,'maker'],[239,'child'],[240.4,'puller'],[242.8,'maker'],[251.4,null]],
   // Tobias: "this is a shot where the head really needs to be in focus", "every frame". From the first picture to the last.
   beyond:[[252,'maker']],
-  // The lamp alone, until the Skeptic has come to it.
-  alone:[[270,null],[281.2,'skeptic']]
+  // The lamp clears the rail on the drum. Find the glass on the last bass note,
+  // then wait there until the keeper comes out of the dark.
+  alone:[[270,null],[276.21,'lamp'],[281.2,'skeptic']]
 };

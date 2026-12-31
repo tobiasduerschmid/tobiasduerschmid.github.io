@@ -49,14 +49,19 @@ export async function oldStar(tools){
   if(shafts)shafts.visible=false;
   scene.traverse(part=>{if(/^Garden \| (First|Second|Third) light$/.test(part.name))part.visible=false;});
   const star=scene.userData.sun;
-  return {scene,camera,dispose:garden.dispose,update(frame){
-    if(!frame.studio)garden.update(frame);
-    scene.userData.sun=star;
-    const t=frame.seconds;
+  function aboveRoofs(t){
     // Low over the roofs, so that the towers stand against the bright circle and the star has the middle of it.
     const from=alternate?[-1.14+.32*t,-15.1-.24*t,71-.61*t]:[17.7-.62*t,-15.9-.28*t,67.0-.40*t];
     look(camera,from,[6.1-.10*t,-.6-.55*t,38.0],{fov:51.4-.21*t,roll:-.032+.004*t,focus:29,aperture:.052});
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+  return {scene,camera,dispose:garden.dispose,update(frame){
+    // The reef culls towers and casts shadows while it updates. Give it
+    // the taking lens before that work, including a directly sought frame.
+    if(frame.studio)aboveRoofs(frame.seconds);
+    else garden.update(frame,()=>aboveRoofs(frame.seconds));
+    scene.userData.sun=star;
     Object.assign(scene.userData.look,{exposure:1.13,lampHaze:.09,bloom:.79});
   }};
 }

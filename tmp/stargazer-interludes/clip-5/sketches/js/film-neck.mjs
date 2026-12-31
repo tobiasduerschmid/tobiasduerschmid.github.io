@@ -7,6 +7,18 @@ import * as T from '/three/three.module.js';
 const most=[[-.95,.95],[-.72,.8],[-1.2,1.2]];
 const {sin,cos,tanh}=Math;
 
+/** A target behind the nape can pass from one side to the other. As it does, let the head come
+ *  forward between those two looks. A plain atan2 would jump by an entire revolution there.
+ *  Radius is the length of the sight line before projection onto the plane of the turn. */
+export function reachableAngle(side,forward,radius=1) {
+  const reach=Math.abs(side)/Math.max(.55*radius,1e-6), angle=Math.abs(Math.atan2(side,forward));
+  // Round the change from following the target exactly to reaching only part of the way.
+  const edge=Math.min(.16,angle,reach);
+  if(!edge)return 0;
+  const blend=Math.max(0,edge-Math.abs(angle-reach));
+  return Math.sign(side)*(Math.min(angle,reach)-blend*blend/(4*edge));
+}
+
 /** Where nose and crown of a head point in the axes of the body, turned as breathe() in js/pair-stroke.mjs does it. */
 export function pointing([turn,lift,tilt]) {
   const [s,c,p,q,b,a]=[sin(turn),cos(turn),sin(lift),cos(lift),sin(tilt),cos(tilt)];

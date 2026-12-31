@@ -20,7 +20,7 @@ const float EAR_SHARE = ${float(.50 + .50*look)};
 /** The line of the mouth on the snout: its height at X, for a smile (-1 to 1) and a crooked one. The fragment shader draws its shade with the same words. */
 export const mouthLine = /* glsl */`
 const float MOUTH = .66;       // half its length
-float mouthAt(float x, vec3 how) { return -.36 + (.22 + .95*how.x)*x*x + .22*how.x*(sqrt(x*x + .012) - .11) - .07*how.x + .34*how.z*x; }
+float mouthAt(float x, vec3 how) { return -.36 + (.12 + .84*how.x)*x*x + .19*how.x*(sqrt(x*x + .012) - .11) - .07*how.x + .34*how.z*x; }
 /** Half the height of its opening. */
 float gapeAt(float x, vec3 how) { float t = x/(MOUTH*(.92 - .24*how.y)), k = max(1. - t*t, 0.); return .185*how.y*k*sqrt(k); }
 `;
@@ -33,23 +33,24 @@ const mouthForm = /* glsl */`
 vec3 mouthHow;                 // worked out once for a corner by meetFace(), like the lids: every corner asks for its place several times
 vec3 mouthNow() {
   float smile = faceMouth.x + ${driven(drives.smile)}, gape = faceMouth.y + ${driven(drives.gape)};
-  return vec3(clamp(smile, -.85, 1.05), clamp(gape, 0., 1.), faceMouth.z + .55*faceMore.x + .035*sin(.31*ownTime));
+  return vec3(clamp(smile, -.85, 1.05), clamp(gape, 0., 1.), faceMouth.z + .55*faceMore.x + .035*sin(.31*faceClock()));
 }
 /** What the mouth moves at a place of the snout, in half widths of the head. */
 vec3 mouth(vec2 at) {
   vec3 how = mouthHow;
   float d = at.y - mouthAt(at.x, how), ends = 1. - smoothstep(MOUTH*(.72 - .16*max(how.x, 0.)), MOUTH*(1.08 - .20*max(how.x, 0.)), abs(at.x)), gape = gapeAt(at.x, how);
-  float wide = gape/.185, lip = exp(-pow((abs(d) - .062)/.050, 2.)), fold = exp(-d*d/.00040);
-  vec3 moves = vec3(0., 0., (.040*fold*(1. - wide) - (.028 + .022*wide)*lip)*ends);
+  float wide = gape/.185, roll = (abs(d) - .062)/.062, lip = exp(-roll*roll), fold = exp(-d*d/(.025*.025));
+  vec3 moves = vec3(0., 0., (.040*fold*(1. - wide) - (.018 + .022*wide)*lip)*ends);
   // The lips part and roll inwards: from outside to inside the skin first turns towards the throat and only then towards the other lip, so its edge is round.
-  float a = clamp((.062 - abs(d))/.054, 0., 1.);
+  float a = 1. - smoothstep(.005, .092, abs(d));
   mouthDeep = a*smoothstep(.0, .12, wide);
-  moves.y += sign(d)*gape*(1. - a*a*a*a)*exp(-d*d*9.);
-  moves.z += .34*wide*a*a*(1.6 - .6*a);
+  moves.y += tanh(d*37.)*gape*exp(-d*d*8.);
+  moves.z += .18*wide*a*a*(1.6 - .6*a);
   // Small cushions where a smile ends.
   vec2 corner = vec2(abs(at.x) - MOUTH*1.10, at.y - mouthAt(sign(at.x)*MOUTH, how) - .02);
   moves += vec3(sign(at.x)*.4, .25, -.8)*.050*max(how.x, 0.)*exp(-dot(corner, corner)/.034);
-  return moves;
+  // Return to the untouched muzzle before the mouth patch ends.
+  return moves*(1. - smoothstep(.72, .85, abs(at.x)))*(1. - smoothstep(.32, .50, at.y));
 }
 `;
 
@@ -59,6 +60,7 @@ ${amounts}
 #ifdef USE_INSTANCING
   const vec4 faceGaze = vec4(0.), faceLids = vec4(0.), faceMore = vec4(0.);
   const vec4 faceMood = vec4(0.);
+  const float faceOffset = 0.;
   const vec3 faceHead = vec3(0.), faceMouth = vec3(0.);
   #define NO_ARMS
   #ifdef LISTENERS
@@ -67,6 +69,7 @@ ${amounts}
     const vec2 faceEars = vec2(0.);
   #endif
 #else
+  uniform float faceOffset;
   uniform vec4 faceGaze, faceLids, faceMore, faceMood;      // faceMood: love, fear, excitement, how far the wing tips are lifted
   uniform vec3 armsNow[6];
   uniform vec2 faceEars;                 // how far they have grown into those of a Listener, and how golden they are
@@ -111,7 +114,7 @@ vec3 roundHead(vec3 p) {
   float r = length(e), a = p.z < -.90 ? atan(r, (-.90 - p.z)/.158)/1.5708 : 1.;
   e /= max(r, 1e-4);
   float way = .4*a + .6*clamp((p.z + .90)/.28, 0., 1.25), at = way*2.45, s = sin(at), c = cos(at);
-  float front = smoothstep(.1, 1., c), nape = smoothstep(.0, -.85, c);
+  float front = smoothstep(.1, 1., c), nape = 1. - smoothstep(-.85, .0, c);
   // Half its width, its height above and below, half its length, and where its middle lies.
   vec4 size = mix(vec4(.158,.142,.112,.200), vec4(.240,.218,.166,.236), child);
   float middle_ = mix(-.850, -.800, child);
@@ -136,7 +139,7 @@ vec3 headForm(vec3 rest) {
   vec3 off = vec3(abs(rest.x), rest.yz) - EAR_REST;
   q += vec3(sign(rest.x)*.80,.40,.30)*mix(.020, .030, child)*(.62*exp(-dot(off, off)/.00055) + .55*exp(-dot(off, off)/.0021));
   q = vec3(q.xy*build.x, -.5 + (q.z + .5)*build.x);
-  return mix(p, q, HEAD_SHARE*smoothstep(-.58, -.73, rest.z));
+  return mix(p, q, HEAD_SHARE*(1. - smoothstep(-.73, -.58, rest.z)));
 }
 vec3 gazeNow;                  // where the eye of this side looks
 vec4 lidsNow;                  // how its lids stand
@@ -152,7 +155,7 @@ void meetFace(float x) {
   mouthHow = mouthNow();
   // In a loop, so that the long words of headForm() stand in the program once.
   for (int i = 0; i < 2; i++) { vec3 at = headForm(i == 0 ? EYE_REST : EAR_REST); if (i == 0) eyeSkin = at; else earSkin = at; }
-  eyeWide = mix(.0690, .1020, child)*EYE_SHARE*build.x*(1. + .12*faceLids.y + .10*faceMood.y + .05*faceMood.x - .04*faceLids.z);
+  eyeWide = mix(.0690, .1020, child)*EYE_SHARE*build.x;      // lids and pupils move over a ball of fixed size
   gazeNow = gazeOf(side);
   lidsNow = lidsOf(side);
   browNow = browOf(side);
@@ -161,10 +164,10 @@ void meetFace(float x) {
 /** Its own blink: every few seconds, never at the same time as the others, because everybody's clock starts somewhere else. */
 float ownBlink(float t) {
   float k = floor(t/4.7), x = t - 4.7*(k + .12 + .70*lot1(k));
-  float once = smoothstep(0., .15, x)*(1. - smoothstep(.20, .52, x));
+  float once = smoothstep(0., .108, x)*(1. - smoothstep(.148, .36, x));
   // Now and then a second one follows.
   x -= .62;
-  return max(once, step(.72, lot1(k + 91.))*smoothstep(0., .14, x)*(1. - smoothstep(.18, .46, x)));
+  return max(once, step(.72, lot1(k + 91.))*smoothstep(0., .10, x)*(1. - smoothstep(.132, .31, x)));
 }
 /** Small quick glances with rests between them, as angles along and across the lids. */
 vec2 ownGlance(float t) {
@@ -172,26 +175,38 @@ vec2 ownGlance(float t) {
   vec2 before = vec2(lot1(k + 40.), lot1(k + 70.)), after_ = vec2(lot1(k + 41.), lot1(k + 71.));
   return (mix(before, after_, x) - .5)*vec2(.34,.20) + .012*vec2(sin(2.3*t), sin(3.1*t + 1.));
 }
+/** The same moving neck carries the skin, eyeballs and irises. Use its inverse for a steady point of regard. */
+vec2 neckAngles(float phase) {
+  float free = 1. - clamp(max(laid.x, laid.y), 0., 1.);
+  vec2 drift = vec2(.026*sin(1.09*faceClock() + .38*sin(.57*faceClock())), .017*sin(phase - .42));
+  float worried = (1. - faceMore.w)*.17*faceMood.y*tanh(3.*sin(1.3*faceClock()));
+  return clamp(cradle.zw, vec2(-.29), vec2(.29)) + faceHead.xy + free*(mix(1., 1.8, child)*drift + vec2(worried, CARRIED));
+}
 /** Where an eye looks, along the lids, towards the crown and outwards. */
 vec3 gazeOf(float side) {
-  vec2 aim = vec2(.18, -.02);      // at rest each looks out to its side and a little ahead: so the pupils show from behind as well
+  vec2 aim = vec2(.26, -.145);      // at rest each looks out to its side and a little ahead: so the pupils show from behind as well
   if (faceGaze.w > 0.) {
     // The head has turned already; the eyes do what is left. So undo lean, lift and turn of breathe(), the last one first.
-    vec3 to = faceGaze.xyz, h = faceHead + vec3(clamp(cradle.zw, vec2(-.29), vec2(.29)) + vec2(0., CARRIED*(1. - clamp(max(laid.x, laid.y), 0., 1.))), 0.), c = cos(h), s = sin(h);
+    vec3 to = faceGaze.xyz, h = vec3(neckAngles(breathPhase()), faceHead.z), c = cos(h), s = sin(h);
     to.xy = vec2(c.z*to.x + s.z*to.y, c.z*to.y - s.z*to.x);
     to.z += .67;
     to.yz = vec2(c.y*to.y + s.y*to.z, c.y*to.z - s.y*to.y);
     to.xz = vec2(c.x*to.x + s.x*to.z, c.x*to.z - s.x*to.x);
     to.z -= .67;
-    to = normalize(vec3(to.x*side, to.yz) - eyeSkin);
+    // Sight starts in the ball, a little behind the socket, even for a lamp held very close.
+    to = vec3(to.x*side, to.yz) - eyeSkin + SUNK*eyeWide*EYE_OUT;
+    to /= max(length(to), 1e-5);
     vec3 own = vec3(dot(to, EYE_IN), dot(to, EYE_UP), dot(to, EYE_OUT));
     // Behind the eye there is only the edge of what it can reach.
-    vec2 flat_ = own.xy/max(length(own.xy), 1e-4)*(own.z > 0. ? length(own.xy) : 1.);
+    vec2 flat_ = own.z > 0. ? own.xy : own.xy/max(length(own.xy), .38);
+    // The cheek lifts the lower lid. Keep the pupil in the aperture through a laugh.
+    flat_.y += .13*LAUGH + .07*smoothstep(.92, 1., faceLids.z);
     aim = mix(aim, flat_, faceGaze.w);
   }
   // Whoever is worried cannot keep its eyes in one place.
-  aim += ownGlance(ownTime)*(1. + 1.5*faceMood.y)*(1. - faceMore.w)*(1. - .75*faceGaze.w);
-  aim /= max(1., length(aim/vec2(.62,.50)));
+  // The local horizontal axis points inward on both eyes. A dart must carry both pupils the same way.
+  aim += vec2(-side, 1.)*ownGlance(faceClock())*(1. + .9*faceMood.y)*(1. - faceMore.w)*(1. - .87*faceGaze.w);
+  aim /= max(1., length(aim/vec2(.64,.51)));
   return vec3(aim, sqrt(1. - dot(aim, aim)));
 }
 /** How far the lids stand open now: upper, lower, slant of the outer corner, and how far they are shut. */
@@ -200,14 +215,14 @@ vec4 lidsOf(float side) {
   float narrow = clamp(faceMore.x*side, 0., 1.), lifted = clamp(-faceMore.x*side, 0., 1.);
   float love = faceMood.x, fear = faceMood.y;
   float up = .82 + .15*wonder - .02*joy - .34*sorrow - .66*narrow + .11*lifted + .11*max(open, 0.) - .18*love + .08*fear;
-  float low = .76 + .14*wonder - .16*joy - .40*LAUGH + .02*sorrow - .52*narrow + .14*max(open, 0.) - .50*love + .10*fear;
+  float low = .76 + .14*wonder - .16*joy - .25*LAUGH - .24*smoothstep(.92, 1., joy) + .02*sorrow - .52*narrow + .14*max(open, 0.) - .50*love + .10*fear;
   // Left and right are never quite alike, and never quite still.
-  up += side*(.022 + .016*sin(.43*ownTime)) - .012*sin(2.16*ownTime);
-  low += side*.014*sin(.37*ownTime + 1.) - .05*side*joy;
+  up += side*(.022 + .016*sin(.43*faceClock())) - .012*sin(2.16*faceClock());
+  low += side*.014*sin(.37*faceClock() + 1.) - .05*side*joy;
   // The lids go with the eye: down when it looks down.
   float down = gazeNow.y;
   up += .34*down; low -= .22*down;
-  float shut = max(max(faceMore.z, ownBlink(ownTime)*(1. - faceMore.w)), max(-open, 0.));
+  float shut = max(max(faceMore.z, ownBlink(faceClock())*(1. - faceMore.w)), max(-open, 0.));
   // Even at rest the outer corner lies a little lower than the inner one: that is what makes a kind eye.
   return vec4(min(up, .97), min(low, .90), .10 + 1.05*sorrow + .40*fear - .55*narrow, clamp(shut, 0., 1.));
 }
@@ -217,24 +232,37 @@ vec3 browOf(float side) {
   float raised = .34*faceLids.y + .20*faceLids.z + .10*faceMood.x + .26*faceMood.y - .02*faceLids.w - .34*narrow + .34*lifted + .10*faceLids.x;
   float slant = .04 + .52*faceLids.w + .44*faceMood.y + .06*faceMood.x - .42*narrow;
   float arched = .16 + .22*faceLids.y + .26*faceLids.z + .12*faceMood.x - .14*faceLids.w - .12*narrow + .10*lifted;
-  raised += side*(.030 + .025*sin(.29*ownTime + 2.)) + .018*sin(2.16*ownTime - .6);
+  raised += side*(.030 + .025*sin(.29*faceClock() + 2.)) + .018*sin(2.16*faceClock() - .6);
   return vec3(raised*(1. + .10*side), slant, arched);
 }
-/** A place on the edge of the lids, in radii of the ball: at the angle whose cosine and sine are C, S. */
+const float CANTHUS = .93;
+/** Bottom and top of the same almond opening for both surfaces, in ball radii. C runs from the outer to the inner corner. */
+vec2 lidBounds(float c, vec4 lids) {
+  float s2 = max(1. - c*c, 0.), arch = 1.25*s2/(sqrt(s2) + .25);
+  vec2 open = vec2(-lids.y, lids.x*(1. + .55*lids.z*c));
+  vec2 edge = arch*mix(open, vec2(-.30), lids.w) + .40*lids.z*c*(1. - .5*lids.w);
+  // Keep a slanted lid on the sphere, easing into the limit in the last tenth.
+  float room = sqrt(.975 - CANTHUS*CANTHUS*c*c);
+  float extent = max(abs(edge.x), abs(edge.y)), soft = max(.10 - abs(room - extent), 0.);
+  return edge*(room/(max(room, extent) + 2.5*soft*soft));
+}
 vec2 lidEdge(float c, float s, vec4 lids) {
-  // Pointed at the corners, round between them. The outer corner is the one with c < 0.
-  float arch = 1.25*s*s/(abs(s) + .25), closed = -.30;
-  float up = mix(lids.x*(1. + .55*lids.z*c), closed, lids.w), low = mix(-lids.y, closed - .02, lids.w);
-  return vec2(.93*c, arch*(s > 0. ? up : low) + .40*lids.z*c*(1. - .5*lids.w));
+  vec2 edge = lidBounds(c, lids);
+  return vec2(CANTHUS*c, s > 0. ? edge.y : edge.x);
 }
 /** Where a point of the head lies before the eye: along the lids, towards the crown, outwards, in radii of the ball. */
 vec3 beforeEye(vec3 p) { vec3 d = (vec3(abs(p.x), p.yz) - eyeSkin)/eyeWide; return vec3(dot(d, EYE_IN), dot(d, EYE_UP), dot(d, EYE_OUT)); }
 
 const float FAR_ = 1.95, EDGE = .62, UNDER = .36;      // the skin takes part from here; it is the edge of the lid here, and has gone round it here
 /** Where the skin at Q (r from the middle) goes when the edge of the lid stands at EDGE_. */
-vec2 drawn(vec2 q, float r, vec2 edge_) { float t = clamp((r - EDGE)/(FAR_ - EDGE), 0., 1.); return mix(edge_, q, t*(.75 + t*(1.5 - 1.25*t))); }
-/** The same place on a face at rest: here the lights of the cheek sit, and they move with the skin. */
-vec2 atRest(vec2 q) { float r = length(q); vec2 way = q/max(r, 1e-4); return r < EDGE ? q : drawn(q, r, lidEdge(way.x, way.y, vec4(.90, .78, .14, 0.))); }
+vec2 drawn(vec2 q, float r, vec2 edge_) {
+  float t = clamp((r - EDGE)/(FAR_ - EDGE), 0., 1.);
+  vec2 p = mix(edge_, q, t*(.75 + t*(1.5 - 1.25*t)));
+  // The corners run wider than the resting socket. Carry the rim displacement
+  // out with the skin so the first ring of vertices cannot roll back under it.
+  vec2 turn = q + (edge_ - q*(EDGE/r))*(1.-t)*(1.-t);
+  return mix(p, turn, .7*smoothstep(.70, .94, abs(edge_.x)));
+}
 vec3 overEye(vec3 head) {
   vec3 q = beforeEye(head);
   eyeBefore = q;
@@ -242,11 +270,21 @@ vec3 overEye(vec3 head) {
   float r = length(q.xy);
   // Far down the cheek the skin turns away from the eye and lies still.
   // Along the middle of the face both sides meet, so there it lies still as well.
-  float takes = smoothstep(-3.0, -1.0, q.z)*smoothstep(.0, .10, abs(head.x));
+  // Stop before the projection doubles back under the cheek. Otherwise a second lip of
+  // "eyelid" is dragged across the whole jaw, even in a face at rest.
+  float takes = smoothstep(-1.60, -.45, q.z)*smoothstep(0., .55*eyeSkin.x, abs(head.x));
   if (r > FAR_ || takes <= 0.) return head;
+  // Behind a raised lower lid the skin turns back toward the jaw. Let the
+  // lift die away with depth there, keeping the rolled edge on the globe.
+  float smileLift = .5*faceLids.z + .5*LAUGH;
+  float cheek = smoothstep(.81, 1.5, r)*smoothstep(0., .60, -q.y);
+  takes *= mix(1., smoothstep(-1.25, .1, q.z), cheek*smileLift);
   float side = head.x < 0. ? -1. : 1.;
   vec2 way = q.xy/max(r, 1e-4), edge = lidEdge(way.x, way.y, lidsNow), on;
   float z;
+  float turnUnder = smileLift*smoothstep(.0, .6, -way.y);
+  float cover = 1.15 - .042*turnUnder;
+  cover += .038*smileLift*smoothstep(.64, .91, -edge.x);
   if (r > EDGE) {
     // From the edge the lid lies on the ball and then runs out into the head.
     float t = (r - EDGE)/(FAR_ - EDGE);
@@ -257,17 +295,24 @@ vec3 overEye(vec3 head) {
     float far_ = length(on), ball = (far_ < .85 ? sqrt(1.16 - far_*far_) : .6614 - (far_ - .85)*(1.285 + 1.7*(far_ - .85))) - SUNK, k = .62, h = max(k - abs(ball - lies), 0.)/k;
     float skin = max(ball, lies) + h*h*k*.25;
     // The brow and the soft lower lid.
-    float brow = exp(-pow((on.y - browAt(on.x, browNow))/.25, 2.) - on.x*on.x*on.x*on.x/1.1);
+    float rise = (on.y - browAt(on.x, browNow))/.25;
+    float brow = exp(-rise*rise - on.x*on.x*on.x*on.x/1.1);
     float pouch = exp(-dot(on - vec2(0., -.98), (on - vec2(0., -.98))*vec2(1.6, 7.)));
     // What the ball lifts is gone where the skin lies still again.
     skin = lies + (skin - lies)*(1. - smoothstep(.95, FAR_, r));
     skin += (1. - smoothstep(1.5, FAR_, r))*(brow*(.17 + .06*abs(browNow.y) + .04*abs(browNow.x)) + pouch*(.05 + .15*faceLids.z + .08*faceMood.x));
-    z = mix(sqrt(max(1.15 - dot(edge, edge), .02)) - SUNK, skin, smoothstep(0., .42, t));
+    // Carry displaced flesh in a soft arc from the lower lid towards
+    // the smile. Its support ends without a ledge at either boundary.
+    vec2 d = on - vec2(.61, -1.09);
+    float pad = exp(-dot(d, d*vec2(3., 4.)));
+    skin += .16*smileLift*pad*smoothstep(EDGE, 1.15, r)*(1. - smoothstep(1.50, FAR_, r));
+    z = mix(sqrt(max(cover - dot(edge, edge), .02)) - SUNK, skin, smoothstep(0., .42, t));
+    z += .061*turnUnder*smoothstep(EDGE, 1.12, r)*(1. - smoothstep(1.14, 1.53, r));
   } else if (r > UNDER) {
     // Round the edge: a lid has a thickness.
     float a = 3.14159*(EDGE - r)/(EDGE - UNDER);
     on = edge*(1. - .055*sin(a));
-    z = sqrt(max(mix(1.15, .93, .5 - .5*cos(a)) - dot(on, on), .01)) - SUNK;
+    z = sqrt(max(mix(cover, .93, .5 - .5*cos(a)) - dot(on, on), .01)) - SUNK;
   } else {
     on = edge*.94*r/UNDER;
     z = sqrt(max(.80 - dot(on, on), 0.)) - SUNK - .04;
@@ -294,26 +339,26 @@ vec3 eyeball(vec3 d, vec3 gaze) {
   return eyeSkin + eyeWide*(EYE_IN*d.x + EYE_UP*d.y + EYE_OUT*(d.z - SUNK));
 }
 
-/** Whether the ears wave just now, 0 to 1. Joy of .7 and .8: one or two flaps every few seconds; .9: bursts; from .97 on without stopping. */
+/** Whether the ears wave just now, 0 to 1. Joy of .7 and .8: one or two flaps every few seconds; .9: bursts; at the very top without stopping. */
 float waving() {
-  float high = faceLids.z + .10*faceMood.z, x = 3.6*fract(ownTime/3.6 + .37), lasts = mix(.32, 2.0, smoothstep(.66, .93, high));
+  float high = faceLids.z + .10*faceMood.z, x = 3.6*fract(faceClock()/3.6 + .37), lasts = mix(.32, 2.0, smoothstep(.66, .93, high));
   float burst = smoothstep(0., .14, x)*(1. - smoothstep(lasts, lasts + .22, x));
-  return smoothstep(.60, .70, high)*max(burst, smoothstep(.92, .98, high));
+  return smoothstep(.60, .70, faceLids.z)*max(burst, smoothstep(.96, 1., faceLids.z));
 }
 /** How the ears of this side stand. Tobias's scale: 1 raised and open (glad, curious), EARS_REST a little back (nothing special),
  *  EARS_WORRIED the fold of the worried gardeners (the strongest concern, worry, fear or sorrow). They never fold flatter than that. */
 const float EARS_REST = -.15, EARS_WORRIED = -.60;
 float earsOf(float side) {
   float joy = faceLids.z, wonder = faceLids.y, sorrow = faceLids.w, love = faceMood.x, fear = faceMood.y, doubt = faceMore.x;
-  float flick = lot1(floor(ownTime/3.3) + 17.), x = ownTime - 3.3*(floor(ownTime/3.3) + .6*flick);
-  float own = .06*sin(.63*ownTime + side) + step(.55, flick)*step(.5, fract(flick*7. + .25*side))*.26*smoothstep(0., .12, x)*(1. - smoothstep(.16, .8, x));
+  float flick = lot1(floor(faceClock()/3.3) + 17.), x = faceClock() - 3.3*(floor(faceClock()/3.3) + .6*flick);
+  float own = .06*sin(.63*faceClock() + side) + step(.55, flick)*step(.5, fract(flick*7. + .25*side))*.26*smoothstep(0., .12, x)*(1. - smoothstep(.16, .8, x));
   float concern = clamp(${driven(drives.concern)} + .35*max(doubt*side, 0.), 0., 1.);
   float lifted = ${driven(drives.lifted)};
   // A Listener's open towards what it attends to.
   lifted += faceEars.x*(.60*faceGaze.w*(1. - concern) + .30*love);
   float stands = mix(EARS_REST, EARS_WORRIED, concern) + lifted + faceMore.y + own*(1. - faceMore.w)*(1. - .7*concern);
   // The highest happiness waves both of them, the left a little behind the right. Two clocks of fixed speed are mixed, because a clock whose speed changes would jump.
-  float high = waving(), size_ = mix(.52, .84, smoothstep(.65, 1., joy)), faster = smoothstep(.86, 1., joy)*step(.5, faceMood.z), late = ownTime - .045*side;
+  float high = waving(), size_ = mix(.52, .84, smoothstep(.65, 1., joy)), faster = smoothstep(.86, 1., joy)*smoothstep(.35, .65, faceMood.z), late = faceClock() - .045*side;
   float wave = mix(sin(14.*late), sin(19.*late), faster);
   return clamp(mix(stands, .26 + size_*wave, high), EARS_WORRIED, 1.1);
 }
@@ -331,8 +376,8 @@ vec3 ear(vec3 d, float side) {
   facing = cross(along, across);
   float long_ = mix(.235, .335, child)*EAR_SHARE*build.x*(1. + .36*faceEars.x), spread = (1.06 + .14*up - .52*back - .34*faceEars.x)*smoothstep(-.12, .62, u);
   // A Listener's are slender like leaves and stand further back: as wide as the others and longer, the near one would lie round the neck like a ruff.
-  float turn = v*spread + mix(.24, .02, faceEars.x)*smoothstep(0., .5, u)*(1. - back), excited = clamp(faceMood.z + .55*faceLids.z, 0., 1.), reach = u*(1. - .10*v*v + .040*u*u*cos(15.*v + 1.)), t = ownTime;
-  vec3 p = along*(.10*u + cos(turn)*reach) + across*(sin(turn)*reach + .15*v*(1. - u)*(1. - u));
+  float turn = v*spread + mix(.24, .02, faceEars.x)*smoothstep(0., .5, u)*(1. - back), excited = clamp(faceMood.z + .55*faceLids.z, 0., 1.), reach = u*(1. - .10*v*v + .040*u*u*cos(15.*v + 1.)), t = faceClock();
+  vec3 p = along*(.10*u + cos(turn)*reach) + across*(sin(turn)*reach + .17*v*(1. - u)*(1. - u));
   // Hollow like a hand that listens, frilled along the rim, and never quite still.
   float frill = u*u*(.060*sin(8.*v + .8) + .045*u*sin(17.*v - .5) + .030*sin(6.*v - 1.7*t + side) + .085*excited*sin(5.*v - 17.*t + 2.*side));
   // A Listener's are pleated along their rays, as the sign in the window frame is.
@@ -340,15 +385,22 @@ vec3 ear(vec3 d, float side) {
   p += facing*(.30*u*v*v*(1. - .5*back) - .03*u*u*(1. - up) + frill);
   // The water holds the rim back when the body goes on.
   vec3 drag = swim.y*vec3(0., (earlier.y - lately.y), (lately.z - earlier.z))*vec3(1.,3.2,3.2);
-  drag.x = -.22*side*swim.z*(.5 + .5*side*sign(swim.z));
+  // The leading rib resists the current on the inside of a bank. Without
+  // it the free corner folds through the temple as the head tips up.
+  float flex = mix(.22, .135, smoothstep(.50, 1., v));
+  drag.x = -flex*max(0., side*swim.z);
   p += clamp(drag, vec3(-.3), vec3(.3))*u*u*(.6 + .4*u);
-  float edge = (1. - v*v)*(1. - smoothstep(.86, 1., u));
+  float edge = (1. - v*v)*(1. - smoothstep(.84, 1., u));
   // Only its middle is bent by all that follows. The two faces are laid on it at the very end (pose() in js/pair-stroke.mjs): bent one by one they would come to lie in each other.
-  earThick = long_*sqrt(max(edge, 0.))*mix(.115, .0055, smoothstep(0., .42, u));
+  earThick = long_*sqrt(max(edge, 0.))*mix(.125, .006, smoothstep(.04, .44, u));
   p = earSkin - along*.012 + p*long_;
+  // The two sides of the fin are open at the root. Bury the whole rim in the skull even when a folded ear turns down.
+  float seat = .65*(1. - smoothstep(0., .29, u));
+  p = mix(p, vec3(.70*earSkin.xy, earSkin.z), seat);
+  earThick *= 1. - seat;
   // Where the fin reaches back over the shoulder it lies on top of it.
   float over = (.23 + .06*back)*smoothstep(-.74, -.56, p.z)*smoothstep(.05, .5, u)*(1. - smoothstep(.27, .40, p.x)), near_ = max(.12 - abs(over - p.y), 0.)/.12;
-  p.y = max(p.y, over) + near_*near_*.03*step(.001, over);
+  p.y = mix(p.y, max(p.y, over) + near_*near_*.03, smoothstep(0., .015, over));
   return p;
 }
 `;
@@ -429,10 +481,10 @@ vec3 irisAcross = vec3(0.), irisUp = vec3(0.);       // for an eyeball: two axes
 /** The skin of the head: what grown() has just found out about this corner. */
 void markSkin(vec3 rest) {
   if (LOOK <= 0. || rest.z > -.60) return;
-  faceMark = vec4(0., atRest(eyeBefore.xy), smoothstep(-3.0, -2.2, eyeBefore.z));
+  faceMark = vec4(0., eyeBefore.xy, smoothstep(-2.35, -1.15, eyeBefore.z));
   browMark = vec3(eyeNow, smoothstep(-1.5, -.8, eyeBefore.z));
   browHow = browNow;
-  faceDeep = min(eyeBefore.z, 0.);
+  faceDeep = eyeBefore.z;
   mouthMark = vec4(snoutAt, mouthHow.xy);
   mouthSkew = vec2(mouthHow.z, mouthDeep);
 }
@@ -447,14 +499,12 @@ void facePoints(float part, vec3 rest, out vec3 points[10]) {
     vec3 d = normalize((vec3(abs(rest.x), rest.yz) - EYE_REST)/PACKED), gaze = gazeNow;
     vec3 u = normalize(cross(abs(d.y) < .8 ? vec3(0,1,0) : vec3(1,0,0), d)), v = cross(d, u);
     vec3 across = normalize(cross(vec3(0,1,0), gaze)), up = cross(gaze, across), centre = eyeball(gaze, gaze);
-    // How near the edge of the lids it lies: 0 there, below 0 under them.
-    vec4 lids = lidsNow;
-    float mid = -.30*lids.w + .40*lids.z*d.x, high = d.y - mid;
-    float room = .93*.93 - d.x*d.x, rise = sqrt(max(room, 0.)/.865), arch = 1.25*rise*rise/(rise + .25);
-    float top = arch*mix(lids.x*(1. + .55*lids.z*d.x), 0., lids.w), low = arch*mix(lids.y, .02, lids.w);
-    float under = min(top - high, high + low);
-    // So does its back, which nobody ever sees.
-    ballHidden = max(smoothstep(-.05, -.34, under), 1.6*smoothstep(.32, .02, d.z));
+    // A mirrored socket still needs a right-handed frame for refraction.
+    across *= side;
+    vec2 edge = lidBounds(clamp(d.x/CANTHUS, -1., 1.), lidsNow);
+    float under = min(CANTHUS - abs(d.x), min(edge.y - d.y, d.y - edge.x));
+    float covered = max(1. - smoothstep(-.34, -.05, under), smoothstep(.90, 1., lidsNow.w));
+    ballHidden = max(covered, 1.6*(1. - smoothstep(.02, .32, d.z)));
     points[0] = eyeball(d, gaze);
     points[1] = eyeball(normalize(d + .03*u), gaze);
     points[2] = eyeball(normalize(d + .03*v), gaze);
@@ -471,7 +521,10 @@ void facePoints(float part, vec3 rest, out vec3 points[10]) {
     points[0] = at[0];
     points[1] = at[0] + .01*u;
     points[2] = at[0] + .01*cross(n, u);
-    points[3] = points[4] = at[0];
+    // The socket normal travels with the skull. Keep the two surfaces tangent
+    // where each fin grows out of the cheek, even with the rim folded back.
+    points[3] = earSkin;
+    points[4] = earSkin + .02*normalize(vec3(earSkin.x, 1.80*(earSkin.y + .012), .026));
     points[5] = ear(vec3(.62, 0., 0.), side);
     ear(d, side);
     faceMark = vec4(2., d.x, d.y, 1. + faceEars.y);

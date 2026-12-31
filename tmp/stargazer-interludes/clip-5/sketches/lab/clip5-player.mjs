@@ -27,8 +27,12 @@ function timeNow(stamp) {
   return Math.min(timeline.length, inRecording() ? heard(stamp) : at + passed);
 }
 
+// A cut can change the time slider’s spoken title within a single second.
+let currentShot;
 function position(time) {
-  const another = Math.floor(time) !== Math.floor(at) || !slider.hasAttribute('aria-valuetext');
+  const shot = sceneAt(timeline, time);
+  const updateClock = shot !== currentShot || Math.floor(time) !== Math.floor(at);
+  currentShot = shot;
   at = time;
   slider.value = at;
   const line = !covered && captions.checked ? lineAt(timeline, at) : undefined;
@@ -38,13 +42,45 @@ function position(time) {
     byId('speaker').textContent = line?.speaker ?? '';
     byId('words').textContent = line?.words ?? '';
   }
-  if (!another) return;
+  if (!updateClock) return;
   byId('clock').textContent = clock(at) + ' / ' + clock(timeline.length);
-  slider.setAttribute('aria-valuetext', `${clock(at)} of ${clock(timeline.length)}, ${sceneAt(timeline, at).title}`);
+  slider.setAttribute('aria-valuetext', `${clock(at)} of ${clock(timeline.length)}, ${currentShot.title}`);
 }
 
 // --- Pictures ------------------------------------------------------------------------------------------------------------------
-const pictureTime = () => covered ? timeline.cover : motion.checked && !bare ? sceneAt(timeline, at).held : at;
+const pictureTime = () => covered ? timeline.cover : motion.checked && !bare ? currentShot.held : at;
+// The browser can reclaim a WebGL context while it is in use. A new
+// renderer also needs new reflection probes, shadows and per-set caches.
+// Allow one unattended restart per Play. A second loss leaves control
+// with the viewer. The offline projector handles its own retries.
+let replacing = false, attempted = false, closed = false;
+function watchCanvas() {
+  film.lens.renderer.domElement.addEventListener('webglcontextlost', () => {
+    if (closed) return;
+    replacing = true;
+    requested = undefined;
+    cancelAnimationFrame(animation);
+    sound.pause();
+    if (!attempted) {
+      attempted = true;
+      void prepare(true).catch(failed);
+    } else {
+      pause();
+      status.textContent = 'Graphics interrupted. Press Play to resume here.';
+    }
+  }, { once:true });
+}
+
+async function replaceCanvas() {
+  status.textContent = 'Restoring the picture…';
+  await film.dispose();
+  if (closed) return;
+  film = createFilm(byId('film'), timeline);
+  watchCanvas();
+  replacing = false;
+  report();
+}
+
 let drawn, drawing;
 /** Draws the picture for this moment, or says that its set is not there yet. */
 function draw() {
@@ -54,12 +90,36 @@ function draw() {
   return true;
 }
 /** Loads what the picture needs, while the sound waits. Somebody who drags the slider asks for many moments: only the last one is drawn. */
-function prepare() {
+let requested;
+function prepare(cue = false) {
+  requested = { cue };
   drawn = undefined;
   if (drawing) return drawing;
   cancelAnimationFrame(animation);
   sound.pause();
-  return drawing = (async () => { do await film.open(pictureTime()); while (!draw()); })().finally(() => { drawing = undefined; }).then(resume);
+  return drawing = (async () => {
+    for (;;) {
+      if (replacing && requested) await replaceCanvas();
+      if (closed || !requested) return;
+      const request = requested;
+      await film.open(pictureTime());
+      const changed = () => request !== requested;
+      if (changed() || !draw()) continue;
+      const next = request.cue && playing && film.cue(at, () => !playing || changed());
+      if (next) {
+        status.textContent = 'Getting the next scene ready…';
+        await next;
+        if (replacing) continue;
+        report();
+        if (!changed()) {
+          // If another view of this set was tried, restore the visible pose.
+          drawn = undefined;
+          draw();
+        }
+      }
+      if (!changed()) return;
+    }
+  })().finally(() => { drawing = undefined; }).then(resume);
 }
 
 // --- Playing -------------------------------------------------------------------------------------------------------------------
@@ -75,7 +135,7 @@ function failed(error) {
   status.textContent = 'The clip has stopped: ' + error.message;
 }
 function resume() {
-  if (!playing || drawing) return;
+  if (!playing || drawing || closed) return;
   since = undefined;
   if (inRecording()) sound.play().catch(error => { if (error.name !== 'AbortError') { pause(); status.textContent = 'Playback stopped. Press Play to try again.'; } });
   animation = requestAnimationFrame(frame);
@@ -101,12 +161,13 @@ function seek(time) {
   if (covered) uncover();
   position(time);
   if (timeline.recorded) sound.currentTime = Math.min(at, timeline.recorded);
-  return prepare().catch(failed);
+  return prepare(true).catch(failed);
 }
 function start() {
+  attempted = false;
   playing = true;
   play.textContent = 'Pause';
-  if (covered || at >= timeline.length) { void seek(0); play.focus({ preventScroll:true }); } else resume();
+  if (covered || at >= timeline.length) { void seek(0); play.focus({ preventScroll:true }); } else void prepare(true).catch(failed);
 }
 
 // --- The room ------------------------------------------------------------------------------------------------------------------
@@ -170,7 +231,7 @@ function furnish() {
 async function open() {
   player.classList.toggle('bare', bare);
   motion.checked = preferredMotion.matches;
-  timeline = await readScript(query.get('script') ?? '/assets/clip5/film-ember-dialogue-v3.json');
+  timeline = await readScript(query.get('script'));
   // Set the range before positioning a deep link beyond the HTML default of 100.
   slider.max = timeline.length;
   const host = byId('film');
@@ -187,7 +248,12 @@ async function open() {
     capture.install(film.lens.renderer);
     film.lens.renderer.setSize(capture.width, capture.width*9/16, false);
   }
-  addEventListener('pagehide', event => { if (!event.persisted) void film.dispose(); });
+  if (!bare) watchCanvas();
+  addEventListener('pagehide', event => {
+    if (event.persisted) return;
+    closed = true;
+    void film.dispose();
+  });
   if (!covered) uncover();
   if (!bare && timeline.sound) {
     // Then the clip goes on without it, on its own clock.
@@ -199,7 +265,7 @@ async function open() {
   await prepare();
   if (!bare) { furnish(); report(); }
   window.live = {
-    film, timeline, shotAt:seconds => sceneAt(timeline, seconds).name,
+    get film() { return film; }, timeline, shotAt:seconds => sceneAt(timeline, seconds).name,
     async still(seconds) { pause(); await seek(seconds); },
   };
   window.ready = true;

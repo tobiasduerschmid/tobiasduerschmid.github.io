@@ -75,13 +75,23 @@ function bankLight(scene, bank) {
 function skepticLight(scene, bank) {
   const lantern = bank.lamp.children.find(o=>o.isPointLight);
   const warm = reflectedLight(scene,lantern,[1.14,4.57,9.58],.54,8,512);
-  warm.position.set(.18,.055,.035);
+  // At the rail the warm return through the water catches the lower
+  // cheek. Keep both source and aim in the frame of the moving lantern.
+  const approach = warm.target, pickup = new T.Object3D();
+  pickup.position.set(.413,.614,.59);
+  lantern.add(pickup);
   const cool = reflectedLight(scene,scene.userData.sun,[2.56,4.97,10.15],.143,28,768);
   warm.userData.noHaze = true;
   cool.userData.noHaze = true;
   return t=>{
-    // Let the lantern's own light take over as the nose nears the glass.
-    warm.intensity = 11*pulse(279.25,281.5,282.72,284.38,t);
+    // Change paths only while the reflection is completely dark.
+    const near = t >= 286;
+    warm.target = near ? pickup : approach;
+    warm.angle = near ? .72 : .54;
+    if (near) warm.position.set(.29,.245,1.423);
+    else warm.position.set(.18,.055,.035);
+    warm.intensity = near ? 1.23*pulse(287.12,288.89,293.27,294.75,t) :
+      11*pulse(279.25,281.5,282.72,284.38,t);
     cool.intensity = 618*pulse(278.38,282.31,285.46,289.08,t);
   };
 }

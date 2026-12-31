@@ -41,11 +41,11 @@ function handFrame({ at, fingers, palm }) {
 
 const flip = new T.Matrix4().makeScale(-1, 1, 1);
 /** What pair-arms.mjs wants to know about a hand that stands at FRAME in the ship, for a body at BODY. A left hand is described as its mirror picture. */
-function heldAt(frame, body, fingers, { left = false, out } = {}) {
+function heldAt(frame, body, fingers, { left = false, out, overhand = false } = {}) {
   const inBody = body.clone().invert().multiply(frame), wrist = v3().setFromMatrixPosition(inBody);
   inBody.setPosition(0, 0, 0);
   if (left) { inBody.premultiply(flip).multiply(flip); wrist.x *= -1; }
-  return { wrist, turn:new T.Quaternion().setFromRotationMatrix(new T.Matrix4().extractRotation(inBody)), fingers, out };
+  return { wrist, turn:new T.Quaternion().setFromRotationMatrix(new T.Matrix4().extractRotation(inBody)), fingers, out, overhand };
 }
 
 export async function createPair({ renderer, where = stand, atPane = true } = {}) {
@@ -110,7 +110,7 @@ export async function createPair({ renderer, where = stand, atPane = true } = {}
     big.swim(seconds, { energy:gesture?.big.energy??.10, look:gesture?.big.look??0,
       gaze:gesture?.big.gaze, cradle:gesture?.big.cradle??{ left:-.30, right:-.12 },
       right:.128+.012*Math.sin(.92*seconds), spread:.75,
-      held:{ left:heldAt(hands, bodies[0], fingers, { left:true, out:gesture?.big.elbow ?? where.big.elbow }) } });
+      held:{ left:heldAt(hands, bodies[0], fingers, { left:true, out:gesture?.big.elbow ?? where.big.elbow, overhand:gesture?.big.overhand }) } });
   }
   function take(level) { drawn = level; big.draw(level); little.draw(level); }
   pose(0);

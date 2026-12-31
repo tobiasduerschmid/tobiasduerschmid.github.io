@@ -98,11 +98,12 @@ export function visitor(set) {
     const t = frame.time, approach = fade(203.15,209.54,t);
     const anticipation = pulse(216.84,219.07,223.75,224.47,t);
     const returned = fade(223.85,224.74,t);
-    light(1.02-.85*anticipation-.33*returned,.83*returned);
+    // Let a little amber persist on the galleries during the wait.
+    light(1.02-.74*anticipation-.33*returned,.83*returned);
     key.intensity = 132*(1-.6*approach)*(1-anticipation);
     // High enough that the Skeptic passes below it.
     bounce.position.set(6.12-4.89*approach,8.5,7.75-4.51*approach);
-    bounce.intensity = 2.1*(12.65-8.3*approach)*(1-.9*anticipation);
+    bounce.intensity = 2.1*(12.65-8.3*approach)*(1-.9*anticipation)+5.45*anticipation;
     scene.userData.look.exposure = 1.26-.093*returned;
     scene.userData.look.vignette = .63;
     update(frame);
