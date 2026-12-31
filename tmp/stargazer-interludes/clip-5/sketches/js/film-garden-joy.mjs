@@ -61,7 +61,16 @@ function guest(one,index,party){
       [end,end+3.1,dances[index]?plus(dances[index].at(-1).place,0,.35,-.2):plus(up,0,.9,-.3),[nose[0]*.5,1,-.3],[0,.45,1]]
     ])});
   const places={neighbour:vec()};
-  return {place:move.place,
+  return {
+    place(t){
+      move.place(t);
+      // As the neighbours level out, let the right dancer drift a little
+      // farther out until its tail has swung past the other's open wing.
+      if(index===5){
+        one.root.position.x+=.27*pulse(503.18,504.08,504.44,505.47,t);
+        one.root.updateMatrix();
+      }
+    },
     act(t,{light,skeptic,child}){
       places.neighbour.copy(crown(neighbour));
       const sees=fade(first,first+1.2,t),joy=fade(492.8,494.6,t)*(1-fade(505,508.5,t)),waves=fade(501,502.6,t);

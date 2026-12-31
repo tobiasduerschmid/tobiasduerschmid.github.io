@@ -1,8 +1,9 @@
 import * as T from '/three/three.module.js';
 import {school} from './swimmer.mjs';
+import {wornParts} from './wear.mjs';
 import {isGlider,gliders} from './glider.mjs';
 import {topology,surface} from './surface.mjs';
-import {examine,worldPoints} from './contacts.mjs';
+import {examine,reachesBed,worldPoints} from './contacts.mjs';
 import {components} from '../sets/pose.mjs';
 import {crew,crewOwner} from './crew.mjs';
 import {skinnedParts} from './skin.mjs';
@@ -89,9 +90,9 @@ function geometryAt(ob,i){
   return batch.parts.get(id);
 }
 
-function obstacle(ob,i,matrix,keepPose) {
+function obstacle(ob,i,matrix,keepPose,mounted) {
   const g=geometryAt(ob,i), attr=g.attributes.position;
-  const posed=articulated(ob,i,keepPose)??movingProp(ob,i,ranges(attr));
+  const posed=mounted??articulated(ob,i,keepPose)??movingProp(ob,i,ranges(attr));
   const version=posed??attr.data?.version??attr.version;
   const start=g.drawRange.start, end=Math.min(g.index?.count??attr.count,start+g.drawRange.count);
   const elements=g.index,elementVersion=elements?.version;
@@ -126,6 +127,7 @@ function obstacle(ob,i,matrix,keepPose) {
       shapes.set(g,{...layout,shape:topology(faces)});
     }
     const item=surface(shapes.get(g).shape,worldPoints(posed?.points()??frozen??components(attr),matrix));
+    if(mounted)item.wearer=mounted.wearer;
     item.filled=ob.userData.filled??(g.type==='BoxGeometry'&&ob.material.side===T.FrontSide);
     item.label=nameOf(ob)+(ob.isInstancedMesh||ob.isBatchedMesh?'#'+i:'');
     record.set(i,{...layout,attr,data,version,matrix,item});
@@ -133,9 +135,10 @@ function obstacle(ob,i,matrix,keepPose) {
   }};
 }
 
-export async function inspect(scene,frame,only,palettes,history){
+export async function inspect(scene,frame,only,palettes,history,{external=false}={}){
   const people=[];
-  const skins=[],obstacles=[];
+  const skins=[],obstacles=[],mounts=[];
+  const pressing=[],beds=new Map();
   const shoal=new Map();
   let count=0,checked=0;
   // In a macro shot the glass can be composited over an earlier
@@ -182,12 +185,35 @@ export async function inspect(scene,frame,only,palettes,history){
         else posed??=fish?gliders(ob):school(ob);
         const {parts,positions}=posed(i);
         const xyz=worldPoints(positions,matrix);
+        const bed=ob.userData.pressing?.(frame.time);
+        if(bed)pressing.push({owner,bed});
         for(const {part,shape,seam,flank} of parts){
           const label=owner+' '+(fish?ob.name+(seam?' hinge':''):part);
-          skins.push({...surface(shape,xyz),part,owner,skin:ob,label,limb:fish||part!=='trunk',seam,flank});
+          try{
+            skins.push({...surface(shape,xyz),part,owner,skin:ob,label,limb:fish||part!=='trunk',fullBody:true,external,seam,flank});
+          }catch(error){
+            throw Error(label+' at '+frame.time+'s: '+error.message);
+          }
         }
-      } else obstacles.push(obstacle(ob,i,matrix,!!history));
+      } else if(ob.material.userData?.contactMount){
+        mounts.push({ob,i,matrix,...ob.material.userData.contactMount()});
+      } else {
+        const solid=obstacle(ob,i,matrix,!!history);
+        if(ob.userData.pressureSurface)beds.set(ob,solid);
+        obstacles.push(solid);
+      }
     }
+  }
+  for(const {owner,bed} of pressing){
+    const target=beds.get(bed)?.resolve();
+    if(!target)throw Error('Missing pressure surface for '+owner+' at '+frame.time);
+    for(const side of ['L','R']){
+      const hand=skins.filter(s=>s.owner===owner&&s.part.startsWith(side)&&/digit|palm/.test(s.part));
+      if(!reachesBed(hand,target,.005))throw Error(owner+' '+side+' hand more than 5 mm above sand at '+frame.time);
+    }
+  }
+  for(const {ob,i,matrix,pose} of wornParts(mounts)){
+    obstacles.push(obstacle(ob,i,matrix,!!history,pose));
   }
   for(const clothes of people){
     const owner=crewOwner(clothes);

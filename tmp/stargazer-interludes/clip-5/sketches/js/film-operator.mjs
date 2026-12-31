@@ -13,7 +13,7 @@ function takeHold(rig,swimmer,format){
   // The first knuckles rest on the rubber. Both opposing thumbs have
   // to clear the wider brass collars at the ends of each handle.
   const offset=(radius+.02215)/scale, trail=.226;
-  const wrist=new T.Vector3(x/scale+offset,-.185,-.920);
+  const wrist=new T.Vector3(x/scale+offset,.055,-.936);
   const grip={wrist,offset,depth:trail/scale,radius:(radius+.0098)/scale,pitch:0};
   root.name='Camera operator';
   root.scale.setScalar(scale);

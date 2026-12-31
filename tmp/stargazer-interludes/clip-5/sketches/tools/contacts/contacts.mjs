@@ -1,4 +1,4 @@
-import {overlaps,visit} from './surface.mjs';
+import {overlaps,surface,visit} from './surface.mjs';
 import {inside} from './interior.mjs';
 
 export function worldPoints(local,matrix) {
@@ -14,7 +14,11 @@ export function worldPoints(local,matrix) {
 }
 
 function neighbours(a,b) {
+  // The ring on a neck is sewn to the wearer's skin. It is still
+  // solid against limbs and every other swimmer, including their heads.
+  if((a.external||a.part==='trunk')&&b.wearer&&a.skin===b.wearer)return true;
   if (a.owner!==b.owner || !a.owner) return false;
+  if (a.external) return true;
   if (a.part===b.part) return true; // e.g. a sleeve and the skin inside it
   if ((a.seam&&b.flank)||(b.seam&&a.flank)) return true; // fin inserted into this mantle
   if (a.skin===b.skin) return false; // the mesh visitor skips the shared seam
@@ -57,30 +61,40 @@ export function crossings(a,b) {
   return {a:a.label,b:b.label,count,span,point,fraction,triangles};
 }
 
-// Only the limb has to move. Obstacles include the performer's own
-// other limbs, torso and head, other performers and moving solids.
+// A positive check for a planted hand. Sweep a copy of the fingers down
+// by the allowed gap. The actual skin must still pass the ordinary
+// penetration checks. Never change the vertices used by the next frame.
+export function reachesBed(hand,bed,gap){
+  if(!hand.length)return false;
+  const xyz=hand[0].xyz,lowered=xyz.slice();
+  for(let i=1;i<lowered.length;i+=3)lowered[i]-=gap;
+  return hand.some(part=>visit(surface(part.shape,lowered,xyz),bed,()=>true));
+}
+
+// All parts of an alien can hit scenery or another performer. The
+// seated human rig still initiates checks only from its mapped limbs.
 export function examine(skins,obstacles) {
   const hits=[];
-  // Sweep once along X. In the hall there can be thousands of obstacles
-  // and fingers. A solid only needs to be considered against active limbs.
+  const active=item=>item.limb||item.fullBody;
   const order=[...skins,...obstacles].sort((a,b)=>a.extent[0]-b.extent[0]);
-  const limbs=[], solids=[];
-  function check(active,next) {
+  const actors=[], solids=[];
+  function check(candidates,next) {
     let write=0;
-    for(const prior of active) {
+    for(const prior of candidates) {
       if(prior.extent[3]<next.extent[0])continue;
-      active[write++]=prior;
+      candidates[write++]=prior;
       if(!overlaps(prior.extent,next.extent))continue;
-      const a=prior.limb?prior:next, b=prior.limb?next:prior;
+      const first=prior.limb||(!next.limb&&active(prior));
+      const a=first?prior:next, b=first?next:prior;
       const result=crossings(a,b.resolve?b.resolve():b);
-      if(result)hits.push(result);
+      if(result)hits.push({...result,keys:[a.key??a.label,b.key??b.label]});
     }
-    active.length=write;
+    candidates.length=write;
   }
   for (const item of order) {
-    if(item.limb)check(solids,item);
-    check(limbs,item);
-    (item.limb?limbs:solids).push(item);
+    if(active(item))check(solids,item);
+    check(actors,item);
+    (active(item)?actors:solids).push(item);
   }
   return hits;
 }

@@ -87,15 +87,50 @@ function planPassage(rows,{start,end,swim,rate=2}){
 // stroke as they turn. Only these trajectories are planned at load time.
 // The regression check still uses the full, deforming skin.
 const offsets=[0,1.57,2.52],radii=[1.22,.56,.65];
-function separate(lanes){
+// The ring audience turns, leans and swims between marks. Plan a small
+// displacement of each course, never a replacement for its wing stroke,
+// gaze or a choreographed embrace. Retain corrections through a turn and
+// sample them on the absolute clock so seeking cannot change the motion.
+export function audienceClearance(cast,start,end,pose,limit,{rate=3,clearance=[1.29,.66,.76]}={}){
+  const lanes=cast.map(one=>({one,at:vec(),base:vec(),tail:vec(),drift:vec(),
+    clearance,keys:[],fixed:!!one.name}));
+  const steps=Math.ceil((end-start)*rate),memory=Math.pow(.88,3/rate);
+  for(let i=0;i<=steps;i++){
+    const time=start+(end-start)*i/steps;
+    for(const lane of lanes){
+      const {one,at,base,tail,drift}=lane;
+      const actor=pose(one,time);
+      lane.half=actor.size??one.size;
+      tail.set(0,0,1).applyQuaternion(actor.turn);
+      base.copy(actor.place);
+      at.copy(base).addScaledVector(drift,memory);
+    }
+    separate(lanes,limit);
+    for(const {at,base,drift,keys} of lanes)keys.push(drift.subVectors(at,base).clone());
+  }
+  const paths=new Map(),delta=vec();
+  for(const {one,keys,fixed} of lanes)if(!fixed){
+    paths.set(one,new T.CatmullRomCurve3(keys,false,'catmullrom'));
+  }
+  return (one,time,actor)=>{
+    const path=paths.get(one);
+    if(path)actor.place.add(path.getPoint(T.MathUtils.clamp((time-start)/(end-start),0,1),delta));
+    return actor;
+  };
+}
+
+function separate(lanes,limit){
   const diff=vec();
   for(let pass=0;pass<8;pass++){
+    if(limit)for(const lane of lanes)if(!lane.fixed){
+      lane.half=limit(lane.at,lane.half,lane.one,lane.base)??lane.half;
+    }
     for(let i=0;i<lanes.length;i++){
       const a=lanes[i];
       if(!a.half)continue;
       for(let j=0;j<i;j++){
         const b=lanes[j];
-        if(!b.half)continue;
+        if(!b.half||a.fixed&&b.fixed)continue;
         const reach=3.5*(a.half+b.half);
         if(a.at.distanceToSquared(b.at)>=reach*reach)continue;
         for(let u=0;u<offsets.length;u++)for(let v=0;v<offsets.length;v++){
@@ -106,8 +141,8 @@ function separate(lanes){
           if(d>=span*span)continue;
           if(d)diff.multiplyScalar(.5*(span/Math.sqrt(d)-1));
           else diff.set(.5*span,0,0);
-          a.at.add(diff);
-          b.at.sub(diff);
+          if(!a.fixed)a.at.addScaledVector(diff,b.fixed?2:1);
+          if(!b.fixed)b.at.addScaledVector(diff,a.fixed?-2:-1);
         }
       }
     }

@@ -28,8 +28,8 @@ export const crossings=[
   {who:46,from:40.2,until:49.6,ahead:2.5,height:9.4,radius:5.0,strokes:5}
 ];
 
-/** Who swims a little higher than its lane, in metres, because somebody else would come too near: tools/film-whirl-touch.mjs tells. */
-const higher={38:.14,50:.14,52:.14,54:.2};
+/** Vertical adjustments to the lanes, in metres, because somebody else would come too near: tools/film-whirl-touch.mjs tells. */
+const higher={31:.36,38:.14,50:.14,52:.14,54:.2};
 
 const lotOf=number=>n=>{const x=Math.sin(number*53.717+n*29.363)*24634.6345;return x-Math.floor(x);};
 
@@ -47,6 +47,8 @@ export function lanes(rows) {
 /** The two of a pair move to one place in the whirl, one in the inner lane and one in the outer. */
 function sideBySide(rows) {
   const placed=rows.map(([angle,height,...rest],i)=>[angle,height+(higher[i]??0),...rest]);
+  // Let the outer wing clear the next swimmer's tail throughout the bank.
+  placed[31][2]+=.28;
   for(const pair of together){
     const [a,b]=pair.map(i=>placed[i]).sort((one,other)=>one[2]-other[2]);
     const angle=(a[0]+b[0])/2, height=(a[1]+b[1])/2;
@@ -89,6 +91,14 @@ function courseOf({row,builder,number,lot,pushes,crossing,seconds}) {
       up+=(aims[k][1]-(aims[k-1]?.[1]??0))*share;
       across+=(pushes[k].crosses??0)*share;
     });
+    // The approaching lens sees the school before the first scheduled push.
+    // Carry in the velocity of the preceding lap and let drag absorb it.
+    // Without this glide the tangent is zero, then snaps through a neighbour.
+    if(t<0){
+      const age=t-pushes[0].at;
+      const coast=age<0?age-1/DRAG:-Math.exp(-DRAG*age)/DRAG;
+      q+=stream*coast*fade(0,-6,t);
+    }
     const place=around(q,height+up,radius+out);
     if(across>0)place.lerp(around(q+crossing.ahead,crossing.height+up,crossing.radius+out),across);
     return {now,place};

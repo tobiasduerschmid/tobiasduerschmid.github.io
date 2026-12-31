@@ -28,7 +28,7 @@ export const follower=stations([
 
 /** Those who only pass by: the number of the guest, its size, and its way. */
 export const passing=[
-  {guest:0,size:1.12,way:stations([[,400,[-9.6,3.3,-6.2],[1,0,-.1]],[403.6,411,[-1.2,3.9,-14.6],,,4],[410.4,419,[9.5,4.5,-15.2],,,4]])},
+  {guest:0,size:1.12,way:stations([[,400,[-9.6,3.3,-6.2],[1,0,-.1]],[403.6,411,[-1.2,5.45,-11.75],,,4],[410.4,419,[9.5,5.9,-11.9],,,4]])},
   {guest:10,size:1.08,way:stations([[,400,[10.8,3.4,-10.2],[-1,.05,-.2]],[405,412.4,[3.9,3.1,-13.8],,,4],[412,420,[-5.2,3.6,-14.8],,,4]])},
   {guest:11,size:1.05,way:stations([[,400,[8.7,2.5,-6.4],[-.7,-.2,.4]],[409.6,412.4,[7.4,2.35,-5.2],[-.8,-.35,.3]],[415,422,[1.2,3.0,-10.4],,,3]])},
   {guest:13,size:.66,way:stations([[,400,[9.7,3.1,-7.4],[-.8,-.1,.3]],[410.4,413,[8.5,2.7,-6.2],[-.8,-.3,.3]],[415.6,422.4,[2.7,3.4,-11.3],,,4]])}
@@ -47,7 +47,7 @@ export const dayLooks={
 /** One feeds a child from a bowl. PLACE is where the grown one is; everything else hangs on it. */
 export const supper={
   parent:{guest:17,size:1.1},child:{guest:18,size:.70},
-  place:[2.35,2.38,-4.75],
+  place:[2.35,3.06,-4.75],
   // Each bite: when the hand takes it out of the bowl, when it is at the mouth, when it has gone.
   bites:[{takes:486.0,offers:487.4,gone:488.45},{takes:489.2,offers:490.3,gone:491.0}],
   // When the light comes, the bowl is forgotten and sinks.
@@ -64,20 +64,20 @@ const toUs=[[.62,.10,.75],[-.1,1,-.1]];
 /** Those whose joy has a way of its own, by the number of the guest. */
 export const dances={
   // One races along the table, over the lamps, round its end and back behind it, and a child after it.
-  15:dance(492.7,1.15,[[[-4.4,2.9,-8.3]],[[-1.2,2.35,-10.1]],[[2.7,2.4,-10.4]],[[5.9,2.7,-11.7]],[[3.4,3.2,-13.6]],[[-1.4,3.1,-13.9]]]),
+  15:dance(492.7,1.15,[[[-4.4,3.2,-7.3]],[[-1.2,2.35,-10.1]],[[2.7,2.4,-10.4]],[[5.9,2.7,-11.7]],[[3.4,3.6,-13.6]],[[-1.4,4.1,-13.9]]]),
   16:dance(494.8,1.15,[[[-1.4,3.7,-9.3]],[[1.8,2.5,-10.3]],[[5.0,2.6,-10.9]],[[5.6,3.2,-13.0]],[[2.6,3.4,-13.7]]]),
   // This one tumbles over the heads of the others.
   19:dance(493.0,1.25,[[[6.2,5.0,-5.2]],[[5.2,6.4,-6.6]],[[6.0,5.2,-4.2],...toUs],[[7.2,4.5,-5.2]],[[6.6,6.0,-6.2]]]),
-  4:dance(493.2,1.3,[[[-4.5,5.2,-9.9]],[[-5.6,4.7,-8.9]],[[-6.1,5.3,-9.9],...toUs],[[-5.2,4.7,-9.0]],[[-5.8,5.2,-10.0]]]),
-  5:dance(493.3,1.25,[[[-1.6,6.4,-11.0]],[[-2.7,6.2,-8.6],...toUs],[[-4.6,7.0,-9.6]],[[-3.2,7.4,-11.0]],[[-1.9,6.4,-9.2],...toUs]])
+  4:dance(493.2,1.3,[[[-4.5,5.2,-9.9]],[[-4.6,4.7,-8.65]],[[-4.95,5.3,-9.52],...toUs],[[-3.68,4.91,-8.58]],[[-4.31,5.25,-9.28]]]),
+  5:dance(493.3,1.25,[[[-2.35,6.4,-11.7]],[[-2.7,6.2,-8.6],...toUs],[[-4.6,7.0,-9.6]],[[-3.2,7.4,-11.0]],[[-1.9,6.4,-9.2],...toUs]])
 };
 /** The child shoots up through the light, across, and down before our eyes. The grown one is after it all the way. */
 export const chase={
-  child:dance(492.9,1.2,[[[2.5,4.3,-5.1]],[[.9,5.4,-4.9]],[[.5,5.1,-3.0],...toUs],[[1.6,4.2,-1.2],...toUs],[[2.9,4.5,-2.6]],[[3.4,5.2,-4.8]]]),
-  parent:dance(494.0,1.2,[[[2.2,3.5,-5.0]],[[1.1,4.8,-5.4]],[[.35,4.4,-4.4]],[[1.75,3.4,-4.5],...toUs],[[2.1,3.0,-4.9]]])
+  child:dance(492.9,1.2,[[[3.4,5.36,-3.8]],[[.65,6.2,-2.72]],[[.55,5.75,-1.85],...toUs],[[1.6,4.2,-1.2],...toUs],[[2.9,4.5,-2.6]],[[3.4,5.2,-4.8]]]),
+  parent:dance(494.0,1.2,[[[2.2,3.5,-5.0]],[[1.5,4.26,-4.3]],[[.80,4.12,-3.38]],[[2.45,3.63,-4.98],...toUs],[[3.05,3.43,-5.27]]])
 };
 /** The two friends seize each other's hands and spin, over this place, from when to when. */
-export const whirl={round:[3.55,3.8,-6.4],rises:.10,from:493.3,until:499.4,speed:2.53};
+export const whirl={round:[3.85,4.12,-6.9],rises:.10,from:493.3,until:499.4,speed:2.53};
 
 /** The one who stayed. He is the first to notice, and the only one who leaves. */
 export const skeptic=stations([

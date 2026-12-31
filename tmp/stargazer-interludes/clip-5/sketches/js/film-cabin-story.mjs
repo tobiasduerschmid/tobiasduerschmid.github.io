@@ -173,7 +173,9 @@ export function together(gesture,t) {
   // So near, its elbow goes up beside the head instead of hanging down, or the wrist would have to fold.
   big.elbow=[.55-.35*stoop,-.8+.2*stoop,.1-1.1*stoop];
   // Until the skin gives by a millimetre or two. More would push a finger through the other hand.
-  gesture.squeeze={little:[.04,.04,0,.05,.03,.04].map(by=>by*asks),big:[.09,.30,.2,.30,.30,.08].map(by=>by*holds)};
+  gesture.squeeze={little:[.02,.008,0,.01,.01,.02].map(by=>by*asks),big:[.04,.14,.08,.16,.16,.04].map(by=>by*holds)};
+  // Roll the outer thumb out of the way as the little wrist turns under it.
+  gesture.thumbSpread=.085*pulse(394.58,395.11,395.52,396.08,t);
   // SWEEP and BOW are those of film-free-wing.mjs: the little one points, the grown one lays its near wing over the little one's back.
   return {little:[1.02*lift+.04*tip,.10*lift-.05*tip],big:[.10*shelter+.50*wraps,0]};
 }

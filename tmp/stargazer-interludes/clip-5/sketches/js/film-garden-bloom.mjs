@@ -5,7 +5,8 @@ import { form, put } from './film-forms.mjs';
 import { gardenMaterial } from './film-garden-skin.mjs';
 import { gardenBed } from './film-garden-roots.mjs';
 import { seedField } from './film-garden-seeds.mjs';
-import { steady } from './film-garden-camera.mjs';
+import { steady,world } from './film-garden-camera.mjs';
+import { nurslingAt,rippleAt } from './film-garden-places.mjs';
 
 function unfold(shape,index){
   const [a,b,c]=[1,2,3].map(n=>shape.getAttribute('uv'+(n+index*3)));
@@ -142,7 +143,22 @@ function coralShapes({shapes},live){
   });
 }
 
-/** Exchange each planted patch for its articulated duplicate. All roots stay put.
+// Leave two working lanes between the rows. Move the roots with their buds,
+// before fitting them to the sloping bed, so the same gaps remain at supper.
+function gardenPaths(root){
+  const e=root.elements,[left,,front]=world([0,0,0]);
+  for(const {at:[x,z]} of [nurslingAt,rippleAt]){
+    const depth=z-(e[14]-front);
+    if(depth<-.45||depth>4.3)continue;
+    const centre=left+x+Math.max(0,depth)*.30;
+    const dx=e[12]-centre;
+    const width=x===nurslingAt.at[0] ? .9 : 1.28;
+    const margin=width*Math.min(1,(depth+.45)/.55,(4.3-depth)/1.1);
+    e[12]+=(dx<0?-1:1)*Math.max(0,margin-.52*Math.abs(dx));
+  }
+}
+
+/** Exchange each planted patch for its articulated duplicate.
  *  Call what this returns with the seconds of the current and with open(x,z,kind), which says how far a flower of the KIND
  *  'seven' or 'eleven' at this place is open, from 0 to 1. CORAL: let the coral ones open as well. They are twice the work. */
 export function orchard(parent,library,live,{coral=false}={}){
@@ -173,6 +189,7 @@ export function orchard(parent,library,live,{coral=false}={}){
     const places=[];
     for(let i=0;i<count;i++){
       root.fromArray(saved,16*i);
+      if(name.startsWith('First ripple '))gardenPaths(root);
       bed.settle(shape,root,{moving:true});
       root.toArray(saved,16*i);
       const [x,,z]=root.elements.slice(12,15);

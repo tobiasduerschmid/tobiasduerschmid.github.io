@@ -54,6 +54,19 @@ test('a hand and a pane in separate passes of one lens collide between poses',as
   assert.ok(Math.abs(hits[0].fraction-1/3)<1e-6);
 });
 
+test('a rail crossing the body between frames is caught even with both hands clear',async()=>{
+  const {finger,window,frame}=recording();
+  finger.position.z=-4;
+  window.position.z=5;
+  assert.deepEqual((await frame()).hits,[]);
+  window.position.z=7;
+  const {hits}=await frame();
+  assert.equal(hits.length,1);
+  assert.match(hits[0].a,/Reader.*trunk/);
+  assert.equal(hits[0].b,'Glass');
+  assert.ok(Math.abs(hits[0].fraction-.5)<1e-6);
+});
+
 test('a limb cannot fold into its own body after the glass leaves the shot',async()=>{
   const {finger,glass,frame}=recording();
   glass.visible=false;

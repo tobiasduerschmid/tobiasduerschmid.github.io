@@ -38,9 +38,10 @@ export function nursling(parent,shape,material,{at:[x,z],towards,size}){
     };
   }
   const p=vec(),q=new T.Quaternion();
-  let shown;
-  function lean(angle){
-    if(angle===shown)return;
+  let shown,pressure;
+  function lean(angle,held=0){
+    if(angle===shown&&pressure===held)return;
+    pressure=held;
     shown=angle;
     const middle=line(angle);
     for(let i=0;i<bud.count;i++){
@@ -49,7 +50,12 @@ export function nursling(parent,shape,material,{at:[x,z],towards,size}){
       if(h<soft[0]){position.setXYZ(i,p.x,p.y,p.z);continue;}
       const [s,y]=middle(h);
       q.setFromAxisAngle(axis,turn(h,angle));
-      p.setY(0).applyQuaternion(q).addScaledVector(aside,s);
+      p.setY(0);
+      // The leaves on the underside fold along the stalk under the supporting
+      // palm and spring back on release. Preserve the bud and the thick stem.
+      const pad=held*fade(.11,.24,h)*fade(.69,.57,h);
+      const bend=pad*Math.max(0,p.dot(aside)-.038);
+      p.addScaledVector(aside,-bend).applyQuaternion(q).addScaledVector(aside,s);
       position.setXYZ(i,p.x,p.y+y,p.z);
       p.fromBufferAttribute(budFaces,i).applyQuaternion(q);
       normal.setXYZ(i,p.x,p.y,p.z);

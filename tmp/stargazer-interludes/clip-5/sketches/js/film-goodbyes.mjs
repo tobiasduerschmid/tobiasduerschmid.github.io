@@ -11,6 +11,7 @@ import {put,vec} from './film-forms.mjs';
 import {surface} from './film-pond.mjs';
 import {handAt,standing,towards} from './film-attitude.mjs';
 import {people} from './film-people.mjs';
+import {audienceClearance} from './film-company-motion.mjs';
 import {crossing,drum,joyAt,poised,ready} from './film-farewell-nearest-places.mjs';
 import {landing,lastEvening} from './film-goodbye-places.mjs';
 
@@ -68,6 +69,10 @@ export function goodbyes(scene,{keep=[],seen}={}) {
     }
     turn.multiply(more.setFromEuler(still.set((.07*bounce+.22*hop)*calm,.13*sway*calm,.13*Math.sin(.5*beat+4*second)*calm,'YXZ')));
     place.y+=size*(.07*bounce+.34*hop)*calm;
+    if(!one.name){
+      // Leave a lane behind the two friends who swim in hand in hand.
+      place.y+=.92*fade(2.2,.5,Math.hypot(place.x+7.4,place.z-11.6))*(1-going);
+    }
     // Whoever will rush past the lens comes from outside the picture. Before that nobody is there.
     const gone=t<(one.from??0)?0:1-fade(surface-.35,surface-1.25,place.y), kept=size*gone;
     if(one.friend)target.lerp(one.friend.place,(1-focus)*(.4+.6*fade(-.6,.1,Math.sin(.7*t+9*lot))));
@@ -90,17 +95,74 @@ export function goodbyes(scene,{keep=[],seen}={}) {
     return {place,turn,size:one.size*under.size/one.carrier.size,own:under.own-.3,energy:.4+.5*under.energy,bend:0,look:.2,wings:[.08,.08],
       head:[0,.1-.28*focus],gesture:.5+.5*Math.sin(1.9*t),felt:1,lookAt:target.set(x,surface,z),weight:.6};
   }
+  // A crowded row can be pushed down into the stone rim even when
+  // the starting marks are clear. Leave divers free inside the pool.
+  function constrain(point,size,one,base){
+    // Correct toward open water before the buoyancy drops. Keep reserving
+    // a full wingspan until the body itself clears the surface, even if
+    // the uncorrected route would already have passed underneath.
+    if(base.y<surface+1.9){
+      const r=Math.hypot(point.x/1.12,point.z/.89);
+      const edge=8.12+5.5*fade(surface-1.16,surface+1.9,base.y);
+      if(r>edge){point.x*=edge/r;point.z*=edge/r;}
+      size=one.size*(1-fade(surface-.61,surface-1.72,point.y));
+    }
+    const bank=fade(7.55,10.3,Math.hypot(point.x/1.12,point.z/.89));
+    point.y=Math.max(point.y,surface-2+bank*(3.07+1.25*size));
+    if(one.flight)return size;
+    // Keep the whole tail inside the gallery, even when neighbouring
+    // swimmers force the first row back toward the outer rail.
+    const radius=Math.hypot(point.x,point.z);
+    const scale=Math.min(1,(17.9-2.54*size)/radius);
+    point.x*=scale;
+    point.z*=scale;
+    return size;
+  }
+  // The two crowds meet over the pool. Reserve the paths of the close
+  // swimmers as they dive and resolve both crowds in the same hall space.
+  let space;
+  function plan(above,leaders){
+    const reserved=leaders.map(({course,size,from,until})=>({name:'solo',size,from,until,course}));
+    // The raised hand of a diver reaches beyond its wingtip, so leave
+    // a little more space and sample more often than for a quiet crowd.
+    space=audienceClearance([...all,...(above.divers??[]),...reserved],229,271,(one,t)=>{
+      if(one.name==='solo'){
+        const {place,turn}=one.course(t);
+        const present=one.from?fade(one.from-.45,one.from+.46,t):ready(t);
+        const gone=one.until?fade(one.until,one.until+.32,t):fade(surface-.35,surface-1.25,place[1]);
+        const scale=present*(1-gone);
+        return {place:vec(...place),turn,size:one.size*scale};
+      }
+      if(!one.flight)return pose(one,t);
+      const state=one.flight(t);
+      state.size=(state.size??one.size)*ready(t);
+      return state;
+    },constrain,{rate:5,clearance:[1.37,.73,.82]});
+  }
+  // Keep each swimmer's clearance through the push. Interpolating into the
+  // next avoidance move during the rest can make a neighbour start early.
+  function placed(one,t) {
+    const d=t-drum(0);
+    const at=drum(0)+d*fade(.18,.84,Math.abs(d));
+    const actor=one.flight?one.flight(t):pose(one,t);
+    space(one,at,actor);
+    // The resolved position decides submersion, including swimmers pushed up
+    // by another wing. Use that same surface for the ripple.
+    if(!one.name)actor.size=one.size*(1-fade(surface-.35,surface-1.25,actor.place.y));
+    return actor;
+  }
+  const contact=one=>crossing(one,t=>placed(one,t).place.toArray());
   return {
-    root,
+    root,plan,placed,
     /** Where somebody dips into the ring, and when: [x,z,second,strength], in the order of time. */
-    dips:all.filter(one=>one.goes&&one.into).map(crossing).sort((a,b)=>a[2]-b[2]),
+    get dips(){return all.filter(one=>one.goes&&one.into).map(contact).sort((a,b)=>a[2]-b[2]);},
     at(t) {
       bodies.clear();
       // Who carries somebody comes first.
       for(const one of staged)if(staged.some(({carrier})=>carrier===one))pose(one,t);
       for(const {members,draw} of batches){
         draw.feel(gladness(t));
-        members.forEach((one,i)=>draw.show(i,pose(one,t)));
+        members.forEach((one,i)=>draw.show(i,placed(one,t)));
         draw.done();
       }
     }

@@ -12,7 +12,11 @@ export function rides(one, mount, { withHead = false } = {}) {
     if (!mesh.isMesh) return;
     const toBody = { value:root.clone().multiply(mesh.matrixWorld) }, material = mesh.material.clone(), before = mesh.material.onBeforeCompile, key = mesh.material.customProgramCacheKey();
     const at = mesh.isInstancedMesh ? 'toBody*instanceMatrix' : 'toBody';
-    material.userData = { ...material.userData, rides:true };
+    const worn = `vec3 worn(vec3 p) { faceKnown = false; ${withHead ? 'ofHead = true; headTurns = .92;' : ''} return put(p); }`;
+    // The collision pass needs exactly the same resting frame and neck
+    // deformation as the material, including the clasp on a turning head.
+    material.userData = { ...material.userData, rides:true,
+      contactMount:()=>({wearer:one.mesh,uniforms:one.skin.moving,toBody:toBody.value,worn}) };
     material.customProgramCacheKey = () => key + ' rides' + withHead;
     material.onBeforeCompile = function (shader, renderer) {
       before.call(this, shader, renderer);
@@ -23,7 +27,7 @@ export function rides(one, mount, { withHead = false } = {}) {
         #define USE_INSTANCING
         #endif
         uniform mat4 toBody;
-        vec3 worn(vec3 p) { faceKnown = false; ${withHead ? 'ofHead = true; headTurns = .92;' : ''} return put(p); }
+        ${worn}
         ` + shader.vertexShader
         .replace('#include <beginnormal_vertex>', `ownTime = swim.x;
           mat4 rests = ${at}, back_ = inverse(rests);

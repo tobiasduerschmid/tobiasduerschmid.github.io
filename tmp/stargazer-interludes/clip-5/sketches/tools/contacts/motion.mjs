@@ -14,13 +14,13 @@ function link(now,then,earlier){
 
 function alongPath(item,previous,earlier){
   if(!previous) return item.resolve ?
-    {extent:item.extent,resolve:()=>link(item.resolve(),null)}:link(item,null);
+    {key:item.key,extent:item.extent,resolve:()=>link(item.resolve(),null)}:link(item,null);
   if(!item.resolve) return link(item,previous,earlier);
   if(item.fixed&&item.fixed===previous.fixed&&item.fixed===earlier?.fixed)return item;
   // Delay allocating transformed vertices until a swept limb can reach.
   let record;
   return {
-    extent:union(item.extent,previous.extent),
+    key:item.key,extent:union(item.extent,previous.extent),
     resolve:()=>record??=link(item.resolve(),previous.resolve(),earlier?.resolve())
   };
 }
@@ -49,6 +49,7 @@ export function motion(){
   let last=new Map(),before=new Map();
   return {
     reset(){last.clear();before.clear();},
+    includes(keys){return keys.every(key=>last.has(key));},
     sample(skins,obstacles){
       const next=new Map();
       function track(item) {

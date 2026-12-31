@@ -55,7 +55,7 @@ function bearing(gauge,mat) {
 }
 
 export function gauge(parent,mat) {
-  const dial=put(parent,new T.Group(),[0,-1.475,1.47]);
+  const dial=put(parent,new T.Group(),[0,-1.74,1.32]);
   dial.name='Pulse meter';
   dial.rotation.x=-.142;
   index(dial,mat);
@@ -70,11 +70,11 @@ export function gauge(parent,mat) {
   put(dial,new T.PointLight(0xff9147,.73,1.32),[-.17,-.06,.23]).userData.size=.061;
   // Keep the moving pointer inboard of the operator's free hand.
   // The opposing hand makes contact with the ignition lens.
-  const at=[-.343,-.19,1.24], joint=[-.45,-1.115,1.373];
+  const at=[-.533,-.19,1.77], joint=[-.64,-1.115,1.903];
   const lever=put(parent,new T.Group(),joint);
   lever.name='Left trigger';
   const grip=at.map((v,i)=>v-joint[i]);
-  const path=[[0,0,0],[.031,.089,0],[.082,.375,-.032],[.119,.672,-.087],grip];
+  const path=[[0,0,0],[.17,.115,-.19],[.25,.375,-.29],[.22,.765,-.24],grip];
   grow(lever,mat.dark,path,t=>.009+.013*(1-t)**4);
   grow(lever,mat.gold,path.map(([x,y,z],i)=>[x+.021*Math.sin(Math.PI*i/4),y,z]),.0045);
   oval(lever,mat.gold,[0,0,0],[.053,.061,.051],25);

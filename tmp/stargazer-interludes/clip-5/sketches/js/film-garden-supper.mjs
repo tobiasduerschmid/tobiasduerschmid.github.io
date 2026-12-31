@@ -30,7 +30,7 @@ function crockery(parent,garden){
     one.castShadow=one.receiveShadow=true;
     bowl.add(one);
   }
-  bowl.scale.setScalar(.92);
+  bowl.scale.setScalar(.58);
   const bite=put(parent,new T.Mesh(new T.IcosahedronGeometry(.055,4),new T.MeshPhysicalMaterial({
     color:0xe8782e,roughness:.34,clearcoat:.5,emissive:0x8a2c08,emissiveIntensity:.35})));
   bite.scale.set(1,.84,1.12);
@@ -53,8 +53,8 @@ export function feeding(parent,garden,guests){
     [491.55,493.7,from(place,-.05,.30,0),seen(-.10,1,-.38).toArray(),seen(-.16,.34,.92).toArray(),1],
     // After the child!
     ...chase.parent,
-    [499.4,502.2,from(place,1.1,.7,-.9),seen(-.30,.92,-.35).toArray(),seen(0,.34,.95).toArray()],
-    [504.5,508,from(place,1.5,1.0,-.9),seen(-.12,.96,-.40).toArray(),seen(0,.38,.95).toArray()]
+    [499.4,502.2,from(place,1.24,.74,-.84),seen(-.30,.92,-.35).toArray(),seen(0,.34,.95).toArray()],
+    [504.5,508,from(place,1.88,1.0,-.95),seen(-.12,.96,-.40).toArray(),seen(0,.38,.95).toArray()]
   ])});
   const little=actor(child,{size:small.size,looks:eveningLooks.child,stations:mixed([
     [,470,from(meal,.30,-.12,0),chin,belly],
@@ -63,13 +63,13 @@ export function feeding(parent,garden,guests){
     // It cannot hold still any longer.
     ...chase.child,
     [500.3,502.8,from(meal,.15,2.5,-1.0),seen(.1,1,-.2).toArray(),seen(0,.3,.95).toArray()],
-    [504.2,507.4,from(meal,.35,3.0,-1.6),seen(-.1,1,-.3).toArray(),seen(0,.3,.95).toArray(),2]
+    [504.2,507.4,from(meal,-.16,3.0,-1.36),seen(-.1,1,-.3).toArray(),seen(0,.3,.95).toArray(),2]
   ])});
   const mouth=()=>vec(0,-.10,-1.02).multiply(child.root.scale).applyQuaternion(child.root.quaternion).add(child.root.position);
-  const trayAt=t=>from(place,.50+.012*sin(.9*t),.03+.014*sin(1.2*t+1)-.08*fade(491.2,493,t),.30);
-  const rim=vec(0,.21,.02), dropped=vec(...trayAt(forgets));
+  const trayAt=t=>from(place,.24+.012*sin(.9*t),.06+.014*sin(1.2*t+1)-.08*fade(491.2,493,t),-.64);
+  const rim=vec(0,.355,.048), dropped=vec(...trayAt(forgets));
   const [x,,z]=world(dropped.toArray()), falls=dropped.y-gardenBed(garden).height(x,z)+world([0,0,0])[1]-.03;
-  const lip=()=>mouth().addScaledVector(seen(-.8,.35,.1),.03);
+  const lip=()=>mouth().addScaledVector(seen(-.8,.35,.1),.14);
   // How far the feeding hand is on its way from the bowl to the child.
   const gives=t=>bites.reduce((most,{takes,offers,gone})=>Math.max(most,pulse(takes+.15,offers,gone,gone+.8,t)),0);
   return {show(visible){bowl.visible=visible;bite.visible&&=visible;},
@@ -83,8 +83,13 @@ export function feeding(parent,garden,guests){
     act(t,places){
       const works=1-fade(491.3,492.3,t), carries=1-fade(forgets-.1,forgets+.35,t);
       const tray=trayAt(t);
-      const holds=()=>handOn(grown,-1,'bowl',{at:tray,along:seen(.75,.10,.40).toArray(),back:[0,-1,0]});
+      const holds=()=>handOn(grown,-1,'bowl',{at:vec(...tray).addScaledVector(up,-.072).toArray(),along:seen(.75,.10,-.40).toArray(),back:[0,-1,0]});
       const hers=between(holds(),idle(t),1-carries);
+      // Drop the supporting palm first, then withdraw it as the bowl sinks.
+      const withdrawal=seen(-.17,-.30,0).multiplyScalar(pulse(forgets-.12,forgets+.05,forgets+.32,forgets+.46,t));
+      withdrawal.applyQuaternion(grown.root.quaternion.clone().invert()).divide(grown.root.scale);
+      withdrawal.x*=-1;
+      hers.wrist.add(withdrawal);
       // The bite travels in an arc over the rim.
       const share=gives(t),target=lip(),way=vec(...tray).add(rim).lerp(target,share);
       way.y+=.10*sin(PI*share);
@@ -98,11 +103,15 @@ export function feeding(parent,garden,guests){
       const sinks=Math.max(0,t-forgets);
       const rocks=sinks*Math.exp(-.16*sinks)*(1-fade(5.5,7,sinks));
       if(sinks)bowl.position.copy(dropped).add(vec(.06*sin(1.6*sinks)*Math.min(1,rocks),-falls*fade(0,7,sinks),.05*sin(2.1*sinks)*Math.min(1,rocks)));
-      else bowl.position.copy(heldIn(grown,-1,'bowl',holds()));
+      else bowl.position.copy(heldIn(grown,-1,'bowl',holds())).addScaledVector(up,.072);
       bowl.rotation.set(.05*sin(.9*t)+.13*rocks*sin(1.9*sinks),.5,.05*sin(1.1*t)+.09*rocks*sin(1.4*sinks));
       const now=bites.findLast(({takes})=>t>=takes-.05);
       bite.visible=!!now&&t<now.gone;
-      if(bite.visible)bite.position.copy(fromWrist(grown,1,reach(),[0,-.145,.305]));
+      if(bite.visible){
+        const size=.64*(1-fade(now.gone-.22,now.gone,t));
+        bite.scale.set(size,.84*size,1.12*size);
+        bite.position.copy(fromWrist(grown,1,reach(),[0,-.155,.313]));
+      }
       // It reaches for the bite with both hands, and claps its wings when it has got it.
       const wants=bites.reduce((sum,{offers,gone})=>sum+pulse(offers-1,offers-.1,gone-.1,gone+.6,t),0);
       const glad=bites.reduce((sum,{gone})=>sum+pulse(gone,gone+.25,gone+.6,gone+1.2,t),0)+fade(492.8,493.4,t)*(1-fade(507,509,t));
@@ -139,6 +148,9 @@ export function circling(guests){
     facing([0,0,0],nose.toArray(),back.toArray(),1,pose);
     const turn=new T.Quaternion().setFromRotationMatrix(pose);
     const meet=centre.clone().addScaledVector(up,.10*sin(.7*t)+.05*(t-486)).addScaledVector(spin,.03*k);
+    // Lift together as the outside hand passes above the seated child.
+    meet.y+=.19*(fade(481.16,481.82,t)-fade(482.01,482.72,t));
+    meet.addScaledVector(out,.57*fade(parts[0]-.44,parts[0]+.54,t));
     return {turn,place:meet.sub(wing.clone().applyQuaternion(turn)),nose,back};
   };
   // Afterwards each one swims for itself, from where the circle has left it. Its strokes are one course from the
@@ -182,7 +194,8 @@ export function circling(guests){
         if(share){
           const {place:there,turn}=whirling(t,k);
           one.root.position.lerp(there,share);
-          one.root.quaternion.slerp(turn,share);
+          // Face the partner before reaching, while there is space for the elbows.
+          one.root.quaternion.slerp(turn,t<496?fade(0,.66,share):share);
           one.root.updateMatrix();
         }
         this.places[k?'other':'one'].copy(crown(one));
@@ -196,11 +209,11 @@ export function circling(guests){
         // Each palm lies against the palm opposite: they touch in the plane between the two.
         const {one}=own[k],seizes=side=>{
           const {out,middle}=whirling(t,k),across=vec(1,0,0).applyQuaternion(one.root.quaternion);
-          return {...handOn(one,side,'flat',{at:middle.clone().addScaledVector(across,side*grip[0]*size).addScaledVector(out,.012+.42*(1-fade(.75,1,share))).toArray(),
+          return {...handOn(one,side,'flat',{at:middle.clone().addScaledVector(across,side*grip[0]*size).addScaledVector(out,.054+.42*(1-fade(.87,1,share))).toArray(),
             along:up.clone().addScaledVector(out,.12).toArray(),back:out.toArray()}),out:[1,-.8,.2]};
         };
         // They take hold late, and let go only when their bodies are already drifting apart.
-        const holds=t<496?fade(.6,1,share):fade(.15,.7,share);
+        const holds=t<496?fade(.58,1,share):fade(.15,.7,share);
         if(share)arms.held={left:between(idle(t),seizes(-1),holds),right:between(idle(t+1),seizes(1),holds)};
         // The wing that touches is held out; the outer one goes on beating.
         act(t,places,{look:.06*alone,spread:.86,...arms,energy:.12*joy+.45*share,bank:.30*joined,cradle:{left:held*joined}},happy(t,parts[k]));

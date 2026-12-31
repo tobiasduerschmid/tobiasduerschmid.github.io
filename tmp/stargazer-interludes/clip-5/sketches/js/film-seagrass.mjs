@@ -259,11 +259,12 @@ export function sprig(scene,pool,upper=true) {
   const white=new T.MeshStandardMaterial({color:0x92734a,roughness:.76});
   for(const m of [leaf,white,stalk])waterline(m,pool,upper);
   for(let k=0;k<6;k++) {
-    const length=[.697,.56,.61,.393,.491,.296][k];
+    const length=[.697,.56,.61,.393,.491,.198][k];
     const bladeMesh=form(root,blade(k),leaf,[.009*Math.cos(k*2.4),.075-.004*k,.01*Math.sin(k*2.4)]);
     bladeMesh.name='Blade '+(k+1);
     bladeMesh.scale.set(.67,length,length*.81);
-    bladeMesh.rotation.set(-.015+.053*k,2.4*k,.19*Math.cos(k),'YXZ');
+    // The shortest blade curls outwards, away from the bearer's cheek.
+    bladeMesh.rotation.set(-.015+.053*k,2.4*k+(k===5?Math.PI:0),.19*Math.cos(k),'YXZ');
     blades.push(flexible(bladeMesh,k));
     const turn=k*tau/6;
     // The rootlets gather in the cleft between the two pads. The fine

@@ -21,7 +21,7 @@ function round(centre,radius,phase,{from,until,stroke=1.7,turn=.85}) {
   return way;
 }
 const start=(centre,radius,phase)=>[centre[0]+radius*Math.cos(phase),centre[1],centre[2]-.75*radius*Math.sin(phase)];
-const dance=[-.3,5.0,-2.2];
+const dance=[-.72,5.0,-2.2];
 // The child that is caught, the two who whirl and the one who pulls a friend along are close to the lens: film-farewell-nearest.mjs.
 const groups={
   // Two that chase each other in a circle over the ring.
@@ -32,11 +32,11 @@ const groups={
   // A big one with a small one on its back, that throws its arms up.
   bearer:{kind:'nears',at:[4.0,4.0,-5.0],faces:[1.4,1.6,4.6],climb:-.50,size:1.22,goes:drum(14),into:[2.2,-1.2],
     meanwhile:[[238.35,240.8,3.5,3.9,-3.2,[2.2,1.4,-1.2]]]},
-  rider:{kind:'clings',on:'bearer',offset:[0,.37,-.02],size:.62,faces:[1.4,1.6,4.6]},
+  rider:{kind:'clings',on:'bearer',offset:[0,.52,.02],size:.62,faces:[1.4,1.6,4.6]},
   // Three, hand in hand. They run in as a chain.
-  firstOfThree:{kind:'leftHand',at:[6.3,3.75,-.8],faces:[2.4,1.4,3.6],climb:-.26,size:1.0,goes:drum(9)+.18,into:[3.5,.3]},
-  secondOfThree:{kind:'rightHand',at:[8.4,4.15,-3.5],faces:[2.4,1.4,2.8],climb:-.20,size:.94,goes:drum(11)+.06,into:[4.6,-1.6]},
-  thirdOfThree:{kind:'leftHand',at:[10.1,4.0,-5.6],faces:[2.4,1.4,2.0],climb:-.28,size:1.06,goes:drum(13)+.06,into:[5.2,-3.6]},
+  firstOfThree:{kind:'leftHand',at:[5.8,3.46,-.24],faces:[2.4,1.4,3.6],climb:-.26,size:1.0,goes:drum(9)+.18,into:[3.5,.3]},
+  secondOfThree:{kind:'rightHand',at:[8.8,4.65,-3.4],faces:[2.4,1.4,2.8],climb:-.20,size:.94,goes:drum(11)+.06,into:[4.6,-1.6]},
+  thirdOfThree:{kind:'leftHand',at:[10.8,4.0,-5.9],faces:[2.4,1.4,2.0],climb:-.28,size:1.06,goes:drum(13)+.06,into:[5.2,-3.6]},
   // Arms round one another. They throw a last look up at the hall.
   leaning:{kind:'rightHand',at:[-2.6,5.0,-8.2],faces:[12,13,6],climb:.62,size:1.06,goes:250.6,into:[-2.2,-4.0],under:.34},
   leanedOn:{kind:'leftHand',at:[-.42,4.85,-8.42],faces:[12,13,6],climb:.50,size:.96,goes:251.4,into:[.4,-4.9]},

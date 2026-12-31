@@ -114,8 +114,10 @@ async function hands(scene,mat) {
   const workers=[[-1.645,1.665,-.69,1.01],[1.55,1.52,-.72,1.02],[-3.26,4.21,-3.48,.79],
     [3.38,3.82,-3.45,.9],[-.82,5.96,-5.3,.72]];
   for(const [i,[x,y,z,size]] of workers.entries()) {
-    const pos=vec(x,y,z), way=anchor.clone().sub(pos).normalize();
     const fore=i<2;
+    // Sit in front of the support rods. Both controls grow from the
+    // new reach, so the same fingers still land on their lenses.
+    const pos=vec(x,y,z+(fore?.56:0)), way=anchor.clone().sub(pos).normalize();
     // Number 15 has light eyes. Number 14 would have dark ones, and at the breakthrough we look into them.
     const body=await swimmer(scene,{number:i===1?15:3+11*i,kind:'architects',at:pos.addScaledVector(way,.28).toArray(),
       nose:way.clone().multiplyScalar(fore?.75:.85).add(vec(0,fore?.32:.45,0)).toArray(),

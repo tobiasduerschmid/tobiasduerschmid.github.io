@@ -13,6 +13,7 @@ import {people} from './film-people.mjs';
 import {looks,witnessesAt} from './film-witness-places.mjs';
 import {spring} from './film-pond-waves.mjs';
 import {swimCourse} from './film-swim-course.mjs';
+import {audienceClearance} from './film-company-motion.mjs';
 import {ROUND} from './pair-stroke.mjs';
 
 const beside=handAt([.84,-.12,-.40],[1,.02,-.22],[.1,1,.1],[.3,-1,.3]);
@@ -155,6 +156,11 @@ export function witnesses(scene,occasion,{keep=[],guest}={}) {
     const stroke=one.course?.(t);
     place.set(...stroke?.place??one.place.toArray());
     place.y+=.07*size*breath+.10*size*open+.10*size*bounce;
+    // The row over the recessed lamps must still clear the raised rim
+    // after its neighbours move outwards to make space.
+    if(occasion==='light')place.y+=.72;
+    // At the strand a low pass over the sand needs room for an open hand.
+    else place.y+=.14*fade(4.5,3,place.y)*fade(10,13,Math.hypot(place.x,place.z));
     if(starts)place.addScaledVector(one.ahead,-.82*size*back);
     place.x+=.05*size*sway;
     const wings=starts?-.30-.46*shy+.52*open*(1-shy):-.34+.12*breath+(.62+.16*lot)*open*(1-.45*glad);
@@ -167,10 +173,11 @@ export function witnesses(scene,occasion,{keep=[],guest}={}) {
       wings:[wings+uneven,wings-uneven],head:headOf(one,t),gesture:clamp(hands+.12*bounce),
       felt:Math.max(.55,open)*(.84+.30*second),toward:camera,show:lot>.35?.12+.40*glad:0};
   }
+  const space=occasion==='light'?audienceClearance(all,119,149,pose):audienceClearance(all,202,230,pose);
   return (t,camera)=>{
     for(const {members,draw} of batches){
       draw.feel(moods[occasion](t));
-      members.forEach((one,i)=>draw.show(i,pose(one,t,camera)));
+      members.forEach((one,i)=>draw.show(i,space(one,t,pose(one,t,camera))));
       draw.done();
     }
   };

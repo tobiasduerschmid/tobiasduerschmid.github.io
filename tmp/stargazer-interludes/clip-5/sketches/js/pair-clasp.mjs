@@ -6,11 +6,11 @@ export function movingGrip(fit) {
   const place=fit.place.map(row=>row.slice());
   // Seat the small pads against the hollow of the large palm. They stay
   // less than a millimetre off the skin as the forearms turn beneath it.
-  place[1][3]=-.05595;
+  place[1][3]=-.0595;
   const big=[
     [.85,.691,1.08,.77,.62],
     [.38,.195,.44,.31],
-    [-.01,.118,.28,.24],
+    [-.01,.105,.255,.22],
     [-.14,-.001,.10,.19],
     [-.295,-.065,.14,.20],
     [.92,.524,1.08,.84,.68]
@@ -21,6 +21,6 @@ export function movingGrip(fit) {
   // skin on skin (tools: lab/ship-overlaps.html). By so much the two outer joints of each finger close farther than in the tables above.
   const closer=(fingers,by)=>fingers.map((joints,digit)=>joints.map((bend,i)=>i<joints.length-2?bend:bend+by[digit]));
   // The four long fingers lie round the small forearm: a little more bend at the knuckle and the next joint.
-  const round=big.map((joints,digit)=>digit%5?joints.map((bend,i)=>bend+[0,.12,.06,0][i]):joints);
+  const round=big.map((joints,digit)=>digit%5?joints.map((bend,i)=>bend+[0,.082,.04,0][i]):joints);
   return {big:closer(round,[.42,0,0,0,0,.38]),small:closer(small,[.08,0,0,0,0,0]),place,glass:fit.glass};
 }

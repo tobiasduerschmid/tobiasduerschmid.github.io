@@ -63,7 +63,7 @@ export function failing(makers,camera){
     for(const {name,one,at,upright,own} of all){
       const sinks=pulse(...sigh[name],time), again=pulse(sigh[name][2],sigh[name][2]+.35,sigh[name][3],sigh[name][3]+.6,time);
       const start=name==='strong'?pulse(160.95,161.2,161.45,162.2,time):0, beat=.7*own+.63*(time-168);
-      one.root.position.copy(at).add(vec(0,.05*Math.sin(.8*beat)-.16*sinks+.16*start,-.20*start-.04*sinks));
+      one.root.position.copy(at).add(vec(0,.38+.05*Math.sin(.8*beat)-.04*sinks+.16*start,-.20*start-.04*sinks));
       one.root.quaternion.copy(upright).multiply(turning.setFromAxisAngle(crossways,.34*start-.16*sinks));
       one.root.updateMatrix();
       const arms=.52-.30*sinks+.30*start+.16*again;

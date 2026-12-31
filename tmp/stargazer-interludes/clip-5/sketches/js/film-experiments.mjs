@@ -106,9 +106,10 @@ export async function experiments(tools) {
     else chamber(frame.seconds);
     catalogue(frame.time,start?frame.cues.real:-20);
     const values=strikes(frame);
+    // Sample the lever before solving the grip, even on an out-of-order seek.
+    shaken(apparatus,values);
     act(frame.time,values);
     focusOnWorkers(apparatus,camera,frame.time);
-    shaken(apparatus,values);
     light(frame.time,values);
   }};
 }

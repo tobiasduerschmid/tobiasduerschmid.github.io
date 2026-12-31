@@ -45,6 +45,8 @@ function offer(one,lamp,seconds,{age,raise,show,point,knock}){
   // Leave the outside fingers either side of its rolled edge throughout
   // the change of span. The skin has to clear the wire, including the web.
   const edge=.0045+.143*(1-fade(.044,.246,age));
+  // Let the two small thumbs straddle the handle before the hand grows.
+  for(const digit of [0,5])grip.fingers[digit][0]+=.17*(1-age);
   grip.fingers[1][0]-=edge;
   grip.fingers[4][0]+=edge;
   const seat=.000464*age+.001*age*(1-age);

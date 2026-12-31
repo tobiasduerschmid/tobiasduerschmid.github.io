@@ -12,6 +12,7 @@ import { between, dolly, fade, pulse } from './film-architect-camera.mjs';
 function workers({body,swimmers,gauge,makers},camera) {
   const failures=failing(makers,camera);
   const home=body.root.position.clone(),sites=swimmers.map(one=>one.root.position.clone());
+  const trim=body.root.quaternion.clone(),pitch=new T.Quaternion(),across=vec(1,0,0);
   const touch=gauge.beads.map(({at})=>vec(...at));
   const palm=new T.Quaternion().setFromAxisAngle(vec(0,1,0),-1.79);
   return (time,beats,changes,reach,controls,again,fates)=>{
@@ -48,6 +49,10 @@ function workers({body,swimmers,gauge,makers},camera) {
     trunk.y+=.185*high+.125*tide+.81*changes[0]*retrace;
     const retreat=Math.sin(Math.PI*reach);
     body.root.position.copy(home).addScaledVector(trunk,reach);
+    // Hover outside the support at rest. Raise the chin over the bow
+    // before reaching across it, leaving the planted pad in world space.
+    body.root.position.x+=.46*(1-reach)+.14*retreat;
+    body.root.quaternion.copy(trim).multiply(pitch.setFromAxisAngle(across,.29*reach));
     // Swing wide of the raised outer bracket when backing away from
     // the last glass stop. The fingers lead, then the right wing follows.
     body.root.position.x+=.218*second*(1-retrace)*retreat;
@@ -64,7 +69,7 @@ function workers({body,swimmers,gauge,makers},camera) {
     hold.wrist.lerp(vec(.59,-.55,-.635),1-reach);
     // Slide out under the wing before folding the hand back in.
     hold.wrist.addScaledVector(vec(.052,-.124,.16),retreat);
-    body.swim(4.2+.54*t,{energy:.23+.22*glad,right:.47+.11*reach,
+    body.swim(4.2+.54*t,{energy:.23+.22*glad,right:.47-.36*reach,
       held:{[gauge.side<0?'left':'right']:hold},
       gaze:[no-.12*reach+.16*shift*(1-follow)*reach,.18*high+.122*tide-.062*arc],
       spread:.45,point:.18*reach,bank:.024*Math.sin(t),look:.52+.2*reach});

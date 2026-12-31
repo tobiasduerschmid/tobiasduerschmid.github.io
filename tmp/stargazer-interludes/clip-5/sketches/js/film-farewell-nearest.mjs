@@ -46,18 +46,33 @@ export async function nearest(scene,seen) {
     one.root.updateMatrix();
     const there=hand(other,-1).applyMatrix4(one.root.matrix.clone().invert()), along=there.clone().sub(one.limbs.shoulder).normalize();
     // Between the two wrists lie two hands. Any nearer, and their spread fingers would go through each other.
-    return handAt(there.addScaledVector(along,-.68).add(vec(0,-.05,0)).toArray(),along.toArray(),[0,-1,.1],[1,-.5,.1],.05);
+    return handAt(there.addScaledVector(along,-.81).add(vec(0,-.05,0)).toArray(),along.toArray(),[0,-1,.1],[1,-.5,.1],.05);
   }
-  function swims(actor,t) {
-    const {one,size,name,follows,late}=actor, leader=follows?actors[follows]:actor, when=follows?t-behindBy(t,late,leader.goes):t, now=leader.course(when), {swim}=now;
+  function following(actor,t) {
+    const {follows,late}=actor, leader=follows?actors[follows]:actor;
+    const when=follows?t-behindBy(t,late,leader.goes):t, now=leader.course(when);
     const place=vec(...now.place), side=vec(1,0,0).applyQuaternion(now.turn);
     place.addScaledVector(side,-(actor.beside??0)*(1+.12*fade(leader.goes-2.9,leader.goes-1.6,t))).addScaledVector(vec(0,0,1).applyQuaternion(now.turn),(actor.behind??0)*(1-fade(leader.goes-.4,leader.goes+1.2,when)));
+    // The two friends pass above the child peering at the lamp.
+    if(leader.name==='puller')place.y+=.92*pulse(235.67,236.42,236.86,237.99,t);
+    return {leader,when,now,place,side};
+  }
+  function swims(actor,t) {
+    const {one,size,name,follows}=actor;
+    const {leader,when,now,place,side}=following(actor,t),{swim}=now;
     // Whoever is pulled along has let go before the other dives.
     // The child drives the first stroke. The adults answer in sequence.
     const release=Math.max(drum(0),leader.goes-1.88);
     const hold=poised(when,release), focus=ready(t);
-    const going=follows?fade(leader.goes-2.9,leader.goes-1.8,t):fade(release,leader.goes-1,when), calm=1-going, own=actor.number;
+    const going=follows?fade(drum(0)+.08,drum(0)+.97,t):fade(release,leader.goes-1,when), calm=1-going, own=actor.number;
     place.y+=.05*size*Math.sin(3.1*t+own)*calm*(1-.8*hold);
+    // Give the trailing tip of the lamp bearer's tail room to undulate
+    // as the child glides past and the catcher banks into the queue.
+    if(name==='child')place.y-=.21*pulse(233.84,234.38,234.57,235.16,t);
+    if(name==='catcher'){
+      place.y-=.33*pulse(230.62,231.25,231.94,232.75,t);
+      place.x-=.49*pulse(236.57,237.13,237.46,238.18,t);
+    }
     if(name==='child')place.y+=1.02*pulse(237.8,238.8,239.4,240.55,t);
     const gone=t<(actor.from??0)?0:dipped(place.y);
     stands(one,place.toArray(),now.nose,now.back,Math.max(.001,size*gone));
@@ -82,7 +97,16 @@ export async function nearest(scene,seen) {
   function whirls({one,goes:at,course,entry},i,t) {
     const release=243.8+whirl.wait*i, hold=poised(t,release), focus=ready(t,.62+.13*i);
     const off=fade(release,release+1,t), now=course(t), out=outOf(i,t), centre=middleAt(t);
-    const place=centre.clone().addScaledVector(out,whirl.radius);
+    const room=.066*pulse(234.45,234.92,235.42,236.16,t);
+    const place=centre.clone().addScaledVector(out,whirl.radius+room);
+    // Carry both partners over the bearer's wrist on the first orbit.
+    place.y+=1.22*pulse(229.35,230.15,236.35,237.67,t);
+    // Round the inside of the open wing at the back of the first turn.
+    // Both partners and their shared eyeline drift together.
+    const drift=pulse(230.36,231.29,231.74,232.88,t);
+    const inside=vec(.52,.31,-.28).multiplyScalar(drift);
+    place.add(inside);
+    centre.add(inside);
     // Nose to nose, leaning into the round. Then each swims for itself.
     const turn=bearing(out.clone().negate().setY(.10).toArray(),[-.45*out.z,1,.45*out.x+.55]);
     turn.slerp(bearing(entry.clone().sub(place).toArray(),[0,1,0]),focus).slerp(now.turn,off);
@@ -102,9 +126,13 @@ export async function nearest(scene,seen) {
   }
   return {
     /** Those who have a name, each as createBuilder() returns it. */
+    divers:[...pair,...Object.values(actors).map(actor=>({size:actor.size,from:actor.from,course(t){
+      const {now,place}=following(actor,t);
+      return {turn:now.turn,place:place.toArray()};
+    }}))],
     actors:Object.fromEntries(Object.entries(actors).map(([name,{one}])=>[name,one])),
     /** Rings in the water, as film-goodbyes.mjs gives them. */
-    dips:[...Object.values(actors),...pair].filter(({goes})=>goes).map(crossing),
+    dips:[...Object.values(actors),...pair].filter(({goes})=>goes).map(one=>crossing(one)),
     at(t,lamp) {
       lampAt.copy(lamp);
       for(const name of Object.keys(parts))swims(actors[name],t);

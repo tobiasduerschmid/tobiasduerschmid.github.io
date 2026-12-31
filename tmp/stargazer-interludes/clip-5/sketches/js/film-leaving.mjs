@@ -227,7 +227,7 @@ function practicals(scene,empty){
 
 // The lens, our Architect with the lamp, and the four at the right need their water for themselves.
 const onTheLanding=[[1.4,6.3,16.4,3.4],[1.7,6.3,13,3],[1,5.3,9,2.8],[-.5,4.2,5.2,2.8],[-1.6,3,2.4,2.4],[-1.3,4.1,10.5,2.8],[-.4,4.3,8,2.6],
-  [-1.2,4,5.5,2.4],[3.9,3.3,4.7,3.4],[10.3,2.6,5,2.4],[9.6,2.6,3,2],[8.4,3,6.8,3],[6.2,3.2,9,3],[3,3.6,9.4,3]].map(([x,y,z,radius])=>({at:vec(x,y,z),radius}));
+  [-5.5,4.3,10.6,3.4],[-7.6,3.7,8,3.3],[-1.2,4,5.5,2.4],[3.9,3.3,4.7,3.4],[10.3,2.6,5,2.4],[9.6,2.6,3,2],[8.4,3,6.8,3],[6.2,3.2,9,3],[3,3.6,9.4,3]].map(([x,y,z,radius])=>({at:vec(x,y,z),radius}));
 
 export async function leaving(tools,empty) {
   const {renderer,marks,capture}=tools;

@@ -9,6 +9,7 @@ import {between,comeCloser,handOn,idle} from './film-garden-hands.mjs';
 import {bearer,dayLooks,follower,nurslingAt,passing,rippleAt,stations} from './film-garden-places.mjs';
 import {nursling} from './film-garden-nursling.mjs';
 import {ripple} from './film-garden-ripple.mjs';
+import {strokeAt} from './film-garden-pressure.mjs';
 
 const {sin,exp}=Math;
 
@@ -29,34 +30,47 @@ const frets=(t,side,hard=0,right=0)=>({worry:(.32+.1*hard)*(1-.8*right),doubt:si
   joy:.2*right,love:.2*right,tilt:side*(.10+.12*hard),lens,show:.7});
 
 function lifter(one,plant){
-  const size=1.08, nose=[-.32,.05,.95], back=[-.05,1,-.05], grip=.42;
+  const size=1.08, nose=[-.32,.05,.95], back=[-.05,1,-.05], grip=.402;
   const {place}=plant.stem(grip,stands+.25);
   const here=over(place.toArray(),[-.33,-.40,-.80],nose,back,size);
   const move=actor(one,{size,looks:dayLooks.lifter,stations:stations([
     [,400,here.map((v,i)=>v-[.02,.16,.02][i]),nose,back],
     [406.7,410.6,here,nose,back],
-    [412.9,415.3,[here[0]-2.1,here[1]+.75,here[2]-1.5],[-.85,.10,-.45],[.1,1,.1]],
+    [412.4,415.3,[here[0]-2.1,here[1]+1.65,here[2]-1.5],[-.85,.10,-.45],[.1,1,.1]],
     [415.2,418.6,[-6.4,2.8,-3.3],undefined,undefined,2]
   ])});
   return {
     place(t){
-      plant.lean(leans(t));
+      plant.lean(leans(t),1-fade(412.63,413.44,t));
       move.place(t);
     },
     act(t,places){
-      const {place,under}=plant.stem(grip,leans(t));
-      const across=under.clone().cross(plant.stem(grip,leans(t)).runs);
+      const level=grip+.031*fade(.35,1.12,leans(t));
+      const {place,under,runs}=plant.stem(level,leans(t));
+      const across=under.clone().cross(runs);
       if(across.z<0)across.negate();
-      const at=place.clone().addScaledVector(under,.021);
+      const at=place.clone().addScaledVector(under,.105+.38*fade(412.5,413.08,t)).addScaledVector(across,-.29*fade(412.49,413,t));
       // The other palm stays beside the bud, ready to catch it, and touches it once it stands.
-      const bud=plant.stem(.60,leans(t)), near=.10-.045*pulse(411.5,411.9,412.2,412.6,t);
+      const bud=plant.stem(.60,leans(t)), near=.13-.030*pulse(411.5,411.9,412.2,412.6,t);
       const guard=bud.place.clone().addScaledVector(bud.under,-near);
-      const holds=()=>handOn(one,-1,'stem',{at:at.toArray(),along:across.toArray(),back:under.toArray()});
+      const holds=()=>handOn(one,-1,'flat',{at:at.toArray(),along:across.clone().lerp(runs,.558).toArray(),back:under.toArray()});
       const presses=()=>handOn(one,1,'bowl',{at:guard.toArray(),along:across.clone().addScaledVector(under,.25).toArray(),back:bud.under.clone().negate().toArray()});
       const works=1-fade(412.75,413.6,t);
-      if(works)comeCloser(one,-1,holds());
+      if(works){
+        // Let the shoulder ease back once the palm slides off the stem.
+        const home=one.root.position.clone();
+        comeCloser(one,-1,holds());
+        one.root.position.lerp(home,1-works);
+      }
+      one.root.position.y+=.82*pulse(412.55,413.27,414.25,415.6,t);
+      one.root.updateMatrix();
+      const release=between(holds(),idle(t),fade(413.04,413.88,t));
+      const retreat=vec(0,.10,-.36).multiplyScalar(pulse(412.61,413.01,413.68,414,t));
+      retreat.applyQuaternion(one.root.quaternion.clone().invert()).divide(one.root.scale);
+      retreat.x*=-1;
+      release.wrist.add(retreat);
       move.act(t,places,{look:.10,spread:.8,
-        held:{left:between(holds(),idle(t),fade(lets,413.7,t)),right:between(presses(),idle(t+2),fade(412.5,413.3,t))}},
+        held:{left:release,right:between(presses(),idle(t+2),fade(412.5,413.3,t))}},
         frets(t,1,pulse(408.75,409,410.6,411.4,t),pulse(411.7,412.3,413.6,414.4,t)));
     }
   };
@@ -67,24 +81,21 @@ function smoother(one,sand){
   const here=over(sand.at(0,first),[-.30,-.55,-.68],nose,back,size), [ax,az]=rippleAt.along;
   const move=actor(one,{size,looks:dayLooks.smoother,stations:stations([
     [,400,here,nose,back],
-    [414,416.6,[here[0]+1.7,here[1]+.9,here[2]-1.6],[.55,.22,-.8],[-.1,1,.3]],
-    [416.6,421.5,[here[0]+3.4,here[1]+1.5,here[2]-6.5],undefined,undefined,2]
+    [413.4,416.6,[here[0]+1.7,here[1]+1.95,here[2]-1.6],[.55,.22,-.8],[-.1,1,.3]],
+    [416.6,421.5,[here[0]+3.4,here[1]+2.15,here[2]-6.5],undefined,undefined,2]
   ])});
   const palm=vec();
   // The other hand stands on the sand beside it.
-  const rest=[rippleAt.at[0]-.42,rippleAt.at[1]-.42];
+  const [rx,ry,rz]=sand.support;
+  // Expect contact on the three working strokes, never on the return.
+  one.mesh.userData.pressing=t=>rippleAt.strokes.some(([from,to])=>from<=t&&t<=to)?sand.surface:null;
   let on;
   function sweep(t){
     // From -1 to 1 with pressure, and back a hand's breadth above the sand.
-    let lift=.10;
-    on=-1;
-    for(const [from,until] of rippleAt.strokes){
-      const forth=fade(from,until,t),home=fade(until,until+.95,t);
-      on+=2*(forth-home);
-      lift-=.10*(fade(from-.3,from,t)-fade(until,until+.35,t));
-    }
+    const motion=strokeAt(rippleAt.strokes,t);
+    on=motion.on;
     const [x,y,z]=sand.at(on,t);
-    return palm.set(x,y+.020+lift,z);
+    return palm.set(x,y+.0169+motion.lift+.09*fade(413,413.6,t),z);
   }
   return {palm,
     place(t){
@@ -97,18 +108,29 @@ function smoother(one,sand){
       one.root.updateMatrix();
     },
     act(t,places){
-      const strokes=()=>handOn(one,-1,'flat',{at:sweep(t).toArray(),along:[-.45,-.06,.8],back:[.05,1,.05]});
-      const props=()=>handOn(one,1,'flat',{at:[rest[0],sand.height(...rest)+.02,rest[1]],along:[-.75,-.1,.35],back:[0,1,.05]});
+      const strokes=()=>handOn(one,-1,'flat',{at:palm.toArray(),along:[-.45,0,.8],back:[0,1,0]});
+      const props=()=>handOn(one,1,'flat',{at:[rx,ry+.0164+.36*fade(413.03,413.49,t),rz],along:[-.75,0,.35],back:[0,1,0]});
       const gone=fade(413.1,414,t);
-      if(gone<1)comeCloser(one,-1,strokes());
-      move.act(t,places,{look:.10,spread:.84,held:{left:between(strokes(),idle(t),gone),right:between(props(),idle(t+3),fade(413.3,414.1,t))}},
+      if(gone<1){
+        const home=one.root.position.clone();
+        comeCloser(one,-1,strokes());
+        one.root.position.lerp(home,gone);
+      }
+      one.root.position.y+=.67*pulse(413.05,413.98,415,416.75,t);
+      one.root.updateMatrix();
+      // The long outer digit turns down when the wrist rolls. Lift the
+      // wrist through the roll before letting the free hand trail.
+      const raised=between(props(),idle(t+3),fade(413.3,414.1,t));
+      const lift=.16*pulse(413.31,413.55,413.8,414.16,t);
+      raised.wrist.add(vec(0,lift,0).applyQuaternion(one.root.quaternion.clone().invert()).divide(one.root.scale));
+      move.act(t,places,{look:.10,spread:.84,held:{left:between(strokes(),idle(t),gone),right:raised}},
         frets(t,-1,pulse(410,410.2,410.9,411.5,t),pulse(412.9,413.3,413.9,414.5,t)));
     }
   };
 }
 
 function lampBearer(one,parent){
-  const lamp=crookedLamp(parent,[0,0,0],2.2), move=actor(one,{size:1.08,stations:bearer,looks:dayLooks.bearer});
+  const lamp=crookedLamp(parent,[0,0,0],2.2), move=actor(one,{size:1.24,stations:bearer,looks:dayLooks.bearer});
   return {lamp,
     place(t){
       const {push}=move.place(t);
@@ -117,6 +139,7 @@ function lampBearer(one,parent){
     },
     act(t,places){
       const grip=lampGrip(lamp,one.root,'child',0,1);
+      grip.offset.add(vec(0,-.000464,0).applyQuaternion(lamp.quaternion));
       grip.wrist=vec(.40,-.40+.015*sin(1.3*t),-.80);
       grip.out=[1,-.47,-.06];
       lamp.position.copy(grip.wrist).applyMatrix4(one.root.matrix).sub(grip.offset);

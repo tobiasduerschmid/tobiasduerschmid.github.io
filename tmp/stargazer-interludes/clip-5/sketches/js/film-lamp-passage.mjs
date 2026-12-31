@@ -161,6 +161,8 @@ export function bearer({lamp,cast:{figure},glow},empty) {
     }
     target.negate().add(hold.offset).add(lamp.position);
     root.position.lerp(target,pick);
+    // Rise away from the rail with the empty hand after releasing the loop.
+    if(!empty)root.position.y+=.28*pulse(236.9,237.36,238,239.2,t);
     root.updateMatrixWorld(true);
     figure.face(empty?alone(t,camera,lamp.position):leaving(t,lamp.position));
     root.visible=empty?t>=278:t<254.36;
@@ -180,5 +182,5 @@ export function bearer({lamp,cast:{figure},glow},empty) {
       hold.out=hold.out.map((v,i)=>v+(pose.out[i]-v)*share);
     }
   }
-  return {at,dip:empty?null:[...[0,2].map(i=>course(dip).place[i]),dip]};
+  return {at,course,size:1.26,dip:empty?null:[...[0,2].map(i=>course(dip).place[i]),dip]};
 }

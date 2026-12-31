@@ -34,8 +34,11 @@ const stances=[
 function audience({keepClear}) {
   const rnd=lots(5119), all=[];
   const stand=(level,a,stance,{size,yaw=0,roll=0})=>{
-    const r=railAt(level)+stance.behind*size;
-    const place=vec(r*Math.sin(a),floors[level]+stance.high*(.55+.45*size),r*Math.cos(a));
+    // Leave a tail length before the balusters, including when the
+    // upper tier looks up and tails swing down past the deck.
+    const r=railAt(level)-size*(3.15-.35*stance.behind);
+    const high=floors[level]+stance.high*(.55+.45*size)+(level===0?1.65:level===2?-.92:.22);
+    const place=vec(r*Math.sin(a),high,r*Math.cos(a));
     const one={place,size,kind:stance.kind,yaw:a+yaw,climb:stance.climb,roll,number:3100+all.length*7,lot:rnd(),second:rnd()};
     all.push(one);
     return one;
@@ -49,28 +52,32 @@ function audience({keepClear}) {
       const kind=rnd();
       if(kind<.24){
         // Two who came together, their noses turned to one another.
-        const other=.84+.3*rnd(), wide=.74*(size+other), b=a+tau*wide/round;
+        const other=.84+.3*rnd(), wide=1.13*(size+other), b=a+tau*wide/round;
         const one=stand(level,a,stances[1],{size,yaw:-.40,roll:-.10}), two=stand(level,b,{...stances[1],climb:-.90},{size:other,yaw:.34,roll:.12});
         one.partner=two;two.partner=one;
         along+=wide;
       }else if(kind<.38){
         // A small one looks out below the rail, beside somebody big.
         stand(level,a,stance,{size,yaw:.16*(rnd()-.5)});
-        stand(level,a+tau*1.12/round,{kind:'folds',climb:-.82,behind:-.50,high:.92},{size:.58+.08*rnd(),yaw:-.12});
-        along+=1.1;
+        stand(level,a+tau*2.16/round,{kind:'folds',climb:-.82,behind:-.50,high:.92},{size:.58+.08*rnd(),yaw:-.12});
+        along+=2.16;
       }else stand(level,a,stance,{size,yaw:.44*(rnd()-.5),roll:.26*(rnd()-.5)});
       // Now and then nobody for a while.
-      along+=1.75+1.35*rnd()+(rnd()<.17?3+4.5*rnd():0);
+      along+=2.82+1.12*rnd()+(rnd()<.17?3+4.5*rnd():0);
     }
   });
   return all;
 }
 
 /** FEEL(t): what they feel, in the words of face(). STRENGTH of their lamps. LIGHTS: [{at,dark}], when something shines up from the ring. LOOKAT(t): a point they follow. */
-export function watchers(scene,{strength=.3,lights=[],lookAt,keepClear=()=>false,feel}={}) {
+export function watchers(scene,{strength=.3,lights=[],lookAt,keepClear=()=>false,feel,departure}={}) {
   const root=put(scene,new T.Group());
   root.name='The people on the galleries';
   const all=audience({keepClear});
+  if(departure)for(const one of all){
+    const dive=departure(one);
+    one.flight=t=>dive(t,pose(one,t));
+  }
   const batches=Object.entries(kinds).map(([kind,arms],i)=>{
     const members=all.filter(one=>one.kind===kind);
     return {members,draw:people(root,'architects',members,{...arms,level:0,strength:strength*(.9+.1*i),seed:907+17*i})};
@@ -81,7 +88,8 @@ export function watchers(scene,{strength=.3,lights=[],lookAt,keepClear=()=>false
     let open=0;
     for(const {at,dark=Infinity} of lights){
       const age=t-at-.75-.55*lot;
-      if(age>0)open=Math.max(open,fade(0,.8,age)*(1-.7*fade(dark+2,dark+6,t)));
+      const dim=Number.isFinite(dark)?fade(dark+2,dark+6,t):0;
+      if(age>0)open=Math.max(open,fade(0,.8,age)*(1-.7*dim));
     }
     // Every ten seconds or so somebody shifts its weight, each in its own time.
     const shifts=Math.sin(.21*t*(.8+.4*lot)+19*second), calm=Math.tanh(2.2*shifts);
@@ -101,11 +109,16 @@ export function watchers(scene,{strength=.3,lights=[],lookAt,keepClear=()=>false
     const share=fade(.15,.55,Math.sin(.17*t+9*one.lot)), [a,b]=glance(place,turn,one.partner.place,one.size);
     return [aside+share*(a-aside),lift+share*(b-lift)];
   }
-  return t=>{
+  function show(t,placed){
     for(const {members,draw} of batches){
       if(feel)draw.feel(feel(t));
-      members.forEach((one,i)=>draw.show(i,pose(one,t)));
+      members.forEach((one,i)=>{
+        const state=one.flight?placed(one,t):pose(one,t);
+        draw.show(i,state);
+      });
       draw.done();
     }
-  };
+  }
+  if(departure)show.divers=all;
+  return show;
 }

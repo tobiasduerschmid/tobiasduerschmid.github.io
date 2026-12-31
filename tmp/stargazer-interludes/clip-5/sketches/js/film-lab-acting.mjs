@@ -85,7 +85,7 @@ function leverHold(body,lever,upright){
   const grip=lever.localToWorld(vec(.107,.925,-.133)), aim=vec(-.06,.125,-.985).normalize();
   const palm=new T.Quaternion().setFromUnitVectors(vec(0,0,-1),aim).multiply(new T.Quaternion(0,1,0,0)).premultiply(upright);
   // The hand keeps its hold while the body turns round it.
-  return [grip.addScaledVector(aim.applyQuaternion(upright),-.071-.007*body.root.scale.x),palm];
+  return [grip.addScaledVector(aim.applyQuaternion(upright),-.082-.007*body.root.scale.x),palm];
 }
 
 /** Lets the body follow a hand that holds on to something, when the arm would be too short. HOLD of the right arm. */
@@ -133,6 +133,7 @@ export function architects({cast,anchor,meter},camera){
           const holds=Math.max(attend,fade(114,114.75,t));
           const lever=touchControl(body,1,...leverHold(body,meter.lever,upright[i]),holds), free=freeArm(t,guard,0);
           lever.wrist.lerp(free.wrist,1-holds);
+          lever.wrist.z+=.31*Math.sin(Math.PI*holds);
           lever.turn.slerp(free.turn,1-holds);
           lever.fingers=lever.fingers.map((joints,k)=>joints.map((angle,j)=>angle+(free.fingers[k][j]-angle)*(1-holds)));
           follow(body,lever,holds);
@@ -146,7 +147,8 @@ export function architects({cast,anchor,meter},camera){
         const hold=touchControl(body,arm,pad,palm,attend);
         // Flare the elbow to keep the back of the wrist clear as the pad presses.
         hold.out=[1,-.237,.625];
-        hold.wrist.lerp(vec(.54,-.372,-.575),1-attend);
+        hold.wrist.lerp(vec(.54,-.372,-.28),1-attend);
+        hold.wrist.z+=.20*Math.sin(Math.PI*attend);
         held[arm>0?'right':'left']=hold;
       }
       const no=shake(role==='right'?110.8:111.1,t,.62)+(role==='left'?shake(113.75,t,.35):0);

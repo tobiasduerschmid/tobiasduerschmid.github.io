@@ -65,7 +65,7 @@ function breathing(t,look,close,first,drop){
       look:.14+.37*look+.16*shelter,energy:.24+.18*lively-.24*shelter
     },
     little:{
-      at:[child[0]+.013*young+.03*shifts,child[1]+.023*Math.cos(.97*t),child[2]+.018*young-.012*shifts],
+      at:[child[0]+.065+.013*young+.03*shifts,child[1]+.023*Math.cos(.97*t),child[2]+.018*young-.012*shifts],
       lean:-.2+.056*Math.cos(.92*t)+.07*shifts+.1*close,forward:.03+.053*young-.055*look,
       gaze:[.197*startle+.104*shelter,-.094*look+.167*startle+.084*answer],
       cradle:{left:-.08-.17*startle+.153*answer,right:-.08-.116*startle+.117*answer},

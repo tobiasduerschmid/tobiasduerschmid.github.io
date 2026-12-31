@@ -11,13 +11,16 @@ import {windows} from './sequence.mjs';
 const string={type:'string'}, flag={type:'boolean'};
 const {values}=parseArgs({options:{
   script:{...string,default:'film-ember-dialogue-v3'},shots:string,from:string,to:string,fps:string,
-  actor:string,level:string,individual:flag,'sample-only':flag,live:flag,json:flag,help:flag
+  actor:string,level:string,individual:flag,'sample-only':flag,live:flag,json:flag,help:flag,aliens:flag,gpu:flag
 }});
 if(values.help){
   console.log(`node tools/contacts/verify.mjs [--script film-ember-dialogue-v3] [--shots 8-10,40]
   [--from seconds] [--to seconds] [--fps 24] [--live [--level 0|1|2]] [--json]
-  [--individual] [--actor "name fragment"] [--sample-only]
+  [--aliens] [--individual] [--actor "name fragment"] [--sample-only] [--gpu]
 All visible actors and moving props are checked by default.
+--aliens checks whole aliens against other performers and objects, excluding
+  joints within a single rig, its fitted clothing and the seated crew.
+--gpu requests hardware WebGL instead of software rendering.
 --individual omits instanced schools. --sample-only skips motion between poses.
 Use --json for newline-delimited witnesses and shot totals on standard output.`);
   process.exit(0);
@@ -30,14 +33,14 @@ if(timeline.problems.length)throw Error('Incomplete timeline '+JSON.stringify(ti
 const runs=windows(timeline.scenes,{
   shots:values.shots,from:Number(values.from??0),to:Number(values.to??timeline.length),fps:Number(values.fps??24)
 });
-const palettes=runs.some(run=>/saloon|opening|crew|lounge/.test(run.scene))
+const palettes=!values.aliens&&runs.some(run=>/saloon|opening|crew|lounge/.test(run.scene))
   ?JSON.parse(execFileSync('python3',['-B',fileURLToPath(new URL('./palettes.py',import.meta.url))])):{};
-const options={palettes,individual:values.individual,actor:values.actor,sampleOnly:values['sample-only'],live:values.live};
+const options={palettes,aliens:values.aliens,individual:values.individual,actor:values.actor,sampleOnly:values['sample-only'],live:values.live};
 if(values.level!==undefined&&(!values.live||!/^([012])$/.test(values.level)))throw Error('Use --level 0, 1 or 2 with --live');
 const chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const browser=await chromium.launch({
   executablePath:process.env.CHROME_PATH||(existsSync(chrome)?chrome:undefined),
-  args:['--mute-audio','--use-angle=swiftshader','--enable-unsafe-swiftshader']
+  args:['--mute-audio',...(values.gpu?['--enable-gpu',...(process.platform==='darwin'?['--use-angle=metal']:[])]:['--use-angle=swiftshader','--enable-unsafe-swiftshader'])]
 });
 let actors=0,contacts=0,poses=0;
 const names=new Set();

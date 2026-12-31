@@ -2,7 +2,7 @@
 // The length of every finger, its joints and most of its inner side stay where they were, because lamps, panes and other hands were fitted to them.
 import * as T from '/three/three.module.js';
 
-const FIRST = 7, SIDE = 25, SHOWN = .75;      // the first finger bone of a side, the bones of a side, and how much of the inner side stays as it was
+const FIRST = 7, SIDE = 25;
 const { min, max } = Math, soft = (a, b, x) => { const t = min(1, max(0, (x - a)/(b - a))); return t*t*(3 - 2*t); };
 /** Radius of a finger at the share S of its length: full at the root, slender in the middle, a round pad at the end. */
 const plump = s => .0205 - .0050*soft(0, .55, s) + .0012*soft(.62, .86, s);
@@ -43,7 +43,10 @@ export function softHands(shape, bones, amount) {
       radial.copy(p).sub(foot);
       const old = max(radial.length(), 1e-5);
       radial.divideScalar(old);
-      const inner = 1 - SHOWN*soft(.1, -.6, radial.dot(link.back)), web = soft(1.02, 1.32, old/thickness), k = amount*share*inner*(1 - web)*soft(.075, .145, s);      // the skin between two fingers belongs to neither
+      // The lateral edges, inner pads and webbing are the fitted contact
+      // surface. Soften the dorsal contour without thickening the grip.
+      const dorsal = soft(.25, .85, radial.dot(link.back)), web = soft(1.02, 1.32, old/thickness);
+      const k = amount*share*dorsal*(1 - web)*soft(.075, .145, s);
       p.addScaledVector(radial, (thickness - old)*k);
       n.lerp(radial, .8*k).normalize();
       p.x *= mirror; n.x *= mirror;

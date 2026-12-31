@@ -66,5 +66,6 @@ export function feedback(geometry,source,attributes=['position']){
     if(gl.getError()!==gl.NO_ERROR||gl.isContextLost())throw Error('Pose feedback failed');
     return out;
   }
-  return {gl,location,bind,use,read};
+  const active=name=>gl.getAttribLocation(p,name)>=0;
+  return {gl,location,active,bind,use,read};
 }

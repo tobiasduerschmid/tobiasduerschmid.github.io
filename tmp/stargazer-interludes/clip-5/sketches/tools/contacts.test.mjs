@@ -2,10 +2,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {surface,topology} from './contacts/surface.mjs';
-import {crossings,examine,worldPoints} from './contacts/contacts.mjs';
+import {crossings,examine,reachesBed,worldPoints} from './contacts/contacts.mjs';
 import {humanParts,partition,swimmerParts} from './contacts/skin.mjs';
 import {motion,exposedScenes} from './contacts/motion.mjs';
 import {exposures,windows} from './contacts/sequence.mjs';
+import {confirmInterval} from './contacts/interval.mjs';
 import {blend} from './contacts/shape-keys.mjs';
 import {identity,instances,unpack,snapshot} from './contacts/batch.mjs';
 
@@ -20,6 +21,61 @@ function limb(points=finger,options={}){
 }
 const prop=sheet=>({key:sheet.label,extent:sheet.extent,resolve:()=>sheet});
 const offset=(v,dz)=>v.map((value,k)=>k%3===2?value+dz:value);
+
+test('contact replay distinguishes a curved path over a rail from a strike between clean frames',async()=>{
+  const end=1/24,world={};
+  function sample(arch){
+    return (t,start,lenses)=>{
+      const [[,history]]=lenses.frame(world);
+      const x=arch*Math.sin(Math.PI*t/end);
+      const tip=finger.map((v,i)=>i%3===2?v*.01:v);
+      const raised=offset(tip,-3+6*t/end).map((v,i)=>i%3===0?v+x:v);
+      const events=history.sample([limb(raised)],[prop(sheet())]);
+      return {includes:hit=>history.includes(hit.keys),contacts:events.map(c=>({...c,time:start+(t-start)*c.fraction}))};
+    };
+  }
+  const primary=exposedScenes();
+  sample(0)(0,0,primary);
+  const candidate=sample(0)(end,0,primary);
+  assert.equal(candidate.contacts.length,1);
+  assert.deepEqual(await confirmInterval(0,end,candidate,sample(5)),[]);
+  const through=await confirmInterval(0,end,candidate,sample(0));
+  assert.ok(through.some(c=>Math.abs(c.time-end*(3-.01)/6)<1e-6));
+});
+
+test('replay follows the two participants even as unrelated props leave the shot',async()=>{
+  const suspect={checked:1,solids:2,contacts:[{time:.01,keys:['hand','rail']}]};
+  const scene=keys=>()=>({checked:1,solids:keys.length-1,contacts:[],includes:hit=>hit.keys.every(k=>keys.includes(k))});
+  assert.deepEqual(await confirmInterval(0,1/24,suspect,scene(['hand','rail'])),[]);
+  await assert.rejects(confirmInterval(0,1/24,suspect,scene(['wing','rail','bud'])),/changed/);
+  await assert.rejects(confirmInterval(0,1/24,suspect,scene(['hand','pane','bud'])),/changed/);
+});
+
+test('a fitted collar belongs to one wearer and remains solid to a second alien',()=>{
+  const root={},wearer={parent:root};
+  const worn=prop({...sheet(),wearer});
+  const head={limb:false,fullBody:true,external:true,part:'trunk'};
+  const owner=limb(finger,{...head,skin:wearer});
+  const visitor=limb(finger,{...head,skin:{parent:root},owner:'guest'});
+  assert.equal(examine([owner],[worn]).length,0);
+  assert.equal(examine([visitor],[worn]).length,1);
+  // Two characters sharing one instanced draw must not share exemptions.
+  const batch={};
+  const a=limb(finger,{...head,skin:batch,owner:'school#0'});
+  const b=limb(plate,{...head,skin:batch,owner:'school#1'});
+  assert.equal(examine([a,b],[]).length,1);
+});
+
+test('a hand pressing sand must reach the surface without sinking through it',()=>{
+  const horizontal=vertices=>vertices.map((v,i)=>vertices[i%3===0?i:i%3===1?i+1:i-1]);
+  const bed=sheet(horizontal(plate)),tip=distance=>limb(horizontal(offset(finger,1+distance)));
+  const pad=tip(.001),original=pad.xyz.slice();
+  assert.equal(reachesBed([pad],bed,.005),true);
+  assert.deepEqual(pad.xyz,original);
+  assert.equal(examine([pad],[prop(bed)]).length,0);
+  assert.equal(reachesBed([tip(.007)],bed,.005),false);
+  assert.equal(examine([tip(-.001)],[prop(bed)]).length,1);
+});
 
 test('a finger passing through a thin instrument identifies both surfaces in world space',()=>{
   const hits=examine([limb()],[prop(sheet())]);

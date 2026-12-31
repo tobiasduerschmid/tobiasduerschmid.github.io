@@ -105,10 +105,12 @@ export async function createPair({ renderer, where = stand, atPane = true } = {}
       palmInPalm.copy(hands).multiply(small);
       small_();
     }
+    const fingers=straighter(tighter(hold.big,squeeze?.big),opens);
+    if(gesture?.thumbSpread)fingers[5]=[fingers[5][0]+gesture.thumbSpread,...fingers[5].slice(1)];
     big.swim(seconds, { energy:gesture?.big.energy??.10, look:gesture?.big.look??0,
       gaze:gesture?.big.gaze, cradle:gesture?.big.cradle??{ left:-.30, right:-.12 },
       right:.128+.012*Math.sin(.92*seconds), spread:.75,
-      held:{ left:heldAt(hands, bodies[0], straighter(tighter(hold.big, squeeze?.big), opens), { left:true, out:gesture?.big.elbow ?? where.big.elbow }) } });
+      held:{ left:heldAt(hands, bodies[0], fingers, { left:true, out:gesture?.big.elbow ?? where.big.elbow }) } });
   }
   function take(level) { drawn = level; big.draw(level); little.draw(level); }
   pose(0);

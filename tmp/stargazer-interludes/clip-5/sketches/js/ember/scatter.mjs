@@ -44,6 +44,9 @@ export function scatter(scene, count, label) {
   });
   const volume = new T.Mesh(geometry,material);
   volume.name = label;
+  // The camera-facing quad represents scattered light, including the glow
+  // around the brass cups. The cups themselves are tested separately.
+  volume.userData.solid = false;
   volume.frustumCulled = false;
   volume.renderOrder = 42;
   scene.add(volume);

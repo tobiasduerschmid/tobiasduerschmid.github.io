@@ -15,14 +15,14 @@ export const joyAt=t=>.56+.13*fade(229.5,236,t)+.12*fade(drum(0),drum(3),t);
 
 // The stroke and glide put the crossing a little short of the final station.
 // Only the swimmer touching the brine starts a ripple.
-export function crossing({course,goes,size}) {
+export function crossing({course,goes,size},sample=t=>course(t).place) {
   let lo=goes-1, hi=goes+1.9;
   while(hi-lo>1/96) {
     const t=(lo+hi)/2;
-    if(course(t).place[1]>surface)lo=t;
+    if(sample(t)[1]>surface)lo=t;
     else hi=t;
   }
-  const [x,,z]=course(hi).place;
+  const [x,,z]=sample(hi);
   return [x,z,hi,.05+.045*size];
 }
 
@@ -39,7 +39,7 @@ export const parts={
     [0,229.3,.70,.33,8.8,[-.7,-.1,.7]],[230.6,232.9,.60,.39,8.4,[-.75,-.1,.6]],[233.6,236.4,.27,.26,8.71,[-.6,-.2,.7]]]},
   puller:{number:61,size:1.10,into:[-.81,2.51],goes:drum(9)+.09,from:237.9,wait:[-1.44,5.36,11.4],settle:[238.23,240.43],way:[
     [0,238.2,-.32,.50,5.2,[1,.05,.25]]]},
-  pulled:{number:88,size:1.0,follows:'puller',late:.2,beside:1.38,behind:1.4,from:238.2}
+  pulled:{number:88,size:1.0,follows:'puller',late:.2,beside:1.76,behind:1.56,from:238.2}
 };
 // Two who whirl round one another. The middle between them goes [second, across, down, distance].
 export const whirl={numbers:[37,42],size:1.04,radius:1.16,middle:[[229.3,.12,.52,8.4],[232.5,.10,.41,8.7],[235.2,.21,.33,7.3],[238,.07,.02,7.07],[240.73,.026,.06,11.22]],goes:246.6,wait:1.5,apart:2.1,into:[-4.1,1.3]};

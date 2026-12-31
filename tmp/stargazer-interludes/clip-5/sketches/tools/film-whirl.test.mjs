@@ -34,6 +34,19 @@ test('Everybody pushes every two and a half to five and a half seconds, each at 
   }
 });
 
+test('the approaching school is already gliding when the hull comes into view',()=>{
+  // The outside view sees the same swimmers before the cabin clock reaches zero.
+  for(const [i,course] of courses.entries()){
+    let before=course(-14);
+    for(let frame=1;frame<=14*24;frame++){
+      const t=-14+frame/24,now=course(t);
+      assert.ok(before.place.distanceTo(now.place)>1e-5,'stalled swimmer '+i+' at '+t);
+      assert.ok(before.nose.angleTo(now.nose)<.1,'heading snapped on swimmer '+i+' at '+t);
+      before=now;
+    }
+  }
+});
+
 test('They surge with a push and slow in the glide, and never jump',()=>{
   courses.forEach((course,i)=>{
     const all=Array.from({length:seconds/step},(_,k)=>speed(course,k*step));

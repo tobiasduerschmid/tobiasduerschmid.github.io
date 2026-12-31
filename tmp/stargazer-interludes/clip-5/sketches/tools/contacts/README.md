@@ -1,4 +1,4 @@
-# Limb contacts in a moving shot
+# Contacts across the film
 
 Run from `sketches` with the local Clip 5 studio serving the same checkout at `127.0.0.1:4795`. The sequence check needs Playwright and a WebGL 2 browser. It uses software rendering and does not play or record the film. It looks for Chrome in Applications on macOS and otherwise uses Playwright's Chromium. Set `CHROME_PATH` to choose a different executable. Crew shots also need Python, NumPy and the original seated cast archives used by the film tools.
 
@@ -12,6 +12,24 @@ Run from `sketches` with the local Clip 5 studio serving the same checkout at `1
 6. Review the action in the lens for a convincing hold, skin contact, relaxation on release, inertia and clear silhouettes. A clean intersection check alone cannot tell whether a hand is hovering over a handle.
 
 ## Commands
+
+Run the complete alien regression suite with the studio serving this checkout. It visits every shot, including all outgoing dissolves, at 24 fps in the master and all three live settings. It also checks between frames. The four runs are serial and can take several hours. Set `CONTACT_GPU=1` to use hardware WebGL. For an individual run add `--test-name-pattern=master` or `--test-name-pattern='live 2'` before the test file.
+
+```sh
+CONTACT_GPU=1 node --test tools/contacts/film.test.mjs
+CONTACT_GPU=1 node --test --test-name-pattern='trial pool|departing gallery|approaching ship|gardener' tools/contacts/film.test.mjs
+node --test tools/contacts*.test.mjs tools/garden-pressure.test.mjs
+node tools/contacts/verify.mjs --aliens --gpu --shots 15-16 --fps 24
+node tools/contacts/verify.mjs --aliens --gpu --shots 35 --from 406.1 --to 417 --fps 24
+```
+
+The full suite fails on a missing shot, incomplete frame count, lost cast in a populated shot, a penetration, or an error in the checker. The `--aliens` filter covers whole alien bodies, including the head, against scenery, props and other performers. It excludes the seated human cast and contacts within the same rig. Use the unfiltered checker for self-intersections. A mounted ornament follows the same stroke and neck motion as its wearer and remains solid against every other swimmer. The lamp hoop, moving bowl, flower and deforming sand are still tested against the hands.
+
+In shot 35 the two hands must also reach the bed during each working stroke. The test sweeps a copy of the posed fingers 5 mm down towards the displaced sand. A miss means the hand is hovering. The real fingers still have to pass the ordinary penetration check. Returns and releases are free to lift. The fast pressure tests check that the ridges stay clear of the other hand.
+
+For a crossing strictly between frames the checker replays the interval at least four times more finely and at a minimum of 120 Hz. Each shorter interval also uses swept triangles. It checks the same two participants in the same lens at both endpoints. This removes false alarms where a straight chord cuts through a rail on the inside of a turn. Frame contacts remain failures. Review the witness on the current set before changing the motion. Geometry alone cannot assess whether a grip looks convincing.
+
+Other focused checks are available below.
 
 ```sh
 node --test tools/contacts.test.mjs tools/contacts-scene.test.mjs
