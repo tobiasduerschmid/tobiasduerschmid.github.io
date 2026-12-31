@@ -182,6 +182,10 @@ export function bearer({lamp,cast:{figure},glow},empty) {
     root.position.lerp(target,pick);
     // Rise away from the rail with the empty hand after releasing the loop.
     if(!empty)root.position.y+=.28*pulse(236.9,237.36,238,239.2,t);
+    // Clear the finial during the low pass and approach the loop from
+    // above. Settle back onto the fitted hold before the fingers close.
+    else root.position.y+=.38*pulse(279.64,280.38,280.78,281.56,t)
+      +.19*pulse(287.34,288.03,288.42,289.04,t);
     root.updateMatrixWorld(true);
     figure.face(empty?alone(t,camera,lamp.position):leaving(t,lamp.position));
     root.visible=empty?t>=278:t<254.36;

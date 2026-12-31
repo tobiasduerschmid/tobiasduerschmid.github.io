@@ -65,7 +65,13 @@ export function goodbyes(scene,{keep=[]}={}) {
       // Leave a lane behind the two friends who swim in hand in hand.
       place.y+=.92*fade(2.2,.5,Math.hypot(place.x+7.4,place.z-11.6))*(1-going);
     }
-    const gone=1-fade(surface-.35,surface-1.25,place.y), kept=size*gone;
+    // Keep the three leading lanes parallel after their simultaneous entry.
+    // The outside swimmer used to coast diagonally across the catcher's path.
+    if(one.name==='first'&&place.y<surface){
+      const dx=place.x-x;
+      place.x=x+.32*Math.tanh(dx/.32);
+    }
+    const kept=belowView(place.y,size)?0:size;
     if(one.friend)target.lerp(one.friend.place,(1-focus)*(.4+.6*fade(-.6,.1,Math.sin(.7*t+9*lot))));
     const wings=.10*sway;
     bodies.set(one,{place:place.clone(),turn:turn.clone(),size,own:course.own,energy:swim.energy});
@@ -96,10 +102,12 @@ export function goodbyes(scene,{keep=[]}={}) {
       const r=Math.hypot(point.x/1.12,point.z/.89);
       const edge=8.12+5.5*fade(surface-1.16,surface+1.9,base.y);
       if(r>edge){point.x*=edge/r;point.z*=edge/r;}
-      size=one.size*(1-fade(surface-.61,surface-1.72,point.y));
+      size=belowView(point.y,one.size)?0:one.size;
     }
     const bank=fade(7.55,10.3,Math.hypot(point.x/1.12,point.z/.89));
-    point.y=Math.max(point.y,surface-2+bank*(3.07+1.25*size));
+    // Only the bank is solid. A floor under the entire opening forces
+    // full-sized divers into the same plane once they enter the brine.
+    if(bank)point.y=Math.max(point.y,surface-2+bank*(3.07+1.25*size));
     if(one.flight)return size;
     // Keep the whole tail inside the gallery, even when neighbouring
     // swimmers force the first row back toward the outer rail.
@@ -120,7 +128,7 @@ export function goodbyes(scene,{keep=[]}={}) {
       if(one.name==='solo'){
         const {place,turn}=one.course(t);
         const present=one.from?fade(one.from-.45,one.from+.46,t):ready(t);
-        const gone=one.until?fade(one.until,one.until+.32,t):fade(surface-.35,surface-1.25,place[1]);
+        const gone=one.until?fade(one.until,one.until+.32,t):Number(belowView(place[1],one.size));
         const scale=present*(1-gone);
         return {place:vec(...place),turn,size:one.size*scale};
       }
@@ -128,7 +136,8 @@ export function goodbyes(scene,{keep=[]}={}) {
       const state=one.flight(t);
       state.size=(state.size??one.size)*ready(t);
       return state;
-    },constrain,{rate:5,clearance:[1.37,.73,.82]});
+    },constrain,{rate:7,clearance:[1.37,.73,.82],
+      fixed:one=>one.name==='solo'||one.name==='first'||one.name==='bearer'||!!one.carrier});
   }
   // Keep each swimmer's clearance through the push. Interpolating into the
   // next avoidance move during the rest can make a neighbour start early.
@@ -136,11 +145,7 @@ export function goodbyes(scene,{keep=[]}={}) {
     const d=t-drum(0);
     const at=drum(0)+d*fade(.18,.84,Math.abs(d));
     const actor=one.flight?one.flight(t):pose(one,t);
-    const depth=actor.place.y;
     space(one,at,actor);
-    // The clearance solver treats the bank as solid. Release that constraint
-    // below the interface so a diver can carry its whole tail through.
-    actor.place.y+=(depth-actor.place.y)*fade(surface-.43,surface-1.84,depth);
     actor.size=belowView(actor.place.y,one.size)?0:one.size;
     return actor;
   }

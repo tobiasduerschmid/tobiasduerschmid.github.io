@@ -97,6 +97,11 @@ export function watchers(scene,{strength=.3,lights=[],lookAt,keepClear=()=>false
     standing(yaw,one.climb+.05*Math.sin(.5*own)-.13*open*(1-second)+.05*calm,one.roll+.07*calm,turn);
     place.copy(one.place).add(ahead.set(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(size*(.05*calm+.16*open)));
     place.y+=.035*Math.sin(.7*own)+.06*open;
+    // On the second flash the front pair floats up together, leaving
+    // room for a celebrating swimmer's tail below their open hands.
+    if(lights.length>1&&(one.number===3121||one.number===3128)){
+      place.y+=.68*fade(lights[1].at+.3,lights[1].at+2.5,t);
+    }
     const beat=.09*Math.sin(.52*own+5*second);
     return {place,turn,own,energy:.16+.14*second,bend:.35*(lot-.5)+.08*calm,look:clamp(.25+.4*second+.3*open),
       wings:[-.20+.3*lot+beat+.40*open,-.20+.3*second-beat+.40*open],head:headOf(one,t),

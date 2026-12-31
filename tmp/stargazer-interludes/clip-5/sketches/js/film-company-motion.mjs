@@ -91,9 +91,9 @@ const offsets=[0,1.57,2.52],radii=[1.22,.56,.65];
 // displacement of each course, never a replacement for its wing stroke,
 // gaze or a choreographed embrace. Retain corrections through a turn and
 // sample them on the absolute clock so seeking cannot change the motion.
-export function audienceClearance(cast,start,end,pose,limit,{rate=3,clearance=[1.29,.66,.76]}={}){
+export function audienceClearance(cast,start,end,pose,limit,{rate=3,clearance=[1.29,.66,.76],fixed=one=>!!one.name}={}){
   const lanes=cast.map(one=>({one,at:vec(),base:vec(),tail:vec(),drift:vec(),
-    clearance,keys:[],fixed:!!one.name}));
+    clearance,keys:[],fixed:fixed(one)}));
   const steps=Math.ceil((end-start)*rate),memory=Math.pow(.88,3/rate);
   for(let i=0;i<=steps;i++){
     const time=start+(end-start)*i/steps;

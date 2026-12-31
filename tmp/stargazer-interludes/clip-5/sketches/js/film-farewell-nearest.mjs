@@ -33,7 +33,15 @@ export async function nearest(scene,seen) {
     const one=await swimmer(scene,{number,kind:'architects',at:[0,4,0],size:whirl.size,level:1,strength:1.25,transmission:.8,posture:{held:{left:round,right:round}}});
     const route=leavingWhirl(i,seen,one);
     const [x,z]=route.into;
-    pair.push({...route,one,entry:vec(x,surface-.4,z)});
+    // Round the follower on the outside, then keep the inner partner
+    // west of the parent carrying the small passenger below the surface.
+    const course=t=>{
+      const pose=route.course(t);
+      pose.place[0]-=i?.67*pulse(245.65,246.93,248.06,249.7,t)
+        :.92*fade(surface-.25,surface-3.4,pose.place[1]);
+      return pose;
+    };
+    pair.push({...route,one,course,entry:vec(x,surface-.4,z)});
   }
   const middleAt=middleOf(seen);
 
@@ -53,6 +61,13 @@ export async function nearest(scene,seen) {
     place.addScaledVector(side,-(actor.beside??0)*(1+.12*fade(leader.goes-2.9,leader.goes-1.6,t))).addScaledVector(vec(0,0,1).applyQuaternion(now.turn),(actor.behind??0)*(1-fade(leader.goes-.4,leader.goes+1.2,when)));
     // The two friends pass above the child peering at the lamp.
     if(leader.name==='puller')place.y+=.92*pulse(235.67,236.42,236.86,237.99,t);
+    // Skirt the clasped family's wing, then fan apart below the brine.
+    // Keep both entry marks fixed for the wakes and reserve the same
+    // curved paths when the surrounding swimmers plan their approaches.
+    if(actor.name==='child')place.x-=.34*pulse(242.08,242.59,242.78,243.12,t);
+    const spread=fade(surface+.02,surface-3.2,place.y);
+    if(actor.name==='child')place.x+=.91*spread;
+    if(actor.name==='catcher')place.x-=.93*spread;
     return {leader,when,now,place,side};
   }
   function swims(actor,t) {

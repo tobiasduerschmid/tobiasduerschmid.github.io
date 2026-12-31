@@ -59,9 +59,13 @@ function check(name,quality,range={}){
 
 // Short checks that can run independently while staging a change.
 // The full passes below also exercise the lead-in, release and other lenses.
+check('second flash leaves room for the tail under the spectators’ hands','master',{shots:'14',from:140.63,to:146.38});
 check('trial pool head clears the brass controls','master',{shots:'15',from:148.465,to:148.7});
 check('departing gallery leaves room for the turning pair’s tails','master',{shots:'22',from:231.35,to:231.61});
+check('divers stay apart as wings and tails pass below the brine','master',{shots:'22',from:242.5,to:249.55});
 check('departing gallery clears the other divers on both sides of the cut','master',{shots:'22-23',from:251.34,to:252.13});
+check('returning hand clears the landing','master',{shots:'26',from:280.46,to:280.65});
+check('returning thumb clears the lamp before the grasp','master',{shots:'26',from:288.08,to:288.41});
 check('approaching ship has room for the first wingbeats','master',{shots:'32',from:334.84,to:335.78});
 check('gardener presses and releases the disturbed sand','master',{shots:'35',from:412.45,to:413.91});
 for(const quality of ['master',0,1,2]){
