@@ -112,8 +112,36 @@ function checkPose(matrices, time, reach) {
   }
 }
 
+test('The asking hand clears the head, slows into contact and stays planted through the reply', async () => {
+  const { arms } = await import('../../js/voidbound/other-astronomers/builder-arms.mjs');
+  const { stoneGesture, touched } = await import('../../js/voidbound/other-astronomers/reef-reach.mjs');
+  const actor = arms(bones, { side:'right' });
+  const hand = skin.filter(p => p.x > 0);
+  function pose(time) {
+    const { hand:at, right, spread } = stoneGesture(time, 0);
+    const free = { reach:.05, spread, point:0, palm:0, look:.08 };
+    actor.pose(time, { ...free, reach:right, at }, free);
+    checkPose(actor.matrices, time, right);
+    return hand.map(p => deform(p,actor.matrices));
+  }
+  function travel(a,b) {
+    return a.reduce((max,p,i) => Math.max(max, Math.hypot(p.x-b[i].x,p.y-b[i].y,p.z-b[i].z)),0);
+  }
+  const start = pose(-1);
+  let previous = start;
+  for (let frame = -59; frame <= touched*60; ++frame) {
+    const current = pose(frame/60);
+    const step = travel(previous,current);
+    assert.ok(step < .05, `Hand jumped ${step} m on frame ${frame}`);
+    if (frame === touched*60) assert.ok(step < .001, 'Fingers ease to a stop');
+    previous = current;
+  }
+  assert.ok(travel(start,previous) > 1, 'The hand must extend from its trailing position');
+  for (const seconds of [1, 5, .25]) assert.ok(travel(previous,pose(touched+seconds)) < .0001);
+});
+
 for (const [action,spread,palm,point] of [
-  ['reaching for the stone', .8, 0, 0], ['asking a question', .72, .15, 0],
+  ['extending a relaxed arm', .8, 0, 0], ['asking a question', .72, .15, 0],
   ['opening the palm', .57, .6, 0], ['touching a pane', .75, 1, 0],
   ['pointing', 1, 0, 1], ['folding the fingers', 0, 0, 0],
 ]) {
@@ -356,3 +384,40 @@ async function checkGlassGestures(surface) {
 test('Neither thumb buckles or splits where it joins the palm during either glass shot', () => checkGlassGestures(thumbWebs));
 
 test('The six digits stay clear of each other through the pinches, exchanges and releases', () => checkGlassGestures(fingerSurfaces));
+
+test('Both hands wrap the ascent rail and clear it before the swimmer crosses into the next bay', async () => {
+  const T = await import('../../js/vendor/three/0.185.1/three.module.min.js');
+  const { arms } = await import('../../js/voidbound/other-astronomers/builder-arms.mjs');
+  const { station, swimFree } = await import('../../js/voidbound/other-astronomers/vessel-swim.mjs');
+  const { moments } = await import('../../js/voidbound/other-astronomers/launch-path.mjs');
+  const { crew } = JSON.parse(readFileSync(join(folder,'vessel.json')));
+  const seat = station(crew,-Math.PI/4), swimmer = seat.base.clone(), rig = arms(bones);
+  const point = new T.Vector3(), fingers = fingerSurfaces(T), web = thumbWebs(T);
+  function at(time) {
+    const { grip } = swimFree(seat,swimmer,time);
+    rig.pose(time,{}, {},grip);
+    swimmer.updateMatrix();
+    fingers(rig.matrices,time);
+    web(rig.matrices,time);
+    checkPose(rig.matrices,time,'rail');
+    // Measure the deforming skin against the 104 mm tube in the hull's
+    // frame. Each hand should touch both the inner and outer half.
+    const closest = [Infinity,Infinity,Infinity,Infinity];
+    for (const vertex of skin) {
+      point.copy(deform(vertex,rig.matrices)).applyMatrix4(swimmer.matrix);
+      const across = Math.hypot(point.x,point.z)-crew.radius;
+      const gap = Math.hypot(across,point.y-crew.height)-.052;
+      const face = (vertex.x<0 ? 2 : 0) + (across<0 ? 1 : 0);
+      closest[face] = Math.min(closest[face],gap);
+    }
+    assert.ok(closest.every(gap => gap >= 0), 'Hand crossed the rail at '+time);
+    return closest;
+  }
+  const held = at(moments.out);
+  assert.ok(held.every(gap => gap < .005), 'Both hands must curl around the tube');
+  for (let frame=1; frame<=138; ++frame) at(moments.out+frame/60);
+  const bearing = Math.atan2(swimmer.position.x,swimmer.position.z);
+  assert.ok(Math.abs(bearing-seat.bearing) > Math.PI/12, 'Swim past the dividing rib');
+  assert.ok(swimmer.position.y > crew.height, 'Glide above the rail');
+  assert.deepEqual(at(moments.out-1),held,'Seeking back to ascent must restore the same grip');
+});

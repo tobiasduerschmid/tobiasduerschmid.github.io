@@ -1,7 +1,9 @@
+import { wallSide } from '../../js/voidbound/other-astronomers/glass-contact-sheet.mjs';
+
 // A JPEG encoder can successfully encode a cleared WebGL buffer. Examine the
 // decoded image, including every individual plate on the contact sheet.
 export function checkPrint(name,{data,width,height}) {
-  const side = name === 'small' ? 4 : 1;
+  const side = name === 'small' ? wallSide : 1;
   if (!width || !height || data.length!==width*height*4) throw Error('Incomplete print '+name);
   for (let row=0;row<side;row++) for (let col=0;col<side;col++) {
     let low=255, high=0;

@@ -1,5 +1,5 @@
 // The shot 'mind': the city is the builders' computer. Threads of living glass run through all of it, and light in them is how it thinks.
-// A road of moving water is blocked. A builder lays a wing on the asking stone, the whole city looks for another way, one line of light is left, and the road takes its shape.
+// A road of moving water is blocked. A builder lays a hand on the asking stone, the whole city looks for another way, one line of light is left, and the road takes its shape.
 import { fileRoot } from './file-root.mjs';
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { unpacked } from './reef-store.mjs';
@@ -8,6 +8,7 @@ import { dayAt, starts, track, windowTime } from './reef-journey.mjs';
 import { beatAt, follow, lightNearThreads, thinking, thought, when } from './reef-mind-light.mjs';
 import { newRoad, queue, relief, shine, slab, stream } from './reef-mind-road.mjs';
 import { askingStone } from './reef-mind-stone.mjs';
+import { stoneGesture, touched } from './reef-reach.mjs';
 import { threads } from './reef-mind-threads.mjs';
 import { reflectionOn } from './reef-reflection.mjs';
 import { play } from './builder-acting.mjs';
@@ -18,9 +19,6 @@ async function network() {
   const [about, bytes] = await Promise.all([fetch((fileRoot + 'models/mind.json')).then(r => r.json()), fetch((fileRoot + 'models/mind.bin')).then(r => r.arrayBuffer())]);
   return { about, ...Object.fromEntries(Object.entries(about.lists).map(([name, { type, offset, count, size }]) => [name, new lists[type](bytes, offset, count*size)])) };
 }
-
-/** Seconds of the shot at which the hand touches the stone. */
-const touched = 2;
 
 const eye = track([[0, 15.0,-9.0,73.2], [1.7, 15.3,-9.15,72.6], [2.6, 14.4,-9.1,73.8], [3.8, 10.4,-7.6,77.8], [5.1, 6,-.4,82.8], [6.5, 2.7,8.4,87.2], [7.8, 1.5,13.6,88.9], [9.3, 2.8,10.4,86.6], [10.5, 4.6,4.8,82.8], [11.4, 5.6,1.4,80.2]], [0,0,0], [.5,-2,-1.4]);
 const target = track([[0, 16.9,-9.9,66], [1.7, 17.1,-9.9,66], [2.6, 17,-10,65], [3.8, 15.8,-10.8,57.6], [5.1, 12.8,-12,48], [6.5, 11,-12,41.4], [7.8, 12.6,-10.4,40.5], [9.3, 17.2,-7,42], [10.5, 20,-3.6,43.4], [11.4, 21.4,-1.6,45]], [0,0,0], [.8,1,.8]);
@@ -49,7 +47,7 @@ function sameRhythm(material) {
 
 /** The one who asks banks into reach, the other arm folded against its belly. */
 function asking(scene, { touch, out }) {
-  const one = createSwimmer({ seed:9 }), { root, mesh, swim } = one, size = 1.25, away = new T.Vector3(...out), forward = new T.Vector3(), side = new T.Vector3(), back = new T.Vector3(), turned = new T.Matrix4();
+  const one = createSwimmer({ seed:9, brace:{ side:'right' } }), { root, mesh, swim } = one, size = 1.25, away = new T.Vector3(...out), forward = new T.Vector3(), side = new T.Vector3(), back = new T.Vector3(), turned = new T.Matrix4();
   const up = new T.Vector3(0,1,0), along = new T.Vector3().crossVectors(up, away), reverse = new T.Vector3();
   const guide = away.clone().addScaledVector(up, .35);
   root.name = 'mind asking';
@@ -69,7 +67,7 @@ function asking(scene, { touch, out }) {
     const since = seconds-touched;
     glint.w = .98*ease(-.02, .18, since)*(1-ease(.48, 1.84, since));
     const release = ease(touched+when.home+.4, touched+when.home+2.3, seconds);
-    const near = ease(-2, touched, seconds)-.36*release, stretch = ease(-.42, touched-.06, seconds)*(1-release);
+    const near = ease(-2, touched, seconds)-.36*release;
     // Approach obliquely from the open water. The spine stays above the reaching arm.
     forward.copy(along).multiplyScalar(.94).addScaledVector(away, -.50).addScaledVector(up, .31+.32*(1-near)).normalize();
     side.crossVectors(forward, guide).normalize();
@@ -80,7 +78,7 @@ function asking(scene, { touch, out }) {
       .addScaledVector(side, -.47*size).addScaledVector(back, .12*size)
       .addScaledVector(away, -.093+.86*(1-near)).addScaledVector(along, offset).addScaledVector(up, -.45*(1-near));
     const speaks = 1.5*ease(.7, 1.3, seconds)*(1-.8*ease(3.4, 4.6, seconds));
-    swim(time, { energy:.025+.44*(1-near), left:.05, right:.12+.88*stretch, spread:.8, look:.08, speak:speaks, tone:1 });
+    swim(time, { energy:.025+.44*(1-near), left:.05, ...stoneGesture(seconds, release), look:.08, speak:speaks, tone:1 });
     play('mind', 'asking', one, seconds, { junction, city });
   };
   const contact = new T.Vector3(...touch), point = new T.Vector3();

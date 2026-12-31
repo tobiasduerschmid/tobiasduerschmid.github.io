@@ -10,7 +10,7 @@ const cuts = [
   ['reef',5,-2+extraOnMoon,'Their home','Winged swimmers glide through shafts of sunlight toward a golden observatory. Blue towers stretch away into the depths.'],
   ['mind',6,-.4,'The city thinks','A builder reaches out and touches the stone. Light branches through the whole city. Swimmers follow a tunnel of hoops as it bends around a rock.'],
   ['spots',7,-.7,'Three spots','The small swimmer banks. Focus shifts from its bright yellow eyes to three white spots on its left wing.'],
-  ['window',9,-1,'The last window','Dusk settles over the reef. The window reflects another swimmer holding a camera. The child tilts its head to look inside. The planets and engraved glass come into focus. The camera sinks below the window.'],
+  ['window',9,-1,'The last window','Dusk settles over the reef. The window reflects another swimmer holding a camera. The child tilts its head to look inside. As the child moves aside, a ringed planet and a blue planet come into focus around a miniature star. The camera sinks below the window.'],
   ['descent',13,tiltLead+tiltDuration,'Below the reef','Cables lead down through a trench. Tiny lights drift like stars beyond the last of the daylight.'],
   ['detector',14,-.79,'The array','Rows of illuminated sensors hang in the deep ocean. The camera operator appears again in the curved glass.'],
   ['origin',16,-.65,'An early sky','In a film from the archive, a luminous sea thins and streams of tiny particles travel freely. A single capture registers on an instrument.'],
@@ -33,7 +33,7 @@ const cuts = [
   ['record',49,-1.36,'A record for strangers','A swimmer brings three accounts to the archive. The plates fill with marks.'],
   // Begin on the amber window as the archive narration ends. Give the
   // release and breach room before the orchestra brings in the builders.
-  ['launch',50,-1.35,'Out of the sea','Trains glide past the amber observatory. Beyond the last towers, a water-filled ship rises between two turbines. Its tail clears the waves before the engines light. Three folded robots hang above the swimming crew.'],
+  ['launch',50,-1.35,'Out of the sea','Trains glide past the amber observatory. Beyond the last towers, a water-filled ship rises between two turbines. Its tail clears the waves before the engines light. Three folded robots hang above the crew. The swimmers grip a rail until the engines cut out. One lets go and glides past a rib.'],
   // Let both faces settle at the rail before “We grew up”. The weld
   // stays on the next line and the second beat, independently of this cut.
   ['building',51,-.25,'The builders at work','Sophia and a swimmer in a water-filled suit reach toward each other. Two small robots weld adjacent faces of a bronze girder. Another pair draws a truss from a hub while four more follow the surrounding beams. Rows of triangular mirrors turn toward the star.'],

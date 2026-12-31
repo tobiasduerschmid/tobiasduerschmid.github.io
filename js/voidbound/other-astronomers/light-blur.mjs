@@ -4,12 +4,18 @@ import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { darkened } from './light-corners.mjs';
 import { canvas, pass, recoverLight, still } from './light-pass.mjs';
 
-/** Radius of the disc as a part of the height of the picture: x the distance of focus, y the strength, z the largest radius. Below 0: nearer than the focus. */
+/** Signed radius in picture heights. The lens holds focus distance, strength, radius limit and focus width. */
 export const disc = `
-  float disc(float metres,vec3 lens) { return clamp(lens.y*(1.-lens.x/max(metres,.001)),-lens.z,lens.z); }`;
+  float disc(float metres,vec4 lens) {
+    float offset=1.-lens.x/max(metres,.001);
+    // Expand the focal range in dioptres. By twice the focus distance
+    // the original aperture alone determines the size of every highlight.
+    float width=mix(lens.w,1.,smoothstep(.25,.5,abs(offset)));
+    return clamp(lens.y*offset/width,-lens.z,lens.z);
+  }`;
 
 const halve = `
-  in vec2 at; out vec4 light; uniform sampler2D picture,distances,corners_,air_; uniform vec3 lens; uniform float height,shade,watery,haze,exposure;
+  in vec2 at; out vec4 light; uniform sampler2D picture,distances,corners_,air_; uniform vec4 lens; uniform float height,shade,watery,haze,exposure;
   ${disc}
   ${darkened}
   ${recoverLight}
@@ -110,7 +116,7 @@ const settle = `
 export function blur(master = false) {
   const halved = canvas(), cells = canvas({ format:T.RedFormat, minFilter:T.NearestFilter, magFilter:T.NearestFilter }), most = canvas({ format:T.RedFormat }), rough = canvas({ count:2 }), smooth = canvas({ count:2 });
   const passes = {
-    halve:pass(halve, { picture:null, distances:null, corners_:null, air_:null, lens:new T.Vector3(), height:1, shade:0, watery:0, haze:0, exposure:1 }),
+    halve:pass(halve, { picture:null, distances:null, corners_:null, air_:null, lens:new T.Vector4(), height:1, shade:0, watery:0, haze:0, exposure:1 }),
     largest:pass(largest, { halved:halved.texture }), spread:pass(spread, { cells:cells.texture }),
     gather:[26, 36, master ? 128 : 56].map(TAPS => pass(gather, { halved:halved.texture, most:most.texture, grain:null }, { TAPS })),
     settle:[4, 7, master ? 14 : 9].map(wide => pass(settle, { a:rough.textures[0], b:rough.textures[1], halved:halved.texture, most:most.texture, grain:null }, { WIDE:wide.toFixed(1) })),

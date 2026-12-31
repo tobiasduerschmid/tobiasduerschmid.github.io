@@ -1,6 +1,7 @@
 // Inside the first plate. What is a hair's breadth in the glass becomes a street: pages of writing and drawings hang behind each other, then photographs, and the last one is the first picture of the next shot.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { travel } from './dive-timing.mjs';
+import { wallSide } from './glass-contact-sheet.mjs';
 import { filmCurve } from './lens.mjs';
 import { pageOfSigns } from './glass-signs.mjs';
 import { track } from './glass-track.mjs';
@@ -24,6 +25,7 @@ const second = { z:-1.08, arrive:25.70, leave:27.28 };
 // Let the film in the plate continue at normal speed during the longer push.
 const moon = { z:-3.25, light:second.leave-.35, arrive:27.68, leave:28.90+extraOnMoon };
 const clear = moon.leave+.32, full = moon.leave+.53;
+const reefCut = moon.leave+.61;
 export const moonVisible = time => time >= moon.light && time < clear;
 // Before the camera passes the midpoint of the plate the light sheet
 // leaves the last engraving. The moving photograph takes over.
@@ -47,7 +49,7 @@ const inPlate = [
   [moon.arrive, moon.z+1.16, moon.z], [moon.leave, moon.z+1.04, moon.z],
   [moon.leave+.18, -2.54, -5.4], [moon.leave+.29, reefDistance(.40), -5.94],
   [moon.leave+.37, reefDistance(.68), last.z/mm], [moon.leave+.48, reefDistance(.91), last.z/mm],
-  [moon.leave+.57, reefDistance(1), last.z/mm],
+  [reefCut, reefDistance(1), last.z/mm], [reefCut+.12, reefDistance(1.12), last.z/mm],
 ].map(([time, eye, subject]) => {
   const opening = .055+.165*(1-ease(handoff, 23.6, time));
   return [time, ...entry, eye*mm, ...entry, subject*mm, angle, opening, 0];
@@ -125,29 +127,31 @@ function prints(photo, places) {
 }
 const inGlass = ([x, y], z) => [entry[0]+x*unit, entry[1]+y*unit, z];
 
-/** The wall of small photographs at the end of the way, and some that hang beside it. SHEET holds sixteen of them, four by four; no two neighbours show the same. */
+/** The eight-by-eight contact sheet repeats beyond the frame of the last wide view. */
 function hundreds(sheet) {
-  const random = sequence(77), places = [], add = (i, at, z, high) => {
+  const side = wallSide, random = sequence(77), places = [], add = (index, at, z, high) => {
     // Each shows a piece of its picture, a little away from the border to the next one on the sheet.
-    const zoom = .55+.42*random(), k = i%16;
-    const piece = [(k%4+.01+(.98-zoom)*random())/4, (Math.floor(k/4)+.01+(.98-zoom)*random())/4, zoom/4];
+    const zoom = .70+.27*random();
+    const crop = () => .01+(.98-zoom)*random();
+    const piece = [(index%side+crop())/side, (Math.floor(index/side)+crop())/side, zoom/side];
     const print = { at:inGlass(at, z), high:high*unit, piece, bright:.45+.55*random() };
     places.push(print);
     return print;
   };
   for (let row = -6; row <= 6; row++) for (let column = -8; column <= 8; column++) {
     if (!row && !column) continue;
-    const print = add(column+17+5*(row+7), [column*1.90, row*1.10], last.z-(.02+.5*random())*mm, 1);
+    const index = (column+side)%side+side*((row+side)%side);
+    const print = add(index, [column*1.90, row*1.10], last.z-(.02+.5*random())*mm, 1);
     if (row === -1 && column === 1) {
-      // Flame, first column of the third row on the contact sheet. Keep the
+      // Flame, second column of the top row on the contact sheet. Keep the
       // burner inside the frame as the camera crops the lower-right print.
-      print.piece = [.24/4, 1.02/4, .73/4];
+      print.piece = [1.24/side, 7.02/side, .73/side];
       print.bright = 1;
     }
   }
   for (let i = 0; i < 90; i++) {
     const a = i*2.39996, r = 3.1+3.4*random();
-    add(i*3, [r*1.5*Math.cos(a), r*.8*Math.sin(a)], (1.2-6.4*i/90)*mm, .8+.5*random());
+    add(i*17%(side*side), [r*1.5*Math.cos(a), r*.8*Math.sin(a)], (1.2-6.4*i/90)*mm, .8+.5*random());
   }
   return prints(sheet, places);
 }
@@ -237,6 +241,9 @@ export function createDive({ plate, place, world, panes, lens, leaves, photos, s
     wall.material.uniforms.light.value = pictures*wallLight*.8;
     wall.material.uniforms.depth.value = 175;
     wall.visible = wallLight > 0;
+    // Raise the framed city into the live reef camera's opening motion.
+    const lift = .56*(time-reefCut)*ease(moon.leave+.25, moon.leave+.43, time);
+    final.position.y = unit*lift;
     final.material.uniforms.light.value = pictures*(.55+.45*(1-alone));
     // The last picture has been through the lens before. When it fills the frame, the lens must leave it as it is.
     return 1-alone;

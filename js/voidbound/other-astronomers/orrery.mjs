@@ -9,10 +9,36 @@ const rates = [.006, -.004, ...worlds.map(world => world.rate)];
 /** The meridians turn about a common spindle. The planet carriers below
  * them move independently. A seek always recovers all four angles. */
 export function orrery(instrument, hoops, axes) {
+  stays(instrument);
   if (film.ultra) fitBearings(instrument);
   return time => {
     for (const [i, hoop] of hoops.entries()) hoop.rotation[axes[i]] = phases[i] + time*rates[i];
   };
+}
+
+// Raked brass stays run from the rear of the equatorial hoop to the
+// upper and lower decks. Viewed through the pane they converge on the
+// planets. All four feet are fixed to the stand, clear of the moving rings.
+function stays(instrument) {
+  const bronze = new T.MeshStandardMaterial({color:0x785333,metalness:.80,roughness:.34});
+  const gold = new T.MeshStandardMaterial({color:0xe5b061,metalness:.73,roughness:.26,emissive:0xc6822a,emissiveIntensity:.42});
+  const radial = new T.Vector3(.72,0,.694), across = new T.Vector3(-radial.z,0,radial.x);
+  for (const side of [-1,1]) for (const end of [-1,1]) {
+    const at = (span,y,back) => radial.clone().multiplyScalar(back).addScaledVector(across,side*span).setY(end*y);
+    // The instrument sits .9 m below the centre of the domed room.
+    const deck = side<0 ? 4.98 : 4.28;
+    const foot = at(.92,0,1.18), high = deck + end*.9;
+    for (const [offset,thickness,metal] of [[0,.036,bronze],[.08,.011,gold]]) {
+      // Turn the near pair back to the pane-side rib, keeping the space
+      // between the astronomers and the counting glass clear.
+      const bow = side<0
+        ? new T.CubicBezierCurve3(foot,at(1.45+offset,.50,1.14),at(2.92+offset,1.55,-.8),at(3.2,high,-.98))
+        : new T.CubicBezierCurve3(foot,at(1.34+offset,.48,1.65),at(4.25+offset,1.3,3.48),at(4.89,high,4.24));
+      const brace = new T.Mesh(new T.TubeGeometry(bow,44,thickness,8),metal);
+      brace.userData.throwsShadow = false;
+      instrument.add(brace);
+    }
+  }
 }
 
 // Sections of turned metal at the poles of the Blender meridians. The

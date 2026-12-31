@@ -120,6 +120,7 @@ function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, gold = f
   const start = ROUND*self.lot(20), pace = .94 + .12*self.lot(21);
 
   /** The whole animal at a moment. Everything but the seconds lies between 0 and 1 and may be left out:
+   *  strokeTime  seconds into the stroke cycle for a choreographed swim
    *  energy   strength of the strokes; glide 1 holds the wings still
    *  bank     -1 to 1: lies along a curve to the left or the right
    *  reach    arms laid back along the body (0) or stretched forward (1); left and right for one of them alone
@@ -130,12 +131,12 @@ function swimmer({ marked = false, seed = 1, schoolSize = 0, young = 0, gold = f
    *  phraseTime seconds since the start of a display, or -1 to follow its own rhythm
    *  hand the right one at a given place, whatever the body does: { wrist, turn, out }, see holdAt() in builder-arms.mjs
    *  touch palm centre and six pad centres for a braced left hand, before mirroring */
-  function swim(seconds, { energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, speak = 0, tone = 0, phraseTime = -1, grip, touch, hand } = {}) {
+  function swim(seconds, { strokeTime, energy = 1, glide = 0, bank = 0, reach = 0, left = reach, right = reach, spread = 1, point = 0, palm = 0, look = 0, lean = 0, speak = 0, tone = 0, phraseTime = -1, grip, touch, hand } = {}) {
     if (follows && drawn !== film.fineness) take(film.fineness);
     // Nobody has asked for a coarser body since the last picture: this is another scene.
     if (!asked) coarsely(0);
     asked = false;
-    const own = start + pace*seconds, laid = both(lean);
+    const own = strokeTime ?? start + pace*seconds, laid = both(lean);
     skin.swim.set(own, energy*(1 - glide), bank, look);
     skin.laid.set(laid.left, laid.right);
     skin.voice.set(speak, tone);

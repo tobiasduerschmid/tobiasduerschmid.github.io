@@ -94,8 +94,11 @@ function peek(s) {
 }
 function windowEye(s) {
   const p = eye(s), inwards = peek(s);
-  p[0] += .95*inwards;
-  p[2] += 2.36*inwards;
+  // Look across the model far enough to send the bright rear lamp cages
+  // to the left of the meridians by parallax.
+  const side = .98*ease(31.36,32.04,s)*(1-ease(32.42,33.79,s));
+  p[0] += .95*inwards + along.x*side;
+  p[2] += 2.36*inwards + along.z*side;
   return p;
 }
 
@@ -120,7 +123,7 @@ const hours = track([[0, .58], [8, .60], [14, .655], [18.5, .725], [21.5, .772],
 export function dayAt(s, opening = false) {
   // The first look at the city has a lower, more golden sun.
   const later = opening ? ease(4.2, 7.8, s) : 1, sun = 1-ease(17, 26, s);
-  return { hour:T.MathUtils.lerp(.645, hours(s)[0], later), sun, light:opening ? T.MathUtils.lerp(2, 1.7, later) : 1+sun, bed:ease(17.5, 28.3, s), lantern:.35+.65*ease(13, 25, s), clear:1-ease(4.5, 8, s), near:opening ? ease(6.6, opened, s) : 1-ease(14, 19, s) };
+  return { hour:T.MathUtils.lerp(.645, hours(s)[0], later), sun, light:opening ? T.MathUtils.lerp(2, 1.7, later) : 1+sun, bed:1.08*ease(17.5, 25.95, s), lantern:.35+.65*ease(13, 25, s), clear:1-ease(4.5, 8, s), near:opening ? ease(6.6, opened, s) : 1-ease(14, 19, s) };
 }
 
 const here = new T.Vector3(), next = new T.Vector3(), before = new T.Vector3(), way = new T.Euler(0,0,0,'YXZ');
@@ -150,6 +153,12 @@ export function childAt(s, time) {
   // Lean in with the last stroke so the neck needn't fold all the way to the pane.
   against(.12+.24*ease(29.75,31.45,s), .62+.05*Math.sin(time*.4), .05*Math.sin(time*.5), bound);
   const place = child(s);
+  // Follow the edge of the curved pane as he turns back from the chart.
+  // His tail leads the pan, then clears both carriers before the focus lands.
+  const aside = ease(31.38,31.83,s);
+  place[0] += along.x*.70*aside;
+  place[1] += .22*aside;
+  place[2] += along.z*.70*aside;
   return { at:[place[0], place[1]+.03*Math.sin(time*.7)*ease(29,31,s), place[2]], turn:free.clone().slerp(bound, ease(28.4, 30.6, s)), still:ease(28.6, 30.8, s), glide:shown };
 }
 // Years later, at the same pane. ALONG is to the left as we see it, towards the sea.
@@ -192,6 +201,8 @@ function pullFocus(lens, distance, share) {
 /** OPENING: the shot 'reef', which has a way of its own. SUBJECT: whose eyes the lens is set to, once the camera is with it. */
 export function cameraAt(camera, s, opening = false, windowFrame, subject) {
   const inwards = windowFrame ? peek(s) : 0;
+  const model = windowFrame?.lamp;
+  const study = windowFrame ? ease(16.35,18.4,windowFrame.seconds)*(1-ease(20.3,23.55,windowFrame.seconds)) : 0;
   camera.position.set(...(opening ? firstEye : windowFrame ? windowEye : eye)(s));
   camera.up.set(0,1,0);
   here.set(...(opening ? firstTarget : target)(s));
@@ -206,12 +217,20 @@ export function cameraAt(camera, s, opening = false, windowFrame, subject) {
     here.y = T.MathUtils.lerp(here.y, camera.position.y-range*Math.tan(4.22*Math.PI/180), level);
   }
   here.y -= .28*inwards;
+  // Pan along the child's gaze. Keep the star just below centre while the
+  // two planets cross the frame, then pick up the sill before the tilt.
+  if (study) {
+    const axis = next.copy(model);
+    axis.y += .12;
+    axis.sub(camera.position).setLength(here.distanceTo(camera.position));
+    here.lerp(axis.add(camera.position), study);
+  }
   camera.lookAt(here);
   camera.rotateZ(.018*Math.sin(s*.45)*(1-(opening ? ease(5, 7.8, s) : ease(33, 36, s))));
   camera.updateMatrixWorld();
   const near = opening || !subject ? here.set(...child(s)).distanceTo(camera.position) : eyeDistance(camera, subject), pull = opening ? 0 : 1-ease(33, 34.5, s);
   // It begins with a wide look up into the sun. The nearer the child, the longer the lens.
-  const wide = opening ? T.MathUtils.lerp(38, 50, 1-ease(1.5, 7.4, s)) : 39-6.4*inwards;
+  const wide = opening ? T.MathUtils.lerp(38, 50, 1-ease(1.5, 7.4, s)) : 39-6.4*inwards-.7*study;
   if (camera.fov !== wide) { camera.fov = wide; camera.updateProjectionMatrix(); }
   camera.userData.focus = T.MathUtils.lerp(opening ? T.MathUtils.lerp(16, 7.6, ease(5.5, 7.6, s)) : 14, near, pull);
   camera.userData.aperture = T.MathUtils.lerp(.18, .9, opening ? 0 : 1-ease(15, 19, s))+.35*ease(29,31,s)*(1-ease(32,34,s));
@@ -228,7 +247,7 @@ export function cameraAt(camera, s, opening = false, windowFrame, subject) {
   if (windowFrame) {
     // Pull from the child to the engraved dials, once the child has looked at the chart and back.
     const inside = ease(17.2,18.2,windowFrame.seconds)*(1-ease(32.65,34.38,s));
-    const distance = camera.position.distanceTo(here.set(-4.25,-.48,-1.45));
+    const distance = -here.copy(model).applyMatrix4(camera.matrixWorldInverse).z;
     pullFocus(camera.userData, distance, inside);
     camera.userData.aperture += .49*inside;
   }

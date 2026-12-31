@@ -150,7 +150,7 @@ export async function createListeners({renderer}={}){
   const rayTip=new T.Vector3(), above=new T.Vector3(-9,12,0), hubAt=new T.Vector3(), stars=new T.Vector3(9,30,-40);
 
   function update(frame){
-    const {name,seconds,time,fineness=2}=frame;
+    const {name,seconds,time,innerCuts=[],fineness=2}=frame;
     const s=starts[name]+seconds, height=hubHeight(s)[0];
     const hub=height+ocean.offsetAt(0,0,Math.max(1.5,-height),s)[1];
     aim(frame,s,hub);
@@ -178,7 +178,7 @@ export async function createListeners({renderer}={}){
       ...signal(s,2.3,2,1.08,4.1)});
       play('listen','guide',guide,s-starts.listen,{tip:rayTip.set(-4.6,hub+9.4,0),above});}
     visitor.root.visible=s>16;
-    state.skimming.value.set(0,0,0);
+    state.skimming.value.set(0,0,0,0);
     if(visitor.root.visible){
       const heightAboveWater=along(visitor,breathing,ocean,s,1.32,.08);
       const reach=ease(17.32,18.53,s)*(1-ease(20.25,21.54,s));
@@ -186,7 +186,10 @@ export async function createListeners({renderer}={}){
         ...signal(s,17.17,2,1.42,4.54)});
       play('silent','visitor',visitor,s-starts.silent,{hub:hubAt.set(0,hub,.5),stars});
       const {position,rotation}=visitor.root;
-      state.skimming.value.set(position.x,position.z,ease(-.50,.04,heightAboveWater));
+      // Carry a little of the close shot's turquoise wake into the wide view.
+      const acrossCut=time-(innerCuts[1]??Infinity);
+      const crest=ease(-.25,-.04,acrossCut)*(1-ease(.47,1.08,acrossCut));
+      state.skimming.value.set(position.x,position.z,ease(-.50,.04,heightAboveWater),crest);
       state.course.value.set(-Math.sin(rotation.y),-Math.cos(rotation.y));
     }
     reflectVisitor();

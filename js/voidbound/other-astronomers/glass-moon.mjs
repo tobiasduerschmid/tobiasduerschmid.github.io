@@ -9,7 +9,9 @@ import { opticsSize } from './light-fineness.mjs';
 import { rests } from './light-prepare.mjs';
 import { engrave, finishFor } from './surface-detail.mjs';
 
-const toStar = new T.Vector3(-.86, .30, .42).normalize();
+// Low over the camera's left shoulder, so the hand and its shadow reach
+// in the same direction. The floor, rings and water suit share this sky.
+const toStar = new T.Vector3(-.51, .108, .855).normalize();
 
 /** The stone: straight where it has been cut, rough where it still belongs to the rock. */
 async function stoneOf(material,rest) {
@@ -143,16 +145,17 @@ export async function createMoon({ renderer, rest = rests() }) {
 
   stone.position.set(3.5, 4.2, -2.6);
   stone.rotation.y = -.34;
-  const sun = new T.DirectionalLight(new T.Color(1, .78, .50), 3.6);
+  const sun = new T.DirectionalLight(new T.Color(1, .78, .50), 2.72);
   sun.position.copy(toStar).multiplyScalar(24);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(opticsSize(2048,4096));
   Object.assign(sun.shadow.camera, { left:-6, right:6, top:8, bottom:-3, near:1, far:60 });
+  sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -.00012;
   sun.shadow.normalBias = .006;
   // Low reflected light from the regolith reaches the base of the cut.
-  const bounce = new T.DirectionalLight(0x97816b, .84);
-  bounce.position.set(-4, -2, 1);
+  const bounce = new T.DirectionalLight(0xc6bbae, 2.12);
+  bounce.position.set(-2, -2, 3);
   scene.add(bounce);
   stone.castShadow = stone.receiveShadow = true;
   // The great ringed planet stands over the ridge and lights the night side a little.

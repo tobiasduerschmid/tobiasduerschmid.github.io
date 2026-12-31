@@ -18,7 +18,8 @@
 // The sun of a scene is scene.userData.sun (a DirectionalLight or SpotLight with a shadow map); underWater() sets it.
 // The camera says what is sharp: camera.userData.focus in metres, camera.userData.aperture (0: everything is sharp, 1: an ordinary
 // cinema lens wide open at that distance, up to 3 for things close by). Give both in every picture: view() of set.mjs sets the focus only,
-// and the aperture goes back to 0 before each update.
+// and the aperture goes back to 0 before each update. An optional focusWidth above 1
+// extends the sharp region around the subject without stopping down the background.
 import * as T from '../../vendor/three/0.185.1/three.module.min.js';
 import { gentle } from '../gentle-light.mjs';
 import { air, lampLimit } from './light-air.mjs';
@@ -51,7 +52,7 @@ const numbers = `
 const develop = `
   in vec2 at; out vec4 screen;
   uniform sampler2D picture,distances,corners_,air_,far,near,bloom_; uniform highp sampler2D depth;
-  uniform vec2 range,size; uniform vec3 lens; uniform float flat_,exposure,shade,watery,haze,blurred,flare,vignette,warmth,clarity,vibrance,gain,grain,moment;
+  uniform vec2 range,size; uniform vec4 lens; uniform float flat_,exposure,shade,watery,haze,blurred,flare,vignette,warmth,clarity,vibrance,gain,grain,moment;
   ${numbers}
   ${disc}
   ${darkened}
@@ -177,7 +178,7 @@ export function lens(host, capture, shots){
   const mostLamps = lampLimit(master);
   const now = canvas(), before = canvas(), dark = corners(master), hanging = air(master), soft = blur(master), glow = bloom(), mirror = mirrors(renderer), fine = fineness(renderer, capture, shots);
   const seen = () => ({ picture:negative.texture, depth:negative.depthTexture, distances:dark.distances, corners_:dark.texture, air_:hanging.texture,
-    far:soft.far, near:soft.near, bloom_:glow.texture, range:new T.Vector2(), size:new T.Vector2(), lens:new T.Vector3(),
+    far:soft.far, near:soft.near, bloom_:glow.texture, range:new T.Vector2(), size:new T.Vector2(), lens:new T.Vector4(),
     flat_:0, exposure:1, shade:0, watery:0, haze:0, blurred:0, flare:0, vignette:1, warmth:1, clarity:0, vibrance:0, gain:1, grain:1, moment:0 });
   // The second one goes straight to the screen, in one step: for small computers, whenever nothing dissolves.
   const film = pass(develop, seen()), direct = pass(develop, seen(), { DIRECT:1 });
@@ -248,6 +249,7 @@ export function lens(host, capture, shots){
     mirror.prepare(set, frame);
     // Everything is sharp unless the scene says otherwise in this very picture: nothing may be left over from the shot before.
     set.camera.userData.aperture = 0;
+    set.camera.userData.focusWidth = 1;
     if (master) capture.begin();
     set.update(frame);
     const { scene, camera } = set, own = scene.userData.look ?? {}, watery = scene.userData.water;
@@ -270,7 +272,8 @@ export function lens(host, capture, shots){
     watery?.apply();
     const lensOfCamera = camera.projectionMatrix.elements, opening = new T.Vector2(1/lensOfCamera[0], 1/lensOfCamera[5]);
     const focus = Math.max(camera.userData.focus ?? 1, .02), strength = camera.userData.aperture*.0375/focus**.75;
-    const disc_ = new T.Vector3(focus, strength, .036), blurred = strength*negative.height > .6 && !camera.isOrthographicCamera, hangs = hang(set, look);
+    const disc_ = new T.Vector4(focus, strength, .036, camera.userData.focusWidth);
+    const blurred = strength*negative.height > .6 && !camera.isOrthographicCamera, hangs = hang(set, look);
     if (blurred || hangs || look.shade > 0) dark.measure(renderer, negative.depthTexture, camera);
     if (look.shade > 0) dark.draw(renderer, opening, look.reach, fine.level);
     if (hangs) hangs(opening);

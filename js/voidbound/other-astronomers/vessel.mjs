@@ -179,7 +179,7 @@ export async function createVessel({ crew:manned = true, looksFrom, operator } =
     fire.burn(seconds, power, air);
     hull.show(glass);
     if (people) people.root.visible = seen;
-    if (seen) people?.update(seconds, open, film.ultra || (close && fineness > 1));
+    if (seen) people?.update(seconds, open, film.ultra || close);
     inside.castShadow = engines.castShadow = fineness > 1;
     fine.visible = fineness > 1;
     light.visible = light.castShadow = !fine.visible;

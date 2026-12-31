@@ -20,6 +20,10 @@ const cue = { free:3.3, fade:7.05, gone:9.45, firstStars:9 };
 /** How far we have come along the way, in the wide spaces before the green planet. */
 const travelled = curve([-.7, 2.5, 3.9, 5.9, 7.9, 9.9, 11.5, 12.8, 13.5], [0, 2.2, 4.4, 13, 27, 44, 58, 75, 82]);
 
+// Let the nearby bright bank clear over several frames. The gas drifts along
+// the flight path while the camera and particles keep their own speeds.
+const fogTimeOffset = curve([5.12, 5.187, 5.415, 5.9], [0, .022, -.073, 0]);
+
 /** Our way bends towards the last of the galaxies, and through one of its arms. */
 const drift = { x:curve([8.3, 10.7, 12.7, 13.5], [0, .1, -2.4, -3.0]), y:curve([8.3, 10.7, 12.7, 13.5], [0, -.4, -4.3, -5.4]) };
 
@@ -147,7 +151,8 @@ export async function createOrigin({ renderer, rest }) {
     planet.uniforms.toPlanet.value.setFromMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(.25, 2.07+.02*time, .15)));
     planet.uniforms.haze.value = 1-(1-ease(surface-.34,surface,time))**1.65;
     planet.uniforms.cloudy.value = .49*ease(14.31, 14.56, time);
-    planet.uniforms.brightness.value = ease(12.75, 13.05, time)*(1.15-.15*ease(14.45, 14.7, time));
+    planet.uniforms.reveal.value = ease(12.75, 13.05, time);
+    planet.uniforms.brightness.value = 1.15-.15*ease(14.45, 14.7, time);
     star.position.set(-1.15-.9*ease(12.5, 14.1, time), .52+.25*ease(12.5, 14.1, time), -2.6).applyMatrix4(camera.matrixWorld);
     star.material.uniforms.size.value = .10+.45*ease(12.5, 14.4, time);
     star.material.uniforms.power.value = ease(12.3, 12.8, time);
@@ -162,6 +167,7 @@ export async function createOrigin({ renderer, rest }) {
 
     fog.sheet.visible = clear < 1;
     fog.uniforms.seconds.value = time+.7;
+    fog.uniforms.drift.value = travelled(time)-travelled(time+fogTimeOffset(time));
     fog.uniforms.thick.value = 1.15*Math.pow(1-clear, 1.7)+.0001;
     fog.uniforms.heat.value = 1.05-.93*cooled;
 

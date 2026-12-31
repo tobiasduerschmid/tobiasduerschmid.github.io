@@ -98,7 +98,7 @@ function journey({ camera, move, time, take, name, frame, cast, things }) {
   if (name === 'spots') play('spots', 'child', cast.child, frame.seconds, { elder:headOf(cast.elder) });
   if (name === 'window') play('window', 'child', cast.child, frame.seconds, things);
   // The lens is set to the eyes, so the face comes first.
-  cameraAt(camera, take, name === 'reef', name === 'window' ? frame : undefined, cast.child);
+  cameraAt(camera, take, name === 'reef', name === 'window' ? { ...frame, lamp:things.lamp } : undefined, cast.child);
 }
 
 const halfway = new T.Vector3();
@@ -138,9 +138,9 @@ function islands(format) {
   const section = profile.map(([r,h])=>new T.Vector2(r,h));
   const turn = steps => new T.LatheGeometry(section,steps);
   const forms = (format.capture ? [64] : [12,18,24].slice(0,format.best+1)).map(turn);
-  const daylight = { value:1 };
+  const daylight = { value:1 }, evening = { value:0 };
   const material = new T.ShaderMaterial({
-    uniforms:{ daylight },
+    uniforms:{ daylight, evening },
     vertexShader:`
       // Use the part of the curved roof inside the pixel. An edge-on rib
       // can otherwise extrapolate its normal well beyond unit length.
@@ -153,7 +153,7 @@ function islands(format) {
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader:`
-      uniform float daylight; centroid varying vec3 detail,sea; flat varying float island;
+      uniform float daylight,evening; centroid varying vec3 detail,sea; flat varying float island;
       // Keep the light from a narrow slit as it recedes below a pixel.
       float slit(float offset, float width, float pixel) {
         float feather=max(width*.55, .65*pixel);
@@ -174,7 +174,11 @@ function islands(format) {
         uint key=uint(island+128.)*36u+uint(clamp(room.y,0.,2.))*12u+uint(mod(room.x,12.));
         key=(key^(key>>16u))*0x7feb352du;
         key=(key^(key>>15u))*0x846ca68bu;
-        float lit=step(.61,float(key>>8u)/16777216.);
+        // The far bank follows the same dusk as the near houses. The last
+        // inhabited bays go dark independently before the window is named.
+        float home=float(key>>8u)/16777216.;
+        float until=.48+.52*fract(home*23.);
+        float lit=step(.61,home)*(1.-smoothstep(until,until+.07,evening));
         float glass=slit(offset.y,.068,pixel.y)*step(-1.,detail.y)*step(detail.y,10.);
         float light=lit*glass*slit(offset.x,.15,pixel.x);
         blue+=mix(vec3(.07,.37,.70),vec3(1.35,.58,.068),smoothstep(.15,.36,fract(island*.07)))*light*(1.-haze*.9);
@@ -198,7 +202,7 @@ function islands(format) {
     ridge.setMatrixAt(i,pose.matrix);
   }
   ridge.userData.throwsShadow=false;
-  return { ridge, daylight, select:fixedInstances(ridge) };
+  return { ridge, daylight, evening, select:fixedInstances(ridge) };
 }
 
 // Breaks in the swell pick out two paths through the towers in the wide daylight shots.
@@ -211,11 +215,12 @@ function afternoon(town, format) {
     at:[x-6, 45, z-12], to:[x+32, -33, z+61], wide, strength,
     colour:wide > 5 ? [.09,.67,1.5] : wide < 3 ? [1.72,.88,.28] : [.38,.90,1.25],
   })), { loss:[.014,.011,.014] });
-  const { ridge, daylight, select } = islands(format);
+  const { ridge, daylight, evening, select } = islands(format);
   town.add(sun.mesh,ridge);
   return (time, day, { view, fineness }) => {
     ridge.geometry = ridge.userData.forms[fineness] ?? ridge.userData.forms.at(-1);
     select(view);
+    evening.value = day.bed;
     daylight.value = .12+.88*day.sun*(.36+.64*day.clear);
     sun.seconds.value = time;
     sun.power.value = 1.03*day.clear*day.sun;
@@ -304,6 +309,8 @@ export async function createReef({ renderer, rest = async () => {} } = {}) {
     crowd(frame);
     if (name === 'crowd') gathering({ ...frame, camera, move });
     place?.(camera);
+    // Keep more of the small swimmer sharp through the pull from eyes to wing.
+    if (name === 'spots') camera.userData.focusWidth = 1 + .30*day.near;
     // Both visits share the same blue light from the open sea beside the window.
     const atPane = name === 'child' ? 1 : name === 'window'
       ? T.MathUtils.smoothstep(take, 27, 30) * (1-T.MathUtils.smoothstep(take, 32.6, 34.5)) : 0;

@@ -41,7 +41,8 @@ function grid(sun) {
   });
   const rows = Float32Array.from({ length:width }, (_, j) => {
     const q = 1 - j/steps;
-    return 5 - q*(11 + 79*q*q);
+    // The oblique rows must extend past the right foot of the slab.
+    return 11 - q*(17 + 79*q*q);
   });
   const colour = new T.BufferAttribute(new Float32Array(at.count*3), 3);
   const light = new T.BufferAttribute(new Float32Array(at.count), 1);
@@ -124,6 +125,31 @@ function shard(variant, detail) {
   return geometry;
 }
 
+// The swimmer floats several metres clear of the wall. Integrate the
+// stellar disc in light space so the fine shadows of the harness and
+// fingers soften without crawling as the camera moves. Contact shadows
+// on the ground and on the suit keep their small, ordinary filter.
+function slabShadow() {
+  return /* glsl */`
+    #if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF)
+      float onStone(sampler2DShadow map, vec2 size, float intensity, float bias, float radius, vec4 coord) {
+        vec3 p=coord.xyz/coord.w;
+        if (any(lessThan(p,vec3(0.))) || any(greaterThan(p,vec3(1.)))) return 1.;
+        const int taps=${opticsSize(16,48)};
+        // Five centimetres on the wall, in the sun camera's 12 by 11 metre field.
+        vec2 spread=.05/vec2(12.,11.);
+        float lit=0.;
+        for(int i=0;i<taps;i++){
+          vec2 offset=vogelDiskSample(i,taps,0.)*spread;
+          lit+=texture(map,vec3(p.xy+offset,p.z+bias));
+        }
+        return mix(1.,lit/float(taps),intensity);
+      }
+      #define getShadow onStone
+    #endif
+  `;
+}
+
 // The slab and the rubble come from one rock. Sawing reveals the beds
 // of fine ash but removes the raised chips and opens fewer fissures.
 export function quarryStone(material, wire) {
@@ -142,6 +168,8 @@ export function quarryStone(material, wire) {
     `);
     shader.fragmentShader = varying+shader.fragmentShader;
     if (wire) {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',
+        '#include <shadowmap_pars_fragment>\n'+slabShadow());
       // The kerf stays hot along the entire length in contact with the saw.
       shader.uniforms.cutLine = wire;
       shader.fragmentShader = 'uniform float cutLine;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>', `

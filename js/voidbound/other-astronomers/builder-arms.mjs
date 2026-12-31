@@ -233,11 +233,12 @@ export function arms(bones, brace, form = grownForm) {
     }
   }
 
-  /** Wrap each finger round the vertical grip. A joint aims along the
-   * tangent to its own pad radius. */
-  function hold({ wrist, pitch, offset, depth, radius }) {
+  /** Wrap each pad round its own tangent. Pitch follows the operator's
+   * camera, roll aligns the palm with a curved rail. */
+  function hold({ wrist, pitch, offset, depth, radius, roll = 0, release = 0, thumbs = release }) {
+    const orient = v => v.applyAxisAngle(X,-pitch).applyAxisAngle(Z,roll);
     plant(0, wrist);
-    aim(2, 6, Z.clone().negate().applyAxisAngle(X,-pitch), X);
+    aim(2, 6, orient(Z.clone().negate()), orient(X.clone()));
     for (let i=0; i<FINGERS; i++) {
       const base = 3+3*i, root = new T.Vector3().setFromMatrixPosition(local[base]);
       let x = offset + root.y, z = depth - root.z;
@@ -246,7 +247,8 @@ export function arms(bones, brace, form = grownForm) {
         const pad = radius + (edge ? [.018,.014,.011] : [.014,.012,.009])[j];
         // There are two tangents from each knuckle to the cylinder.
         // The thumbs pass BEHIND it, countering the four fingers in front.
-        const angle = !edge && !j ? 0 : Math.atan2(z,x)-sign*Math.acos(Math.min(1,pad/Math.hypot(x,z)));
+        const tangent = !edge && !j ? 0 : Math.atan2(z,x)-sign*Math.acos(Math.min(1,pad/Math.hypot(x,z)));
+        const angle = mix(tangent, edge ? Math.PI : 0, edge ? thumbs : release);
         const outward = j ? 0 : root.x*(edge ? 6 : 1.1);
         const direction = new T.Vector3(sign*Math.sin(angle)*Math.cos(outward),Math.sin(outward),-sign*Math.cos(angle)*Math.cos(outward));
         const back = new T.Vector3(Math.cos(angle),edge ? sideOf(i)*[1.05,.32,0][j] : 0,Math.sin(angle));
@@ -256,7 +258,7 @@ export function arms(bones, brace, form = grownForm) {
         const length = bones[base+j].long*(edge ? thumbExtent.z : 1);
         x += direction.x*length;
         z += direction.z*length;
-        aim(base+j, 7+3*i+j, direction.applyAxisAngle(X,-pitch), back.applyAxisAngle(X,-pitch));
+        aim(base+j, 7+3*i+j, orient(direction), orient(back));
       }
     }
   }

@@ -5,8 +5,7 @@ import { picture } from './assets.mjs';
 import { createSwimmer } from './swimmer.mjs';
 import { film } from './light-fineness.mjs';
 import { engrave } from './surface-detail.mjs';
-
-const grown = 1.25;
+import { station, swimFree } from './vessel-swim.mjs';
 
 /** The hull is a round body of water: what comes through it from the sun is drawn together into bright moving threads. */
 function underNets(material, { axis, seconds, rills }) {
@@ -36,31 +35,28 @@ function underNets(material, { axis, seconds, rills }) {
 }
 
 /** LOOKSFROM: the angle round the vessel from which it is seen from near, if there is only one. The five on the far side are then drawn from the light model. */
-export async function createCrew({ height, radius }, axis, looksFrom) {
+export async function createCrew(rail, axis, looksFrom) {
   const root = new T.Group(), close = new T.Group(), nets = { axis, seconds:{ value:0 }, rills:await picture('listeners-ripples') };
   const places = Array.from({ length:12 }, (_, i) => {
-    const place = new T.Object3D(), a = (i + .5)*tau/12;
-    // Backs and wings towards the glass, the nose up. Every second one hangs a little lower.
-    place.position.set((radius + .55)*Math.sin(a), height - 1.15 - .75*(i % 2), (radius + .55)*Math.cos(a));
-    place.rotation.set(Math.PI/2, a, 0, 'YXZ');
-    place.scale.setScalar(grown);
-    place.updateMatrix();
-    return { place, a, i };
-  }).sort((one, other) => looksFrom === undefined ? 0 : Math.cos(one.a - looksFrom) - Math.cos(other.a - looksFrom));
-  const hidden = film.ultra || looksFrom === undefined ? 0 : 5, far = createSwimmer({ seed:31, schoolSize:12 });
-  places.forEach(({ place }, k) => far.mesh.setMatrixAt(k, place.matrix));
+    const a = (i + .5)*tau/12;
+    return { ...station(rail, a), i };
+  }).sort((one, other) => looksFrom === undefined ? 0 : Math.cos(one.bearing - looksFrom) - Math.cos(other.bearing - looksFrom));
+  const hidden = film.ultra || looksFrom === undefined ? 0 : 5, far = createSwimmer({ seed:31, schoolSize:12, braced:true });
+  places.forEach(({ base }, k) => far.mesh.setMatrixAt(k, base.matrix));
   far.mesh.frustumCulled = false;
-  const people = places.slice(hidden).map(({ place, i }) => {
-    const one = createSwimmer({ seed:31 + i*7 });
+  const nearest = places.at(-1);
+  const people = places.slice(hidden).map(seat => {
+    const { base:place, i } = seat;
+    const one = createSwimmer({ seed:31 + i*7, braced:true });
     one.root.position.copy(place.position);
     one.root.quaternion.copy(place.quaternion);
     one.root.scale.copy(place.scale);
     one.mesh.receiveShadow = true;
     underNets(one.mesh.material, nets);
     close.add(one.root);
-    return { one, late:.12*((i*5) % 12)/12 };
+    return { one, seat, late:.12*((i*5) % 12)/12 };
   });
-  const does = open => ({ reach:.85 - .35*open, energy:.10*(1 - open), look:.45*open });
+  const holding = (grip, open) => ({ grip, energy:.10*(1 - open), look:.45*open });
   root.add(close, far.root);
   return {
     root, people,
@@ -69,8 +65,12 @@ export async function createCrew({ height, radius }, axis, looksFrom) {
       nets.seconds.value = seconds;
       close.visible = near;
       far.mesh.count = near ? hidden : 12;
-      far.swim(seconds, does(T.MathUtils.smoothstep(open, .05, .95)));
-      if (near) for (const { one, late } of people) one.swim(seconds, does(T.MathUtils.smoothstep(open, late, late + .88)));
+      if (far.mesh.count) far.swim(seconds, holding(nearest.grip, T.MathUtils.smoothstep(open, .05, .95)));
+      if (near) for (const { one, seat, late } of people) {
+        const pose = seat === nearest ? swimFree(seat, one.root, seconds)
+          : holding(seat.grip, T.MathUtils.smoothstep(open, late, late + .88));
+        one.swim(seconds, pose);
+      }
     },
   };
 }

@@ -87,9 +87,14 @@ test('At the window we see the instruments, sink on “then” and tilt on “de
   const { windowTime, cameraAt, childAt } = await import('../../js/voidbound/other-astronomers/reef-journey.mjs');
   const { diveCamera } = await import('../../js/voidbound/other-astronomers/detector-path.mjs');
   const window = shot('window');
+  // Read the stand's world-space spindle directly from the shipped room.
+  const bytes = require('node:zlib').gunzipSync(require('node:fs').readFileSync(
+    require.resolve('../../assets/voidbound/other-astronomers/models/lantern-house.bin')));
+  const { about } = JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32LE()));
+  const lamp = new Vector3(...about.outside.rings.at);
   const camera = new PerspectiveCamera(39, 16 / 9, .12, 320);
   function picture(at) {
-    const frame = { ...window, seconds: at - window.from };
+    const frame = { ...window, lamp, seconds: at - window.from };
     const take = windowTime(frame);
     cameraAt(camera, take, false, frame);
     const distance = camera.position.distanceTo(new Vector3(...childAt(take, at).at));
@@ -105,6 +110,14 @@ test('At the window we see the instruments, sink on “then” and tilt on “de
   assert.ok(Math.abs(outside.pastChild) < .1);
   assert.ok(inside.pastChild > 2 && inside.fov < outside.fov);
   assert.ok(inside.point.distanceTo(outside.point) > 1.5);
+  // Once the child turns back, both planets need room around the star.
+  for (const time of [then - .3, then, then + 1.25]) {
+    picture(time);
+    const star = lamp.clone().project(camera);
+    assert.ok(Math.abs(star.x) < .10 && Math.abs(star.y) < .16, 'Centre the instrument at ' + time);
+    const depth = -lamp.clone().applyMatrix4(camera.matrixWorldInverse).z;
+    assert.ok(Math.abs(camera.userData.focus - depth) < .05, 'Keep the spindle sharp at ' + time);
+  }
   assert.ok(Math.abs(inside.point.y - outside.point.y) < .15, 'Do not drop while looking inside');
   assert.ok(picture(then + 2).point.y < inside.point.y - .2);
   assert.ok(picture(deep).direction.y > -.17);
@@ -134,7 +147,8 @@ test('The five peaks follow the recorded syllables and lead straight into recogn
   const { lines, at, shot } = await film();
   const timed = lines.filter(line => line.peakOnsets);
   const calls = timed.flatMap(line => line.peakOnsets.map(offset => line.at + offset));
-  const heard = [138.530, 139.032, 139.570, 140.145, 140.799];
+  // First consonants and the opening vowel of “eleven” in the continuous take.
+  const heard = [138.700, 139.207, 139.753, 140.149, 140.799];
   assert.equal(calls.length, heard.length);
   for (const [index, t] of calls.entries()) {
     assert.ok(Math.abs(heard[index] - t) < 1 / 60, 'Syllable ' + (index + 1));

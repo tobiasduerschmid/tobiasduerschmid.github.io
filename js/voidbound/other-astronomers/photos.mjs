@@ -3,7 +3,8 @@ import { fileRoot } from './file-root.mjs';
 import { bitmap, masterPicture } from './assets.mjs';
 const archive=new Map();
 async function expose(name){
-  const master=masterPicture(name);
+  // The wall's layout belongs to the edit. Older master caches hold a different contact sheet.
+  const master=name==='small' ? undefined : masterPicture(name);
   const texture=await bitmap(master ?? (fileRoot + 'photos/')+name+'.jpg',{color:true});
   texture.anisotropy=master ? 16 : 4;
   return texture;

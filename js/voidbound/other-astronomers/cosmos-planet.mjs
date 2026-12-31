@@ -14,7 +14,7 @@ const fragmentShader = `
   uniform vec2 lens;
   uniform vec3 centre, sun; // both as the camera sees them; the planet has a radius of 1
   uniform mat3 toPlanet;
-  uniform float brightness, haze, cloudy;
+  uniform float brightness, reveal, haze, cloudy;
   uniform int layers;
   #ifdef ABOVE_OCEAN
     ${orbitalWeather}
@@ -56,7 +56,7 @@ const fragmentShader = `
     vec3 rim=(vec3(.10,.42,1.05)*exp(-max(0.,above)*1.15)+vec3(.55,.80,1.)*.55*exp(-max(0.,above)*3.6))*edgeLight*smoothstep(0.,.02,high);
     float px=length(vec2(dFdx(at.x),dFdy(at.y))*lens)*1.4, soft=px*b;
     float solid=1.-smoothstep(1.-soft,1.+soft,off);
-    if(solid<=0.){color=vec4(rim*brightness,0.);return;}
+    if(solid<=0.){color=vec4(rim*brightness*reveal,0.);return;}
     float t=b-sqrt(max(0.,1.-off*off));
     vec3 n=normalize(d*t-centre), p=toPlanet*n;
     float facing=clamp(-dot(n,d),0.,1.), grain=px*t/max(.25,facing);
@@ -115,14 +115,15 @@ const fragmentShader = `
     float inside=smoothstep(.0,.62,entry);
     rgb=mix(rgb,scattered,inside*(.71+.23*cloudPath));
     rgb=mix(rgb,vec3(.15,.27,.25),cloudy*.75);
-    float opacity=(1.-haze)*(1.+(cloudPath-.5)*.83*haze);
+    // Fade the premultiplied light and its sky coverage together.
+    float opacity=reveal*(1.-haze)*(1.+(cloudPath-.5)*.83*haze);
     color=vec4(rgb*brightness*solid+rim*brightness*(1.-solid),solid)*opacity;
     #endif
   }`;
 
 /** PLACE it with `centre` in front of the camera and `sun`, the way to the sun, both in the camera's own frame. */
 export async function createPlanet({ orbital = false } = {}) {
-  const uniforms = { gas:{value:await turbulence()}, lens:{value:new T.Vector2()}, centre:{value:new T.Vector3(0,0,-4)}, sun:{value:new T.Vector3(1,0,0)}, toPlanet:{value:new T.Matrix3()}, brightness:{value:1}, haze:{value:0}, cloudy:{value:0}, layers:{value:8} };
+  const uniforms = { gas:{value:await turbulence()}, lens:{value:new T.Vector2()}, centre:{value:new T.Vector3(0,0,-4)}, sun:{value:new T.Vector3(1,0,0)}, toPlanet:{value:new T.Matrix3()}, brightness:{value:1}, reveal:{value:1}, haze:{value:0}, cloudy:{value:0}, layers:{value:8} };
   const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
     defines:orbital ? { ABOVE_OCEAN:1 } : {},
     glslVersion:T.GLSL3, uniforms, vertexShader:wholeScreen, fragmentShader, transparent:true, depthTest:false, depthWrite:false,

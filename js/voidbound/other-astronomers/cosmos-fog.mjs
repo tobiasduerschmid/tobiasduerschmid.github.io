@@ -33,7 +33,7 @@ const fragmentShader = `
   uniform mat4 toWorld;
   uniform vec2 lens;
   uniform vec3 eye;
-  uniform float seconds, thick, heat, stride;
+  uniform float seconds, thick, heat, stride, drift;
   uniform vec3 place; // where in the cube of gas the flight begins
   uniform int steps;
   // What gas of this heat sends out: ember, gold, white.
@@ -60,12 +60,13 @@ const fragmentShader = `
   }
   void main(){
     vec3 way=normalize(mat3(toWorld)*vec3((at*2.-1.)*lens,-1.));
+    vec3 gasEye=eye+vec3(0.,0.,drift);
     float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
     vec3 light=vec3(0.);
     float through=1., t=.12;
     for(int i=0;i<steps&&through>.012;i++){
       float s=(.040+.048*t)*stride, h=t+s*grain;
-      vec3 q=(eye+way*h)*.105+place+seconds*vec3(-.0060,.0110,.0045);
+      vec3 q=(gasEye+way*h)*.105+place+seconds*vec3(-.0060,.0110,.0045);
       float hot, d=gasAt(q,hot);
       float body=smoothstep(.40,.70,d);
       // Towards the hot side a fold is bright, away from it it is in its own shade.
@@ -88,7 +89,7 @@ const fragmentShader = `
 /** The volume is integrated on its own sheet, at full size for the master. */
 export async function createFog() {
   const small = new T.WebGLRenderTarget(16, 9, { type:T.HalfFloatType, depthBuffer:false }), size = new T.Vector2();
-  const uniforms = { gas:{value:await turbulence()}, toWorld:{value:new T.Matrix4()}, lens:{value:new T.Vector2()}, eye:{value:new T.Vector3()}, seconds:{value:0}, thick:{value:1}, heat:{value:1}, place:{value:new T.Vector3(.26, .74, .22)}, steps:{value:60}, stride:{value:1} };
+  const uniforms = { gas:{value:await turbulence()}, toWorld:{value:new T.Matrix4()}, lens:{value:new T.Vector2()}, eye:{value:new T.Vector3()}, seconds:{value:0}, thick:{value:1}, heat:{value:1}, place:{value:new T.Vector3(.26, .74, .22)}, steps:{value:60}, stride:{value:1}, drift:{value:0} };
   let shrink = 2;
   const march = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ glslVersion:T.GLSL3, uniforms, vertexShader:wholeScreen, fragmentShader, depthTest:false, depthWrite:false }));
   march.frustumCulled = false;

@@ -111,7 +111,7 @@ export const medium=`
 export function conditions(){
   return {water:{value:water}, sunlight:{value:new T.Color()}, sky:{value:new T.Color()}, lastLight:{value:0},
     stations:{value:null}, receiverTime:{value:0}, firstSignal:{value:new T.Vector2()}, lastSignal:{value:new T.Vector2()},
-    skimming:{value:new T.Vector3()}, course:{value:new T.Vector2()},
+    skimming:{value:new T.Vector4()}, course:{value:new T.Vector2()},
     waterline:{value:new T.Vector4(9,0,0,0)}, pictureSize:{value:new T.Vector2(1,1)}};
 }
 
@@ -133,15 +133,15 @@ const surfaceShader=`
   uniform vec4 foam;
   uniform vec2 broken;        // where we came out
   uniform vec3 rings;         // where something broke the surface, and how long ago
-  uniform vec3 skimming;      // position of the visitor, and the part above water
+  uniform vec4 skimming;      // visitor's position, exposure above water, and crest light
   uniform vec2 course;
   uniform sampler2D ripples, heavensBelow, lampsBelow;
   ${currents}
   uniform vec4 lensOf;        // half the width and the height of the picture and of the picture of the sky
   // The shoulders push two narrow crests aside. They lead into the
   // circular wake left at the point where the swimmer took a breath.
-  vec2 bowWave(vec2 p,vec2 drift,out float plankton){
-    plankton=0.;
+  vec2 bowWave(vec2 p,vec2 drift,float footprint,out float plankton,out float crestLight){
+    plankton=0.; crestLight=0.;
     vec2 to=p-skimming.xy;
     if(skimming.z<=0. || dot(to,to)>21.) return vec2(0.);
     vec2 across=vec2(-course.y,course.x);
@@ -151,9 +151,16 @@ const surfaceShader=`
     float crest=cos(20.*seam-2.53*receiverTime+1.7*drift.y);
     float push=arc*skimming.z;
     plankton=push*(.052+.093*max(0.,crest))*smoothstep(-.18,.15,drift.y+.5*drift.x);
+    if(skimming.w>0.){
+      // Keep the near ridge readable when it is narrower than a pixel.
+      float ridge=seam/sqrt(.05+footprint*footprint*.12);
+      float brokenRidge=smoothstep(-.24,.13,drift.y+.55*drift.x);
+      crestLight=skimming.w*push*exp(-ridge*ridge)*brokenRidge
+        *smoothstep(.16,.48,aft)*(1.-smoothstep(1.65,2.65,aft))*smoothstep(-.04,.18,-side);
+    }
     return (across*sign(side)+.58*course)*push*crest*.036;
   }
-  vec2 slopes(vec2 p,out float lost,out float plankton,out vec2 drift){
+  vec2 slopes(vec2 p,out float lost,out float plankton,out float crestLight,out vec2 drift){
     vec2 a=texture2D(ripples,p*.0137+seconds*vec2(.0021,.0012)).xy-.5;
     vec2 b=texture2D(ripples,p.yx*.071+seconds*vec2(-.0052,.0061)).xy-.5;
     vec2 c=texture2D(ripples,p*.41+seconds*vec2(.021,-.012)).xy-.5;
@@ -173,7 +180,7 @@ const surfaceShader=`
     }
     `)}
     // A back that came up and went down again leaves rings, which widen and fade.
-    slope+=bowWave(p,drift,plankton);
+    slope+=bowWave(p,drift,metre,plankton,crestLight);
     if(rings.z<0.) return slope;
     vec2 d=p-rings.xy;
     float r=length(d), front=rings.z*1.15, ring=(r-front*.62)/(.35+front*.30);
@@ -337,11 +344,11 @@ const surfaceShader=`
       bool wet=wetSide>.5;
       if(wet==gl_FrontFacing || wet!=underWater()) discard;
     #endif
-    float lost, plankton;
-    vec2 drift, slope=slopes(place.xz,lost,plankton,drift);
+    float lost, plankton, crestLight;
+    vec2 drift, slope=slopes(place.xz,lost,plankton,crestLight,drift);
     slope=seaSlope+slope*mix(1.,.55,lost);
     vec3 gleam=vec3(0.);
-    if(gl_FrontFacing) gleam=waterlight(place.xz,length(fwidth(place.xz)),drift,slope);
+    if(gl_FrontFacing) gleam=waterlight(place.xz,length(fwidth(place.xz)),drift,slope)+vec3(.10,.59,.65)*crestLight;
     vec3 normal=normalize(vec3(-slope.x+place.x/${radius}.,1.,-slope.y+place.z/${radius}.));
     if(gl_FrontFacing) gl_FragColor=vec4(fromAbove(way,normal,plankton,lost,gleam),1.);
     else{
