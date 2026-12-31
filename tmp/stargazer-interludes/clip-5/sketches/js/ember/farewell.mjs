@@ -40,19 +40,30 @@ function bankLight(scene, bank) {
   const right = lamps.reduce((a,b)=>a.position.x>b.position.x ? a : b);
   const side = reflectedLight(scene,left,[-1.86,3.45,3.62],.36,21,768);
   const hands = reflectedLight(scene,right,[2.14,2.62,3.16],.39,19,768);
+  // Let the near lantern pick out the family before the stroke. The two
+  // brass cups catch the undersides as the wings sweep out into the hall.
+  const ambient=scene.children.find(o=>o.isHemisphereLight);
+  const baseFill=ambient.intensity;
+  // A narrow path from the far brass cups skims the outstretched
+  // wings. Keep the near bank darker so the entry is the brightest point.
+  side.color.lerp(amber,.46);
+  hands.color.lerp(amber,.52);
   return t=>{
+    const ready=fade(237.86,241.25,t), entry=pulse(241.93,243.52,245.24,249.55,t);
     const dive = fade(241.98,246.93,t);
-    for(const [fill,power] of blue)fill.intensity = power*(1-.96*dive);
-    overhead.color.copy(night).lerp(amber,.94*dive);
-    overhead.intensity = base*(1+2.36*dive);
-    rail.intensity = 217*dive;
-    side.intensity = 286*dive;
-    hands.intensity = 990*dive;
-    bank.sconces.illuminate(.92+.46*dive);
+    const approach=pulse(241.72,242.92,243.36,245.13,t);
+    ambient.intensity=baseFill*(1-.21*ready-.12*entry);
+    for(const [fill,power] of blue)fill.intensity = power*(1-.96*dive)*(1-.21*ready);
+    overhead.color.copy(night).lerp(amber,.17*ready+.77*fade(241.93,245.55,t)+.16*approach);
+    overhead.intensity = base*(1+.16*ready+2.26*dive+.57*entry+.34*approach);
+    rail.intensity = 33*ready+203*dive+49*entry;
+    side.intensity = 54*ready+334*dive+178*entry+286*approach;
+    hands.intensity = 143*ready+872*dive+267*entry+418*approach;
+    bank.sconces.illuminate(.92+.11*ready+.46*dive);
     for (const [i,{source,spill,range}] of cups.entries()) {
       source.distance = range+5.3*dive;
-      source.intensity *= 1+1.18*dive;
-      spill.intensity = 2.46*dive;
+      source.intensity *= 1+1.18*dive+.32*approach;
+      spill.intensity = 2.46*dive+.68*approach;
       haze.set(i,source.position,3.39,source.color,.145*dive);
     }
     haze.show(dive>0);
@@ -107,7 +118,7 @@ function landing({scene,bank,update},empty) {
     key.intensity = empty ? .54 + 8.66*alone : 11.4*(1-leaving)*(1+.5*risen);
     look.vignette = empty ? .77 : .58;
     look.bloom = empty ? .91 : .73+.17*gathering;
-    look.exposure = empty ? 1.31-.11*alone : 1.15-.09*gathering;
+    look.exposure = empty ? 1.31-.11*alone : 1.15-.06*gathering;
     // Only the physical fixture participates in the mirror pass. The haze
     // goes at its current position after the grip animation has run.
     reflection.show(false);

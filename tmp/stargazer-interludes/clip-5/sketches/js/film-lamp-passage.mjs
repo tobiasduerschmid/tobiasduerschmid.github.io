@@ -7,7 +7,7 @@ import {fade,pulse,track} from './film-architect-camera.mjs';
 import {facing} from './draft-kit.mjs';
 import {vec} from './film-forms.mjs';
 import {handAt} from './film-attitude.mjs';
-import {drum,joyAt,poised} from './film-farewell-nearest-places.mjs';
+import {drum,firstEntry,joyAt,parts,poised} from './film-farewell-nearest-places.mjs';
 import {surface} from './film-pond.mjs';
 import {swimCourse} from './film-swim-course.mjs';
 
@@ -27,9 +27,9 @@ const carry=track([
 // Away from the lamp with a spring, out over the ring, and round to the parent
 // and the child with open arms: come! Then two strokes down into it.
 const goes=[
-  {leave:238.5,at:240.9,place:[.05,3.27,8.16],nose:[.57,-.17,-.86],back:[0,1,.3],strokes:1},
-  {leave:drum(0),at:244.4,place:[-.41,2.95,7.21],nose:[.60,-.28,-.84],back:[0,1,.35],strokes:1},
-  {leave:246.4,at:249.2,place:[-1.3,3.37,5.11],nose:[-.22,-.06,-1],strokes:1},
+  {leave:238.36,at:239.91,place:[.05,3.27,8.16],nose:[.57,-.17,-.86],back:[0,1,.3],strokes:1},
+  {leave:drum(0)-.49,at:drum(0)+1.05,place:[-.41,2.95,7.21],nose:[.60,-.28,-.84],back:[0,1,.35],strokes:1},
+  {leave:243.18,at:249.7,place:[-1.3,3.37,5.11],nose:[-.22,-.06,-1],strokes:3},
   {leave:249.5,at:255.3,place:[-2.95,-1.6,-.6],nose:[-.22,-.72,-.72],strokes:2}
 ];
 // The Skeptic comes low along the rail, stops short of the lamp, and looks first.
@@ -43,19 +43,30 @@ const keep=track([
 ]);
 const level=[.16,1.9,.24];
 
-const laidBack=handAt([.17,-.085,.24],[-.06,.02,1],[-.35,-.93,0],[1,-.05,-.1],.35);
-const passing=handAt([.44,-.05,-.52],[.1,.1,-1],[.2,1,0],[1,.1,.3],.5);
+// Rest below the wing with the elbow trailing and the palm angled into
+// the current. Keeping the fingers forward avoids a half-turn through the wing.
+const folded=handAt([.34,-.37,-.48],[.23,-.42,-1],[-.24,1,-.43],[.25,-.56,.6],.30);
+const passing=handAt([.42,-.26,-.62],[.18,-.18,-1],[-.1,1,0],[.58,-.6,.55],.32);
 // Come with me!
-const inviting=handAt([.70,.16,-.60],[.75,.35,-.62],[-.2,1,.1],[1,-.7,.2],.10);
+const inviting=handAt([.71,-.08,-.78],[.59,.22,-.77],[-.55,.7,-.35],[.22,-.92,.6],.10);
 const reaching=handAt([.42,.07,-.88],[.06,.10,-1],[.1,1,0],[1,-.5,.1],.10);
 
 // The best evening of its life. It is proud of the lamp, has one tender look for
 // it, and then only the ring and the others.
 const ring=vec(0,1.3,.5), family=vec(3.9,3.3,4.7);
+const [childX,childZ]=parts.child.into;
+const childEntry=vec(childX,surface,childZ);
 function leaving(t,lamp) {
   const tender=pulse(235.9,236.6,238,238.6,t), off=fade(238.3,239,t), calls=pulse(drum(0),drum(2),245.5,246.8,t);
-  return {joy:joyAt(t)-.18*tender+.04*off,love:.22+.33*tender-.22*off,wonder:.08+.10*off+.15*fade(247,249,t),excite:.25+.25*off,
-    lookAt:off<.5?lamp:ring.clone().lerp(family,calls),weight:Math.abs(2*off-1)*(1-fade(249.3,251,t)),lift:-.15*off};
+  // Eyes follow the child in. A beat later the ears open and the bearer
+  // looks back to the family. Limit the turn toward them so the collar
+  // stays clear of the rising wing.
+  const follow=pulse(firstEntry-.69,firstEntry-.12,firstEntry+.32,firstEntry+1.04,t);
+  const answer=pulse(firstEntry+.07,firstEntry+.53,firstEntry+.81,firstEntry+1.55,t);
+  const lookAt=off<.5?lamp:ring.clone().lerp(family,calls).lerp(childEntry,follow);
+  return {joy:joyAt(t)-.18*tender+.04*off+.045*answer,love:.22+.33*tender-.22*off+.18*follow,
+    wonder:.08+.10*off+.15*fade(247,249,t)+.18*answer,excite:.25+.25*off+.16*answer,
+    lookAt,weight:Math.abs(2*off-1)*(1-.32*calls)*(1-fade(249.3,251,t)),lift:-.15*off+.09*answer,tilt:.08*follow,ears:.16*answer};
 }
 // Alone. Worried for its friends, sad, and slow. It checks the lamp, looks for
 // a long time at the ring that is dark now, and then does what is left to do.
@@ -104,7 +115,15 @@ export function bearer({lamp,cast:{figure},glow},empty) {
     // The way it swims by itself begins where the hand has let go of the lamp.
     at(236.7);
     held=root.position.clone();
-    course=swimCourse({swimmer:figure,size:1.26,stations:[{at:238.4,place:held.clone().add(near(238.6)).toArray(),nose:carry(238.4),back:level},...goes]});
+    const passage=swimCourse({swimmer:figure,size:1.26,stations:[{at:238.4,place:held.clone().add(near(238.6)).toArray(),nose:carry(238.4),back:level},...goes]});
+    // Keep the full glide in the solver, then hold the bearer on its mark
+    // up to the first pickup and recover the original track by the bass hit.
+    course=t=>{
+      const pickup=drum(0), stop=pickup-.49;
+      if(t<=stop)return passage(t);
+      if(t<pickup)return passage(stop);
+      return passage(t-.49*(1-fade(pickup,pickup+1.05,t)));
+    };
     dip=250;
     while(course(dip).place[1]>surface)dip+=1/24;
   }
@@ -145,7 +164,7 @@ export function bearer({lamp,cast:{figure},glow},empty) {
     const hesitate=empty?pulse(285.17,287.36,289.32,290.32,t):pulse(235.68,236.9,238.1,239.2,t);
     const wonders=empty?pulse(283.0,283.7,284.6,285.2,t):0, thinks=empty?pulse(284.7,285.3,285.9,286.7,t):0;
     const calls=empty?0:pulse(drum(0),drum(3),245.9,247.1,t);
-    const holdStill=empty?0:poised(t,drum(0));
+    const holdStill=empty?0:poised(t);
     root.rotateZ(.46*wonders);
     root.rotateY(-.62*thinks);
     const own=(slow,strokes)=>slow+(strokes-slow)*free;
@@ -175,7 +194,7 @@ export function bearer({lamp,cast:{figure},glow},empty) {
   // reaches out once more just before the skin.
   function trail(hold,t){
     // From under the breast it goes forward past the cheek, not down through the open water.
-    for(const [pose,share] of [[laidBack,fade(239.1,240.6,t)],[inviting,fade(drum(0),drum(3),t)],[laidBack,fade(246.1,247.3,t)],[passing,fade(249.4,250.1,t)],[reaching,fade(249.9,250.7,t)]]){
+    for(const [pose,share] of [[folded,fade(239.1,240.6,t)],[inviting,fade(drum(0),drum(3),t)],[folded,fade(246.1,247.3,t)],[passing,fade(249.4,250.1,t)],[reaching,fade(249.9,250.7,t)]]){
       if(!share)continue;
       hold.wrist.lerp(pose.wrist,share);
       hold.turn.slerp(pose.turn,share);

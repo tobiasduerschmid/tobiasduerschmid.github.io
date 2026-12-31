@@ -2,9 +2,8 @@
 // can wait.
 //
 // At the ring itself are small groups, each with something of its own to do.
-// Behind them hang knots of friends up to the galleries. They go in one after
-// another, in a rush but never at once, some of them past the lens. Every way
-// is swum (film-swim-course.mjs).
+// Behind them hang knots of friends up to the galleries. The whole hall
+// sets out together and the longer courses keep filling the pond.
 import * as T from '/three/three.module.js';
 import {fade,clamp} from './film-architect-camera.mjs';
 import {put,vec} from './film-forms.mjs';
@@ -12,7 +11,7 @@ import {surface} from './film-pond.mjs';
 import {handAt,standing,towards} from './film-attitude.mjs';
 import {people} from './film-people.mjs';
 import {audienceClearance} from './film-company-motion.mjs';
-import {crossing,drum,joyAt,poised,ready} from './film-farewell-nearest-places.mjs';
+import {belowView,crossing,drum,joyAt,poised,ready} from './film-farewell-nearest-places.mjs';
 import {landing,lastEvening} from './film-goodbye-places.mjs';
 
 const beside=handAt([.84,-.10,-.40],[1,.02,-.22],[.1,1,.1],[.3,-1,.3]);
@@ -31,12 +30,12 @@ const kinds={
   clings:{rest:{left:.78,right:.84,spread:.8},gesture:{held:{left:raised,right:raised}},young:true}
 };
 /** What they all feel at a second, in the words of face(): glad at first, and more and more. How strongly, is each one's own. */
-export const gladness=t=>({joy:joyAt(t),wonder:.12,excite:.40-.19*poised(t,drum(0))});
+export const gladness=t=>({joy:joyAt(t),wonder:.12,excite:.40-.19*poised(t)});
 
-export function goodbyes(scene,{keep=[],seen}={}) {
+export function goodbyes(scene,{keep=[]}={}) {
   const root=put(scene,new T.Group());
   root.name='The last evening';
-  const {staged,all}=lastEvening(keep,seen);
+  const {staged,all}=lastEvening(keep);
   // Whoever hangs far behind the ring is a few hundredths of the picture wide. The coarser body does for them.
   const far=one=>!one.name&&one.place.distanceTo(landing)>21;
   const batches=Object.entries(kinds).flatMap(([kind,{young=false,...arms}],i)=>[false,true].map(distant=>{
@@ -45,51 +44,43 @@ export function goodbyes(scene,{keep=[],seen}={}) {
   })).filter(Boolean);
   const place=vec(), turn=new T.Quaternion(), more=new T.Quaternion(), still=new T.Euler(), target=vec(), bodies=new Map();
   function pose(one,t) {
-    const {lot,second,size,slow=1}=one, own=25*second+slow*(.86+.36*lot)*t, course=one.course?.(t);
-    // Followers collect their wings until their own stroke. Those who stay
-    // in the hall answer the first wave with a smaller lift.
-    const release=one.goes?Math.max(drum(0),one.leaves+.18):drum(0)+.18+.54*lot;
-    const hold=one.stations?0:poised(t,release);
-    const going=one.goes?fade(release,release+1.1,t):0, calm=(1-going)*(1-.91*hold);
-    const focus=ready(t,.52*second);
+    const {lot,second,size,slow=1}=one, own=25*second+slow*(.86+.36*lot)*t;
+    const hold=poised(t);
+    const focus=ready(t,one.name?0:-2.8*second);
+    const going=fade(drum(0),drum(0)+.58,t), calm=1-focus;
     // Two who hold one another bounce together; everybody else in its own time.
     const beat=2.5*(t+3*(one.friend?Math.min(lot,one.friend.lot):lot))*slow*(.85+.3*(one.friend?.5:second));
     const bounce=Math.sin(beat), sway=Math.sin(.9*own+17*second), hop=Math.max(0,Math.sin(.43*beat+6*lot))**6;
-    if(one.carrier)return riding(one,t,own,bounce);
-    if(course){place.set(...course.place);turn.copy(course.turn);}
-    else {place.copy(one.place);turn.copy(one.turn);}
-    // The far bank watches the swimmers nearest to it. Each diver picks its
-    // own entry lane. Those already passing overhead bank on their course.
-    const reach=.52+.21*lot;
-    const [x,z]=one.into??[reach*one.place.x,reach*one.place.z];
+    if(one.carrier)return riding(one,t,own,bounce*(1-focus));
+    const course=one.course(t), {swim}=course;
+    place.set(...course.place);
+    turn.copy(course.turn);
+    const [x,z]=one.into;
     target.set(x,surface-.48,z);
-    if(!one.stations){
-      const pitch=Math.atan2(target.y-place.y,Math.hypot(x-place.x,z-place.z));
-      turn.slerp(standing(towards(place,target),pitch*(.65+.33*second),.64*(lot-.5),more),focus*(1-going));
-    }
+    const pitch=Math.atan2(target.y-place.y,Math.hypot(x-place.x,z-place.z));
+    turn.slerp(standing(towards(place,target),pitch*(.65+.33*second),.64*(lot-.5),more),focus*(1-going));
     turn.multiply(more.setFromEuler(still.set((.07*bounce+.22*hop)*calm,.13*sway*calm,.13*Math.sin(.5*beat+4*second)*calm,'YXZ')));
     place.y+=size*(.07*bounce+.34*hop)*calm;
     if(!one.name){
       // Leave a lane behind the two friends who swim in hand in hand.
       place.y+=.92*fade(2.2,.5,Math.hypot(place.x+7.4,place.z-11.6))*(1-going);
     }
-    // Whoever will rush past the lens comes from outside the picture. Before that nobody is there.
-    const gone=t<(one.from??0)?0:1-fade(surface-.35,surface-1.25,place.y), kept=size*gone;
+    const gone=1-fade(surface-.35,surface-1.25,place.y), kept=size*gone;
     if(one.friend)target.lerp(one.friend.place,(1-focus)*(.4+.6*fade(-.6,.1,Math.sin(.7*t+9*lot))));
-    const own_=course?.own??own, wings=.10*sway;
-    bodies.set(one,{place:place.clone(),turn:turn.clone(),size:kept,own:own_,energy:course?.swim.energy??.5});
-    return {place,turn,size:kept,own:own_,energy:(course?.swim.energy??.12)*(1-.82*hold)+(.36+.24*second)*calm*(slow<1?.7:1),
-      bend:(course?.swim.bank??0)+calm*(.5*(lot-.5)+.16*sway),look:clamp(.20+.22*second-.10*going),
-      wings:[(course?.swim.cradle.left??0)+calm*(.06+.10*lot+wings+(one.under??0)),(course?.swim.cradle.right??0)+calm*(.06+.10*second-wings)],
-      head:[course?.swim.gaze[0]??0,(course?.swim.gaze[1]??0)-.18*focus],
+    const wings=.10*sway;
+    bodies.set(one,{place:place.clone(),turn:turn.clone(),size,own:course.own,energy:swim.energy});
+    return {place,turn,size:kept,own:course.own,energy:swim.energy*(1-.82*hold)+(.36+.24*second)*calm*(slow<1?.7:1),
+      bend:swim.bank+calm*(.5*(lot-.5)+.16*sway),look:clamp(.20+.22*second-.10*going),
+      wings:[swim.cradle.left+calm*(.06+.10*lot+wings+(one.under??0)),swim.cradle.right+calm*(.06+.10*second-wings)],
+      head:[swim.gaze[0],swim.gaze[1]-.18*focus],
       gesture:clamp(Math.max(going,calm*(one.kind==='clings'?.55+.45*bounce:one.kind==='embraces'?0:.10+.10*bounce))),
-      felt:.80+.32*lot+.06*bounce*calm,lookAt:target,weight:.9*(1-.75*going)};
+      felt:.80+.32*lot+.06*bounce*calm,lookAt:target,weight:.9*(1-.58*going)};
   }
   // It lies on the back of the big one, goes wherever that goes, and throws its arms up.
   function riding(one,t,own,bounce) {
     const under=bodies.get(one.carrier);
     const focus=ready(t), [x,z]=one.carrier.into;
-    turn.copy(under.turn).multiply(more.setFromEuler(still.set(.30-.32*focus+.10*bounce,.22*Math.sin(.8*own),.10*Math.sin(1.3*t),'YXZ')));
+    turn.copy(under.turn).multiply(more.setFromEuler(still.set(.30-.32*focus+.10*bounce,.22*Math.sin(.8*own)*(1-focus),.10*Math.sin(1.3*t)*(1-focus),'YXZ')));
     place.set(...one.offset).multiplyScalar(under.size).applyQuaternion(under.turn).add(under.place);
     place.y+=.05*Math.max(0,bounce);
     return {place,turn,size:one.size*under.size/one.carrier.size,own:under.own-.3,energy:.4+.5*under.energy,bend:0,look:.2,wings:[.08,.08],
@@ -125,7 +116,7 @@ export function goodbyes(scene,{keep=[],seen}={}) {
     const reserved=leaders.map(({course,size,from,until})=>({name:'solo',size,from,until,course}));
     // The raised hand of a diver reaches beyond its wingtip, so leave
     // a little more space and sample more often than for a quiet crowd.
-    space=audienceClearance([...all,...(above.divers??[]),...reserved],229,271,(one,t)=>{
+    space=audienceClearance([...all,...above.divers,...reserved],229,271,(one,t)=>{
       if(one.name==='solo'){
         const {place,turn}=one.course(t);
         const present=one.from?fade(one.from-.45,one.from+.46,t):ready(t);
@@ -145,10 +136,12 @@ export function goodbyes(scene,{keep=[],seen}={}) {
     const d=t-drum(0);
     const at=drum(0)+d*fade(.18,.84,Math.abs(d));
     const actor=one.flight?one.flight(t):pose(one,t);
+    const depth=actor.place.y;
     space(one,at,actor);
-    // The resolved position decides submersion, including swimmers pushed up
-    // by another wing. Use that same surface for the ripple.
-    if(!one.name)actor.size=one.size*(1-fade(surface-.35,surface-1.25,actor.place.y));
+    // The clearance solver treats the bank as solid. Release that constraint
+    // below the interface so a diver can carry its whole tail through.
+    actor.place.y+=(depth-actor.place.y)*fade(surface-.43,surface-1.84,depth);
+    actor.size=belowView(actor.place.y,one.size)?0:one.size;
     return actor;
   }
   const contact=one=>crossing(one,t=>placed(one,t).place.toArray());

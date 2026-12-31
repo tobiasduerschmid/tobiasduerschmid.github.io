@@ -1,3 +1,6 @@
+import {surface} from './film-shore.mjs';
+import {pressureField} from './film-brine-current.mjs';
+
 // A density boundary. The camera and the spectators are underwater.
 // This is an artistic two-layer approximation. The small index difference, reduced
 // restoring force and scattered light at a mixing edge distinguish it from the open sea.
@@ -28,14 +31,23 @@ export const currents=`
       float distanceFrom=length(d);
       float front=distanceFrom-.67*age;
       float impulse=eventAt.w*smoothstep(-.25,.45,age)*exp(-max(0.,age)*.51);
-      float ring=impulse*bell(front/(.51+.08*max(0.,age)));
-      h+=ring*vec3(-cos(front*4.7),4.7*sin(front*4.7)*d/(.01+distanceFrom));
+      float width=.51+.08*max(0.,age);
+      float ring=impulse*bell(front/width);
+      float gradient=4.7*sin(front*4.7);
+      #ifdef BRINE_PASSAGE
+        // The envelope also changes the slope that bends the transmitted ray.
+        gradient+=2.*front*cos(front*4.7)/(width*width);
+      #endif
+      h+=ring*vec3(-cos(front*4.7),gradient*d/(.01+distanceFrom));
     }
     return h;
   }`;
 
 export const interfaceMesh=`
   ${currents}
+  #ifdef BRINE_PASSAGE
+    ${pressureField}
+  #endif
   attribute float boundary;
   varying vec3 place;
   varying vec2 current;
@@ -43,6 +55,9 @@ export const interfaceMesh=`
   void main(){
     place=(modelMatrix*vec4(position,1.)).xyz;
     vec3 modeAt=internalWave(place.xz);
+    #ifdef BRINE_PASSAGE
+      modeAt.x+=liftAt(fieldAt(place.xz));
+    #endif
     place.y+=modeAt.x;
     current=modeAt.yz;
     edgeDistance=boundary;
@@ -57,6 +72,12 @@ export const throughBrine=`
   #ifdef VIEW_BELOW
     uniform sampler2D openWater;
     uniform mat4 tilt;
+  #endif
+  #ifdef BRINE_PASSAGE
+    ${pressureField}
+    uniform sampler2D wetBody;
+    uniform mat4 wetProject;
+    uniform bool wetActive;
   #endif
   varying vec3 place;
   varying vec2 current;
@@ -81,18 +102,44 @@ export const throughBrine=`
     float diffusion=1.-smoothstep(-.04,1.55,margin);
     float fine=1.-smoothstep(-.19,.47,margin);
     vec2 slope=-current+(.024+.042*diffusion)*curl+.019*whirl.xy+.004*grain.xy;
+    #ifdef BRINE_PASSAGE
+      vec2 poolUV=fieldAt(p);
+      vec4 pressure=texture2D(brineField,poolUV);
+      vec2 pushed=pressureSlope(poolUV);
+      slope-=pushed;
+      slope+=pressure.g*(.047*whirl.xy+.026*grain.xy);
+    #endif
     vec3 n=normalize(vec3(slope.x,1.,slope.y));
     float mu=clamp(dot(eye,n),.012,1.);
     float reflection=fresnel(mu);
     vec3 normalRay=refract(-eye,vec3(0,1,0),eta);
     vec3 ray=refract(-eye,n,eta);
-    vec4 q=project*vec4(place+vec3(slope.x,0.,slope.y)*2.97,1.);
+    #ifdef BRINE_PASSAGE
+      // At a wing tip the reflected and direct rays coincide. Only distant
+      // reflections can move far when the local normal changes.
+      vec3 mirrorPoint=vec3(place.x,2.*${surface}-place.y,place.z);
+      vec4 flatPoint=project*vec4(mirrorPoint,1.);
+      vec2 aligned=.5+.5*flatPoint.xy/flatPoint.w;
+      float clearance=textureLod(reflected,aligned,0.).a;
+      float reach=.06+2.4*clearance;
+      vec4 q=project*vec4(mirrorPoint+vec3(slope.x,0.,slope.y)*reach,1.);
+    #else
+      vec4 q=project*vec4(place+vec3(slope.x,0.,slope.y)*2.97,1.);
+    #endif
     vec2 uv=q.xy/q.w*.5+.5;
     float mask=smoothstep(0.,.042,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
-    vec3 image=texture2D(reflected,uv).rgb*mask;
+    #ifdef BRINE_PASSAGE
+      float blur=.32+clearance*(1.28+.72*pressure.g);
+      vec3 image=textureLod(reflected,uv,blur).rgb*mask;
+    #else
+      vec3 image=texture2D(reflected,uv).rgb*mask;
+    #endif
     // A weak return is visible at the far bank. The light of the optical
     // instrument below passes upward with a much smaller angular deflection.
     vec3 echo=image*(.058+.19*pow(1.-mu,1.73)+2.76*reflection)*sheen;
+    #ifdef BRINE_PASSAGE
+      echo=image*min(.48,.035+.118*pow(1.-mu,2.)+1.74*reflection)*sheen;
+    #endif
     float floc=clamp(.41+.71*curl.y+.76*whirl.z+.48*grain.x,0.,1.);
     float sheet=bell((margin-.24-.26*whirl.y-.14*grain.x)*3.4);
     float fringes=bell((margin-.4+.12*grain.y)*14.)*(.17+floc);
@@ -139,9 +186,38 @@ export const throughBrine=`
       float shore=smoothstep(.02,1.39,margin);
       float clear=1.024*opening*(.18+.82*shore)*(1.-reflection);
       vec3 window=light*absorption*vec3(.905,.985,1.18)*clear;
+      #ifdef BRINE_PASSAGE
+        window*=1.-.43*pressure.b;
+        if(wetActive){
+          vec4 hit=wetProject*vec4(place,1.);
+          vec2 direct=.5+.5*hit.xy/hit.w;
+          vec4 atSkin=textureLod(wetBody,direct,.15);
+          float depth=1.-atSkin.a;
+          // Only the rays traversing a thickness of brine are deflected.
+          vec4 below=textureLod(wetBody,direct+shift*depth*.074,.18+depth*1.75);
+          window=window*(1.-below.a)+below.rgb*(1.-.18*depth);
+        }
+        // Bending the density layer concentrates light on the leading fold.
+        // It breaks up on the suspended grains, then follows the real waves
+        // outwards. Where two wakes meet, their slopes add or cancel.
+        vec2 fold=current+pushed;
+        float lip=smoothstep(.076,.275,length(fold));
+        float caustic=bell((grain.x+.54*whirl.y-.27*curl.y)*13.);
+        float lace=pressure.a*(.18+.52*wisp+.3*filament);
+        // Uneven mineral density leaves gaps in the return light.
+        float lode=smoothstep(-.17,.18,.52*curl.y+.69*whirl.x+.32*grain.r);
+        float minerals=.21+.24*wisp+.37*filament+.94*caustic;
+        float bankFacing=smoothstep(-.06,.18,dot(fold,vec2(-.74,.67)));
+        vec3 refracted=mix(vec3(.057,.33,.48),vec3(.39,.25,.098),bankFacing*.86);
+        window+=vec3(.054,.168,.228)*(lace+.33*pressure.g);
+        window+=refracted*minerals*(lip*(.11+.60*lode)+pressure.a*.79)*(1.-.42*pressure.b);
+      #endif
       color=mix(color,window+echo*1.27+dark*.26+returnLight*(.19+.34*diffusion),opening);
       color+=opening*(.54*silt*dilution+glassLight*.47);
       cover=mix(cover,.51+.473*shore,opening);
+      #ifdef BRINE_PASSAGE
+        cover=mix(cover,1.,shore*opening);
+      #endif
     #endif
     gl_FragColor=vec4(color,cover);
   }`;

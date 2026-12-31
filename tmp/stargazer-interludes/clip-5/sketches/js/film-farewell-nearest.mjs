@@ -7,9 +7,8 @@ import {bearing,blended,handAt} from './film-attitude.mjs';
 import {fade,pulse} from './film-architect-camera.mjs';
 import {stands} from './draft-kit.mjs';
 import {surface} from './film-shore.mjs';
-import {swimCourse} from './film-swim-course.mjs';
 import {hand,swimmer} from './film-swimmers.mjs';
-import {crossing,drum,joyAt,leavingWhirl,middleOf,outOf,parts,poised,ready,stationsOf,whirl} from './film-farewell-nearest-places.mjs';
+import {belowView,crossing,dive,drum,joyAt,leavingWhirl,middleOf,outOf,parts,poised,ready,stationsOf,whirl} from './film-farewell-nearest-places.mjs';
 import {vec} from './film-forms.mjs';
 
 const laid=handAt([.17,-.085,.24],[-.06,.02,1],[-.35,-.93,0],[1,-.05,-.1],.35);
@@ -20,8 +19,6 @@ const behind=handAt([.72,-.10,-.02],[.62,-.02,.78],[.1,1,.1],[1,-.2,-.5],.05);
 /** One or two flaps of the ears, now and then, and never all at once. */
 const flaps=(t,own)=>.55*Math.max(0,Math.sin(1.15*t+own))**8;
 
-const dipped=y=>1-fade(surface-.35,surface-1.25,y);
-
 export async function nearest(scene,seen) {
   const actors={}, lampAt=vec();
   for(const [name,part] of Object.entries(parts)){
@@ -29,18 +26,19 @@ export async function nearest(scene,seen) {
     const one=await swimmer(scene,{number,kind:'architects',child:young?1:0,at:[0,4,0],size,level:1,strength:young?1.5:1.2,transmission:.8,posture:{held:{left:laid,right:laid}}});
     actors[name]={...part,name,one,size};
     if(!way)continue;
-    actors[name].course=swimCourse({swimmer:one,size,stations:stationsOf(part,seen)});
+    actors[name].course=dive({...part,swimmer:one},stationsOf(part,seen));
   }
   const pair=[];
   for(const [i,number] of whirl.numbers.entries()){
     const one=await swimmer(scene,{number,kind:'architects',at:[0,4,0],size:whirl.size,level:1,strength:1.25,transmission:.8,posture:{held:{left:round,right:round}}});
-    const {at,stations}=leavingWhirl(i,seen);
-    pair.push({one,goes:at,size:whirl.size,entry:vec(...stations.at(-1).place).setY(surface-.4),course:swimCourse({swimmer:one,size:whirl.size,stations})});
+    const route=leavingWhirl(i,seen,one);
+    const [x,z]=route.into;
+    pair.push({...route,one,entry:vec(x,surface-.4,z)});
   }
   const middleAt=middleOf(seen);
 
   /** The friend lets go before they dive, and falls behind. */
-  const behindBy=(t,late,goes)=>late+1.1*fade(goes-2.7,goes-.95,t);
+  const behindBy=(t,late,goes)=>late*(1-ready(t))+1.1*fade(goes-2.7,goes-.95,t);
   /** The right hand of ONE, held out to the left hand of the OTHER: their fingertips touch. */
   function inHand(one,other) {
     one.root.updateMatrix();
@@ -61,11 +59,9 @@ export async function nearest(scene,seen) {
     const {one,size,name,follows}=actor;
     const {leader,when,now,place,side}=following(actor,t),{swim}=now;
     // Whoever is pulled along has let go before the other dives.
-    // The child drives the first stroke. The adults answer in sequence.
-    const release=Math.max(drum(0),leader.goes-1.88);
-    const hold=poised(when,release), focus=ready(t);
-    const going=follows?fade(drum(0)+.08,drum(0)+.97,t):fade(release,leader.goes-1,when), calm=1-going, own=actor.number;
-    place.y+=.05*size*Math.sin(3.1*t+own)*calm*(1-.8*hold);
+    const hold=poised(t), focus=ready(t,2.6);
+    const going=follows?fade(drum(0)+.08,drum(0)+.97,t):fade(drum(0),drum(0)+.85,t), calm=1-going, own=actor.number;
+    place.y+=.05*size*Math.sin(3.1*t+own)*(1-focus);
     // Give the trailing tip of the lamp bearer's tail room to undulate
     // as the child glides past and the catcher banks into the queue.
     if(name==='child')place.y-=.21*pulse(233.84,234.38,234.57,235.16,t);
@@ -73,11 +69,10 @@ export async function nearest(scene,seen) {
       place.y-=.33*pulse(230.62,231.25,231.94,232.75,t);
       place.x-=.49*pulse(236.57,237.13,237.46,238.18,t);
     }
-    if(name==='child')place.y+=1.02*pulse(237.8,238.8,239.4,240.55,t);
-    const gone=t<(actor.from??0)?0:dipped(place.y);
-    stands(one,place.toArray(),now.nose,now.back,Math.max(.001,size*gone));
-    one.root.rotateZ(.10*Math.sin(2.3*t+own)*calm*(1-.8*hold));
-    one.root.visible=gone>.01;
+    if(name==='child')place.y+=1.02*pulse(236.8,237.55,238.1,238.91,t);
+    stands(one,place.toArray(),now.nose,now.back,size);
+    one.root.rotateZ(.10*Math.sin(2.3*t+own)*(1-focus));
+    one.root.visible=t>=(actor.from??0)&&!belowView(place.y,size);
     const waves=.5+.5*(1-hold)*Math.sin(5.2*t+own), glad=joyAt(t)+(name==='child'?.04:0);
     // The child throws its arms open, the big one reaches for it, and two go hand in hand.
     const left=name==='puller'?[[behind,calm]]:name==='pulled'?[[laid,1]]:[[open,calm*(name==='child'?.5+.5*waves:.8)],[ahead,name==='catcher'?0:going]];
@@ -95,8 +90,8 @@ export async function nearest(scene,seen) {
       lookAt:aim,weight:.92*(1-fade(leader.goes-.65,leader.goes+.2,when)),lift:-.19*focus});
   }
   function whirls({one,goes:at,course,entry},i,t) {
-    const release=243.8+whirl.wait*i, hold=poised(t,release), focus=ready(t,.62+.13*i);
-    const off=fade(release,release+1,t), now=course(t), out=outOf(i,t), centre=middleAt(t);
+    const hold=poised(t), focus=ready(t,2.1+.13*i);
+    const off=fade(237.72,238.28,t), now=course(t), out=outOf(i,t), centre=middleAt(t);
     const room=.066*pulse(234.45,234.92,235.42,236.16,t);
     const place=centre.clone().addScaledVector(out,whirl.radius+room);
     // Carry both partners over the bearer's wrist on the first orbit.
@@ -111,14 +106,13 @@ export async function nearest(scene,seen) {
     const turn=bearing(out.clone().negate().setY(.10).toArray(),[-.45*out.z,1,.45*out.x+.55]);
     turn.slerp(bearing(entry.clone().sub(place).toArray(),[0,1,0]),focus).slerp(now.turn,off);
     place.lerp(vec(...now.place),off);
-    const gone=dipped(place.y);
     one.root.position.copy(place);
     one.root.quaternion.copy(turn);
-    one.root.scale.setScalar(Math.max(.001,whirl.size*gone));
-    one.root.visible=gone>.01;
+    one.root.scale.setScalar(whirl.size);
+    one.root.visible=!belowView(place.y,whirl.size);
     const {swim}=now, energy=(.5+(swim.energy-.5)*off)*(1-.8*hold);
     // Release the embrace before they bank apart. Arms trail during the hold.
-    const letGo=fade(238.34+.12*i,239.62+.12*i,t);
+    const letGo=fade(235.48+.12*i,236.93+.12*i,t);
     one.swim(swim.seconds,{...swim,energy,bank:.55*(1-focus)+swim.bank*off,look:.28,spread:.8,
       held:{left:blended(round,[[laid,letGo]]),right:blended(round,[[laid,letGo],[ahead,fade(at-1.4,at-.5,t)]])}});
     one.face({joy:joyAt(t)+(i?-.06:.02),wonder:.10,love:.25*(1-off),excite:.35+flaps(t,one.self.body.w),ears:flaps(t,one.self.body.w),

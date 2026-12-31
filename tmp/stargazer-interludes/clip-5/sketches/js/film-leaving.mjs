@@ -13,6 +13,7 @@ import { crookedLamp } from './film-lamp.mjs';
 import { hallGlow } from './film-sconces.mjs';
 import { sea } from './film-sea.mjs';
 import { station, place } from './film-blocking.mjs';
+import { fromGallery } from './film-goodbye-places.mjs';
 import { gladness, goodbyes } from './film-goodbyes.mjs';
 import { watchers } from './film-gallery-watchers.mjs';
 
@@ -238,8 +239,8 @@ export async function leaving(tools,empty) {
   const glow=practicals(scene,empty);
   const company=empty?{}:{family:await nearFamily(scene,renderer)};
   if(!empty&&tools.motion){
-    company.people=goodbyes(scene,{keep:onTheLanding,seen:tools.seenFrom?.(seat)});
-    company.above=watchers(scene,{strength:.95,feel:gladness,keepClear:a=>Math.cos(a)>.55});
+    company.people=goodbyes(scene,{keep:onTheLanding});
+    company.above=watchers(scene,{strength:.95,feel:gladness,departure:fromGallery,keepClear:a=>Math.cos(a)>.55});
   }else if(!empty)families(scene);
   const lamp=landing(scene);
   const cast=await lastLook(scene,empty,tools.motion);
