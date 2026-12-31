@@ -38,6 +38,8 @@ def collect():
         finish = mesh.materials[0].name
         batch = layout.setdefault(mesh.name, {'material': finish, 'poses': []})
         objects[mesh.name] = obj
+        if 'filaments' in mesh:
+            batch['filaments'] = list(mesh['filaments'])
         if 'squadron' in obj:
             batch['squadron'] = True
         batch['poses'].append(columns(WEB_FROM_SET @ obj.matrix_world @ WEB_FROM_SET.inverted()))

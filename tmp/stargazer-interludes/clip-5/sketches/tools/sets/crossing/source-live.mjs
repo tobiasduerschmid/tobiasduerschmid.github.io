@@ -26,6 +26,8 @@ function tolerance(name,group) {
   if(name==='Four lenticular booms')return 0;
   if(['window1','root1','bay1'].includes(name))return .042;
   if(name==='far1')return .025;
+  // A few metres off the glass, even the fruit and lamp cages are distinct.
+  if(group.material==='Life aboard')return .006;
   if(['Deposited aluminium','Splice foil','Reinforcement tape'].includes(group.material))return .045;
   return .028;
 }

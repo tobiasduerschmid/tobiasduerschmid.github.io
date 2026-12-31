@@ -40,6 +40,7 @@ function build(scene, models, finishes) {
     if(!shape)throw Error("Missing sail mesh "+part);
     const body=assembly(shape,finishes[data.material],data.poses);
     body.name=part;
+    if(data.filaments) body.userData.filaments=data.filaments;
     // These shaders colour the real hull and panes. Position is already
     // the physical vertex, including for the translucent pressure vessel.
     if(body.material.isShaderMaterial)shape.userData.solid=true;

@@ -7,6 +7,7 @@ import {fade,pulse,track} from '../film-architect-camera.mjs';
 import {vec,tau} from '../film-forms.mjs';
 import {scatter} from './scatter.mjs';
 import {behindGlass} from './listener-hull.mjs';
+import {lifeAboard} from './life-aboard.mjs';
 import {glassPassage} from './glass-passage.mjs';
 import {coatFoil,finishSpars} from './listener-foil.mjs';
 
@@ -145,11 +146,11 @@ function glints(scene,source) {
 const launch = track([
   [325.32,325.32],[327.82,327.83],[329.08,329.08],[330.07,329.69],
   [331.55,330.48],[332.59,331.93],[333.8,333.64],[335.63,335.63],
-  [337.47,337.47],[339.44,339.49],[341.09,340.61],[343.42,343.48],
-  [346.81,346.94],[347.65,347.65],[349.21,349.21]
+  [337.47,337.47],[339.44,339.56],[340.48,341.32],[341.65,343.48],
+  [342.57,344.59],[346.81,346.94],[347.65,347.65],[349.21,349.21]
 ]);
 
-export function flight(set) {
+export async function flight(set) {
   const {scene,camera,update} = set;
   const leader = scene.getObjectByName('Sail   100%');
   const star = leader.material.uniforms.sun.value;
@@ -159,6 +160,7 @@ export function flight(set) {
   coatFoil(scene.getObjectByName('Cold-welded repairs').material);
   finishSpars(scene);
   const swimmers=behindGlass(scene,camera);
+  const bays=await lifeAboard(scene,camera);
   const enter = glassPassage(camera), near = camera.near;
   const flash = glints(scene,leader);
   set.update = frame => {
@@ -169,6 +171,7 @@ export function flight(set) {
     update({...frame,time}, () => enter(seconds));
     close(time-327.83);
     swimmers(t,arrival);
+    bays(t);
     light(camera,t);
     flash(camera,t);
     const look = scene.userData.look;

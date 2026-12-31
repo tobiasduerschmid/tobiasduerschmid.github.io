@@ -46,6 +46,7 @@ def cameras():
     observation(group, 'vessel', [183., -64., -28.], [0., 0., 95.], roll=15., fov=48.)
     observation(group, 'prow', [109., -45., -62.], [0., 0., 63.], roll=21., fov=37.)
     observation(group, 'glass', [52., -19., 54.], [0., 0., 20.], roll=30., fov=35.)
+    observation(group, 'forepeak', [23., -5., 88.], [10., -2., 88.], roll=2., fov=41.)
     observation(group, 'window', [35., -6., -24.], [0., 0., 12.], roll=29., fov=42.)
     observation(group, 'wing', [2370., -190., -75.], [1971., 63., 165.], roll=-19., fov=46.)
     observation(group, 'gold', [2489., 0., -3190.], [0., -50., 164.], roll=-25., fov=56.)

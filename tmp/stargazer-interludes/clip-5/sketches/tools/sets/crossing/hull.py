@@ -7,11 +7,11 @@ import bpy
 import numpy as np
 from starship_plan import BEGIN, BAY, BAYS, NOSE, wall
 from atelier import Surface, geometry, place, ring, unit, bent_path, section, Z
+from forepeak import GALLERIES, STEP, habitation, twist
 
 CLIP = Path(__file__).resolve().parents[4]
 MODELS = CLIP / 'sketches/assets/models'
 TAU = 2*np.pi
-STEP = TAU/12
 
 
 def imported(model, part, finish):
@@ -66,7 +66,7 @@ def stabilizer(frame, inlay, rib):
     """A grown spar runs without interruption from the window to a pin below the clew."""
     z = np.linspace(.05, 129.6, 158)
     t = z/NOSE
-    angle = rib*STEP + .195*t**3 + .018*np.sin(z*.117)*t
+    angle = rib*STEP + twist(z)
     radius = wall(z)+.209
     wide = .18+.07*np.sin(t*np.pi)**2+.084*np.cos(.393*(z-6.62))**28
     frame.cord(ring(radius, z, angle), wide, sides=10, side=ring(1., 0., rib*STEP))
@@ -77,7 +77,7 @@ def gallery(arms, lamps, angle, foot, side):
     a = np.linspace(0., 1., 17)
     z = foot + 4.21*(2*a-a*a)
     turn = angle + side*.5*STEP*(.13*a+.87*a*a)
-    turn += .195*(z/NOSE)**3+.018*np.sin(z*.117)*(z/NOSE)
+    turn += twist(z)
     p = ring(wall(z)+.186, z, turn)
     arms.cord(p, .091+.053*np.cos(2*a*np.pi)**8, sides=7, side=ring(1., 0., angle))
     if side == 1:
@@ -106,8 +106,10 @@ def gills():
     """The nose shuts in overlapping ribs with a seam of water between each pair."""
     surface, lips, ports = Surface(), Surface(), Surface()
     for k in range(12):
-        a = k*STEP
         for j in range(5):
+            if j < 3 and k in GALLERIES:
+                continue
+            a = (k+.5)*STEP if j < 3 else k*STEP
             span = 14.5-j*.68
             u = np.linspace(-1., 1., 15)
             t = np.linspace(0., 1., 23)[:, None]
@@ -159,6 +161,7 @@ def vessel():
         leaves.finish(front, 'Overlapping gills', 'Gills'),
         lips.finish(front, 'Lips of the gills', 'Pearly growth'),
         ports.finish(front, 'Ports', 'Plankton'),
+        *habitation(),
         joint.finish(front, 'Throat', 'Old bronze'),
         spurs.finish(front, 'Spurs', 'Braid'),
         studs.finish(front, 'Attachment pins', 'Polish'),

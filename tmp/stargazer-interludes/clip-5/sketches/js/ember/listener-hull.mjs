@@ -95,7 +95,7 @@ function porthole(material) {
 // Only the glow on the surrounding skin needs a small map in the long
 // shot. Downsample each swimmer's own pattern. Keep the full cabin maps
 // untouched. Reuse a single 2D context while preparing this set.
-function reflectedGlow(members){
+export function reflectedGlow(members){
   const width=film.ultra?256:128;
   const source=members[0].builder.skin.look.lampLight.value.image;
   const height=Math.round(width*source.height/source.width);

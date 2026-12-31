@@ -1,4 +1,5 @@
 import * as T from '/three/three.module.js';
+import { patched } from '/js/reef-surface.mjs';
 import { sailFilm } from './film-sail-film.mjs';
 
 const vertexShader = /* glsl */`
@@ -56,7 +57,11 @@ const glass = /* glsl */`
     float grazing=rim*(.16+.84*exp(-.041*local.y));
     float lip=smoothstep(5.4,8.4,length(local.xz))*exp(-.83*abs(local.y-.53));
     vec3 band=vec3(1.,.46,.11)*(1.58*grazing+.74*lip);
-    gl_FragColor=vec4(water+glint+transmitted+band,.55+.33*rim-.27*aperture);
+    // The inhabited gills have their own light. Keep the grazing
+    // reflection and let the swimmers read through the near pane.
+    float deck=smoothstep(72.,74.,local.y)*(1.-smoothstep(100.,102.,local.y));
+    float veil=mix(.55+.33*rim-.27*aperture,.135+.68*rim,deck);
+    gl_FragColor=vec4(water+glint+transmitted+band,veil);
   }
 `;
 
@@ -93,6 +98,24 @@ function alloy(color, metalness, roughness, hem={value:0}) {
   return material;
 }
 
+// The room lamps travel with the ship. The two vertex layers come from
+// the Blender set and reserve their alpha channels for the surface finish.
+function rooms() {
+  return patched(new T.MeshStandardMaterial({side:T.DoubleSide}), 'light in the forepeak', {
+    declare:'varying vec4 vEnamel,vLamplight;\n',
+    vertexDeclare:'attribute vec4 enamel,lamplight;\n',
+    vertex:{begin_vertex:'vEnamel=enamel; vLamplight=lamplight;'},
+    fragment:{
+      roughnessmap_fragment:'roughnessFactor=vEnamel.a;',
+      metalnessmap_fragment:'metalnessFactor=vLamplight.a;',
+      emissivemap_fragment:`
+        diffuseColor.rgb=vEnamel.rgb;
+        totalEmissiveRadiance=8.*vLamplight.rgb*vLamplight.rgb;
+      `
+    }
+  });
+}
+
 function wings(){
   return new T.ShaderMaterial({
     vertexShader,side:T.DoubleSide,fragmentShader:optics+`
@@ -126,9 +149,9 @@ export function coatings({cosmos},sun) {
     'Old bronze':alloy(0xa96e3c,.73,.34,hem),'Polish':alloy(0xffc467,.77,.24,hem),
     'Braid':alloy(0xe3a65b,.76,.27),'Oxide':alloy(0x4c535a,.72,.36),
     'Pearly growth':alloy(0x95bcdd,.58,.23),
-    'Gills':alloy(0x156181,.6,.24),
+    'Gills':alloy(0x156181,.6,.24),'Life aboard':rooms(),
     'Sea glass':pane(),'Ocean panes':pane(),'Work lights':bright(12.,8.,2.9),
-    'Windows':bright(5.,2.12,.49),'Plankton':bright(.038,1.43,2.85),
+    'Windows':bright(5.,2.12,.49),'Plankton':bright(.023,.68,1.39),
     'Wings':wings(),'Far glints':bright(1.2,.58,.19)
   };
 }
