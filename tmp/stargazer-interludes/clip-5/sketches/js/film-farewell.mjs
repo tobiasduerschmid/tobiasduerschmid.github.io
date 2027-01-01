@@ -51,7 +51,7 @@ function familyJourney({people,above,family:{group,pair},cast:{friends}},close,l
       return {place:mesh.getWorldPosition(vec()).toArray(),turn:mesh.getWorldQuaternion(group.quaternion.clone())};
     }
   }));
-  people.plan(above,[...ways,...close.divers,lamp,...family]);
+  people.plan(above,[...ways,...close.divers,lamp,...family],lamp);
   return time=>{
     people.at(time,people.journey);
     above(time,people.journey);
@@ -122,6 +122,8 @@ export async function shoreScene(tools,empty){
   const glass=vec();
   const relight=scene.children.filter(o=>o.isLight&&o!==glow).map(o=>[o,o.intensity]);
   function companyAt(swim){
+    // Restore the complete cast on a seek back from the reverse angle.
+    for(const child of bank.fleet.children)if(child.name.startsWith('architects'))child.visible=true;
     crowd(swim);
     close.at(swim,bank.lamp.position);
   }

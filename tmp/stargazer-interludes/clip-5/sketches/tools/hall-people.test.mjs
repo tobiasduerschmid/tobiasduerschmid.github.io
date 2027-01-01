@@ -157,6 +157,24 @@ test('The lamp bearer carries speed into the ring and crosses on the drum',async
   assert.ok(Math.abs(dip[2]-ring.beat)<1/24,'surface hit missed the drum');
   assert.ok(at(dip[2]-1/24).y>surface&&at(dip[2]).y<=surface,'wake misses entry');
   assert.ok(at(247.2).y<3.85,'the lead still sits over the pond action');
+  // Inspect the wing that is actually drawn. The frame of highest thrust
+  // should be a downstroke, not a glide driven by a separate speed curve.
+  const {ROUND,strokeTable}=await import('/js/pair-stroke.mjs');
+  const {data,width}=strokeTable().image;
+  const wing=t=>{
+    figure.swim(course(t).swim.seconds);
+    const middle=figure.skin.moving.swim.value.x-.25;
+    return data[4*Math.floor((middle%ROUND)*width/ROUND)];
+  };
+  assert.ok(wing(ring.beat-.16)-wing(ring.beat+.06)>.55,'wings miss the drum');
+  assert.ok(speed(ring.beat)>2.4*speed(ring.beat-.65),'missing the final push');
+  assert.ok(speed(ring.beat+.25)>.7*speed(ring.beat),'momentum lost in the brine');
+  for(let frame=246*24;frame<266*24;frame++){
+    const t=frame/24;
+    const rate=24*(course(t+1/24).swim.seconds-course(t).swim.seconds);
+    assert.ok(rate>0&&rate<5,'wing clock jumps or runs backward at '+t);
+    if(t>261.2)assert.ok(speed(t)<1.9,'the look back surges toward the lens at '+t);
+  }
   let heading=null;
   for(let t=246;t<262.2;t+=1/24){
     const here=at(t), next=at(t+1/24), travel=next.clone().sub(here);
@@ -207,7 +225,7 @@ test('Far swimmers finish their turn before the sea is clear, each on its own cl
   });
   const matrix=new T.Matrix4(), place=new T.Vector3(), turn=new T.Quaternion(), size=new T.Vector3();
   const sample=t=>{
-    crowd.at(t);
+    crowd.at(t,crowd.journey);
     return bodies.map(({mesh,i})=>{
       mesh.getMatrixAt(i,matrix);
       matrix.decompose(place,turn,size);

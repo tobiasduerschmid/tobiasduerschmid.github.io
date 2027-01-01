@@ -135,7 +135,7 @@ export function goodbyes(scene,{keep=[]}={}) {
   // swimmers as they dive and resolve both crowds in the same hall space.
   const end=271;
   let space,journey;
-  function plan(above,leaders){
+  function plan(above,leaders,lead){
     const reserved=leaders.map(({course,size,from,until})=>({name:'solo',size,from,until,course}));
     // The raised hand of a diver reaches beyond its wingtip, so leave
     // a little more space and sample more often than for a quiet crowd.
@@ -156,7 +156,7 @@ export function goodbyes(scene,{keep=[]}={}) {
       glide:t=>fade(244.1,245.4,t),
       fixed:one=>one.name==='solo'||one.name==='first'||one.name==='bearer'||!!one.carrier});
     // Passengers need their carriers' solved positions at the same instant.
-    journey=openLanes([...all.filter(one=>!one.carrier),...all.filter(one=>one.carrier),...above.divers],placed);
+    journey=openLanes([...all.filter(one=>!one.carrier),...all.filter(one=>one.carrier),...above.divers],placed,lead);
   }
   // Keep each swimmer's clearance through the push. Interpolating into the
   // next avoidance move during the rest can make a neighbour start early.

@@ -5,7 +5,7 @@ import {mirrors} from '/js/light-mirrors.mjs';
 import {waterCrossing} from './film-water-crossing.mjs';
 import {bayView,reefView,descent} from './film-paradise-path.mjs';
 import {fade,between} from './film-architect-camera.mjs';
-import {ring} from './film-ring-flight.mjs';
+import {brineMix,ring} from './film-ring-flight.mjs';
 
 // The renderer develops the composite with the active set. Until it
 // fills the lens, let the previous set keep its exposure and contrast.
@@ -104,7 +104,7 @@ export async function departures(tools, stage){
         if(fleet.parent!==full.scene)full.scene.add(fleet,figure.root);
         full.update(frame);
         if(active===full)return;
-        cross.blend(full,reef,(t-ring.enter)/(ring.clear-ring.enter),false);
+        cross.blend(full,reef,brineMix(t),false);
       }
       active.update(frame);
     },

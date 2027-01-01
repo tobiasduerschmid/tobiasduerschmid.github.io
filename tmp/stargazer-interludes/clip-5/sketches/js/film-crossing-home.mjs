@@ -64,11 +64,11 @@ function waitingForThem(scene){
 const swims={left:swept,right:swept};
 // Come forward outside the flank. A straight reach from the trail pose
 // swung the fingers through the chest.
-const carried=handAt([.80,-.30,.06],[.78,-.12,.45],[.10,.98,.04],[1,-.20,.16],.08);
-const beside=handAt([.76,-.28,-.62],[.55,-.10,-.72],[.08,.98,.04],[1,-.18,.14],.08);
+const carried=handAt([.80,-.30,.06],[.78,-.12,.45],[.10,.98,.04],[.56,-.66,.22],.08);
+const beside=handAt([.76,-.28,-.62],[.55,-.10,-.72],[.08,.98,.04],[.65,-.48,.17],.08);
 const longs=handAt([.72,-.18,-.84],[.16,-.02,-1],[.06,.98,.10],[1,-.22,.20],.08);
 // A wave goes to and fro beside the head, outside the wing and clear of the skull.
-const waves=[-.28,.36].map(aside=>handAt([1.02,.08-.02*Math.abs(aside),-.46-.08*aside],[.12,.85,-.25*aside],[0,.25,1],[1,-.05,.1],.04));
+const waves=[-.28,.36].map(aside=>handAt([1.02,.08-.02*Math.abs(aside),-.46-.08*aside],[.12,.85,-.25*aside],[0,.25,1],[.82,-.33,.19],.04));
 export async function crossingHome(tools,empty,full){
   const {scene,camera}=stage({near:.035,far:228,grade:{exposure:1.16,
     clarity:.76,haze:.68,bloom:.94,reach:.68,grain:.63,warmth:.52,vibrance:.4}});
@@ -90,9 +90,10 @@ export async function crossingHome(tools,empty,full){
     [261.18,[-1.21,2.53,-7.43],[-.25,-1.09,-13.35],49.11,3.3,.104,5.21]
   ]);
   const backward=dolly(camera,[
-    [261.156,[-2.72,1.71,-16.72],[-.36,.08,-10.29],46.2,-2.1,.109,6.06],
-    [264.57,[-2.57,1.59,-17.45],[-.36,.08,-12.33],44.5,-1.07,.102,4.78],
-    [266.98,[-2.69,1.45,-18.43],[-.34,.06,-12.63],42.12,-.61,.086,5.61],
+    [261.156,[-2.72,1.71,-16.72],[.05,.08,-10.29],47.4,-2.1,.109,6.06],
+    // Leave room at both edges for the raised hand and the trailing fingers.
+    [264.57,[-2.57,1.59,-18.04],[.32,-.42,-12.33],51.3,-1.07,.102,4.78],
+    [266.98,[-2.69,1.45,-18.43],[.07,-.03,-12.63],46.8,-.61,.086,5.61],
     [268.43,[-3.73,.94,-18.8],[-1.12,.21,-12.06],41.96,.72,.064,14.8],
     [270.75,[-4.32,.54,-19.41],[-2.15,.67,-10.43],43.42,1.32,.053,30.37]
   ]);
@@ -100,6 +101,7 @@ export async function crossingHome(tools,empty,full){
   const set={scene,camera,actor,update({time:t,view}){
     // The cut owns the change of direction. A retimed swimming stroke
     // must never put a second angle into the first exposure.
+    if(view==='beyond'&&!reverseMask)reverseMask=planReverse();
     (view==='beyond'?backward:forward)(t);
     night.update(t-ring.beat);
     returnLight.update(t-260);
@@ -116,40 +118,51 @@ export async function crossingHome(tools,empty,full){
       intoSea(actor.root);
       swimOn(t,swim);
     }else intoSea(actor.root);
-    if(view!=='beyond'){
-      followDive(camera,actor.root.position,t,true);
-      for(const child of fleet.children)if(child.name?.startsWith('architects'))child.visible=true;
-    }else keepTheOnesBehind(fleet,camera,actor.root.position);
+    if(view!=='beyond')followDive(camera,actor.root.position,t,true);
+    else reverseMask();
     camera.userData.focus=faceFocus(camera,sharp.beyond,t,{maker:actor});
     rim.position.copy(actor.root.position).add(vec(4.63,2.9,2.12));
     rim.target.position.copy(actor.root.position);
     blue.position.copy(actor.root.position).add(vec(-1.12,1.47,-1.09));
   },dispose(){night.dispose();returnLight.dispose();probe.dispose();}};
-  // The look-back sits past the lead. Anyone who has already swum by him
-  // stands between the lens and his face; the ones still coming stay behind.
-  const held=new T.Matrix4(), at=new T.Vector3(), turn=new T.Quaternion(), size=new T.Vector3(), world=new T.Vector3();
-  function keepTheOnesBehind(fleet,camera,lead){
-    fleet.updateMatrixWorld(true);
-    const reach=camera.position.distanceTo(lead);
-    fleet.traverse(mesh=>{
-      if(!mesh.isInstancedMesh)return;
-      for(let i=0;i<mesh.count;i++){
-        mesh.getMatrixAt(i,held);
-        held.decompose(at,turn,size);
-        if(size.lengthSq()<.002)continue;
-        world.copy(at).applyMatrix4(mesh.matrixWorld);
-        if(world.distanceTo(camera.position)<reach-.35||world.distanceTo(lead)<3.4){
-          held.compose(at,turn,size.setScalar(0));
-          mesh.setMatrixAt(i,held);
+  // Choose the background cast once, at fixed marks in the reverse shot.
+  // Testing the distance afresh every frame popped whole swimmers into
+  // view as the camera backed away from the wave.
+  let reverseMask;
+  function planReverse(){
+    if(fleet.parent!==channel)channel.add(fleet);
+    const hidden=new Map(), solos=new Set(), lead=new T.Object3D();
+    const matrix=new T.Matrix4(), world=new T.Vector3();
+    for(const mark of [261.18,263.6,266.3,269.7]){
+      backward(mark);
+      full.companyAt(mark);
+      fleet.updateWorldMatrix(true,true);
+      lead.position.fromArray(full.course(mark).place);
+      intoSea(lead);
+      const reach=camera.position.distanceTo(lead.position);
+      const blocks=p=>p.distanceTo(camera.position)<reach-.35||p.distanceTo(lead.position)<3.4;
+      fleet.traverse(mesh=>{
+        if(!mesh.isInstancedMesh)return;
+        if(!hidden.has(mesh))hidden.set(mesh,new Set());
+        for(let i=0;i<mesh.count;i++){
+          mesh.getMatrixAt(i,matrix);
+          if(matrix.getMaxScaleOnAxis()<.001)continue;
+          world.setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld);
+          if(blocks(world))hidden.get(mesh).add(i);
         }
+      });
+      for(const child of fleet.children){
+        if(child.name.startsWith('architects')&&blocks(child.getWorldPosition(world)))solos.add(child);
       }
-      mesh.instanceMatrix.needsUpdate=true;
-    });
-    for(const child of fleet.children){
-      if(!child.name?.startsWith('architects'))continue;
-      child.getWorldPosition(world);
-      child.visible=world.distanceTo(camera.position)>=reach-.35&&world.distanceTo(lead)>=3.4;
     }
+    const absent=new T.Matrix4().makeScale(0,0,0);
+    return ()=>{
+      for(const [mesh,indices] of hidden){
+        for(const i of indices)mesh.setMatrixAt(i,absent);
+        mesh.instanceMatrix.needsUpdate=true;
+      }
+      for(const child of solos)child.visible=false;
+    };
   }
   function swimOn(t,swim){
     // The one wing opens to the light before the body turns, and folds first when it is time to go.
@@ -158,7 +171,7 @@ export async function crossingHome(tools,empty,full){
     returnLight.opening.getWorldPosition(lamp);
     const last=[swims.left,fade(267.3,268.3,t)];
     const release=fade(ring.clear,254.34,t);
-    actor.swim(swim.seconds,{...swim,look:.43-.03*release+.42*opens,spread:.71+.11*release,energy:swim.energy+.16-.10*release,
+    actor.swim(swim.seconds,{...swim,look:swim.look-.03*release+.42*opens,spread:.71+.11*release,energy:swim.energy+.16-.10*release,
       gaze:[swim.gaze[0]*(1-looks),swim.gaze[1]*(1-looks)],
       cradle:{left:swim.cradle.left+.26*opens,right:swim.cradle.right+.14*opens*fade(264,265.2,t)},
       held:{left:blended(swept,[[swims.left,release],[carried,fade(262.45,263.05,t)],[beside,fade(263.05,263.75,t)],[longs,.30*reaches],last]),
