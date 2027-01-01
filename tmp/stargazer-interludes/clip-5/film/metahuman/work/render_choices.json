@@ -1,0 +1,6 @@
+{
+ "SophiaKo":    {"Hair": "Hair/WI_Hair_S_Updo", "Eyebrows": "Eyebrows/WI_Eyebrows_M_Thin", "Eyelashes": "Eyelashes/WI_Eyelashes_L_SlightCurl", "Peachfuzz": "Peachfuzz/WI_Peachfuzz_M_Thin"},
+ "MaraChawla":  {"Hair": "Hair/WI_Hair_S_UpdoBuns", "Eyebrows": "Eyebrows/WI_Eyebrows_M_SlightArch", "Eyelashes": "Eyelashes/WI_Eyelashes_L_Curl", "Peachfuzz": "Peachfuzz/WI_Peachfuzz_M_Thin"},
+ "MalikWright": {"Hair": "Hair/WI_Hair_S_AfroFade", "Eyebrows": "Eyebrows/WI_Eyebrows_M_Thick", "Eyelashes": "Eyelashes/WI_Eyelashes_S_Thin", "Beard": "Beards/WI_Beard_S_Stubble", "Mustache": "Mustaches/WI_Mustache_S_Stubble"},
+ "MinhoKo":     {"Hair": "Hair/WI_Hair_S_SlickBack", "Eyebrows": "Eyebrows/WI_Eyebrows_M_Unruly", "Eyelashes": "Eyelashes/WI_Eyelashes_S_Fine", "Beard": "Beards/WI_Beard_S_Full", "Mustache": "Mustaches/WI_Mustache_S_Full"}
+}

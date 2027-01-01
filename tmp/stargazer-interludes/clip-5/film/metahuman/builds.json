@@ -1,0 +1,10 @@
+{
+  "SophiaKo": { "Height": 166, "Masculine/Feminine": 1.5, "Muscularity": -0.35, "Fat": -0.75,
+    "Chest": 85, "Waist": 66, "Hip": 91, "Neck": 31.5, "Thigh": 52, "Bicep": 25.5, "Across Shoulder": 33 },
+  "MinhoKo": { "Height": 180, "Masculine/Feminine": -1.5, "Muscularity": 0.35, "Fat": 0.35,
+    "Chest": 109, "Waist": 96, "Hip": 103, "Neck": 40.5, "Across Shoulder": 40.5 },
+  "MaraChawla": { "Height": 172, "Masculine/Feminine": 1.2, "Muscularity": 0.9, "Fat": 0.0,
+    "Chest": 95, "Waist": 76, "Hip": 101, "Neck": 33.5, "Thigh": 59, "Bicep": 30, "Across Shoulder": 36 },
+  "MalikWright": { "Height": 188, "Masculine/Feminine": -1.7, "Muscularity": 1.2, "Fat": -0.5,
+    "Chest": 107, "Waist": 83, "Hip": 99, "Neck": 39.5, "Bicep": 35.5, "Across Shoulder": 42.5, "Inseam": 85 }
+}

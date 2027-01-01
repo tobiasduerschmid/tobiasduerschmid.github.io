@@ -1,0 +1,6 @@
+{
+ "sophia":  {"hair": ["Hair_S_Updo", "Hair_S_UpdoBuns"], "eyebrows": ["Eyebrows_M_Thin", "Eyebrows_S_FlatThin"], "eyelashes": ["Eyelashes_L_SlightCurl"], "peachfuzz": ["Peachfuzz_M_Thin"]},
+ "mara":    {"hair": ["Hair_S_UpdoBuns", "Hair_S_Updo", "Hair_M_BobCurly"], "eyebrows": ["Eyebrows_M_SlightArch", "Eyebrows_M_Thick"], "eyelashes": ["Eyelashes_L_Curl"], "peachfuzz": ["Peachfuzz_M_Thin"]},
+ "malik":   {"hair": ["Hair_S_AfroFade", "Hair_S_CoilBuzzCut", "Hair_S_Coil"], "eyebrows": ["Eyebrows_M_Thick", "Eyebrows_M_Swept"], "eyelashes": ["Eyelashes_S_Thin"], "beards": ["Beard_S_Stubble"], "mustaches": ["Mustache_S_Stubble"], "peachfuzz": ["Peachfuzz_M_Thin"]},
+ "captain": {"hair": ["Hair_S_SlickBack", "Hair_S_SweptUp", "Hair_M_Layered"], "eyebrows": ["Eyebrows_M_Unruly", "Eyebrows_M_Thick"], "eyelashes": ["Eyelashes_S_Fine"], "beards": ["Beard_S_Full", "Goatee_S_ChinStrap"], "mustaches": ["Mustache_S_Full", "Mustache_S_ChinStrap"], "peachfuzz": ["Peachfuzz_M_Thin"]}
+}
