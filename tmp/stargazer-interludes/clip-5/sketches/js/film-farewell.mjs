@@ -51,7 +51,7 @@ function familyJourney({people,above,family:{group,pair},cast:{friends}},close,l
       return {place:mesh.getWorldPosition(vec()).toArray(),turn:mesh.getWorldQuaternion(group.quaternion.clone())};
     }
   }));
-  people.plan(above,[...ways,...close.divers,lamp,...family],lamp);
+  people.plan(above,[...ways,...close.divers,lamp,...family]);
   return time=>{
     people.at(time,people.journey);
     above(time,people.journey);

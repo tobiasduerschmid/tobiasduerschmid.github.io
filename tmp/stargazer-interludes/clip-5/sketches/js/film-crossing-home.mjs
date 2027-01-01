@@ -50,6 +50,9 @@ function waitingForThem(scene){
     return 1;
   }});
   return elapsed=>{
+    // The first wave had a head start. Keep it out in the current, clear
+    // of the new arrivals' descent, and carry that lead through the turn.
+    group.position.z=-16.8-1.33*elapsed;
     move(elapsed,1.12,({phase},at,q,dims,motion,j)=>{
       motion[j+2]+=.18*Math.sin(.44*elapsed+phase);
       motion[j+3]+=.18*Math.cos(.61*elapsed+phase);

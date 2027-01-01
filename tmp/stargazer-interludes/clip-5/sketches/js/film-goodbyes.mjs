@@ -135,7 +135,7 @@ export function goodbyes(scene,{keep=[]}={}) {
   // swimmers as they dive and resolve both crowds in the same hall space.
   const end=271;
   let space,journey;
-  function plan(above,leaders,lead){
+  function plan(above,leaders){
     const reserved=leaders.map(({course,size,from,until})=>({name:'solo',size,from,until,course}));
     // The raised hand of a diver reaches beyond its wingtip, so leave
     // a little more space and sample more often than for a quiet crowd.
@@ -156,7 +156,7 @@ export function goodbyes(scene,{keep=[]}={}) {
       glide:t=>fade(244.1,245.4,t),
       fixed:one=>one.name==='solo'||one.name==='first'||one.name==='bearer'||!!one.carrier});
     // Passengers need their carriers' solved positions at the same instant.
-    journey=openLanes([...all.filter(one=>!one.carrier),...all.filter(one=>one.carrier),...above.divers],placed,lead);
+    journey=openLanes([...all.filter(one=>!one.carrier),...all.filter(one=>one.carrier),...above.divers],placed,reserved);
   }
   // Keep each swimmer's clearance through the push. Interpolating into the
   // next avoidance move during the rest can make a neighbour start early.
@@ -167,6 +167,11 @@ export function goodbyes(scene,{keep=[]}={}) {
     space(one,at,actor);
     // The left hand of the trailing swimmer passes the tip of 900's right wing.
     if(one.number===950)actor.place.z+=.17*pulse(248.25,249.12,249.49,250.4,t);
+    // The dancer rounds the catcher's tail below the brine. On the far
+    // bank leave a hand's length for the friend peeling away from the lamp.
+    if(one.name==='dancer')actor.place.x-=1.32*pulse(245.17,246.11,246.68,247.69,t);
+    if(one.number===673)actor.place.z-=.21*pulse(247.73,248.41,248.8,249.51,t);
+    if(one.number===3083)actor.place.z-=.83*pulse(249.06,249.94,251,252,t);
     actor.size=belowView(actor.place.y,one.size)?0:one.size;
     return actor;
   }

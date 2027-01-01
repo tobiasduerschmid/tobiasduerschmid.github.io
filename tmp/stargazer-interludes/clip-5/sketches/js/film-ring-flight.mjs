@@ -84,17 +84,18 @@ function departure(one,placed){
 }
 
 // In the hall, deep swimmers can share a mark once out of sight. Give them
-// separate lanes before revealing the sea and reserve the lead's full span.
-export function openLanes(cast,placed,lead){
+// separate lanes before revealing the sea. The family and named divers
+// keep moving after submersion and need room for their trailing limbs.
+export function openLanes(cast,placed,reserved=[]){
   const swimmers=cast.filter(one=>!one.carrier);
   const lanes=new Map(swimmers.map(one=>[one,departure(one,placed)]));
   const pose=(one,t)=>{
-    if(one!==lead)return lanes.get(one)(t);
-    const {place,turn}=lead.course(t);
-    return {place:new T.Vector3(...place),turn,size:lead.size};
+    if(lanes.has(one))return lanes.get(one)(t);
+    const {place,turn}=one.course(t);
+    return {place:new T.Vector3(...place),turn,size:one.size};
   };
-  const clear=audienceClearance(lead?[lead,...swimmers]:swimmers,ring.enter,271,pose,null,
-    {rate:5,fixed:one=>one===lead,glide:()=>1});
+  const clear=audienceClearance([...reserved,...swimmers],ring.enter,271,pose,null,
+    {rate:5,fixed:one=>!lanes.has(one),glide:()=>1});
   function passage(one,t){
     const state=pose(one,t);
     const start=state.place.clone();

@@ -177,6 +177,12 @@ function carriedDive(passage,figure){
     const s=distance(t), place=at(s);
     const behind=at(s-.75), ahead=at(s+.87);
     const nose=ahead.clone().sub(behind).normalize();
+    // Lead the turn with the shoulders so the trailing tip rounds the lip
+    // of the landing while the swimmer is still climbing.
+    const round=pulse(244.83,245.44,245.67,246.28,t);
+    nose.x-=.43*round;
+    nose.y-=.16*round;
+    nose.normalize();
     const bend=place.clone().sub(behind).cross(ahead.clone().sub(place));
     const bank=.42*Math.tanh(3*bend.y);
     const turn=bearing(nose.toArray(),[0,1,0]);

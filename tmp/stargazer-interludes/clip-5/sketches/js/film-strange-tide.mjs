@@ -9,6 +9,7 @@ import {starWaterData} from './film-ocean-worlds.mjs';
 import {picture} from '/js/assets.mjs';
 import {put,vec,moteField} from './film-forms.mjs';
 import {lots,halo} from './draft-kit.mjs';
+import {fade} from './film-architect-camera.mjs';
 
 async function overWater({renderer,capture,fineness}){
   const stars=milkyWay(...await starWaterData());
@@ -25,7 +26,7 @@ async function overWater({renderer,capture,fineness}){
 
 // Each patch drifts with the current. A few loose eddies break away
 // from the bright core. The same disturbance drives its light on the skin.
-function planktonPatch(seed) {
+function planktonPatch(seed,extent=1) {
   const random=lots(seed), xyz=[], cells=[];
   const spread=()=>random()+random()+random()-1.5;
   const slant=spread()*.7;
@@ -39,78 +40,137 @@ function planktonPatch(seed) {
     xyz.push(x,y,z);
     cells.push(random()*6.28,.0018+.011*random()**6,.32+2.9*random()**4);
   }
+  // A diffuse wake extends out of the same core, in strands twisted by
+  // the current. Negative radii represent light scattered among the cells.
+  const turn=1.5+random()*1.9, bend=6.28*random(), lift=.21+.23*random();
+  for(let i=0;i<2176;i++){
+    const strand=i%5, along=(random()-.5)*5.7;
+    const curl=along*turn+bend+.26*strand+.18*Math.sin(3*along+slant);
+    const width=.046+.047*Math.abs(along)+.12*random();
+    const x=along+.14*spread();
+    const y=.67*slant*along+lift*Math.sin(curl)+width*spread();
+    const z=.53*Math.cos(curl)+width*spread()*1.28;
+    xyz.push(x,y,z);
+    const veil=i%11===0;
+    cells.push(random()*6.28,veil?-.12-.29*random():.0028+.009*random()**3,
+      (veil ? .006+.013*random() : .28+1.41*random()**4)*Math.exp(-.26*along*along));
+  }
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
   geometry.setAttribute('cell',new T.Float32BufferAttribute(cells,3));
   // Include the vertex shader's current and eddy offsets at the frustum edge.
   geometry.computeBoundingSphere();
-  geometry.boundingSphere.radius+=.27;
+  geometry.boundingSphere.radius+=.72;
   const material=new T.ShaderMaterial({
-    uniforms:{height:{value:1080},seconds:{value:0},power:{value:0}},
+    uniforms:{height:{value:1080},seconds:{value:0},power:{value:0},bloom:{value:0},extent:{value:extent}},
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`
       attribute vec3 cell;
-      uniform float height, seconds, power;
+      uniform float height, seconds, power, bloom, extent;
       varying vec3 glow;
+      varying float veil;
       void main(){
         vec3 p=position;
         float phase=cell.x+seconds*.86;
-        p.xy+=.053*vec2(sin(phase),cos(phase))+vec2(.12,.17)*sin(3.8*p.z+seconds*.52);
+        // Neighbouring cells share the tide. Smaller curls shear across
+        // their depth, with just a little individual drift.
+        float surge=3.8*p.z+seconds*.52;
+        p.xy+=.036*vec2(sin(phase),cos(phase))+vec2(.12,.17)*sin(surge);
+        p.z+=.085*sin(2.4*p.x-1.77*p.y+.62*seconds);
+        p.y+=.071*sin(2.7*p.x+.47*surge-.35*seconds);
         vec4 q=modelViewMatrix*vec4(p,1.);
-        float span=cell.y*height*projectionMatrix[1][1]/max(.1,-q.z);
-        gl_PointSize=clamp(span*4.,6.,100.);
+        veil=step(cell.y,0.);
+        float span=abs(cell.y)*height*projectionMatrix[1][1]*extent/max(.1,-q.z);
+        gl_PointSize=clamp(span*mix(4.5,1.4,veil),6.,mix(100.,320.,veil));
         float pulse=.64+.36*sin(phase+2.8*p.x);
         pulse*=.78+.22*sin(p.z*8.+p.x*3.-1.67*seconds);
-        float bright=cell.z*pulse*power*smoothstep(.32,1.7,-q.z);
-        glow=vec3(1.,.29+.31*pulse,.078+.042*pulse)*bright*exp(-vec3(.113,.097,.083)*length(q.xyz));
-        glow*=min(1.,span*4./gl_PointSize);
+        float wake=.5+.5*sin(2.4*p.x-1.3*seconds+1.75*p.y);
+        float flash=mix(pulse,.52+.35*wake,veil);
+        float bright=cell.z*flash*power*smoothstep(.52,2.5,-q.z/extent);
+        vec3 gold=mix(vec3(1.,.40,.068),vec3(1.,.78,.31),pulse);
+        gold=mix(gold,mix(vec3(1.,.29,.068),vec3(1.,.53,.12),wake),veil);
+        float rim=smoothstep(.65,1.86,abs(p.x)+abs(p.y)*.4);
+        gold=mix(gold,vec3(.16,.85,.97),rim*(.17+.78*pow(pulse,4.)));
+        // Warm direct light falls away first. A softer, cooler scatter
+        // lingers at the far bank, separating it from the near cells.
+        float path=length(q.xyz);
+        glow=gold*bright*exp(-vec3(.116,.099,.082)*path);
+        glow+=veil*vec3(.036,.12,.19)*bright*exp(-.073*path);
+        glow*=min(1.,span*4.5/gl_PointSize)*mix(1.+.33*wake,bloom,veil);
+        // Preserve faint cells but soften the hot cores nearest the lens.
+        glow/=1.+.19*max(0.,glow.r-.55);
         gl_Position=projectionMatrix*q;
+        // A GL point is culled at its centre. Ease out its soft fringe over
+        // the last half-width to avoid a sudden change at the frame edge.
+        vec2 margin=(gl_Position.w-abs(gl_Position.xy))/max(.001,gl_Position.w);
+        glow*=smoothstep(0.,gl_PointSize/max(1.,height),min(margin.x,margin.y));
       }`,
     fragmentShader:`
       varying vec3 glow;
+      varying float veil;
       void main(){
         vec2 p=gl_PointCoord-.5;
         float r=dot(p,p);
-        gl_FragColor=vec4(glow*(exp(-218.*r)+.07*exp(-23.*r)),1.);
+        float cell=exp(-229.*r)+.092*exp(-27.*r);
+        gl_FragColor=vec4(glow*mix(cell,exp(-16.*r),veil)*(1.-smoothstep(.16,.25,r)),1.);
       }`
   });
   const patch=new T.Points(geometry,material);
+  patch.scale.setScalar(extent);
   patch.name='Bioluminescent plankton';
   patch.onBeforeRender=renderer=>{material.uniforms.height.value=renderer.getRenderTarget()?.height ?? 1080;};
   return patch;
 }
 
 // Each cluster has a centre in metres, a peak time on the crossing clock
-// and a peak light intensity. One light per cluster shades the moving skin.
+// and a peak light intensity. Only nearby banks light the moving skin.
 function plankton(scene){
   const pockets=[
     // Alternate banks along the dive, ending just beyond the raised hands.
     [[-3.69,-.56,-.59],3.19,39],
     [[2.66,-1.26,-3.67],4.82,20],
-    [[-3.53,1.77,-6.51],6.06,57],
+    [[-4.24,1.68,-7.23],6.06,57],
     [[2.21,-.18,-9.83],8.15,60],
-    [[-3.09,.29,-14.11],13.62,51],
+    [[-3.44,-.28,-13.88],13.62,51],
     // Beyond the first pair of swimmers, the school catches the same current.
     [[7.21,1.67,-4.2],3.84,64],
     [[-7.61,-2.4,-17.7],8.49,61],
-    [[4.78,3.17,-18.1],8.66,59]
-  ].map(([centre,crest,power],i)=>{
-    const patch=planktonPatch(657+91*i);
-    const lamp=new T.PointLight(0xffbc4e,0,10,1.63);
-    lamp.userData.size=.52;
-    patch.add(lamp);
+    [[4.78,3.17,-18.1],8.66,59],
+    // Distant currents answer the passing school. These banks only scatter
+    // light in the water, well outside the swimmer's direct illumination.
+    [[-2.7,-4.8,-22],7.0,0,3.0],
+    [[8.3,-1.3,-20.5],8.7,0,2.4],
+    [[6.5,.13,-9.6],10.5,0,1.95],
+    [[1.1,-4.43,-8.8],12.7,0,2.52],
+    [[-6.86,-2.02,-6.2],15.3,0,2.13],
+    [[-7.35,.48,-22.65],5.62,0,3.09]
+  ].map(([centre,crest,power,extent=1],i)=>{
+    const patch=planktonPatch(657+91*i,extent);
+    const lamp=power?new T.PointLight(0xffbe56,0,10,1.63):null;
+    if(lamp){
+      lamp.userData.size=.52;
+      patch.add(lamp);
+    }
     scene.add(patch);
-    return t=>{
+    return (t,reveal)=>{
       const phase=t-crest;
-      const strength=.015+.985*Math.exp(-phase*phase*(phase<0 ? .51 : .25));
+      // The light spreads after a swimmer passes. A slow afterglow holds
+      // between strokes and through the reverse, even on a backwards seek.
+      const disturbance=Math.exp(-phase*phase*(phase<0 ? .37 : .18));
+      const linger=fade(-.72,2.1,phase)*(.26+.53*reveal);
+      const strength=.012+disturbance+(1-disturbance)*linger;
       patch.position.set(centre[0]+.17*Math.sin(.58*t+i),centre[1]+.11*Math.sin(.87*t),centre[2]+.063*phase);
       patch.rotation.y=.57*i+.08*phase;
       patch.material.uniforms.seconds.value=t;
-      patch.material.uniforms.power.value=strength*Math.sqrt(power*.115);
-      lamp.intensity=power*strength;
+      patch.material.uniforms.bloom.value=.58+.65*reveal;
+      patch.material.uniforms.power.value=strength*(1.02+.61*reveal)*Math.sqrt((power||34)*.115);
+      if(lamp)lamp.intensity=power*strength*(1+.41*reveal);
     };
   });
-  return t=>pockets.forEach(drift=>drift(t));
+  return t=>{
+    const reveal=fade(.35,16.85,t);
+    pockets.forEach(drift=>drift(t,reveal));
+  };
 }
 
 export async function openNight(scene,tools) {
