@@ -41,6 +41,12 @@ export const currents=`
       h+=ring*vec3(-cos(front*4.7),gradient*d/(.01+distanceFrom));
     }
     return h;
+  }
+  // Short crossing swells keep the hall pool moving between entries.
+  // Skin, reflections and the visible surface all use the same heights.
+  vec3 crossingWave(vec2 p){
+    return internalWave(p)+mode(p,vec2(2.73,.82),.017,1.21)
+      +mode(p,vec2(-.65,3.52),.011,.7)+mode(p,vec2(-3.87,2.1),.009,2.8);
   }`;
 
 export const interfaceMesh=`
@@ -54,9 +60,11 @@ export const interfaceMesh=`
   varying float edgeDistance;
   void main(){
     place=(modelMatrix*vec4(position,1.)).xyz;
-    vec3 modeAt=internalWave(place.xz);
     #ifdef BRINE_PASSAGE
+      vec3 modeAt=crossingWave(place.xz);
       modeAt.x+=liftAt(fieldAt(place.xz));
+    #else
+      vec3 modeAt=internalWave(place.xz);
     #endif
     place.y+=modeAt.x;
     current=modeAt.yz;
@@ -75,9 +83,11 @@ export const throughBrine=`
   #endif
   #ifdef BRINE_PASSAGE
     ${pressureField}
-    uniform sampler2D wetBody;
+    uniform sampler2D wetBody,destination;
+    uniform float immersion;
     uniform mat4 wetProject;
     uniform bool wetActive;
+    uniform vec4 approach; // strike in the pool plane, breast height, approach weight
   #endif
   varying vec3 place;
   varying vec2 current;
@@ -187,10 +197,33 @@ export const throughBrine=`
       float clear=1.024*opening*(.18+.82*shore)*(1.-reflection);
       vec3 window=light*absorption*vec3(.905,.985,1.18)*clear;
       #ifdef BRINE_PASSAGE
-        window*=1.-.43*pressure.b;
+        // The reflection below the diver closes on the actual silhouette.
+        // Keep the surface marked in metres as the camera moves sideways.
+        vec2 delta=p-approach.xy;
+        float gap=max(0.,approach.z);
+        float nearGate=approach.w*bell(length(delta)/3.15);
+        float proximity=1.-smoothstep(.0,1.83,gap);
+        float silver=nearGate*(.13+.21*proximity)*(1.-.74*clearance);
+        window*=1.-(.43+.32*nearGate)*pressure.b;
+        window*=1.-.46*silver;
+        echo+=image*silver;
+        vec4 hit=wetProject*vec4(place,1.);
+        vec2 direct=.5+.5*hit.xy/hit.w;
+        // Dip below the swell before anyone enters. The same star field
+        // is refracted by the ceiling of the destination sea.
+        if(immersion>0.){
+          // The distant view bends with each crest. Keep the fine silt
+          // on a shorter scale so the swells read through the reflection.
+          vec2 tap=clamp(direct+.106*shift+.005*grain.xy,.001,.999);
+          vec3 deep=texture2D(destination,tap).rgb;
+          float level=mix(-.26,1.28,immersion)+.11*whirl.g+.09*curl.r;
+          float under=smoothstep(-.16,.18,level-direct.y);
+          float glint=bell((level-direct.y)*18.)*(.32+.68*floc);
+          vec3 water=deep*vec3(1.14,1.47,1.67)+vec3(.006,.019,.033)*(.4+.6*floc);
+          window=immersion>=1.?water:mix(window,water,under);
+          window+=glint*vec3(.053,.142,.187);
+        }
         if(wetActive){
-          vec4 hit=wetProject*vec4(place,1.);
-          vec2 direct=.5+.5*hit.xy/hit.w;
           vec4 atSkin=textureLod(wetBody,direct,.15);
           float depth=1.-atSkin.a;
           // Only the rays traversing a thickness of brine are deflected.
@@ -203,6 +236,10 @@ export const throughBrine=`
         vec2 fold=current+pushed;
         float lip=smoothstep(.076,.275,length(fold));
         float caustic=bell((grain.x+.54*whirl.y-.27*curl.y)*13.);
+        float swell=dot(current,vec2(-.74,.67));
+        float sheenAtCrest=smoothstep(.03,.117,swell+.018*whirl.x);
+        window*=1.+1.36*clamp(swell,-.13,.13);
+        window+=vec3(.017,.054,.085)*sheenAtCrest*(.39+.61*floc);
         float lace=pressure.a*(.18+.52*wisp+.3*filament);
         // Uneven mineral density leaves gaps in the return light.
         float lode=smoothstep(-.17,.18,.52*curl.y+.69*whirl.x+.32*grain.r);

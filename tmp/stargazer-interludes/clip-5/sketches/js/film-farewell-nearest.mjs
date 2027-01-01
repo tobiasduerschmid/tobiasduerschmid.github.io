@@ -85,6 +85,9 @@ export async function nearest(scene,seen) {
       place.x-=.49*pulse(236.57,237.13,237.46,238.18,t);
     }
     if(name==='child')place.y+=1.02*pulse(236.8,237.55,238.1,238.91,t);
+    // Brace the torso against the weight of the friend on the inside
+    // of the turn. The loose end of the tail still follows the current.
+    if(name==='puller')swim.bank*=1-.94*pulse(236.1,236.68,237.38,238.02,t);
     stands(one,place.toArray(),now.nose,now.back,size);
     one.root.rotateZ(.10*Math.sin(2.3*t+own)*(1-focus));
     one.root.visible=t>=(actor.from??0);

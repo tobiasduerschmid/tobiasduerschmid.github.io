@@ -47,7 +47,7 @@ export function poseReader(g,u,source,attributes) {
   const bones=new Float32Array(16*50), child=location('child');
   const matrices=['bonesOf','gestureOf'].map(name=>[location(name+'[0]'),name]);
   const fields=Object.keys(u).filter(name=>u[name].value?.toArray).map(name=>[location(name),name]);
-  const arms=location('armsNow[0]');
+  const arms=location('armsNow[0]'),tails=location('tailDirections[0]');
   function pose(values,count) {
     use();
     if(dynamic){
@@ -67,6 +67,7 @@ export function poseReader(g,u,source,attributes) {
       else if(v.length===3)gl.uniform3fv(key,v);
       else gl.uniform4fv(key,v);
     }
+    if(tails)gl.uniform4fv(tails,values.tailDirections.value.flatMap(v=>v.toArray()));
     if(arms)gl.uniform3fv(arms,values.armsNow.value.flatMap(v=>v.toArray()));
     if(child)gl.uniform1f(child,values.child?.value??0);
     for(const [key,name] of matrices)if(key){
@@ -89,7 +90,7 @@ export function school(mesh){
   if(!u?.bonesOf) throw Error('Unrecognised swimmer rig '+mesh.name);
   let variants=skins.get(mesh.geometry);
   if(!variants)skins.set(mesh.geometry,variants=new Map());
-  const kind=[!!u.cradle,!!mesh.isInstancedMesh,!!material.defines?.BRACED_WRISTS,!!material.defines?.LISTENERS,!!u.gestureOf].join('/');
+  const kind=[!!u.cradle,!!mesh.isInstancedMesh,!!material.defines?.BRACED_WRISTS,!!material.defines?.LISTENERS,!!u.gestureOf,u.tailDirections?.value.length??0].join('/');
   if(!variants.has(kind))variants.set(kind,reader(mesh,u));
   const {parts,pose}=variants.get(kind);
   const stride=mesh.geometry.attributes.position.count*3;

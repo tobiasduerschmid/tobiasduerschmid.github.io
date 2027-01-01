@@ -172,6 +172,8 @@ export function goodbyes(scene,{keep=[]}={}) {
     if(one.name==='dancer')actor.place.x-=1.32*pulse(245.17,246.11,246.68,247.69,t);
     if(one.number===673)actor.place.z-=.21*pulse(247.73,248.41,248.8,249.51,t);
     if(one.number===3083)actor.place.z-=.83*pulse(249.06,249.94,251,252,t);
+    // Leave space for the turning dancer's tail to trail the shoulders.
+    if(one.number===7260)actor.place.z+=.23*pulse(250.12,250.88,251.22,252.06,t);
     actor.size=belowView(actor.place.y,one.size)?0:one.size;
     return actor;
   }

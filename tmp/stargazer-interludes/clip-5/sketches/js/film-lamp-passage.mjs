@@ -6,11 +6,11 @@ import {lampGrip} from './film-lamp.mjs';
 import {fade,pulse,track} from './film-architect-camera.mjs';
 import {facing} from './draft-kit.mjs';
 import {vec} from './film-forms.mjs';
-import {bearing,handAt} from './film-attitude.mjs';
+import {bearing,handAt,standing} from './film-attitude.mjs';
 import {drum,firstEntry,joyAt,parts,poised} from './film-farewell-nearest-places.mjs';
 import {surface} from './film-pond.mjs';
 import {strokePace,swimCourse} from './film-swim-course.mjs';
-import {inHall,ring as crossing} from './film-ring-flight.mjs';
+import {inHall,ring as crossing,threshold} from './film-ring-flight.mjs';
 
 const fromTheRail=track([
   [229.25,1.23,1.49,1.44],[231.62,.53,1.08,.74],[234.39,.16,.25,.12],
@@ -25,8 +25,8 @@ const intoTheGarden=track([
 const carry=track([
   [229.25,-.30,-.08,.94],[235.35,-.36,-.22,.88],[238.4,-.34,-.06,.92]
 ]);
-// Away from the lamp with a spring, out over the ring, and round to the parent
-// and the child with open arms: come! Then two strokes down into it.
+// Away from the lamp, out over the ring, and a beckoning gesture to
+// the parent and child. Then two strokes down into the gate.
 const goes=[
   {leave:238.36,at:239.91,place:[.05,3.27,8.16],nose:[.57,-.17,-.86],back:[0,1,.3],strokes:1},
   {leave:drum(0)-.49,at:drum(0)+1.05,place:[-.41,2.95,7.21],nose:[.60,-.28,-.84],back:[0,1,.35],strokes:1},
@@ -115,9 +115,9 @@ function diveStrokes(swimmer){
 
 function divePath(from,finish){
   const approach=[
-    from, [.09,3.72,7.85],[-.04,4.22,8.16],[-.37,3.92,7.58],
-    [-.94,3.09,6.45],[-1.61,3.03,5.50],[-2.38,2.93,4.64],
-    [-2.34,2.50,3.91],[-2.04,2.04,3.37],[-1.92,surface,2.98]
+    from, [.31,3.49,7.20],[.92,4.28,7.15],[.19,3.64,6.57],
+    [-.92,3.08,6.19],[-1.61,3.03,5.50],[-2.38,2.93,4.64],
+    [-2.34,2.50,3.91],[-2.04,2.04,3.37],threshold
   ];
   const points=[...approach,
     [-2.03,.73,2.20],[-2.55,-.34,.94],[-3.17,-1.29,-.30],
@@ -134,8 +134,9 @@ function divePath(from,finish){
 
 function distanceAlong({path,contact},wings){
   const pace=track([
-    [diveFrom,.91],[246,.88],[248,.86],[250.42,1.12],[251.72,1.28],
-    [252.45,1.65],[crossing.beat,4.12],[253.89,2.63],[254.74,2.43],
+    [diveFrom,.91],[246,.91],[248,.89],[250.42,1.10],[251.72,1.06],
+    // Complete the last head-length between the attack and the bass.
+    [252.45,1.34],[crossing.beat,5.49],[253.89,2.63],[254.74,2.43],
     [257.55,1.78],[260.7,1.28],[262.5,1.18],[diveUntil,.38]
   ]);
   const distance=[0], rate=120;
@@ -155,6 +156,15 @@ function distanceAlong({path,contact},wings){
   const trim=path.getLength()-scale*distance.at(-1);
   return t=>scale*raw(t)+trim*fade(254.2,263.5,t);
 }
+
+// Stay facing the family across the pool while sculling up and sideways.
+// Lead the turn into the channel with the shoulders, keeping the tail level.
+// Heading toward +X from -Z, pitch and roll in radians.
+const bankFromRail=track([
+  [diveFrom,.62,-.26,-.22],[243.93,.82,-.04,.11],
+  [244.63,.58,.10,.31],[245.34,.15,.09,.21],
+  [245.90,-.42,-.08,.16],[246.33,-1.01,-.37,.08]
+]);
 
 function carriedDive(passage,figure){
   const wings=diveStrokes(figure);
@@ -177,15 +187,11 @@ function carriedDive(passage,figure){
     const s=distance(t), place=at(s);
     const behind=at(s-.75), ahead=at(s+.87);
     const nose=ahead.clone().sub(behind).normalize();
-    // Lead the turn with the shoulders so the trailing tip rounds the lip
-    // of the landing while the swimmer is still climbing.
-    const round=pulse(244.83,245.44,245.67,246.28,t);
-    nose.x-=.43*round;
-    nose.y-=.16*round;
-    nose.normalize();
     const bend=place.clone().sub(behind).cross(ahead.clone().sub(place));
-    const bank=.42*Math.tanh(3*bend.y);
-    const turn=bearing(nose.toArray(),[0,1,0]);
+    const [heading,pitch,roll]=bankFromRail(t);
+    const glide=fade(245.55,246.28,t);
+    const bank=T.MathUtils.lerp(roll,.42*Math.tanh(3*bend.y),glide);
+    const turn=standing(-heading,pitch).slerp(bearing(nose.toArray(),[0,1,0]),glide);
     turn.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),bank));
     now.place=place.lerp(new T.Vector3(...now.place),1-take).toArray();
     now.turn.slerp(turn,take);

@@ -77,7 +77,10 @@ export function dive({number,size,swimmer,into:[x,z],goes},stations) {
     const elapsed=Math.max(0,t-start);
     const glide=travel(elapsed)/drive;
     const surge=vec(...now.place).sub(initial).dot(line)/distance;
-    const u=elapsed ? Math.min(1.8,.78*glide+.22*surge) : 0;
+    // Keep velocity through entry. Drag in the dense layer absorbs the
+    // horizontal stroke progressively while the swimmer continues down.
+    const reach=elapsed ? .78*glide+.22*surge : 0;
+    const u=reach<=1.08?reach:1.08+.72*Math.tanh((reach-1.08)/.72);
     const forward=u*(1.18-.18*u), down=u*(.35+.65*u);
     const settle=fade(settled-.56,settled,t);
     // Continue below the halocline even on a shallow path from the bank.

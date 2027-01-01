@@ -7,6 +7,7 @@ import {lots,facing} from './draft-kit.mjs';
 import {vec,put} from './film-forms.mjs';
 import {swept} from './film-lamp-passage.mjs';
 import {followDive,intoSea,ring} from './film-ring-flight.mjs';
+import {withCurrent} from './film-tail-current.mjs';
 import {company} from './film-school.mjs';
 import {arranged} from './film-company-motion.mjs';
 import {openNight,lookingBack} from './film-strange-tide.mjs';
@@ -49,15 +50,26 @@ function waitingForThem(scene){
     at.y+=.46*Math.sin(.66*elapsed+phase)+.21*Math.cos(.47*elapsed+side);
     return 1;
   }});
-  return elapsed=>{
+  return withCurrent(group,elapsed=>{
     // The first wave had a head start. Keep it out in the current, clear
     // of the new arrivals' descent, and carry that lead through the turn.
+    // During the first entries the near school is the real hall cast.
+    // Their distant continuation comes up into view from below the cone.
+    const rise=fade(-9.6,-.5,elapsed);
+    group.visible=rise>0;
+    group.position.y=-14*(1-rise);
     group.position.z=-16.8-1.33*elapsed;
-    move(elapsed,1.12,({phase},at,q,dims,motion,j)=>{
+    // Keep posing just below the edge of view. The first visible tails
+    // need their own approach history even on a direct seek.
+    // Ease into the first key of the distant school's paths. Its clock
+    // still runs while the group rises into view.
+    const travel=elapsed>=.15?elapsed:-.5+Math.max(0,elapsed+1.15)**2/2.6;
+    move(travel,1.12,({phase},at,q,dims,motion,j)=>{
+      motion[j]+=1.12*(elapsed-travel);
       motion[j+2]+=.18*Math.sin(.44*elapsed+phase);
       motion[j+3]+=.18*Math.cos(.61*elapsed+phase);
     });
-  };
+  });
 }
 
 // Our Architect in the new sea. It swims out with long strokes. Then it looks
@@ -101,15 +113,38 @@ export async function crossingHome(tools,empty,full){
     [270.75,[-4.32,.54,-19.41],[-2.15,.67,-10.43],43.42,1.32,.053,30.37]
   ]);
   const probe=mirrors(tools.renderer);
-  const set={scene,camera,actor,update({time:t,view}){
+  function lightsAt(lead){
+    rim.position.copy(lead).add(vec(4.63,2.9,2.12));
+    rim.target.position.copy(lead);
+    blue.position.copy(lead).add(vec(-1.12,1.47,-1.09));
+  }
+  function seaAt(t){
+    night.update(t-ring.beat);
+    returnLight.update(t-260);
+    crowd(t-253.13);
+  }
+  // While the fleet is still parented to the hall, look through the gate
+  // at just the distant arrivals. The near swimmers are already refracted
+  // in the hall and must not be drawn a second time.
+  const preview={scene,camera:camera.clone()};
+  function throughGate(eye,t){
+    seaAt(t);
+    preview.camera.position.copy(eye.position);
+    preview.camera.quaternion.copy(eye.quaternion);
+    preview.camera.fov=eye.fov;
+    preview.camera.updateProjectionMatrix();
+    intoSea(preview.camera);
+    // The swimmer is still in hall coordinates for this exposure.
+    lightsAt(actor.root.position.clone().applyMatrix4(channel.matrix));
+    return preview;
+  }
+  const set={scene,camera,actor,throughGate,update({time:t,view}){
     // The cut owns the change of direction. A retimed swimming stroke
     // must never put a second angle into the first exposure.
     if(view==='beyond'&&!reverseMask)reverseMask=planReverse();
     (view==='beyond'?backward:forward)(t);
-    night.update(t-ring.beat);
-    returnLight.update(t-260);
-    crowd(t-253.13);
-    full.contact.inSea();
+    seaAt(t);
+    full.contact.inSea(t,channel);
     if(actor.root.parent!==scene)scene.add(actor.root);
     if(fleet.parent!==channel)channel.add(fleet);
     // During the overlap the hall has already posed every joint this frame.
@@ -125,9 +160,7 @@ export async function crossingHome(tools,empty,full){
     else reverseMask();
     full.equipment();
     camera.userData.focus=faceFocus(camera,sharp.beyond,t,{maker:actor});
-    rim.position.copy(actor.root.position).add(vec(4.63,2.9,2.12));
-    rim.target.position.copy(actor.root.position);
-    blue.position.copy(actor.root.position).add(vec(-1.12,1.47,-1.09));
+    lightsAt(actor.root.position);
   },dispose(){night.dispose();returnLight.dispose();probe.dispose();}};
   // Choose the background cast once, at fixed marks in the reverse shot.
   // Testing the distance afresh every frame popped whole swimmers into

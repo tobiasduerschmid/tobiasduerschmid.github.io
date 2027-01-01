@@ -5,7 +5,7 @@ import {mirrors} from '/js/light-mirrors.mjs';
 import {waterCrossing} from './film-water-crossing.mjs';
 import {bayView,reefView,descent} from './film-paradise-path.mjs';
 import {fade,between} from './film-architect-camera.mjs';
-import {brineMix,ring} from './film-ring-flight.mjs';
+import {brineMix,firstTouch,gateView,ring} from './film-ring-flight.mjs';
 
 // The renderer develops the composite with the active set. Until it
 // fills the lens, let the previous set keep its exposure and contrast.
@@ -102,9 +102,15 @@ export async function departures(tools, stage){
         // Restore their parent on a seek back from the open sea, too.
         const {fleet,cast:{figure}}=full.bank;
         if(fleet.parent!==full.scene)full.scene.add(fleet,figure.root);
+        const {destination,immersion}=full.bank.pool.material.uniforms;
+        const phase=brineMix(t);
+        immersion.value=gateView(t);
         full.update(frame);
+        if(immersion.value>0&&phase<1){
+          destination.value=cross.through(reef.throughGate(full.camera,t));
+        }
         if(active===full)return;
-        cross.blend(full,reef,brineMix(t),false);
+        if(phase<1)cross.blend(full,reef,phase,null,firstTouch);
       }
       active.update(frame);
     },

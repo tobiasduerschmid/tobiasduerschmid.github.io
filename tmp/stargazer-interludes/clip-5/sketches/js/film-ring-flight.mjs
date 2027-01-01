@@ -2,15 +2,26 @@
 // the ring. The downward channel in the hall opens level into the new sea.
 import * as T from '/three/three.module.js';
 import {audienceClearance} from './film-company-motion.mjs';
-import {fade,between,track} from './film-architect-camera.mjs';
+import {surface} from './film-shore.mjs';
+import {fade,between,pulse,track} from './film-architect-camera.mjs';
 
-// The surface hit lands on the drum at film 253.04, seven seconds into the
-// review take that opens at 246. The hall stays up until that carry is underway.
+// The nose reaches the gate on the isolated drum attack. The breast
+// follows on the sustained bass, which also drives the fleet and wake.
+const gateAttack=252.759;
+const touchFrame=Math.round(gateAttack*24);
+// Let the lens on the far side dip under Paradise's swell during the
+// pullback, while the Architects are still waiting at their launch marks.
+export const gateView=time=>fade(239.63,241.81,time);
 export const ring={enter:252.22,clear:253.88,beat:253.04};
 const turn=new T.Quaternion().setFromEuler(new T.Euler(.84,-.29,0,'XYZ'));
 const offset=new T.Vector3(-.58,-1.36,2.34)
   .sub(new T.Vector3(-2.21,.61,1.94).applyQuaternion(turn));
 const inverse=turn.clone().invert();
+export const threshold=[-1.92,surface,2.98];
+// The tip of the posed snout meets a trough just ahead of the breast.
+export const firstTouch=[-1.98,surface-.05,2.87];
+const strike=new T.Vector3(...threshold);
+const farStrike=strike.clone().applyQuaternion(turn).add(offset);
 
 // Solve all pushes, including the look back, in the original swimmer's frame.
 export function inHall({place,nose,back,...timing}){
@@ -103,6 +114,9 @@ export function openLanes(cast,placed,reserved=[]){
     // Deep lanes are already hidden. A visible swimmer must ease out of
     // its original position and retain its incoming tangent at the seam.
     if(!state.submerged)state.place.lerp(start,1-fade(ring.enter,ring.beat,t));
+    // Pass under the outstretched fingers in the next lane while the
+    // long tail is still following the dive into this turn.
+    if(one.number===3470)state.place.y-=.21*pulse(ring.enter,252.7,252.94,253.63,t);
     return state;
   }
   return (one,t)=>{
@@ -122,27 +136,31 @@ export function openLanes(cast,placed,reserved=[]){
   };
 }
 
-// Close over the shoulder as the wings load up, then let the swimmer
-// outrun the camera for a moment. Both lenses ride the same path while
-// the view opens out into the sea. Offsets are in sea coordinates.
+// Arc out from behind the swimmer to see the gap to the mirror in profile.
+// Both lenses ride this same path. Offsets are in sea coordinates.
 const pursuit=track([
   [248,.22,1.54,4.78,53.4],
-  [251.55,.49,1.28,4.52,51.8],
-  [ring.beat-.38,.24,1.23,4.06,50.6],
-  [ring.beat+.44,-.16,1.49,5.16,57.9],
+  [250.2,.54,1.42,4.63,53],
+  [251.7,2.42,.67,3.95,52],
+  [ring.beat-.26,3.51,-.24,3.02,51],
+  [ring.beat+.44,3.12,-1.12,3.84,55.1],
   [255.42,-.26,1.41,4.73,55.3],
   [258.5,.22,1.54,4.78,53.4]
 ]);
 
-// The seam moves past the lens in the slipstream of the downstroke.
-// Keep a little texture on either side without a long double exposure.
+// A small break on the contact frame, then eight frames of outward
+// travel. The lip is still moving as the shoulders follow the head.
 export function brineMix(t){
-  return fade(ring.beat-.48,ring.beat+.53,t);
+  const elapsed=t*24-touchFrame;
+  return elapsed<0?0:Math.min(1,.04+.96*elapsed/8);
 }
 export function followDive(camera,breast,t,sea=false){
   const lock=sea?1-.62*fade(ring.clear,258.5,t):fade(247.11,ring.enter,t);
   if(!lock)return;
-  const aim=breast.clone();
+  // Hold the point of impact during the stroke so the body crosses the
+  // frame. Ease back into pursuit only after the tail has followed through.
+  const hold=.95*pulse(251.58,252.69,253.24,254.65,t);
+  const aim=breast.clone().lerp(sea?farStrike:strike,hold);
   const [x,y,z,fov]=pursuit(t);
   const behind=new T.Vector3(x,y,z);
   const up=new T.Vector3(0,1,0);

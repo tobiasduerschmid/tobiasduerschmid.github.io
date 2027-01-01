@@ -1,3 +1,4 @@
+import {withCurrent} from './film-tail-current.mjs';
 import {expeditionCases} from './film-expedition-cases.mjs';
 import {passage} from './film-brine-contact.mjs';
 // The full hall and the deserted one use the same engraved landing and lens.
@@ -123,12 +124,12 @@ export async function shoreScene(tools,empty){
   const path=(empty?collect:parting)(camera,seat);
   const glass=vec();
   const relight=scene.children.filter(o=>o.isLight&&o!==glow).map(o=>[o,o.intensity]);
-  function companyAt(swim){
+  const companyAt=empty?null:withCurrent(bank.fleet,swim=>{
     // Restore the complete cast on a seek back from the reverse angle.
     for(const child of bank.fleet.children)if(child.name.startsWith('architects'))child.visible=true;
     crowd(swim);
     close.at(swim,bank.lamp.position);
-  }
+  },{mesh:cast.figure.mesh,course:lamp.course});
   return {...set,companyAt,equipment,course:lamp.course,contact,dispose(){contact?.dispose();set.dispose();},update({time}){
     path(time);
     const open=empty?1-fade(273.24,276.36,time):1;
@@ -148,7 +149,7 @@ export async function shoreScene(tools,empty){
       sconces.illuminate(.014+.13*open);
     }
     wave(time,open);
-    if(open>0)world.draw(camera,time);
+    if(open>0&&(!contact||pool.material.uniforms.immersion.value<1))world.draw(camera,time);
     if(contact)contact.draw(swim>=drum(0),time);
     else mirror.draw(camera,[pool,rim]);
   }};

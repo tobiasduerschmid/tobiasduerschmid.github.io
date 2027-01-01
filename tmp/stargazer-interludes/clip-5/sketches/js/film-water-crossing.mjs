@@ -242,12 +242,27 @@ export async function waterCrossing({renderer,capture,fineness=2}) {
           gl_FragColor=leaveWater(uv,q,passing);
           return;
         }
-        // The two lenses agree at every vertex of the passing fleet.
-        // Let the current carry the boundary, never the swimmers' pixels.
-        vec2 curl=texture2D(waves,q*.16+vec2(.15,.67)+vec2(.028,-.14)*phase).rg-.5;
-        float height=q.y+.14*curl.x+.08*curl.y;
-        float incoming=smoothstep(0.,1.,phase-.39*height*passing);
-        gl_FragColor=vec4(texture2D(last,uv).rgb,1.-incoming);
+        if(phase<=0.){
+          gl_FragColor=vec4(texture2D(last,uv).rgb,1.);
+          return;
+        }
+        // One advancing, rippling lip carries the light and the distortion.
+        // Keeping them on the same front prevents a separate advance ring.
+        vec2 curl=texture2D(waves,q*.31+vec2(.15,.67)+vec2(.022,-.038)*phase).rg-.5;
+        // Project onto the plane of the actual ring. As the lip sweeps
+        // over the lens it rolls out of perspective at the near edge.
+        vec3 ray=direction*vec3(q*opening,-1.);
+        vec2 point=station.xz+ray.xz*station.y/max(.05,-ray.y);
+        float over=smoothstep(.32,.96,phase);
+        float radius=mix(min(1.48,length(point)*.22),length(q),over);
+        float front=1.12*phase-radius+passing*(.17*curl.x+.12*curl.y);
+        float width=mix(.013,.052,passing);
+        float incoming=smoothstep(-width,width,front);
+        float lip=(1.-smoothstep(.73,1.,phase))*exp(-abs(front+.36*width)/width);
+        vec2 tap=clamp(uv+(.022*curl-.026*q)*lip,0.,1.);
+        vec3 hall=texture2D(last,tap).rgb;
+        hall+=vec3(.081,.30,.39)*lip*(.69+curl.y);
+        gl_FragColor=vec4(hall,1.-incoming);
       }`
   }));
   front.name='Crossing the surface';
@@ -261,7 +276,7 @@ export async function waterCrossing({renderer,capture,fineness=2}) {
       renderer.render(view.scene,view.camera);
     }finally{renderer.setRenderTarget(before);}
   }
-  function blend(left,right,factor,sunRay){
+  function blend(left,right,factor,sunRay,threshold){
     project(left,target);
     phase.value=factor;
     rising.value=sunRay?1:0;
@@ -269,6 +284,11 @@ export async function waterCrossing({renderer,capture,fineness=2}) {
       project(right,glass);
       projection.copy(sunRay).multiplyScalar(1000).add(right.camera.position).project(right.camera);
       solarImage.value.set(.5+.5*projection.x,.5+.5*projection.y);
+    }else{
+      const {camera}=left;
+      direction.value.setFromMatrix4(camera.matrixWorld);
+      opening.value=2/camera.projectionMatrix.elements[5];
+      station.value.fromArray(threshold).negate().add(camera.position);
     }
     front.renderOrder=9999;
     right.scene.add(front);
@@ -291,7 +311,13 @@ export async function waterCrossing({renderer,capture,fineness=2}) {
     station.value.y-=reefLevel;
     opening.value=2/camera.projectionMatrix.elements[5];
   }
-  return {blend,dive,clear,dispose(){
+  // On the departure set the small refraction buffer is free for the
+  // actual view through the gate before the main camera crosses it.
+  function through(view){
+    project(view,glass);
+    return glass.texture;
+  }
+  return {blend,dive,through,clear,dispose(){
     clear();
     glass.dispose();target.dispose();front.geometry.dispose();front.material.dispose();
   }};

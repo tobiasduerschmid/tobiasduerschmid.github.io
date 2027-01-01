@@ -179,7 +179,8 @@ export async function openNight(scene,tools) {
   const sky=scene.children.find(o=>o.material?.uniforms?.lowSun).material;
   sky.uniforms.overheadStars={value:globe.texture};
   sky.uniforms.films={value:film};
-  sky.fragmentShader='uniform samplerCube overheadStars; uniform sampler2D films;\n'+sky.fragmentShader
+  sky.uniforms.afterglow={value:0};
+  sky.fragmentShader='uniform samplerCube overheadStars; uniform sampler2D films; uniform float afterglow;\n'+sky.fragmentShader
     .replace('vec3 n=normalize(vec3(slope.x,-1.,slope.y));',`
       vec2 lace=texture2D(films,p*.064+.003*water.clock).rg-.5;
       slope=.52*slope+.159*lace;
@@ -187,7 +188,20 @@ export async function openNight(scene,tools) {
     `)
     .replace('return dome+sunlight*',`
        vec3 stars=textureCube(overheadStars,t,-1.02).rgb;
-       return .58*dome+stars*vec3(1.53,1.91,2.16)+.049*sunlight*`);
+       return .58*dome+stars*vec3(1.53,1.91,2.16)+.049*sunlight*`)
+    .replace('gl_FragColor=vec4(light,1.);',`
+      // Broken light from the same star field scatters below the swell.
+      // A low band of dusk survives briefly before the descent into blue.
+      if(afterglow>0. && v.y>.0){
+        vec2 crest=texture2D(films,v.xz*.54+.006*water.clock).rg-.5;
+        float altitude=v.y+.065*crest.r+.038*crest.g;
+        vec3 haze=textureCube(overheadStars,vec3(v.x,altitude-.20,v.z),1.6).rgb;
+        float skyGlow=smoothstep(.04,.59,altitude);
+        float dusk=exp(-94.*pow(abs(altitude-.29),2.));
+        light+=afterglow*(skyGlow*haze*vec3(.31,.49,.67)
+                 +dusk*vec3(.035,.016,.026)*(.7+.48*crest.g));
+      }
+      gl_FragColor=vec4(light,1.);`);
   const sun=scene.userData.sun;
   sun.position.set(6.21,12,-4.15);
   lightWater(scene,sun,18);
@@ -209,6 +223,7 @@ export async function openNight(scene,tools) {
     water.halo.multiplyScalar(.19);
   };
   return {update(t){
+    sky.uniforms.afterglow.value=1.-fade(.44,3.48,t);
     waterline(t,{sun:.082,dusk:.021,lagoon:.74});
     drift(t);
     suspended.position.set(.11*Math.sin(t),.056*Math.sin(.47*t),.094*t);
