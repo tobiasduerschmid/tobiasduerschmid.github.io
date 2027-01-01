@@ -2,13 +2,15 @@
 """The rule of round 3, as pictures and numbers: at the paintings' own cameras the skin map is never worse than the old projection.
 
   cd tmp/stargazer-interludes/clip-5
-  python3 sketches/tools/sets/complexion/skin_map/cuts.py <out folder> [--port 4796] [--live] [--only sophia,captain] [--views front,turn] [--extra '&lit=lamp']
+  python3 sketches/tools/sets/complexion/skin_map/cuts.py <out folder> [--port 4796] [--live] [--only sophia,captain] [--views front,turn] [--extra '&lit=lamp'] [--try]
 
+--try draws the maps in faces/skin-try/ (a bake not yet installed) as `new`.
 For every person and both painting cameras it draws the head twice at 3456 wide (the map, and `&skin=old`), and cuts the same five
 places out of painting, old and new at the same scale: eye band, mouth, cheek, forehead, neck. Where each place lies in the painting
 comes from the head's own points (their chart positions pick the place, their stored painting positions say where the camera saw it).
 Writes cuts-<key>-<view>.jpg (rows = places; columns = painting, old projection, new map) and prints for every cut, relative to the old
-projection: fine contrast (below 3 px), line contrast (3 to 12 px), colour depth (spread of hue and saturation from 12 to 60 px).
+projection: fine contrast (below 3 px), line contrast (3 to 12 px), colour depth (spread of hue and saturation from 12 to 60 px);
+then how much brighter the cut is than old and painting (stops) and how much warmer (ratio of red over blue, 1 = the same).
 A number below about 0.9 means the map lost something the old projection showed there.
 NumPy and Pillow only; pictures come from the picture server.
 """
@@ -37,6 +39,8 @@ def still(port, page, out):
     url = f'http://127.0.0.1:{port}/still?' + urllib.parse.urlencode(dict(page=page, at=13.8, fine=2, w=3456, out=str(out)))
     with urllib.request.urlopen(url, timeout=900) as answer: got = json.load(answer)
     if 'failed' in got: raise RuntimeError(got['failed'])
+    # A shader that does not compile leaves the skin undrawn and the page says so: never measure such a picture.
+    if any('Shader Error' in line or 'not valid' in line for line in got.get('said', [])): raise RuntimeError('\n'.join(got['said'])[:1500])
     picture = Image.open(out); w, h = picture.size
     return picture.crop((w//2 - h//2, 0, w//2 + h//2, h)).resize((SIDE, SIDE), Image.LANCZOS)
 
@@ -80,7 +84,8 @@ def measures(picture):
     inner = (slice(12, -12), slice(12, -12))
     fine = luma(whole - a)[inner].std(); lines = luma(a - b)[inner].std()
     hue = (c - d) - luma(c - d)[..., None]
-    return fine, lines, np.sqrt((hue[inner]**2).sum(-1).mean())
+    middle = np.median(whole[inner].reshape(-1, 3), 0)
+    return fine, lines, np.sqrt((hue[inner]**2).sum(-1).mean()), float(luma(middle))/np.log(2), float(middle[0] - middle[2])
 
 
 def main():
@@ -97,7 +102,7 @@ def main():
         for n, view in enumerate(('front', 'turn')):
             if view not in views: continue
             page = f'{REHEARSAL}&actor={key}&compare={view}&clean{extra}{master}'
-            new = still(port, page, out/f'raw/{key}-{view}-new.jpg')
+            new = still(port, page + ('&skin=try' if '--try' in sys.argv else ''), out/f'raw/{key}-{view}-new.jpg')
             old = still(port, page + '&skin=old', out/f'raw/{key}-{view}-old.jpg')
             painted = [painting(PAINTINGS[key][n])]
             if view == 'turn' and key in SHARP_TURN: painted.insert(0, painting(SHARP_TURN[key]))
@@ -113,12 +118,13 @@ def main():
                     pen = ImageDraw.Draw(sheet); pen.rectangle((i*width, top, i*width + 9 + 7*len(word + name), top + 18), fill=(0, 0, 0))
                     pen.text((i*width + 5, top + 3), f'{name}: {word}', fill=(255, 255, 90))
                 m = [measures(c) for c in cut]
-                table.append((key, view, name, *(m[-1][i]/max(m[-2][i], 1e-6) for i in range(3)), *(m[-1][i]/max(m[-3][i], 1e-6) for i in range(3))))
+                table.append((key, view, name, *(m[-1][i]/max(m[-2][i], 1e-6) for i in range(3)), *(m[-1][i]/max(m[-3][i], 1e-6) for i in range(3)),
+                              m[-1][3] - m[-2][3], m[-1][3] - m[-3][3], m[-1][4]/max(m[-2][4], 1e-6), m[-1][4]/max(m[-3][4], 1e-6)))
                 top += box[3] - box[1]
             sheet.save(out/f'cuts-{key}-{view}.jpg', quality=93); print(out/f'cuts-{key}-{view}.jpg', flush=True)
-    lines = ['person   view   cut        new/old: fine  lines colour | new/painting: fine  lines colour']
+    lines = ['person   view   cut        new/old: fine  lines colour | new/painting: fine  lines colour | brightness in stops against old, painting | warmth (red over blue) against old, painting']
     for key, view, name, *numbers in table:
-        lines.append(f'{key:8} {view:6} {name:9}          {numbers[0]:5.2f} {numbers[1]:5.2f} {numbers[2]:5.2f}  |              {numbers[3]:5.2f} {numbers[4]:5.2f} {numbers[5]:5.2f}')
+        lines.append(f'{key:8} {view:6} {name:9}          {numbers[0]:5.2f} {numbers[1]:5.2f} {numbers[2]:5.2f}  |              {numbers[3]:5.2f} {numbers[4]:5.2f} {numbers[5]:5.2f}  |  {numbers[6]:+5.2f} {numbers[7]:+5.2f}  |  {numbers[8]:5.2f} {numbers[9]:5.2f}')
     (out/'cuts.txt').write_text('\n'.join(lines) + '\n'); print('\n'.join(lines))
 
 

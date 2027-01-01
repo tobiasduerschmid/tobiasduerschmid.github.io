@@ -1,4 +1,5 @@
 """What the bake reads besides the mesh: the paintings, the old light calibration, the groom, and the per-person table."""
+import sys
 import json, re
 from pathlib import Path
 import numpy as np
@@ -19,7 +20,7 @@ PEOPLE = {
     'mara':    {'scalp': (.30, .28, .27),
                 'soot': {'worn': 'engineer-master.png', 'clean': 'clean/mara-front-clean.png', 'view': 'front', 'zone': (.325, .475, .075, .08)}},
     'malik':   {'scalp': (.36, .34, .33)},
-    'captain': {'scalp': (.74, .74, .75)},
+    'captain': {'scalp': (.9, .88, .87)},
 }
 
 # The paintings each map is baked from. Add a line to use another painting.
@@ -112,6 +113,7 @@ class Groom:
     """Strands and gear of one person in the player's coordinates (metres, y up, z to the front)."""
 
     def __init__(self, key):
+        self.key = key
         self.meta = json.loads((GROOM/f'{key}.json').read_text())
         self.raw = (GROOM/f'{key}.bin').read_bytes()
 
@@ -120,10 +122,17 @@ class Groom:
         x, y, z = self.meta['origin']; d = self.meta['step']
         return np.stack([x + d*q[:, 0], z + d*q[:, 2], -y - d*q[:, 1]], 1)
 
-    def strands(self):
-        """(name, points (n, m, 3), grows on the skin itself) for every lock. Locks tied to the surface are brows, beard and down."""
+    def strands(self, thin=True):
+        """(name, points (n, m, 3), grows on the skin itself) for every lock. Locks tied to the surface are brows, beard and down.
+        `thin=False` leaves out the lone hairs the hair builder marks as thin (fringe, tendrils, hairs before the hairline): they
+        hang over skin but must not darken the scalp or the forehead under them (hair, round 3)."""
         for lock in self.meta['locks']:
-            yield lock['name'], self._points(lock['xyz'], lock['n']*lock['m']).reshape(lock['n'], lock['m'], 3), 'surface' in lock
+            if not thin and lock.get('thin'): continue
+            hairs = self._points(lock['xyz'], lock['n']*lock['m']).reshape(lock['n'], lock['m'], 3)
+            if 'surface' in lock:
+                sys.path.insert(0, str(CLIP/'sketches/tools/sets/likeness')); import form
+                hairs = hairs + form.gone_along(self.key, hairs[:, 0])[:, None]      # grown before the head's last correction of shape
+            yield lock['name'], hairs, 'surface' in lock
 
     def gear(self):
         """Points of everything worn on the head (earpiece, headset, studs), without the hair's undercoat."""

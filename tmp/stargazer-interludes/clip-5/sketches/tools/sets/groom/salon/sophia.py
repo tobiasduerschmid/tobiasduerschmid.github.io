@@ -9,15 +9,15 @@ from facial import Face
 from style import Base, direction
 
 R = .09             # the radius distances along the scalp are measured on
-KNOT_AT = (180, 7)  # az, el of the middle of the knot
-KNOT_R = .025       # radius of the knot's ring
-KNOT_TUBE = .027    # half thickness of the twisted rope the knot is wound from
+KNOT_AT = (180, 25) # az, el of the middle of the knot (laid over the side paintings: 10 cm behind and 6 cm above the middle of the skull)
+KNOT_R = .029       # radius of the knot's ring
+KNOT_TUBE = .023    # half thickness of the twisted rope the knot is wound from
 
 
 class Style(Base):
     # What a deep mass of her hair returns: a very dark brown, as the paintings show it where
     # the key light lies on it (measured there: about .045, .021, .014 on the lit crown).
-    colour = (.022, .0125, .0088)
+    colour = (.011, .0072, .0058)
 
     def __init__(self, head, count=None, seed=11):
         super().__init__(head, count or 64000, seed, over_ear=True)
@@ -26,7 +26,7 @@ class Style(Base):
         skin = head.v[self.scalp.inside > 0]
         self.knot_skin = skin[np.argmax((skin-c)@kd-3*np.linalg.norm(np.cross(skin-c, kd), axis=1))]
         self.axis = unit(self.knot_skin-c)
-        self.knot = self.knot_skin+self.axis*KNOT_TUBE*.95
+        self.knot = self.knot_skin+self.axis*KNOT_TUBE*.4
         e1 = unit(np.cross(self.axis, [0, 0, 1.]))
         self.e = e1, np.cross(self.axis, e1)
 
@@ -36,7 +36,7 @@ class Style(Base):
 
     def thickness(self, q):
         """How thick the layer of hair lies at a place: it grows towards the knot, where all of it meets."""
-        return .013+.027*smooth((.26-self.to_knot(q))/.09)
+        return .021+.010*smooth((.17-self.to_knot(q))/.09)
 
     def body(self, count, band=None):
         rng, sc = self.rng, self.scalp
@@ -45,7 +45,8 @@ class Style(Base):
         side = np.where(roots[:, 0]+.0015*np.sin(roots[:, 1]*90) > 0, 1, -1)
         # Locks: hair that grows together goes together. Two sizes, as fingers and a comb leave them.
         big = rng.choice(n, max(8, n//110), replace=False)
-        own = owners(roots, roots[big], side, side[big])
+        halves = np.where(smooth((75-sc.angles(roots)[0])/30)*smooth((.05-inside)/.03) > .15, side, 0)   # locks never reach across the parting
+        own = owners(roots, roots[big], halves, halves[big])
         fine = rng.choice(n, max(8, n//14), replace=False)
         own_fine = owners(roots, roots[fine], own, own[fine])
         per = lambda lo, hi: rng.uniform(lo, hi, len(big))[own]
@@ -53,12 +54,13 @@ class Style(Base):
         level = per(.55, 1.)*rng.uniform(.85, 1., n)
         az, el, _ = sc.angles(roots)
         # In front of the knot the hair leaves the parting sideways before it turns back.
-        parted = smooth((75-az)/30)*smooth((el-15)/20)
+        # The parting is only a few centimetres long. Behind it the hair goes straight back and covers the middle.
+        parted = smooth((75-az)/30)*smooth((el-15)/20)*smooth((.05-inside)/.03)
         over_ear = self.drapes(roots, az)
-        lift = (.003+.011*parted*per(.8, 1.2))*rng.uniform(.8, 1.1, n)
+        lift = (.0025+.004*parted*per(.8, 1.2))*rng.uniform(.8, 1.1, n)
         # Hair drawn back loosely keeps its own spring on top of the head: it rises from the
         # parting before it turns back, more in one lock than in the next.
-        spring = .011*per(.55, 1.25)
+        spring = .0*per(.6, 1.2)
 
         def steer(p, s, nrm):
             d = unit(self.knot_skin-p)
@@ -70,7 +72,7 @@ class Style(Base):
         def height(q, s):
             near = self.to_knot(q)
             rank = np.clip((start-near)/np.maximum(start+inside*.8+.012-near, 1e-4), 0, 1)
-            top = smooth((sc.angles(q)[1]-8)/34)*smooth(s/.012)
+            top = smooth((sc.angles(q)[1]-28)/30)*smooth(s/.02)
             return np.maximum(self.thickness(q)*rank*level*self.close_at_ears(q, .15)+spring*top, lift*smooth(s/.008))+.0003
 
         reach = np.full(n, .40)
@@ -99,7 +101,7 @@ class Style(Base):
         # Start where the hair arrives (outside, close to the head), then wind in.
         grow = smooth(phi/1.2)
         rad = ring[:, None]+cx*grow+(1-grow)*(np.linalg.norm(last, axis=1)[:, None]-ring[:, None])
-        up = cy*1.05*grow+(1-grow)*(last@self.axis)[:, None]+tilt[:, None]*ring[:, None]*np.sin(theta)*grow
+        up = cy*.8*grow+(1-grow)*(last@self.axis)[:, None]+tilt[:, None]*ring[:, None]*np.sin(theta)*grow
         coil = self.knot+rad[..., None]*(np.cos(theta)[..., None]*e1+np.sin(theta)[..., None]*e2)+up[..., None]*self.axis
         both = np.concatenate((path, coil), 1)
         col = np.arange(both.shape[1])[None, :]
@@ -113,12 +115,20 @@ class Style(Base):
         pts = gather(pts, fine[own_fine], pts, .55*smooth(u/.12), rng.uniform(.5, 1., n))
         pts = gather(pts, big[own], pts, .5*smooth(u/.2)+.25*smooth((u-.55)/.2), rng.uniform(.4, 1., n))
         # Drawn back by hand: whole locks wander a little and cross, single hairs a little more.
-        pts = sway(pts, own, rng, .0026*per(.4, 1.5), waves=1.3)
-        pts = sway(pts, own_fine, rng, .0009, waves=2.2)
+        long = np.clip(length/.16, 0, 1)**1.5          # a short hair cannot swing as far as a long one
+        pts = sway(pts, own, rng, .0034*per(.4, 1.5)*long, waves=1.5, centre=sc.centre, lift=.3)
+        # One small lock in twelve was not caught by the hand at all and lies loosely over the rest.
+        free = (rng.random(len(fine)) < .085)[own_fine]
+        pts = sway(pts, own_fine, rng, np.where(free, .0055, .0012)*long, waves=1.7)
+        # The knot is twisted and pinned by hand: its locks loop and cross, and ends stand out of it.
+        in_knot = smooth((u[None, :]-(used/np.maximum(used+used_knot, 1))[:, None])/.08)[..., None]*arrived[:, None, None]
+        pts = pts+(sway(pts, own, rng, .008, waves=1.7, root_free=.01, centre=sc.centre, lift=.5)-pts)*in_knot
+        pts = pts+(sway(pts, own_fine, rng, .003, waves=2.6, root_free=.01)-pts)*in_knot
         stray = rng.random(n) < .03
         pts = wander(pts, rng, .0007*rng.uniform(.5, 1.5, n), waves=1.6)
         # Loose hairs stand off in long smooth arcs (no crinkle: her hair is straight).
-        pts[stray] = wander(pts[stray], rng, .0055*rng.uniform(.4, 1.5, stray.sum()), waves=.7)
+        pts[stray] = wander(pts[stray], rng, (.0055*rng.uniform(.4, 1.5, n)*long)[stray], waves=.7)
+        pts[stray] += (wander(pts[stray], rng, .012, waves=1.1, root_free=.01)-pts[stray])*in_knot[stray]
         self.surface.keep_out(pts[:, 1:], .0005)
         keep = arrived | (length < .07)
         self.stray = stray[keep]
@@ -127,8 +137,8 @@ class Style(Base):
     def under(self, p, inside):
         lift = .4*self.thickness(p)*smooth((inside-.018)/.025)-.0015
         az, el, _ = self.scalp.angles(p)
-        parting = (np.abs(p[:, 0]) < .003) & (az < 75) & (el > 15)
-        lift[parting] = -.001
+        # Along the middle of the head the hair starts at the skin on both sides: nothing may stand there.
+        lift = np.where((az < 100) & (el > 10), np.minimum(lift, -.001+.5*np.maximum(np.abs(p[:, 0])-.003, 0)), lift)
         return lift
 
     def solids(self):
@@ -155,17 +165,23 @@ class Style(Base):
         # nearly straight to the brows and leave the forehead open between them; towards the
         # temples they are longer and sweep outwards.
         fringe, fringe_w = self.wisps(lambda r, d: (d < .014) & (sc.angles(r)[0] < 30) & (sc.angles(r)[1] > 5),
-                                      clumps=72, per_clump=8, ragged=.5,
-                                      length=lambda az, side: .060+.0016*az,
+                                      clumps=90, per_clump=11, ragged=.5, cores=(0, 1), core_width=1.6, single_width=.7, tight=(.15, .9),
+                                      length=lambda az, side: .058+.0009*az,
                                       heading=lambda az, side, n: n*.7+np.array([side*(.02+az/50), -.3, -.6]),
-                                      gravity=.8, stiff=.8, off=(.002, .007), outward=.55, bend_at=.025, wave=(.002, .8), swing=.3)
+                                      gravity=.8, stiff=.8, off=(.002, .007), outward=.55, bend_at=.025, wave=(.0022, .9), swing=.3, back=.25)
         # The curtains: the hair before the temples is too short for the knot. It falls in
         # front of the ear, close along the cheek, and thins out into single long strands.
         frame, frame_w = self.wisps(lambda r, d: (d < .016) & (sc.angles(r)[0] > 26) & (sc.angles(r)[0] < 58) & (sc.angles(r)[1] > -24),
-                                    clumps=34, per_clump=12, ragged=.65, cores=(1, 3), m=36,
-                                    length=lambda az, side: rng.uniform(.06, .10)+.05*(rng.random() < .25),
+                                    clumps=34, per_clump=13, ragged=.65, cores=(1, 2), m=36, core_width=1.6, single_width=.7, tight=(.2, .9),
+                                    length=lambda az, side: rng.uniform(.05, .09)+.05*(rng.random() < .2),
                                     heading=lambda az, side, n: n*.5+np.array([side*.3, -.3, -.8]),
-                                    gravity=.9, stiff=.82, off=(.002, .006), wave=(.003, 1.), outward=.05, swing=.25)
+                                    gravity=.8, stiff=.84, off=(.002, .006), wave=(.004, 1.4), outward=.05, swing=.25, back=.45)
+        # Before the ear the short hair of the temple hangs close to the skin and hides the hairline.
+        temple, temple_w = self.wisps(lambda r, d: (d < .02) & (sc.angles(r)[0] > 34) & (sc.angles(r)[0] < 64) & (sc.angles(r)[1] > -30),
+                                      clumps=110, per_clump=13, ragged=.6, cores=(0, 2), core_width=1.6, single_width=.7, tight=(.15, .9),
+                                      length=lambda az, side: rng.uniform(.03, .075),
+                                      heading=lambda az, side, n: n*.25+np.array([side*.05, -.12, -.95]),
+                                      gravity=.8, stiff=.8, off=(.0008, .003), wave=(.002, .9), swing=.15, back=.5)
         nape, nape_w = self.wisps(lambda r, d: (d < .009) & (sc.angles(r)[0] > 100),
                                   clumps=14, per_clump=6, ragged=.5,
                                   length=lambda az, side: rng.uniform(.03, .08),
@@ -182,9 +198,10 @@ class Style(Base):
         wisp = (60e-6, 12e-6)
         return [f.epic_brows('Eyebrows_M_Thin+Eyebrows_S_FlatThin', (34e-6, 8e-6)),
                 Lock('Sweep', pts[~edge & ~loose_ones], live=.4, live_points=24),
-                Lock('Flyaways', pts[loose_ones], (34e-6, 10e-6), live=1., live_points=20, thin=True),
+                Lock('Flyaways', pts[loose_ones], (34e-6, 10e-6), live=.6, live_points=34, thin=True),
                 Lock('Hairline', np.concatenate((pts[edge], more)), live=.5, live_points=24),
                 Lock('Fringe', fringe, wisp, fringe_w, live=1., live_points=18, taper=.3, thin=True),
                 Lock('Face tendrils', frame, wisp, frame_w, live=1., live_points=22, taper=.3, thin=True),
+                Lock('Temple hair', temple, wisp, temple_w, live=1., live_points=14, taper=.3, thin=True),
                 Lock('Tendrils', nape, wisp, nape_w, live=.8, live_points=14, taper=.3, thin=True),
                 Lock('Fine hair', baby, (28e-6, 4e-6), live=.8, live_points=6, taper=.7, thin=True)]

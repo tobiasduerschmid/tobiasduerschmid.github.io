@@ -17,6 +17,7 @@ import numpy as np
 from base import ASSETS, STEP, Stored, head
 from craft import smooth, unit
 
+EACH = ('width', 'grey', 'tone', 'girth', 'tint')      # what a lock holds per strand besides its points
 KEPT = ASSETS/'before-salon-2026-12-29'
 FIELDS = {  # name: (type, values per strand as a function of n, m)
     'grey': ('u1', lambda n, m: n*m), 'exposure': ('u1', lambda n, m: n), 'width': ('u1', lambda n, m: n),
@@ -66,23 +67,34 @@ class Writer:
             n = max(1, int(round(n*lock.live)))
             ix = np.linspace(0, m-1, min(m, lock.live_points)).round().astype(int)
         else:
-            ix = np.arange(m)
+            ix = np.linspace(0, m-1, min(m, lock.master_points or m)).round().astype(int)
         u = ix/(m-1)
         r0, r1 = lock.radius
         radius = r1+(r0-r1)*(1-smooth((u-(1-lock.taper))/lock.taper))
         rec = dict(name=lock.name, n=n, m=len(ix), radius=radius.tolist(), xyz=self.points(p[:n][:, ix]), share=1)
         if lock.width is not None:
             rec['width'] = self.array(np.clip(np.round(128*lock.width[:n]), 1, 255), 'u1')
+        if lock.girth is not None:
+            rec['girth'] = self.array(np.clip(np.round(128*lock.girth[:n][:, ix]), 1, 255), 'u1')
+        if lock.tint is not None:
+            rec['tint'] = self.array(np.clip(np.round(128+392*lock.tint[:n]), 0, 255), 'u1')
         if lock.grey is not None:
             rec['grey'] = self.array(np.round(255*np.repeat(lock.grey[:n, None], len(ix), 1)), 'u1')
         if window is not None:
             rec['window'] = self.array(window[:n][:, ix], '<u2')
-        if lock.tone is not None:
+        if lock.dye is not None:
+            rec['dye'] = list(lock.dye)
+            rec['tone'] = self.array(np.clip(np.round(128+32*lock.tone[:n][:, ix]), 0, 255), 'u1')
+        elif lock.tone is not None:
             rec['tone'] = self.array(np.repeat(np.clip(np.round(128+122*np.log2(lock.tone[:n, None])), 1, 255), len(ix), 1), 'u1')
+        if lock.drawn is not None:
+            rec['ink'] = lock.drawn[1 if live else 0]
         if lock.gear:
             rec['gear'] = lock.gear
         if lock.thin:
             rec['thin'] = True
+        if lock.free:
+            rec['free'] = True
         if lock.anchor is not None:
             rec['surface'] = self.array(lock.anchor[0][:n], '<u2')
             rec['weights'] = self.array(np.round(65535*lock.anchor[1][:n, :2]), '<u2')
@@ -158,7 +170,7 @@ def around_gear(locks, old):
         if not hit.any():
             out.append(lock)
             continue
-        take = lambda sel, **more: replace(lock, points=p[sel], **{k: getattr(lock, k)[sel] for k in ('width', 'grey', 'tone') if getattr(lock, k) is not None}, **more)
+        take = lambda sel, **more: replace(lock, points=p[sel], **{k: getattr(lock, k)[sel] for k in EACH if getattr(lock, k) is not None}, **more)
         out.append(take(~hit))
         out.append(take(hit, gear='off'))
         q = p[hit].copy()
@@ -175,7 +187,7 @@ def around_gear(locks, old):
         clear = (tree.query(q[:, 2:].reshape(-1, 3))[0] > .0015).reshape(len(q), -1).all(1)
         pressed = take(hit, gear='on')
         pressed.points = q
-        for k in ('width', 'grey', 'tone'):
+        for k in EACH:
             if getattr(pressed, k) is not None:
                 setattr(pressed, k, getattr(pressed, k)[clear])
         pressed.points = q[clear]
@@ -185,10 +197,15 @@ def around_gear(locks, old):
     return out
 
 
-def build(key, folder, count, seed=11):
+def build(key, folder, count, seed=11, captured=True):
     from shelter import shelter
     h = head(key)
-    style = importlib.import_module(key).Style(h, count, seed)
+    module = importlib.import_module(key)
+    if captured:
+        from captured import captured_style
+        style = captured_style(module.Style, key)(h, count, seed)
+    else:
+        style = module.Style(h, count, seed)
     locks = style.locks()
     lock_tone(locks)
     locks = around_gear(locks, Stored(key, KEPT))
@@ -196,7 +213,7 @@ def build(key, folder, count, seed=11):
     for lock in locks:      # a thinned packet keeps an even sample of every lock
         order = rng.permutation(len(lock.points))
         lock.points = lock.points[order]
-        for name in ('width', 'grey', 'tone'):
+        for name in EACH:
             if getattr(lock, name) is not None:
                 setattr(lock, name, getattr(lock, name)[order])
         if lock.anchor is not None:
@@ -220,6 +237,9 @@ def build(key, folder, count, seed=11):
         for rec in old.meta['locks']:
             if 'surface' in rec and rec['name'] not in made and rec['name'] not in style.drops:
                 out.copy(rec, True)
+        total = sum(l['n']*l['m'] for l in out.meta['locks'])
+        if total > 3.7e6:       # a page with more has lost the graphics card
+            raise ValueError('%d points are too many for the player' % total)
         out.write(folder)
     from conform import performance
     np.save(folder/(key+'-neutral.npy'), np.asarray(performance(key)[1], 'f4'))   # for cycles.py
@@ -232,9 +252,10 @@ if __name__ == '__main__':
     ap.add_argument('--out', type=Path, default=ASSETS.parent/'groom-salon')
     ap.add_argument('--count', type=int, default=0)
     ap.add_argument('--look', type=Path)
+    ap.add_argument('--scripted', action='store_true', help='the described hair of rounds 1 to 3 instead of the captured hair')
     args = ap.parse_args()
     for key in args.keys:
-        style, locks = build(key, args.out, args.count or None)
+        style, locks = build(key, args.out, args.count or None, captured=not args.scripted)
         if args.look:
             import look
             look.all_round(style.head, [(l.points, .8) for l in locks]).save(args.look/(key+'.jpg'), quality=90)

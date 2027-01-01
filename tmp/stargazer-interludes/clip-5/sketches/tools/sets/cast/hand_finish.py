@@ -154,6 +154,11 @@ def finish(key,*,directory=ARCHIVE,output=OUTPUT,archive=None):
         falloff = np.maximum(falloff,.5*smooth((x-(wrist-FOREARM[key]))/.05))
     live = x>wrist-.089
     props = [mug(marks)] if key=='mara' else []
+    # The cuff keeps light off the wrist and the table off the pads that lie on it.
+    from costumes import tabletop,triangles
+    sleeves = lambda: [(surface(o),triangles(o)) for o in member.wardrobe
+                       if any(w in o.name for w in ('cuff','Cuff',' · Jacket',' · Suit'))]
+    props += sleeves()+[tabletop(marks)]
     table = occlusion(member.body,data,live,props)
     carry = table
     if key=='sophia':
@@ -163,7 +168,7 @@ def finish(key,*,directory=ARCHIVE,output=OUTPUT,archive=None):
             contact(member,float(action['start']),directory=folder)
             row = np.argmin(abs(action['track'][:,0]-3.54))
             set_controls(member,dict(zip(action['joints'],action['rotations'][row],strict=True)))
-            carry = occlusion(member.body,data,live,[grip(action['track'][row,0])])
+            carry = occlusion(member.body,data,live,[grip(action['track'][row,0]),*sleeves()])
     colour = np.column_stack((table,carry,pads*255,falloff*255))
     if not np.isfinite(digits).all():
         raise ValueError('Missing nail crown on '+key)

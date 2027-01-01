@@ -149,7 +149,7 @@ class Base:
 
     def wisps(self, pick, clumps, per_clump, length, heading, m=30, spread=.004, gravity=.8, stiff=.82,
               off=(.002, .006), wave=(0., 0.), outward=0., bend_at=.015, cores=(1, 2), ragged=.4,
-              tight=(.5, .95), core_width=1.9, single_width=.55, swing=0.):
+              tight=(.5, .95), core_width=1.9, single_width=.55, swing=0., back=0., core_hold=(.93, 1.)):
         """Thin locks that hang free, as a photograph shows them: each is one or two tight
         strands of a dozen hairs (a dark, sharp line: `cores`, stored wide) with single hairs
         around it that leave it, end earlier and are barely seen. Skin shows between the locks.
@@ -175,7 +175,7 @@ class Base:
             least.append(np.full(k, rng.uniform(*off)))
             share.append(np.where(core, rng.uniform(.88, 1., k), rng.uniform(1-ragged, 1., k)))
             width.append(np.where(core, core_width*rng.uniform(.75, 1.1, k), single_width*rng.uniform(.8, 1.3, k)))
-            hold.append(np.where(core, rng.uniform(.93, 1., k), rng.uniform(*tight, k)))
+            hold.append(np.where(core, rng.uniform(*core_hold, k), rng.uniform(*tight, k)))
         start, head_dir, lengths, group, least, share, width, hold = map(
             np.concatenate, (start, head_dir, lengths, group, least, share, width, hold))
         side = np.sign(start[:, 0])[:, None]
@@ -184,6 +184,7 @@ class Base:
         def bend(p, s, d):
             pull = np.zeros_like(p)
             pull[:, 0] = (side[:, 0]*outward+own_way)*smooth((s-bend_at)/.03)
+            pull[:, 1] = back*smooth((s-bend_at-.01)/.04)      # then back along the side of the head
             return pull
         path, used = hang(self.surface, start, head_dir, lengths, gravity=gravity, stiff=stiff, least=least, bend=bend)
         pts, _ = resample(path, used, m, soften=.8)

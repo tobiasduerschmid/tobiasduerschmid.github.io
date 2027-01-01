@@ -82,7 +82,7 @@ def phrasing(line):
 
 
 class Performance:
-    def __init__(self,person,windows,cues,clearance=(0.,0.),breaths=(),stance=None):
+    def __init__(self,person,windows,cues,clearance=(0.,0.),breaths=(),stance=None,follow=None):
         self.person = person
         self.windows = windows
         self.cues = tuple(cues)
@@ -91,6 +91,8 @@ class Performance:
         # The lasting attitude of the trunk: seconds -> the six shifts. It
         # holds between the windows, so nobody sits up as a shot begins.
         self.stance = stance
+        # What the head draws after it: seconds -> (pitch, lean, turn), late and damped (head_follow.py).
+        self.follow = follow
 
     def air(self,t):
         p = self.person
@@ -110,7 +112,13 @@ class Performance:
         held = np.zeros(6) if self.stance is None else np.asarray(self.stance(t),float)
         if scale==0.:
             return held
-        return held+self.living(t,scale)
+        moving = held+self.living(t,scale)
+        if self.follow is not None:
+            drawn = self.follow(t)*scale
+            moving[:3] += drawn
+            # The shoulder on the far side comes a little forward and up with the turn.
+            moving[4] += .16*drawn[2]
+        return moving
 
     def living(self,t,scale):
         p = self.person
@@ -129,7 +137,15 @@ class Performance:
         """Use extra keys for fast accents. Long absences require only the two endpoints."""
         times = [contacts]
         for start,end in self.windows:
-            times.append(np.linspace(start,end,int(np.ceil(5.*(end-start)))+1))
+            times.append(np.linspace(start,end,int(np.ceil((5. if self.follow is None else 6.)*(end-start)))+1))
+        if self.follow is not None:
+            # Between two keys the player goes in a straight line: put more where the trunk speeds up.
+            for start,end in self.windows:
+                fine = np.arange(start,end,1./12.)
+                way = np.array([self.motion(t) for t in fine])[:,:3]
+                if len(fine)>4:
+                    bend = np.zeros(len(fine)); bend[1:-1] = np.abs(way[2:]-2.*way[1:-1]+way[:-2]).max(1)*144.
+                    times.append(fine[np.convolve(bend>9.,np.ones(3),'same')>0])
         for breath in self.breaths:
             times.append(np.linspace(breath.start,breath.crest+.083,7))
             times.append(np.linspace(breath.end,breath.end+.77,7))

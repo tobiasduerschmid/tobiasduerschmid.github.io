@@ -64,7 +64,7 @@ def body_skin(data,member,stream,owners,edge_surface):
                 moving=stream.pack(mobile,'<u2'))
 
 
-def batch_cloth(material,parts,stream,tree):
+def batch_cloth(material,parts,stream,tree,settled=None):
     """Store fabric at 16-bit precision within each material's own bounding box."""
     offset = 0
     vertices,faces = [],[]
@@ -75,7 +75,11 @@ def batch_cloth(material,parts,stream,tree):
         offset += len(points)
     indices = np.concatenate(faces)
     points = np.concatenate(vertices)
-    ambient = visibility(tree,points,indices)
+    # The folds shade one another as they lie in the attitude held longest.
+    shaded = points if settled is None else np.concatenate([settled[obj.name] for obj in parts])
+    ambient = visibility(tree,shaded,indices)
+    if settled is not None:
+        ambient = np.rint(ambient*creases(shaded,indices)).astype('u1')
     points = xyz(points)
     if offset>=65536 or not np.isfinite(points).all():
         raise ValueError('Invalid costume geometry for '+material.name)
@@ -89,7 +93,39 @@ def batch_cloth(material,parts,stream,tree):
                 ambient=stream.pack(ambient,'u1'),collar=changes(parts,stream))
 
 
-def export(key,sitting=False,*,directory=ARCHIVE,output=OUTPUT):
+def creases(points,faces,reach=16,depth=.0022,least=.42):
+    """How much light a narrow fold keeps out: the point's depth below the cloth around it.
+
+    The short rays of cast_shade see a valley of a few millimetres poorly; here the
+    surface is compared with itself after `reach` passes of smoothing.
+    """
+    from scipy.sparse import csr_matrix
+    from cut_pose import cloth
+    edge = faces[:,[0,1,1,2,2,0]].reshape(-1,2)
+    link = csr_matrix((np.ones(2*len(edge)),(np.r_[edge[:,0],edge[:,1]],np.r_[edge[:,1],edge[:,0]])),shape=(len(points),)*2)
+    link.data[:] = 1.
+    degree = np.maximum(1.,link.sum(1).A1)[:,None]
+    soft = points
+    for _ in range(reach):
+        soft = .3*soft+.7*(link@soft)/degree
+    height = np.einsum('ij,ij->i',points-soft,cloth.normals(soft,faces))
+    # The arm is round: a tube shrinks under smoothing. Only the change along the cloth counts.
+    broad = height.copy()
+    for _ in range(3*reach):
+        broad = .3*broad+.7*(link@broad)/degree[:,0]
+    return np.clip(1.+(height-broad)/depth*.36,least,1.)
+
+
+def tabletop(marks):
+    """The table's upper face in the actor's frame, so a resting sleeve is dark where it lies."""
+    around = np.linspace(0.,2.*np.pi,97)[:-1]
+    level = marks['table'][1]-marks['origin'][1]
+    rim = np.column_stack((marks['radius']*np.cos(around),marks['radius']*np.sin(around)-marks['table'][2],np.full(96,level)))
+    fan = np.column_stack((np.zeros(96,int),np.arange(96)+1,np.roll(np.arange(96),-1)+1))
+    return np.concatenate(([[0.,-marks['table'][2],level]],rim)),fan
+
+
+def export(key,sitting=False,*,directory=ARCHIVE,output=OUTPUT,settled=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     actor = load(bpy.context.scene,key,directory=directory)
     data = read(key)
@@ -112,8 +148,18 @@ def export(key,sitting=False,*,directory=ARCHIVE,output=OUTPUT):
             raise ValueError('Neck would pull on '+item.name)
         wardrobe[item.active_material].append(item)
     all_meshes = [actor.head,actor.body,*actor.wardrobe]
-    tree = solids((surface(obj),triangles(obj)) for obj in all_meshes)
-    pieces = [batch_cloth(m,p,stream,tree) for m,p in wardrobe.items()]
+    lying,solid = None,[(surface(obj),triangles(obj)) for obj in all_meshes]
+    if sitting and settled is not None:
+        from hand_action import contact
+        base = {name:bone.rotation_quaternion.copy() for name,bone in actor.rig.pose.bones.items()}
+        contact(actor,settled,directory=directory/'seated')
+        lying = {obj.name:surface(obj) for obj in all_meshes}
+        solid = [(lying[obj.name],triangles(obj)) for obj in all_meshes]+[tabletop(marks)]
+        for name,q in base.items():
+            actor.rig.pose.bones[name].rotation_quaternion = q
+        bpy.context.view_layer.update()
+    tree = solids(solid)
+    pieces = [batch_cloth(m,p,stream,tree,lying) for m,p in wardrobe.items()]
     packet = dict(name=IDENTITIES[key],tone=TONE[key],body=body,wardrobe=pieces)
     if sitting:
         packet['seating'] = marks

@@ -38,7 +38,8 @@ LUMA = np.array([.2126, .7152, .0722], np.float32)
 MM = .0048           # one millimetre on the face as a part of the map's width (the chart shows 160 mm of face on 0.77 of its width)
 # How much of the painted brow stays on the skin under the brow fibres. Hair shape asked for a faint shadow at most (0.3), but tonight's
 # brow fibres alone are too thin to carry a brow (Malik's all but vanished at 0.35). Half is the middle: a soft shadow, single hairs at a quarter.
-BROW_PAINT = .3
+BROW_PAINT = .5
+BROW_HAIRS = .3      # and of the painted single brow hairs
 # The same under beard and moustache (their fibres are sparser than a painted beard is dense, so more stays).
 BEARD_PAINT = .8
 # How much of the painted single beard hairs stays under the beard's fibres (an underlay that keeps a thin fibre beard dense).
@@ -48,9 +49,22 @@ BROAD_MM = 16.
 # In a hard-lit painting, detail wider than HARD_MM keeps HARD_KEPT of its brightness and none of its colour.
 HARD_MM = 1.2
 HARD_KEPT = .8
+# Over how many millimetres folds and blotches change from one painting to the next where two meet.
+SEAM_MM = 3.
+# How much less red against blue (natural logarithm) than the person's own tone a place of bare skin may be before it counts as lit by a cold rim.
+COLD_FROM = .22
+# Round the eyes: how far behind the nearest skin on its line of sight a point may lie and still count as seen by a painting
+# (metres). Elsewhere 4 mm, which the nose's underside and the lips need.
+DEPTH = .004
+# How much of a hard-lit painting's finest detail stays: raking light draws pores deeper than even light does.
+HARD_FINE = .8
 # How much of the shade that both halves of the face share stays in the map (sockets, under the nose and lip).
-SHADE_KEPT = .8
+SHADE_KEPT = .6
 WORK = 2048          # the size at which masks, tone and bands are worked out (a 4096 pass of everything needs over 10 GB)
+# Where match.py keeps what it measured between the old projection and the map at the paintings' cameras (see there).
+MATCH = CLIP/'film/crew-check/skin-match'; MATCH.mkdir(exist_ok=True)
+# Bakes go to faces/skin-try/ (seen with `&skin=try` in the address); install.py copies a finished set over the installed one.
+OUT = FACES/'skin-try'; OUT.mkdir(exist_ok=True)
 TONE_MM = 5.0        # the broad tone is everything wider than this
 # Places whose darkness is pigment and has to stay: (u, row, radius u, radius row), mirrored automatically.
 KEEP = {'eyes': (.376, .381, .07, .035), 'brows': (.362, .327, .088, .036), 'lips': (.5, .588, .105, .055), 'nostrils': (.5, .522, .075, .04)}
@@ -129,7 +143,7 @@ def strand_points(groom):
 class Source:
     """One painting carried into the chart: reflectance, how well each texel was seen, and which texels are skin."""
 
-    def __init__(self, head, cal, groom, spec, grid, size, keep, protect, marks, reference=None, front_sees=None, around_ear=None):
+    def __init__(self, head, cal, groom, spec, grid, size, keep, protect, marks, near_eye, reference=None, front_sees=None, around_ear=None):
         owner, weight = grid
         points = slice(0, SKIN_POINTS)
         self.name, self.even, self.sharp, worn = spec['file'], spec['even'], spec['sharp'], spec.get('worn', False)
@@ -138,9 +152,19 @@ class Source:
         point_normal = head.normals_of(position)
         P, error = camera(position[points], uv[points], trust[points])
         view = View(P, position[points], head.triangles)
-        seen = (view.behind(position[points]) < .004)*smoothstep(view.cosine(position[points], point_normal[points]), .28, .62)
-        fields = interpolate(owner, weight, head.triangles, np.c_[uv[points], seen])
-        where, self.seen = fields[..., :2], fields[..., 2]
+        cosine = view.cosine(position[points], point_normal[points])
+        # Strictly the front surface: the lid's skin that lies folded under the brow is a millimetre or two behind the fold, and would
+        # otherwise take the lashes and the eye painted in front of it.
+        behind = view.behind(position[points])
+        facing = smoothstep(cosine, .28, .62)
+        fields = interpolate(owner, weight, head.triangles, np.c_[uv[points], (behind < DEPTH)*facing, cosine, (behind < .004)*facing])
+        where = fields[..., :2]
+        self.seen = fields[..., 2]*near_eye + fields[..., 4]*(1 - near_eye)
+        # How well this painting resolves each place: a surface seen at a slant is drawn with fewer pixels, and near the edge of what
+        # the camera sees at all (the far eye behind the bridge of the nose) a small error of the camera lands on the wrong skin.
+        # (Texels outside the chart, such as the slit between the lips or the lids, are no such edge.)
+        solid = blur(nd.minimum_filter(((self.seen > .5) | (owner < 0)).astype(np.float32), 2*int(round(3*MM*size)) + 1), 2*MM*size)
+        self.resolves = spec['sharp']*np.clip(fields[..., 3], 0, 1)*smoothstep(solid, .1, .9)
         colour, opacity = painting(spec['file'])
         paint = sample(colour, where)
         self.seen *= sample(opacity, where) > .98
@@ -229,8 +253,14 @@ class Source:
             not_skin &= ~mole
         spread = (blur(not_skin.astype(np.float32), .8*MM*size) > .1) | (blur((off_colour & valid & (keep < .5)).astype(np.float32), 1.5*MM*size) > .1)
         self.not_skin = spread
+        # How much of the neighbourhood (6 mm) this painting shows as hair or strands: where that is a lot, the skin between is not to be trusted.
+        self.clutter = blur((np.maximum(spread, smoothstep(blur(risk, 2*MM*size), .12, .6))*(self.seen > .3)).astype(np.float32), 6*MM*size)
         # Where the groom itself lies in front of the skin in this painting, the painting shows hair, lit hair or its shadow, never plain skin.
         return (self.seen*(1 - spread)*(1 - smoothstep(gear, .15, .5))*(1 - smoothstep(blur(risk, 2*MM*size), .12, .6))).astype(np.float32)
+
+
+def have_now(total):
+    return smoothstep(np.sqrt(np.maximum(total, 0)), .08, .45)
 
 
 def grown_skin(donor, size, rng, level):
@@ -251,7 +281,7 @@ def grown_skin(donor, size, rng, level):
     scales = (.5, .7071, 1, 1.4142, 2)
     out = np.zeros((size, size), np.float32)
     skew = float(((donor - donor.mean())**3).mean()/max(donor.std()**3, 1e-9))
-    target = .8*(donor - blur(donor, 2*MM*size)).std()
+    target = .6*(donor - blur(donor, 2*MM*size)).std()
     for n, scale in enumerate(scales):
         share = np.clip(1 - np.abs(level - n), 0, 1)
         if not share.any(): continue
@@ -286,7 +316,8 @@ def texel_millimetres(head, grid):
 
 def metahuman_base(key):
     """MetaHuman's base colour for this person in the head's chart (film/metahuman/export), as light, or None if it is not there."""
-    path = CLIP/f'film/metahuman/export/{key}/skin/face_basecolor.png'
+    path = CLIP/f'film/metahuman/export/{key}/skin/hires/face_basecolor.png'      # 4096, from Epic's cloud (30 Dec)
+    if not path.exists(): path = CLIP/f'film/metahuman/export/{key}/skin/face_basecolor.png'
     if not path.exists(): return None
     steps = np.asarray(Image.open(path).convert('RGB'), np.float32)/255
     light = np.where(steps <= .04045, steps/12.92, ((steps + .055)/1.055)**2.4)
@@ -300,7 +331,7 @@ def sharpen(albedo, sharp_sources, head, full, allowed):
     coarse for; light and tone cancel in the division. It is applied with the share that painting had in the finest band there.
     Done in strips of rows, so that it never holds more than a few full-size fields.
     """
-    owner, weight = rasterize(head.chart, full)
+    owner, weight = rasterize(head.chart, full, last=~head.pockets())
     out = grow(albedo, full)
     for source in sharp_sources:
         colour, _ = painting(source.name)
@@ -324,10 +355,11 @@ def bake(key, full=4096, debug=None, seed=7):
     import resource
     said = lambda *words: print(f'[{key} {time.time() - began:5.0f}s {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1e9:4.1f} GB]', *words, flush=True)
     person, cal, groom, head = PEOPLE[key], calibration(key), Groom(key), Head(key)
-    grid = rasterize(head.chart, size)
+    pockets = head.pockets()
+    grid = rasterize(head.chart, size, last=~pockets)
     owner = grid[0]; covered = owner >= 0
     row, col = np.mgrid[0:size, 0:size].astype(np.float32)/size
-    pocket = covered & head.pockets()[owner.clip(0)]
+    pocket = covered & pockets[owner.clip(0)]
     small = 4; low = size//small
     points = slice(0, SKIN_POINTS)
     place = shrink(interpolate(*grid, head.triangles, head.position[points]), small, covered.astype(np.float32))[0]
@@ -360,11 +392,18 @@ def bake(key, full=4096, debug=None, seed=7):
     # the eye included, tone that is darker than the person's own is the painting's shade and is limited.
     lip_mask = smoothstep(interpolate(*grid, head.triangles, head.features[points, 2:3])[..., 0], .15, .6)
     brows, beard = brows*(1 - lip_mask), beard*(1 - lip_mask)       # a moustache grows to the lip's edge; the lip itself is never hair
-    pigment = np.maximum.reduce([lip_mask, brows, beard])
+    # A painted brow is bushier than the fibres that now grow it: its darkness counts as pigment a few millimetres around them too.
+    brows_wide = zone(brow_roots, 4.)*(1 - lip_mask)
+    pigment = np.maximum.reduce([lip_mask, brows, brows_wide, beard])
     one_sided = np.zeros((size, size), np.float32)    # nothing in the base skin is one-sided by decree; moles survive as fine detail
     said('chart drawn')
 
-    sources = [Source(head, cal, groom, spec, grid, size, keep, np.maximum(brows, beard), marks) for spec in PAINTINGS[key] if not spec.get('side')]
+    # Round the eye's opening the paintings show lashes, liner, the white of the eye and the iris. None of it is the tone of skin:
+    # the tone there comes from the lids around it (a dark eye blurred into the tone would lie as a grey patch on the lid).
+    at_ring = np.zeros(len(head.position)); at_ring[np.unique(np.concatenate([np.asarray(r).ravel() for r in head.meta['rings'][:2]]))] = 1
+    calm = 1 - smoothstep(blur(interpolate(*grid, head.triangles, at_ring[points, None])[..., 0], 2.5*MM*size), .02, .12)
+    near_eye = ellipse(size, *KEEP['eyes'])
+    sources = [Source(head, cal, groom, spec, grid, size, keep, np.maximum(brows, beard), marks, near_eye) for spec in PAINTINGS[key] if not spec.get('side')]
     # The side paintings come second: their light is fitted against the tone the evenly lit front painting gave.
     firsts = [x for x in sources if x.even]
     front_sees = np.maximum.reduce([blur(x.skin, 1.2*MM*size) for x in firsts])
@@ -373,17 +412,19 @@ def bake(key, full=4096, debug=None, seed=7):
     around_ear = smoothstep(blur(interpolate(*grid, head.triangles, head.pinna[:SKIN_POINTS, None])[..., 0], 5*MM*size), .02, .12)
     for spec in PAINTINGS[key]:
         if not spec.get('side'): continue
-        sources.append(Source(head, cal, groom, spec, grid, size, keep, np.maximum(brows, beard), marks, (first_tone, front_sees), front_sees, around_ear))
+        sources.append(Source(head, cal, groom, spec, grid, size, keep, np.maximum(brows, beard), marks, near_eye, (first_tone, front_sees), front_sees, around_ear))
         said(f"{spec['file']}: light fitted on {sources[-1].light_fit[0]} texels, mean error {sources[-1].light_fit[1]:.2f} stops")
     del first_tone
     even, hard = [x for x in sources if x.even], [x for x in sources if not x.even]
     said('paintings carried over')
 
     # Scalp: where the groom's strands leave the skin. The border is as soft as a real hairline.
-    roots = np.concatenate([strands[:, 0] for name, strands, on_skin in groom.strands() if not on_skin])
+    roots = np.concatenate([strands[:, 0] for name, strands, on_skin in groom.strands(thin=False) if not on_skin])
     density, (root_rows, root_cols) = grows_at(roots, 5.)
-    under = grows_at(groom.undercoat(), 5., within=.03)[0]
-    density = np.maximum(density, under*np.percentile(density[density > 0], 70)/max(np.percentile(under[under > 0], 50), 1e-9))
+    # The undercoat's cap stands off the skin and overhangs the forehead where hair is swept back: only where it lies on the skin
+    # does hair grow under it.
+    under = grows_at(groom.undercoat(), 5., within=.015)[0]
+    if (under > 0).any(): density = np.maximum(density, under*np.percentile(density[density > 0], 70)/max(np.percentile(under[under > 0], 50), 1e-9))
     reference = np.percentile(density[density > 0], 70)
     # A scalp has hair all over: close the gaps that a parting or pulled-back hair leaves between the groom's roots.
     reach = int(round(10*MM*low))
@@ -415,12 +456,18 @@ def bake(key, full=4096, debug=None, seed=7):
 
     # Broad tone, at a quarter of the size.
     sigma = TONE_MM*MM*low
+    # Beside the hair a painting's broad tone is half hair (grey hair is not even darker than skin): the tone there grows in from the open face.
+    # (Not used any more: leaving such places out of the tone made the tone differ from what the detail had been divided by,
+    # which put a bright band over every brow under a fringe.)
+    clear = 1
     for source in even:
-        tone, weight = shrink(source.log, small, source.skin)
+        tone, weight = shrink(source.log, small, source.skin*clear*calm)
         source.tone, source.sure = weighted_blur(tone, weight, sigma)
     # The broad tone comes from the evenly lit paintings alone: the others have a hard orange key and teal rims.
     for x in even:
-        if x.side: x.sure = .5*x.sure        # a fitted light is rougher than a calibrated one
+        # A side painting's fitted light is too rough for tone (lamps of its background glow in its skin): it gives detail only, and
+        # the tone of what only it sees grows in from the face.
+        if x.side: x.sure = 0*x.sure
     sure = sum(x.sure for x in even)
     tone = sum(x.tone*x.sure[..., None] for x in even)/np.maximum(sure, 1e-6)[..., None]
     sure = np.minimum(sure, 1)
@@ -444,17 +491,16 @@ def bake(key, full=4096, debug=None, seed=7):
         filled = filled*(1 - amount) + level*amount
     amount = smoothstep(sure, .05, .35)[..., None]
     tone = filled*(1 - amount) + tone*amount
-    # What is left of the painting's light in the tone: shade that both halves share (socket, under nose, lip and jaw) and the cold
-    # rims at the edge of the face. Colour is pigment and stays in full (cheeks and nose redder, forehead yellower), except toward the
-    # rim's cold side; of the shade SHADE_KEPT stays (the film's light draws the rest), softly limited far out.
-    away = tone - base
-    grey = (away@LUMA)[..., None]
+    # What is left of the painting's light in the tone: shade that both halves share (socket, under nose, lip and jaw) and the key's
+    # brightness. Only the widest part (BROAD_MM) is touched, and only its brightness: of the shade SHADE_KEPT stays, the key's excess
+    # is capped. Everything narrower is the painting as it is. (Limiting a narrower band puts a pale or grey halo round every lip,
+    # brow and lid, because the tone then no longer adds up with the detail that was divided by it.)
     low_keep = shrink(pigment, small)[..., None]
-    limited = SHADE_KEPT*np.where(grey < 0, -.5*np.tanh(-grey/.5), .3*np.tanh(grey/.3))
-    hue = away - grey
-    cold = (hue[..., 2:3] - hue[..., 0:1])          # blue against red, relative to the person's own tone
-    warm_only = hue*np.where(cold > 0, (.06*np.tanh(cold/.06) + 1e-6)/(cold + 1e-6), 1)
-    tone = base + hue*low_keep + warm_only*(1 - low_keep) + grey*low_keep + limited*(1 - low_keep)
+    wide = blur(tone, BROAD_MM*MM*low)
+    grey = ((wide - base)@LUMA)[..., None]
+    limited = np.where(grey < 0, SHADE_KEPT*grey, .12*np.tanh(grey/.12))
+    tone = tone + (limited - grey)*(1 - blur(low_keep, .5*BROAD_MM*MM*low))
+    del wide
     # Where no painting saw the skin, its tone so far is only what spread in from the painted face. Real skin differs from place to
     # place (ears and nose redder, neck and inner ear paler, the lids thin): take that difference from MetaHuman's scan-based base
     # colour for this person's tone, which lies in the same chart, measured against its own cheek and laid on this person's tone.
@@ -482,32 +528,48 @@ def bake(key, full=4096, debug=None, seed=7):
     chin = head.position[16958, 1]
     below = smoothstep(chin - under[..., 1], .0, .02)
     del under
-    open_skin = (1 - pigment)[..., None]
+    open_skin = (1 - np.maximum.reduce([lip_mask, brows, beard]))[..., None]      # the brow's own fibres, not the wider painted brow
     fibres = np.maximum(brows, beard)       # where the groom grows hair on the face: no painted hairs there
     reach = max(1, int(round(2*MM*size)))   # how far two paintings may disagree about where a line lies
     detail_sum = np.zeros((size, size, 3), np.float32); detail_total = np.zeros((size, size), np.float32)
     plain_total = np.zeros_like(detail_total); sharp_total = np.zeros_like(detail_total)
+    wider_sum = np.zeros((size, size), np.float32); wider_total = np.zeros_like(detail_total)
+    hue_sum = np.zeros((size, size, 3), np.float32); hue_total = np.zeros_like(detail_total)
     darkest = np.full((size, size), -9., np.float32); lightest = np.full((size, size), 9., np.float32); witnesses = np.zeros_like(detail_total)
     for source in sources:
-        smooth, sees = weighted_blur(source.log, source.skin, TONE_MM*MM*size)
+        smooth, _ = weighted_blur(source.log, source.skin*calm, TONE_MM*MM*size)
+        sees = blur(source.skin, TONE_MM*MM*size)
         detail = np.clip(source.log - smooth, -1.4, .9)
         del smooth
-        if not source.even:
-            # Under a hard key with coloured rims, what is wider than a pore carries the light's colours along every fold and edge
-            # (orange on one flank, teal on the other). Its brightness is the fold; its colour is the light's and goes.
-            wider = blur(detail, HARD_MM*MM*size)
-            grey = luma(wider)[..., None]
-            detail += HARD_KEPT*np.where(grey < 0, -.3*np.tanh(-grey/.3), .2*np.tanh(grey/.2)) - wider
-            del wider, grey
         # A texel that is not skin gives nothing, however much skin lies around it; the blurred factor only feathers the borders.
-        weight = source.sharp**2*source.skin*smoothstep(sees, .3, .8)
+        weight = source.resolves**2*source.skin*smoothstep(sees, .3, .8)
         # Hairs of brow and beard, and the lips' lines, look different under a hard key (lit hairs are light): there the even paintings decide.
         if not source.even: weight = weight*(1 - .97*pigment)
         if source.side: weight = weight*.3      # a side painting only where nothing else sees
         strong = weight**3
-        detail_sum += detail*strong[..., None]; detail_total += strong
+        # Three parts. Pores and fine lines (below 1.2 mm) switch from one painting to the next within a millimetre. What is wider
+        # (folds, blotches) changes over SEAM_MM, so that no border between two paintings shows as a step; a painting whose weight
+        # was taken away at a place (lips and brows under a hard key) has no say there through that softening either.
+        # The colour of the wider part comes from the evenly lit paintings alone: under a hard key with coloured rims every fold and
+        # edge carries the light's colours (orange on one flank, teal on the other), and raking light draws pores deeper.
+        wider = blur(detail, 1.2*MM*size)
+        grey = luma(wider)[..., None]
+        spread = blur(strong, SEAM_MM*MM*size)
+        gentle = spread*np.minimum(1, strong/np.maximum(spread, 1e-12))**(2/3)
+        if source.even:
+            fine_part, grey_part = detail - wider, grey
+            calmly = blur(weight, SEAM_MM*MM*size)*np.minimum(1, weight/np.maximum(blur(weight, SEAM_MM*MM*size), 1e-12))
+            hue_sum += (wider - grey)*calmly[..., None]; hue_total += calmly
+            del calmly
+        else:
+            fine_part = HARD_FINE*(detail - wider)
+            grey_part = HARD_KEPT*np.where(grey < 0, -.3*np.tanh(-grey/.3), .2*np.tanh(grey/.2))
+        detail_sum += fine_part*strong[..., None]; detail_total += strong
+        wider_sum += grey_part[..., 0]*gentle; wider_total += gentle
         plain_total += weight; sharp_total += strong*(source.sharp > 1.5)
         source.share = strong
+        detail = fine_part + grey_part
+        del wider, gentle, spread, grey, fine_part, grey_part
         # For telling strands from lines of the skin: the darkest and the lightest this painting shows within reach of each texel.
         level = luma(detail)
         saw = source.seen > .5
@@ -515,29 +577,39 @@ def bake(key, full=4096, debug=None, seed=7):
         lightest = np.where(saw, np.minimum(lightest, nd.maximum_filter(level, 2*reach + 1)), lightest)
         witnesses += saw
         del detail, level
-    painted = detail_sum/np.maximum(detail_total, 1e-9)[..., None]
+    painted = detail_sum/np.maximum(detail_total, 1e-9)[..., None] + (wider_sum/np.maximum(wider_total, 1e-9))[..., None] + hue_sum/np.maximum(hue_total, 1e-9)[..., None]
+    del wider_sum, wider_total, hue_sum, hue_total
     # Single hairs of brow and beard are fibres in the film: of the paint under them stays a soft shadow (BROW_PAINT, BEARD_PAINT),
     # and nothing finer than a hair's breadth.
     hairs = painted - blur(painted, 1.2*MM*size)
-    painted = (painted - hairs*np.maximum(brows, (1 - BEARD_HAIRS)*beard)[..., None])*(1 - (1 - BROW_PAINT)*brows[..., None])*(1 - (1 - BEARD_PAINT)*(beard*(1 - brows))[..., None])
+    painted = (painted - hairs*np.maximum((1 - BROW_HAIRS)*brows, (1 - BEARD_HAIRS)*beard)[..., None])*(1 - (1 - BROW_PAINT)*brows[..., None])*(1 - (1 - BEARD_PAINT)*(beard*(1 - brows))[..., None])
     del hairs
     # Lashes are real fibres. Along the lid margins (the player's lid rings) the paintings carry lashes, liner and their shadow as dark
     # lines: there too a line may only be as deep as a pore (eyes builder, 29 Dec 23:30).
     at_ring = np.zeros(len(head.position)); at_ring[np.unique(np.concatenate([np.asarray(r).ravel() for r in head.meta['rings'][:2]]))] = 1
-    lids = smoothstep(blur(interpolate(*grid, head.triangles, at_ring[points, None])[..., 0], 2.5*MM*size), .02, .12)[..., None]
+    # Only the margin itself, a good millimetre to each side: the crease of the lid and the folds under the eye are the person's.
+    lids = smoothstep(blur(interpolate(*grid, head.triangles, at_ring[points, None])[..., 0], 1.*MM*size), .2, .5)[..., None]
     painted = painted*(1 - lids) + .03*np.tanh(painted/.03)*lids
     # Beside the hair a painting is full of single strands and their shadows. A strand hangs in front of the skin, so every painting
     # shows it somewhere else; a line of the skin (a wrinkle, a crow's foot) is where it is in all of them. So beside the hair, and down
     # the neck where tendrils hang, a line may be as dark and as light as EVERY painting that sees the place shows within two
     # millimetres of it. Where only one painting sees, nothing can confirm a line: it may only be as deep as a coarse pore.
     beside_hair = np.maximum(smoothstep(blur(hair_near, 9*MM*size), .01, .08), smoothstep(blur(hair_near, 22*MM*size), .004, .03)*below)[..., None]*open_skin
+    # Loose tendrils hang down the neck in every painting, each time elsewhere and many: below the chin, within reach of the hair,
+    # a line is taken for a strand (the neck's own folds are the player's relief).
+    hanging = (smoothstep(blur(hair_near, 22*MM*size), .004, .03)*below)[..., None]*open_skin
     level = luma(painted)
     confirmed = witnesses >= 2
     floor = np.where(confirmed, np.minimum(darkest, 0) - .02, -.05)
     ceiling = np.where(confirmed, np.maximum(lightest, 0) + .02, .05)
     allowed = np.clip(level, floor, ceiling)
     scale = np.where(np.abs(level) > 1e-4, allowed/np.where(np.abs(level) > 1e-4, level, 1), 1)[..., None]
-    painted = painted*(1 - beside_hair) + painted*scale*beside_hair
+    # Under a fringe or among tendrils every painting shows strands on every millimetre, and what they agree on is hair. There the
+    # skin keeps pores only (it lies under real strands in the film).
+    clutter = np.maximum(smoothstep(np.maximum.reduce([x.clutter for x in sources]), .15, .4)[..., None], hanging)
+    np.savez_compressed(MATCH/f'{key}-masks.npz', brows=shrink(brows_wide, 4), clutter=shrink(clutter[..., 0], 4), pigment=shrink(pigment, 4), marks=shrink(marks, 4), scalp=shrink(scalp, 4), have=shrink(have_now(plain_total), 4))
+    painted = painted*(1 - beside_hair) + (painted*scale*(1 - clutter) + .025*np.tanh(painted/.025)*clutter)*beside_hair
+    del clutter
     del darkest, lightest, level, allowed, scale, floor, ceiling
     finest_total = plain_total
     for source in sources: source.share = source.share/np.maximum(detail_total, 1e-9)*smoothstep(np.sqrt(np.maximum(finest_total, 0)), .08, .45)
@@ -581,11 +653,18 @@ def bake(key, full=4096, debug=None, seed=7):
     said('grown detail')
 
     albedo = np.exp(grow(tone, size) + fine*smoothstep(to_edge, .3, 3)[..., None]) - 2e-3
+    if debug:
+        probe = (lip_mask > .8) & (have > .8)
+        said('lips: ' + '; '.join(f"{Path(x.name).stem} {np.exp(np.median(x.log[probe & (x.skin > .5)], 0)).round(3) if (probe & (x.skin > .5)).any() else '-'}" for x in sources))
+        said('lips: tone', np.exp(np.median(grow(tone, size)[probe], 0)).round(3), 'detail', np.median(painted[probe], 0).round(3), 'map', np.median(albedo[probe], 0).round(3), 'edge', float(np.median(smoothstep(to_edge, .3, 3)[probe])))
     shade = np.array(person['scalp'], np.float32)
     # Skin seen through cropped hair is shaded and greyed by it.
-    greyed = .35 + .35*(1 - shade.mean())      # dark hair greys the skin under it more than light hair does
+    greyed = .1 + .5*(1 - shade.mean())        # dark hair greys the skin under it more than light hair does
     stubble = ((1 - greyed)*albedo + greyed*luma(albedo)[..., None])*shade*(1 - .35*np.clip(follicles, 0, 1))[..., None]
-    albedo = albedo*(1 - scalp[..., None]) + stubble*scalp[..., None]
+    # The tone changes over a centimetre at the hairline (single hairs stand before the line, skin shows between the first rows).
+    tinted = (scalp*smoothstep(blur(scalp, 5*MM*size), .35, .95))[..., None]
+    albedo = albedo*(1 - tinted) + stubble*tinted
+    del tinted
     # Pockets: the mouth's is deep red; the lids' inner side and the corner of the eye are pale pink, never saturated.
     albedo[pocket] = cal['dermal']*np.array([.62, .3, .3])
     albedo[pocket & (row > .075)] = np.exp(base)*np.array([1., .86, .88])
@@ -594,6 +673,33 @@ def bake(key, full=4096, debug=None, seed=7):
     vermilion = np.median(albedo[(lip[..., 0] > .8) & (have > .8)], 0)
     inner = smoothstep(-lip[..., 1], .1, .5)*(1 - have)
     albedo = albedo*(1 - inner[..., None]) + inner[..., None]*vermilion*np.array([.82, .7, .72])*(1 + .5*grown[..., None]*channel)
+    # The broad colour of the old projection at the paintings' cameras, which is the accepted look of each person: match.py measured
+    # how the map drawn in the player differs from it (smooth, in stops per colour) and the map takes that difference back.
+    matched = MATCH/f'{key}.npz'
+    if matched.exists() and '--plain' not in sys.argv:
+        field = np.load(matched)['stops']
+        albedo = albedo*np.exp2(grow(field.astype(np.float32), size))
+        said(f'matched to the old projection: mean {np.abs(field).mean():.3f} stops, most {np.abs(field).max():.2f}')
+    # Two rules for single places, applied to the finished colour (no bands, so no halos), outside lips, brows and beard:
+    # the cold rim light. Skin lit by it is greyer and bluer than this person's skin ever is; such a place keeps its brightness and
+    # takes back the person's own hue. And nothing on a head is bluer or greener than grey.
+    lips_wide = np.clip(blur(np.maximum(lip_mask, ellipse(size, *KEEP['lips'])), 1.5*MM*size)*1.5, 0, 1)
+    free = (1 - np.maximum.reduce([pigment, scalp, lips_wide]))[..., None]
+    # Round the eye's opening the paintings show lashes, liner, the white of the eye and the iris, and the lid's edge never lies
+    # exactly where it was painted. Within reach of the lid margins bare skin is neither much darker nor lighter than the tone around it.
+    around = np.exp(grow(tone, size))
+    ring = smoothstep(blur(interpolate(*grid, head.triangles, at_ring[points, None])[..., 0], 2.5*MM*size), .02, .12)[..., None]
+    ratio = (luma(albedo)/np.maximum(luma(around), 1e-4))[..., None]
+    albedo = albedo*(1 - ring) + albedo*(np.clip(ratio, .4, 1.4)/np.maximum(ratio, 1e-4))*ring
+    del around, ring, ratio
+    own = np.exp(base); own = own/(own@LUMA)
+    level = luma(albedo)[..., None]
+    redness = np.log((albedo[..., 0:1] + .004)/(albedo[..., 2:3] + .004))
+    usual = np.log(own[0]/own[2])
+    cold = smoothstep(usual - redness, COLD_FROM, COLD_FROM + .25)*free
+    albedo = albedo*(1 - cold) + level*own*cold
+    albedo[..., 1:] = np.minimum(albedo[..., 1:], albedo[..., :1])
+    del level, redness, cold, free
     albedo = np.clip(albedo, 0, 1)
     # Fill the chart's gutters with the nearest skin, so that filtering never reads emptiness.
     nearest_index = nd.distance_transform_edt(~covered, return_distances=False, return_indices=True)
@@ -605,28 +711,29 @@ def bake(key, full=4096, debug=None, seed=7):
     relief = np.stack([np.clip(.5 + 1.6*height, 0, 1), scalp, have + have_other], -1)
     relief = relief[nearest_index[0], nearest_index[1]]
     encoded = np.where(albedo <= .0031308, albedo*12.92, 1.055*albedo**(1/2.4) - .055)
-    Image.fromarray((encoded*255 + .5).astype(np.uint8)).save(FACES/f'{key}-skin.jpg', quality=94, subsampling=0)
+    Image.fromarray((encoded*255 + .5).astype(np.uint8)).save(OUT/f'{key}-skin.jpg', quality=94, subsampling=0)
     # The relief map stays at the working size: its finest waves are 0.3 mm, and it costs a quarter of the memory.
     fine_picture = Image.fromarray((relief*255 + .5).astype(np.uint8))
-    fine_picture.save(FACES/f'{key}-skin-fine.png')
+    fine_picture.save(OUT/f'{key}-skin-fine.png')
     layers = {}
     if 'soot' in person:
         # The mark as a layer: what the painting with it has less of than the same painting without it, inside the mark's zone.
         soot = person['soot']
-        pair = [Source(head, cal, groom, dict(file=soot[which], view=soot['view'], even=True, sharp=1.), grid, size, keep, np.maximum(brows, beard), marks*0)
+        pair = [Source(head, cal, groom, dict(file=soot[which], view=soot['view'], even=True, sharp=1.), grid, size, keep, np.maximum(brows, beard), marks*0, near_eye)
                 for which in ('worn', 'clean')]
         ratio = blur((np.exp(pair[0].log) + .002)/(np.exp(pair[1].log) + .002), .3*MM*size)
         inside = marks*np.minimum(pair[0].seen, pair[1].seen)
         layer = (1 + inside[..., None]*(np.clip(ratio, .08, 1) - 1))[nearest_index[0], nearest_index[1]]
-        Image.fromarray((layer*255 + .5).astype(np.uint8)).save(FACES/f'{key}-skin-soot.png')
+        Image.fromarray((layer*255 + .5).astype(np.uint8)).save(OUT/f'{key}-skin-soot.png')
         layers['soot'] = f'{key}-skin-soot.png'
         del pair, ratio, layer
     import json
-    (FACES/f'{key}-skin.json').write_text(json.dumps({'size': full, 'colour': f'{key}-skin.jpg', 'fine': f'{key}-skin-fine.png', 'chart': f'{key}-skin.bin',
-                                                      'layers': layers, 'paintings': [x.name for x in sources]}, indent=1))
+    (OUT/f'{key}-skin.json').write_text(json.dumps({'size': full, 'colour': f'{key}-skin.jpg', 'fine': f'{key}-skin-fine.png', 'chart': f'{key}-skin.bin',
+                                                      'layers': layers, 'paintings': [x.name for x in sources],
+                                                      **({'relief': f'{key}-skin-relief.png'} if (OUT/f'{key}-skin-relief.png').exists() else {})}, indent=1))
     a, b, wrong = head.point_uv_sets()
     packed = np.zeros((len(head.position), 4), np.float32); packed[:SKIN_POINTS] = np.c_[a, b]
-    (FACES/f'{key}-skin.bin').write_bytes(packed.tobytes())
+    (OUT/f'{key}-skin.bin').write_bytes(packed.tobytes())
     said(f'written; {wrong} triangles lie across two cuts')
 
     if debug:

@@ -92,13 +92,19 @@ class Head:
         return a, b, wrong
 
 
-def rasterize(chart, size):
-    """Triangle number (-1 outside) and the weights of its first two corners for every texel. Row 0 is v = 1."""
+def rasterize(chart, size, last=None):
+    """Triangle number (-1 outside) and the weights of its first two corners for every texel. Row 0 is v = 1.
+
+    Where triangles lie over each other in the chart the one drawn later owns the texel; triangles marked in `last` are drawn after
+    all others (the visible skin, so that a pocket folded under a lid never takes a texel of the lid).
+    """
     owner = np.full((size, size), -1, np.int32)
     weight = np.zeros((size, size, 2), np.float32)
     xy = np.stack([chart[..., 0]*size - .5, (1 - chart[..., 1])*size - .5], -1)
     low = np.floor(xy.min(1)).astype(int).clip(0, size - 1); high = np.ceil(xy.max(1)).astype(int).clip(0, size - 1)
-    for n, (corner, (x0, y0), (x1, y1)) in enumerate(zip(xy, low, high)):
+    order = np.arange(len(xy)) if last is None else np.argsort(np.asarray(last), kind='stable')
+    for n in order:
+        corner, (x0, y0), (x1, y1) = xy[n], low[n], high[n]
         a, b, c = corner
         det = (b[0] - a[0])*(c[1] - a[1]) - (b[1] - a[1])*(c[0] - a[0])
         if abs(det) < 1e-12: continue

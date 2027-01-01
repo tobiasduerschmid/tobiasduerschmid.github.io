@@ -76,6 +76,27 @@ def follow(key, points):
     return points + carried(head(key)['points'][:SKIN], shape['offsets'][:SKIN], points)
 
 
+def red_of_lips(key):
+    """How much each point belongs to the red of the lips after round 2, or None (then the head's own `tint` holds)."""
+    form = layer(key)
+    return np.frombuffer((FACES/form['lips']).read_bytes(), '<f4').astype(float) if form and 'lips' in form else None
+
+
+def gone_along(key, roots):
+    """How far each hair root on the face has to move with round 2's correction (metres): what `crew/film-groom-binding.mjs` does in the
+    player. Zero when the roots already lie on the corrected skin, that is when the hair was grown after it."""
+    from scipy.spatial import cKDTree
+    form = layer(key); roots = np.asarray(roots, float)
+    if not form or 'new' not in form: return np.zeros_like(roots)
+    now = corrected(key)[:SKIN]; best, move = cKDTree(now).query(roots)[0].sum(), np.zeros_like(roots)
+    for part in ('new', 'hair'):            # before round 2, before round 3
+        if part not in form: continue
+        since = np.frombuffer((FACES/form[part]).read_bytes(), '<f4').reshape(-1, 3).astype(float)[:SKIN]
+        off, near = cKDTree(now - since).query(roots)
+        if off.sum() <= best: best, move = off.sum(), since[near]
+    return move
+
+
 def turned(q, v):
     x, y, z, w = q; u = np.array([x, y, z])
     return v + 2*np.cross(u, np.cross(u, v) + w*v)

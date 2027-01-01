@@ -132,7 +132,7 @@ def chair_shift(t):
 
 
 def gestures(key):
-    """Keep extrema and subdivide until the worst fingertip error is submillimetre."""
+    """Keep extrema and subdivide until the worst fingertip error is under two millimetres."""
     times,points = markers(key)
     def trace(first,last):
         if last==first+1:
@@ -152,8 +152,9 @@ def gestures(key):
             knot = np.argmin(abs(u-.5))
             if np.linalg.norm(points[first]-points[first+1+knot],axis=1).max()<.03:
                 return [first]
-        elif error[knot]<.00049:
-            if travel<.0034:
+        # Fingers that merely stir (sit_pose.stir, about a millimetre) keep the shadow they have.
+        elif error[knot]<.0019:
+            if travel<.0042:
                 return [first]
             knot = np.argmin(abs(u-.5))
         middle = first+1+knot
@@ -163,7 +164,7 @@ def gestures(key):
     for i in trace(0,len(times)-1)+[len(times)-1]:
         gap = np.linalg.norm(points[chosen]-points[i],axis=2).max(1)
         match = int(np.argmin(gap))
-        if gap[match]>.00038:
+        if gap[match]>.0019:
             match = len(chosen)
             chosen.append(i)
         timeline.append((round(float(times[i]),5),match))

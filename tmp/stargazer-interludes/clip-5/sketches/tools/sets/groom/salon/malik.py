@@ -83,7 +83,7 @@ class Style(Base):
         f = Face(self.head, rng)
         p, n, anchor, _ = f.sow(('Stubble', 'Fine stubble'), 140)
         stubble = Lock('Stubble', f.hairs(p, n, [0, -.1, -1.], rng.uniform(.0011, .0026, len(p)), rng.uniform(.4, .9, len(p)), m=4, spread=.4),
-                       (46e-6, 16e-6), live=.6, live_points=3, taper=.5, anchor=anchor)
-        return [f.epic_brows('Eyebrows_M_Thick+Eyebrows_M_Swept', (38e-6, 9e-6)), stubble,
+                       (46e-6, 16e-6), live=.6, live_points=3, taper=.5, anchor=anchor, thin=True)
+        return [f.epic_brows('Eyebrows_M_Thick+Eyebrows_M_Swept', (30e-6, 6e-6)), stubble,
                 Lock('Coils', coil, (45e-6, 28e-6), live=.45, live_points=14, taper=.15),
                 Lock('Fade', fade, (40e-6, 22e-6), live=.3, live_points=4, taper=.4)]

@@ -9,7 +9,7 @@ as the paintings show them. Every hair is bound to the skin triangle it stands o
 import numpy as np
 from scipy.spatial import cKDTree
 
-from base import ASSETS, Stored
+from base import ASSETS, CLIP, Stored
 from craft import Lock, unit, smooth
 
 KEPT = ASSETS/'before-salon-2026-12-29'
@@ -53,7 +53,21 @@ class Face:
         keep = rng.random(count) < smooth((reach-dist)/(reach*.6))
         return p[keep], n[keep], (tri[pick][keep], w[keep]), grey[who[keep]]
 
-    def hairs(self, p, n, along, length, lift, m=7, curve=.5, spread=.25):
+    def painted(self, anchor, dark=False):
+        """The paintings at the roots (`capture/face.py`): how much hair stands there (0..1), what share of it is
+        white, and the way it lies."""
+        z = np.load(CLIP/'film/assets/groom'/(self.head.key+'-face.npz'))
+        tri, w = anchor
+        read = lambda f: np.einsum('ij,ij...->i...', w, np.where((z['seen'] > 1e-4).reshape((-1,)+(1,)*(f.ndim-1)), f, np.nanmedian(f, 0))[tri])
+        warm, light = read(z['grey']), read(z['light'])
+        hair = smooth((1.3-warm)/.36)
+        if dark:                                # dark hair on lit skin also shows as dark; not under the jaw, where skin is dark
+            hair = np.maximum(hair, smooth((-3.5-light)/.9))
+        white = smooth((light+4.4)/1.5)*smooth((1.3-warm)/.25)         # light and not skin
+        along = read(z['along'])
+        return hair, white, unit(np.stack((along[:, 0], -along[:, 2], along[:, 1]), 1))
+
+    def hairs(self, p, n, along, length, lift, m=7, curve=.5, spread=.25, bend=.18):
         """Short hairs: out of the skin at an angle `lift` (radians) towards `along`, bending
         back towards the skin, each a little off the common direction and curved sideways."""
         rng = self.rng
@@ -63,7 +77,7 @@ class Face:
         side = np.cross(n, t)
         u = np.linspace(0, 1, m)[None, :, None]
         L, a = np.asarray(length)[:, None, None], np.asarray(lift)[:, None, None]
-        bow = rng.normal(0, .18, (k, 1, 1))
+        bow = rng.normal(0, bend, (k, 1, 1))
         out = (p-n*.0003)[:, None]+L*u*(t[:, None]*np.cos(a)+n[:, None]*np.sin(a))
         out = out-n[:, None]*L*np.sin(a)*curve*u*u+side[:, None]*L*bow*u*u
         return out
@@ -97,6 +111,13 @@ class Face:
         old, old_grey = self.old_roots(('Brows',))
         dist, who = cKDTree(old).query(pts[:, 0])
         keep = dist < within
+        # As dense as painted at each root: full in the dark body of the brow, single hairs at its edge.
+        z = np.load(CLIP/'film/assets/groom'/(h.key+'-face.npz'))
+        seen = z['seen'] > 1e-4
+        near = cKDTree(h.v[seen]).query(pts[:, 0])[1]
+        light = z['light'][seen]
+        darker = np.median(light[cKDTree(h.v[seen]).query_ball_point(old.mean(0), .05)])-light[near]
+        keep &= self.rng.random(len(pts)) < np.clip(smooth((darker-.35)/1.1), .04, .95)
         pts, who = pts[keep], who[keep]
         # Seat every root on this face: nearest triangle, the place in it, and the hair moved with its root.
         tri = h.tri[cKDTree(self.mid).query(pts[:, 0])[1]]
@@ -111,7 +132,7 @@ class Face:
         foot = np.einsum('ij,ijk->ik', w, h.v[tri])
         pts += (foot-unit(nrm)*.0003-pts[:, 0])[:, None]
         return Lock('Brows', pts, radius, live=.9, live_points=5, taper=.5, anchor=(tri, w),
-                    grey=self.contrast(old_grey[who]) if grey else None)
+                    grey=self.contrast(old_grey[who], share=.07) if grey else None, thin=True)
 
     def brows(self, per_brow, length, radius=(32e-6, 5e-6), grey=False, lift=(.08, .22)):
         rng = self.rng

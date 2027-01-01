@@ -11,23 +11,25 @@ from facial import Face
 from style import Base
 
 R = .09
-TIE_AT = (180, 45)
+TIE_AT = (180, 52)
 TIE_R = .03
 
 
 class Style(Base):
+    colour = (.012, .008, .0062)     # nearly black, with the brown the paintings show where the light lies on it
+
     def __init__(self, head, count=None, seed=11):
         super().__init__(head, count or 56000, seed)
         self.tie_skin = self.skin_point(*TIE_AT)
         self.axis = unit(self.tie_skin-self.scalp.centre)
-        self.tie = self.tie_skin+self.axis*.012
+        self.tie = self.tie_skin+self.axis*.02
 
     def to_tie(self, p):
         d = unit(p-self.scalp.centre)
         return R*np.arccos(np.clip(d@self.axis, -1, 1))
 
     def thickness(self, q):
-        return .012+.022*smooth((.24-self.to_tie(q))/.1)
+        return .019+.016*smooth((.24-self.to_tie(q))/.1)
 
     def body(self, count, band=None):
         rng, sc = self.rng, self.scalp
@@ -39,7 +41,7 @@ class Style(Base):
         own_fine = owners(roots, roots[fine], own, own[fine])
         per = lambda lo, hi: rng.uniform(lo, hi, len(big))[own]
         start = self.to_tie(roots)
-        level = per(.5, 1.)*rng.uniform(.85, 1., n)
+        level = per(.45, 1.)*rng.uniform(.85, 1., n)
         lift = .004*rng.uniform(.6, 1.2, n)
 
         def steer(p, s, nrm):
@@ -62,12 +64,16 @@ class Style(Base):
         lateral = unit(np.cross(t.reshape(-1, 3), nrm)).reshape(pts.shape)
         s = np.linspace(0, 1, m)[None, :]*total[:, None]
         phase = per(0, 6.3)
-        swing = np.sin(2*np.pi*s/.034+phase[:, None])*smooth(s/.015)*smooth((total[:, None]-s)/.02)
-        pts = pts+lateral*(swing*(.006*per(.6, 1.3))[:, None])[..., None]
-        pts = pts+nrm.reshape(pts.shape)*(np.cos(2*np.pi*s/.034+phase[:, None])*smooth(s/.02)*.0028)[..., None]
+        # Loose natural curls drawn up: every lock keeps its own slow wave (no two alike in length),
+        # sideways and in height, so the surface is soft and uneven, not crimped.
+        # The waves lie as rings round the tie, so neighbouring locks rise and fall nearly together.
+        turn = 2*np.pi*self.to_tie(pts.reshape(-1, 3)).reshape(pts.shape[:2])/.043+(phase*.35-1.1)[:, None]+1.3*np.sin(roots[:, 0]*37+roots[:, 2]*23)[:, None]
+        calm = smooth(s/.015)*smooth((total[:, None]-s)/.02)
+        pts = pts+lateral*(np.sin(turn)*calm*(.0058*per(.5, 1.4))[:, None])[..., None]
+        pts = pts+nrm.reshape(pts.shape)*(np.cos(turn)*calm*(.0042*per(.6, 1.3))[:, None])[..., None]
         u = np.linspace(0, 1, m)
         pts = gather(pts, fine[own_fine], pts, .6*smooth(u/.12), rng.uniform(.5, 1., n))
-        pts = gather(pts, big[own], pts, .55*smooth(u/.2), rng.uniform(.5, 1., n))
+        pts = gather(pts, big[own], pts, .68*smooth(u/.2), rng.uniform(.5, 1., n))
         stray = rng.random(n) < .05
         pts = wander(pts, rng, np.where(stray, .003, .0009)*rng.uniform(.5, 1.5, n), waves=2.5)
         self.surface.keep_out(pts[:, 1:], .0005)
@@ -76,15 +82,15 @@ class Style(Base):
         g = len(big)
         e1 = unit(np.cross(self.axis, [1., 0, 0]))
         e2 = np.cross(self.axis, e1)
-        ang, tilt = rng.uniform(0, 2*np.pi, g), rng.uniform(.05, 1.05, g)
+        ang, tilt = rng.uniform(0, 2*np.pi, g), rng.uniform(.05, 1.25, g)
         out = (np.cos(tilt)[:, None]*self.axis+np.sin(tilt)[:, None]*(np.cos(ang)[:, None]*e1+np.sin(ang)[:, None]*e2))[own]
         sel = np.flatnonzero(arrived)
-        length = (rng.uniform(.06, .11, g)[own]*rng.uniform(.85, 1.1, n))[sel]
+        length = (rng.uniform(.075, .135, g)[own]*rng.uniform(.85, 1.1, n))[sel]
         begin = self.tie+(end[sel]-self.tie)*.6
         path2, used2 = hang(self.surface, begin, out[sel]+rng.normal(0, .08, (len(sel), 3)), length,
                             ds=.003, gravity=.45, stiff=.9, least=.004)
         pile, _ = resample(path2, used2, 34, soften=.8)
-        pile = curl(pile, (rng.uniform(.007, .011, g)[own]*rng.uniform(.8, 1.15, n))[sel],
+        pile = curl(pile, (rng.uniform(.008, .0135, g)[own]*rng.uniform(.8, 1.15, n))[sel],
                     (rng.uniform(2., 3.4, g)[own])[sel], (rng.uniform(0, 6.3, g)[own]+rng.normal(0, .25, n))[sel], grow=.12)
         first = np.full(g, -1)
         first[own[sel][::-1]] = np.arange(len(sel))[::-1]
@@ -114,19 +120,19 @@ class Style(Base):
         more = self.body(self.count//5, band=.022)
         self.edge = sc.roots(self.count//2, rng, edge=.004)
         down = np.array([0, 0, -1.])
-        # Ringlets beside the face: each a defined spiral of many hairs, to the jaw.
-        ring = self.loose('Ringlets', lambda r, d: (d < .012) & (sc.angles(r)[0] > 28) & (sc.angles(r)[0] < 60) & (sc.angles(r)[1] > -26)
-                          & ((r[:, 0] > 0) | (sc.angles(r)[0] < 50)),
-                          clumps=12, per_clump=max(5, self.count//2600), m=44,
-                          length=lambda az, side: rng.uniform(.085, .15),
-                          heading=lambda az, side, n: n*.45+np.array([side*.15, -.3, -.8]),
-                          gravity=.9, stiff=.82, off=(.0018, .004), wave=(.0058, 2.3), outward=.03, tight=.7, ragged=.35)
-        nape = self.loose('Nape', lambda r, d: (d < .010) & (sc.angles(r)[0] > 100),
-                          clumps=28, per_clump=max(6, self.count//2200), m=44,
-                          length=lambda az, side: rng.uniform(.035, .09),
-                          heading=lambda az, side, n: n*.5+down,
-                          gravity=.9, stiff=.8, off=(.002, .006), wave=(.0055, 1.8), tight=.7)
-        ring = np.concatenate((ring, nape))
+        # Ringlets beside the face and at the nape: each a thin, defined spiral of a few dozen
+        # hairs, with single hairs that leave it.
+        ring, ring_w = self.wisps(lambda r, d: (d < .014) & (sc.angles(r)[0] > 34) & (sc.angles(r)[0] < 62) & (sc.angles(r)[1] > -26),
+                                  clumps=13, per_clump=26, m=48, cores=(5, 8), ragged=.3, tight=(.6, .95), core_hold=(.72, .95),
+                                  length=lambda az, side: rng.uniform(.06, .135),
+                                  heading=lambda az, side, n: n*.5+np.array([side*.18, -.3, -.8]),
+                                  gravity=.9, stiff=.82, off=(.0018, .005), wave=(.005, 3.6), outward=.03, swing=.2)
+        nape, nape_w = self.wisps(lambda r, d: (d < .010) & (sc.angles(r)[0] > 100),
+                                  clumps=18, per_clump=18, m=48, cores=(3, 6), ragged=.4, tight=(.6, .95), core_hold=(.72, .95),
+                                  length=lambda az, side: rng.uniform(.035, .09),
+                                  heading=lambda az, side, n: n*.5+down,
+                                  gravity=.9, stiff=.8, off=(.002, .006), wave=(.0048, 2.6), swing=.2)
+        ring, ring_w = np.concatenate((ring, nape)), np.concatenate((ring_w, nape_w))
 
         def lean(r, n):
             return unit(unit(self.tie_skin-r)+n*rng.uniform(.1, .7, (len(r), 1))+rng.normal(0, .35, r.shape))
@@ -136,5 +142,5 @@ class Style(Base):
                 Lock('Sweep', pts[~edge], live=.4, live_points=20),
                 Lock('Hairline', np.concatenate((pts[edge], more[2])), live=.5, live_points=20),
                 Lock('Loops', pile[::2], (44e-6, 14e-6), live=.4, live_points=22),
-                Lock('Ringlets', ring, (42e-6, 10e-6), live=.9, live_points=30, taper=.3),
-                Lock('Fine hair', baby, (28e-6, 4e-6), live=.8, live_points=6, taper=.7)]
+                Lock('Curls', ring, (60e-6, 12e-6), ring_w, live=1., live_points=34, taper=.25, thin=True),
+                Lock('Fine hair', baby, (28e-6, 4e-6), live=.8, live_points=6, taper=.7, thin=True)]

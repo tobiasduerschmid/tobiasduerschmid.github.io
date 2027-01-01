@@ -309,6 +309,9 @@ class Fit:
 
 
 if __name__ == '__main__':
+    # Round 2 (film/crew-check/form2/sculpt.py) builds on this fit and has replaced the layer it writes.
+    if '--dry' not in sys.argv and '--over-round-2' not in sys.argv and any('lids' in json.loads(f.read_text()) for f in form.FACES.glob('*-form.json')):
+        sys.exit('The installed layer is round 2 (form2/sculpt.py); this would overwrite it. Use --dry, or --over-round-2 and then sculpt again from form2/base.')
     names = [a for a in sys.argv[1:] if a in form.CAST]
     folder = Path(sys.argv[sys.argv.index('--pictures') + 1]) if '--pictures' in sys.argv else None
     for key in names:

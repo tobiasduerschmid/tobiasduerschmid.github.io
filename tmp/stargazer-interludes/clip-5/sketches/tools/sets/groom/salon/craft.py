@@ -26,11 +26,17 @@ class Lock:
     width: np.ndarray | None = None  # per strand, 1 = usual
     live: float = .3                 # share of the strands the live packet keeps
     live_points: int = 20
+    master_points: int = 0           # 0 = all of them
     taper: float = .25               # last part of the length over which the hair thins to its tip
     grey: np.ndarray | None = None   # per strand 0..1, the Captain's silver
     anchor: tuple | None = None      # (triangle corners n×3, weights n×3) for hair that rides on the face
     tone: np.ndarray | None = None   # per strand, brightness of its pigment against the usual (1)
     gear: str | None = None          # 'on': only drawn with headset or ear piece, 'off': only without
+    drawn: tuple | None = None       # (master, live): factor on the radius, instead of the player's table by name
+    dye: tuple | None = None         # captured hair: the colour of tone 1; tone is then per point, in stops, 32 steps a stop
+    free: bool = False               # `Contact shade`: the points are the hair, the player lays the shadow on the skin below
+    girth: np.ndarray | None = None  # per point, 1 = the hair's own thickness: root, belly and tip of each hair (then the player thins nothing by itself)
+    tint: np.ndarray | None = None   # per strand, red and blue of its pigment against the lock's (0 = the same, .1 = a tenth more)
     thin: bool = False               # lone hairs: drawn as blended lines (fringe, tendrils, loose hairs)
 
 
@@ -196,7 +202,9 @@ def owners(roots, guide_roots, groups=None, guide_groups=None):
     return out
 
 
-def sway(points, group, rng, amount, waves=1.2, root_free=.15):
+def sway(points, group, rng, amount, waves=1.2, root_free=.15, centre=None, lift=1.):
+    # centre, lift: seen from `centre` (the middle of the skull) only the share `lift` of the
+    # movement goes in or out; the rest lies along the head, so the outline stays calm.
     """Whole locks leave the combed direction a little, each its own way: hair that was drawn
     back by hand, not with a comb and gel. Locks then cross and part, and dark gaps open."""
     g, m = int(group.max())+1, points.shape[1]
@@ -208,6 +216,9 @@ def sway(points, group, rng, amount, waves=1.2, root_free=.15):
         out += amp*np.sin(2*np.pi*waves*f*u+ph)
     amount = np.asarray(amount)
     amount = amount[:, None, None] if amount.ndim == 1 else amount
+    if centre is not None:
+        r = unit(points-centre)
+        out -= r*np.einsum('nmk,nmk->nm', out, r)[..., None]*(1-lift)
     return points+out*amount*smooth(u/root_free)
 
 

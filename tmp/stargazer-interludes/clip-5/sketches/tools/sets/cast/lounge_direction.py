@@ -23,6 +23,9 @@ def lounge(key,score=SCORE):
                (lines[67]['start']-1.56,lines[68]['start']+.75),
                (lines[72]['start']-1.91,lines[73]['start']+.76),
                (moments['home']-1.5,moments['dims'])]
+    if key=='mara':
+        # The last shot still sees her: she breathes on while Sophia takes the lamp away.
+        windows[-1] = (windows[-1][0],moments['ship']+1.6)
     cues = []
     def move(n,offset,rise,hold,release,pitch,lean,turn,lift=0.,tilt=0.,reach=0.):
         cues.append(Cue(lines[n]['start']+offset,rise,hold,release,
@@ -93,6 +96,10 @@ def lounge(key,score=SCORE):
         move(75,4.79,1.04,1.96,1.35,1.31,.86,2.31,-.52,.75)
         move(75,7.96,2.17,1.13,1.54,2.51,-1.14,-2.57,-1.78,-.53,1.54)
         move(78,.43,1.84,1.48,1.44,.97,.61,-1.4,-.88)
+        # Sophia rises beside her with the lamp: she draws a breath and looks up after
+        # her, then lets the shoulders down as the light moves to the window.
+        move(79,2.9,1.5,1.3,1.9,-1.5,-.5,3.4,1.1,.5)
+        move(79,5.9,1.9,2.4,1.6,1.7,.7,-1.3,-1.3,-.4,1.2)
 
     if key=='malik':
         move(3,2.03,1.17,.81,1.28,1.72,-.42,-1.96)
@@ -146,4 +153,5 @@ def lounge(key,score=SCORE):
     # table edge and the forearm rolled around Mara's mug.
     clear = {'mara':.0032,'malik':.0026,'sophia':.0017}
     from sit_attitudes import stance
-    return Performance(PEOPLE[key],windows,cues,(0.,clear.get(key,0.)),breaths=breaths,stance=stance(key))
+    from head_follow import follower
+    return Performance(PEOPLE[key],windows,cues,(0.,clear.get(key,0.)),breaths=breaths,stance=stance(key),follow=follower(key))
