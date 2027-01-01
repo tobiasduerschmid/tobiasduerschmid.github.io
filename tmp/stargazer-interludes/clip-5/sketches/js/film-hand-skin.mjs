@@ -43,10 +43,17 @@ export function part(clothes,meta,bytes,covered){
   const original=mesh.geometry,posed=original.clone();
   if(meta.name==='MetaHuman body'&&covered)sleeve(posed,new Uint16Array(bytes,...covered));
   const joint=new Uint8Array(bytes,...meta.joints);
-  const base=new Float32Array(bytes,...meta.rest);
+  // A refitted garment must start from the same cut in every seated take.
+  // The motion packet can contain just a subset of the garment's vertices.
+  const cut=mesh.userData.recut;
+  const ids=new Uint16Array(bytes,...meta.index);
+  const base=cut?new Float32Array(ids.length*3):new Float32Array(bytes,...meta.rest);
+  if(cut)for(let i=0;i<ids.length;i++){
+    const start=ids[i]*3;
+    base.set(cut.array.subarray(start,start+3),3*i);
+  }
   const weights=new Float32Array(bytes,...meta.weights);
   const offsets=new Uint32Array(bytes,...meta.offsets);
-  const ids=new Uint16Array(bytes,...meta.index);
   const fold=mesh.userData.fold?.seated(ids,base);
   const rest=fold?base.slice():base;
   const output=posed.attributes.position.setUsage(T.DynamicDrawUsage);

@@ -41,6 +41,9 @@ export function releaseFabric(ready,assets=defaultLibrary,file){
 }
 
 const vertexShader=`
+  #ifdef BULLION
+    varying vec2 braid;
+  #endif
   attribute float contact;
   attribute vec3 cut;
   uniform vec3 neckPivot,chinTip;
@@ -52,6 +55,9 @@ const vertexShader=`
     jawWorld=(modelMatrix*vec4(chinTip,1.)).xyz;
     clothLight=contact;
     rest=cut;
+    #ifdef BULLION
+      braid=uv;
+    #endif
     localCut=position;
     facing=mat3(modelMatrix)*normal;
     vec4 p=modelMatrix*vec4(position,1.);
@@ -60,6 +66,9 @@ const vertexShader=`
   }`;
 
 const fragmentShader=`
+  #ifdef BULLION
+    varying vec2 braid;
+  #endif
   varying vec3 point,rest,facing,localCut;
   varying float clothLight;
   varying vec3 throatWorld,jawWorld;
@@ -210,6 +219,15 @@ const fragmentShader=`
     float brush=metal>0.?brushedFinish(track):0.;
     float pressure=1.-smoothstep(.36,.97,ao);
     float fold=washed+coated>0.?gather((rest-cutNeck)*1000.,weather.r-.5):0.;
+    #ifdef DRESS_WOOL
+      // Shallow diagonal pulls below the sewn ends of the shoulder boards.
+      vec3 mm=(rest-cutNeck)*1000.;
+      float x=abs(mm.x),drop=-mm.y;
+      float pull=drop+.46*x+4.*sin(.036*mm.x)+3.*(weather.r-.5);
+      float fall=smoothstep(48.,113.,x)*(1.-smoothstep(179.,228.,x));
+      fall*=smoothstep(24.,65.,mm.z)*smoothstep(9.,38.,drop);
+      fold+=fall*(.61*plait(pull-116.,8.)+.38*plait(pull-.16*x-120.,11.));
+    #endif
     float seam=washed*(1.-roll)*shoulderStitch(vec3(rest.x,rest.y-cutNeck.y,rest.z));
     #ifdef MASTER
       float span=max(length(dFdx(rest)),length(dFdy(rest)));
@@ -268,6 +286,26 @@ const fragmentShader=`
     #endif
     height+=(.0015+.0012*coated)*fold-.00048*seam+relief*crown;
     if(metal>0.)height=.000044*brush+.000071*dyeField-.000098*patina;
+    #ifdef GOLD_THREAD
+      // Gold wire wound around a textile core. Filter the turns as the
+      // camera pulls back so the braid keeps its colour without sparkling.
+      #ifdef BULLION
+        vec2 mm=braid*vec2(14.,29.);
+        float chevron=abs(mm.x-7.);
+        float phase=6.283*(mm.y+.58*chevron)/1.34;
+        float border=min(7.-chevron,14.5-abs(mm.y-14.5));
+        float selvedge=1.-smoothstep(1.25,1.65,border);
+        float bound=1.-smoothstep(.17,.61,abs(border-1.6));
+        // Small couching stitches fasten the outside turns to the board.
+        float tack=2.85*mm.y;
+        bound+=selvedge*(.28+.26*cos(tack)*(1.-smoothstep(1.6,3.4,fwidth(tack))));
+      #else
+        float phase=7200.*(abs(rest.x)-.78*rest.y+.56*rest.z);
+        float selvedge=0.,bound=0.;
+      #endif
+      float winding=cos(phase+.83*grains.g)*(1.-smoothstep(1.65,3.55,fwidth(phase)));
+      height=.000061*winding+.00011*brush+.00012*dyeField-.00012*bound;
+    #endif
     vec3 micro=bump(N,height);
     vec3 diffuseN=normalize(N+.65*(micro-N));
     float angle=max(0.,dot(N,V));
@@ -296,6 +334,9 @@ const fragmentShader=`
     pigment*=max(.14,1.+(.86*high+.54*dyeField)*(.79*fibre+.21)*(1.-.5*wool));
     pigment*=1.+.28*fold;
     if(metal>0.)pigment*=1.+.69*brush;
+    #ifdef GOLD_THREAD
+      pigment*=max(.18,1.+.43*winding+.12*selvedge-.64*bound+.34*high);
+    #endif
     pigment+=wear*max(.0,dyeField-.195)*vec3(.039,.026,.018)*fibre;
     pigment+=coated*vec3(.024,.017,.009)*smoothstep(.40,.91,.64*glaze+.46*weather.g+.21*high);
     #ifdef FLIGHT
@@ -401,7 +442,11 @@ const stains={'Fired canvas':.87,'Flight twill':.62,Linen:.54,'Midnight wool':.0
 
 export function finish(part,master,light,tile,key,skin,yarn){
   const dye=new T.Color(...part.colour);
-  const {roughness,metallic}=part;
+  const braid=key==='captain'&&['Gilt edging','Brass','Brushed brass'].includes(part.name);
+  const rank=braid&&part.name==='Gilt edging';
+  const roughness=braid?(rank ? .67 : .56):part.roughness;
+  const metallic=braid?(rank ? .36 : .52):part.metallic;
+  if(braid)dye.setRGB(.394,.209,.069);
   if(!light)return new T.MeshStandardMaterial({
     color:dye,roughness,metalness:metallic,side:T.DoubleSide
   });
@@ -411,6 +456,8 @@ export function finish(part,master,light,tile,key,skin,yarn){
   if(weave)draft.setComponent(weave.channel,1);
   const sources=crewLights(light).uniforms;
   const defines=master?{MASTER:1}:{};
+  if(braid)defines.GOLD_THREAD=1;
+  if(key==='captain'&&part.name==='Midnight wool')defines.DRESS_WOOL=1;
   if(key==='malik')defines.FLIGHT=1;
   return new T.ShaderMaterial({
     name:part.name,vertexShader,fragmentShader,side:T.DoubleSide,

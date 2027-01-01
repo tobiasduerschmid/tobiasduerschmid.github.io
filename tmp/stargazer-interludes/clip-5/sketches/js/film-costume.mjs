@@ -23,6 +23,46 @@ function geometry(points,indices){
   return mesh;
 }
 
+// cast_shoulder.rank exports the twelve curved bases first, then wire
+// surrounds and a separate inset. Sew the stripes directly on the bases.
+// Retain the original vertex slots for the seated motion and collar tracks.
+function sewRank(layers){
+  const bars=layers.find(layer=>layer.name==='Gilt edging');
+  const faces=layers.find(layer=>layer.name==='Gold braid');
+  if(!bars||!faces)return;
+  const cloth=bars.geometry,{position,cut}=cloth.attributes;
+  const rows=19,cols=11,count=12,grid=rows*cols;
+  const end=count*(rows-1)*(cols-1)*6;
+  // Other wardrobe packets may have a different construction.
+  if(cloth.index.count<end||position.count<count*grid||
+     faces.geometry.attributes.position.count!==count*(rows-4)*(cols-4))return;
+  for(let i=0;i<end;i+=6){
+    const cell=i/6,row=Math.floor(cell/(cols-1));
+    const start=row*cols+cell%(cols-1)+Math.floor(row/(rows-1))*cols;
+    const mirrored=cloth.index.getX(i)===start+1;
+    if(cloth.index.getX(i+(mirrored?5:0))!==start||
+       cloth.index.getX(i+(mirrored?1:2))!==start+cols+1)return;
+  }
+  const uv=new T.BufferAttribute(new Float32Array(position.count*2),2);
+  const a=new T.Vector3(),b=new T.Vector3(),p=new T.Vector3();
+  for(let i=0;i<count*grid;i++){
+    const column=i%cols,u=column/(cols-1),v=Math.floor(i%grid/cols)/(rows-1);
+    // Follow each cross-section of the sloping pad, leaving a little loft.
+    a.fromBufferAttribute(cut,i-column);
+    b.fromBufferAttribute(cut,i-column+cols-1);
+    p.fromBufferAttribute(cut,i).lerp(a.lerp(b,u),.81);
+    position.setXYZ(i,p.x,p.y,p.z);
+    uv.setXY(i,u,v);
+  }
+  cut.copyArray(position.array);
+  bars.userData.recut=cut;
+  cloth.computeVertexNormals();
+  cloth.setAttribute('uv',uv);
+  if(bars.material.isShaderMaterial)bars.material.defines.BULLION=1;
+  cloth.setDrawRange(0,end);
+  faces.visible=false;
+}
+
 function garment(part,bytes,master,light,fabrics,key,skin){
   const raw=new Uint16Array(bytes,...part.position);
   const points=new Float32Array(raw.length);
@@ -137,6 +177,7 @@ function outfit(key,meta,bytes,{master,light,skin,seated,fabrics}){
   const material=skin||new T.MeshStandardMaterial({color:new T.Color(...meta.tone),roughness:.52});
   const {mesh,move}=body(meta.body,bytes,material);
   const uniforms=meta.wardrobe.map(part=>garment(part,bytes,master,light,fabrics,key,skin));
+  if(key==='captain')sewRank(uniforms);
   group.add(mesh,...uniforms);
   const collar=meta.roll?pressure(meta.roll):null;
   const lip=skin?.uniforms?.collarEdge?.value;
