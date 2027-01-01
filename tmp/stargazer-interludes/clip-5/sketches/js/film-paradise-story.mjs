@@ -3,8 +3,9 @@ import {lagoon} from './film-lagoon.mjs';
 import {sea} from './film-sea.mjs';
 import {mirrors} from '/js/light-mirrors.mjs';
 import {waterCrossing} from './film-water-crossing.mjs';
-import {bayView,reefView} from './film-paradise-path.mjs';
+import {bayView,reefView,descent} from './film-paradise-path.mjs';
 import {fade,between} from './film-architect-camera.mjs';
+import {ring} from './film-ring-flight.mjs';
 
 // The renderer develops the composite with the active set. Until it
 // fills the lens, let the previous set keep its exposure and contrast.
@@ -19,11 +20,11 @@ function sharedLight(space,reef,surface){
   return {
     reset(){Object.assign(air,orbitStart);Object.assign(day,reefStart);Object.assign(sky,skyStart);},
     set(t){
-      if(t>=178.24&&t<179.33){
+      if(t>=178.24&&t<descent.submerged){
         change(day,air,1-fade(178.24,178.92,t));
       }
-      if(t>=179.33&&t<179.85){
-        const settled=fade(179.33,179.85,t);
+      if(t>=descent.submerged&&t<179.85){
+        const settled=fade(descent.submerged,179.85,t);
         day.shade*=settled;
         day.haze*=settled;
         day.lampHaze*=settled;
@@ -64,15 +65,17 @@ export async function newWorld(tools, stage){
       cross.clear();
       const t=frame.time;
       lights.reset();
-      if(t<179.33)space.update(frame);
-      if(t>=178.24&&t<183.58){
+      if(t<descent.submerged)space.update(frame);
+      if(t>=descent.clouds&&t<183.58){
         reef.update(frame);
         reefView(reef,t);
       }
       if(t>=182.94)surface.update(frame);
       lights.set(t);
-      active=t<179.33?space:t<182.94?reef:surface;
-      if(t>=178.24&&t<179.33)cross.dive(space,reef,(t-178.24)/1.09);
+      active=t<descent.submerged?space:t<182.94?reef:surface;
+      if(t>=descent.clouds&&t<descent.submerged){
+        cross.dive(space,reef,(t-descent.clouds)/(descent.submerged-descent.clouds));
+      }
       if(t>=182.94&&t<183.58)cross.blend(reef,surface,(t-182.94)/.64,sun.value);
     },
     dispose(){probe.dispose();cross.dispose();space.dispose?.();reef.dispose?.();surface.dispose?.();}
@@ -83,7 +86,7 @@ export async function departures(tools, stage){
   const {shoreScene}=await import('./film-farewell.mjs');
   const full=await shoreScene(tools,false),alone=await shoreScene(tools,true);
   const {crossingHome}=await import('./film-crossing-home.mjs');
-  const reef=await crossingHome(tools,alone);
+  const reef=await crossingHome(tools,alone,full);
   stage?.({full,alone,reef});
   const cross=await waterCrossing(tools);
   let active=full;
@@ -93,12 +96,17 @@ export async function departures(tools, stage){
     update(frame){
       cross.clear();
       const t=frame.time;
-      active=frame.number>=25?alone:t<253.13?full:reef;
-      active.update(frame);
-      if(active===reef&&t<254.18){
+      active=frame.number>=25?alone:t<ring.enter?full:reef;
+      if(active!==alone&&t<ring.clear){
+        // Finish the hall exposure before carrying these same rigs through.
+        // Restore their parent on a seek back from the open sea, too.
+        const {fleet,cast:{figure}}=full.bank;
+        if(fleet.parent!==full.scene)full.scene.add(fleet,figure.root);
         full.update(frame);
-        cross.blend(full,reef,(t-253.13)/1.05,false);
+        if(active===full)return;
+        cross.blend(full,reef,(t-ring.enter)/(ring.clear-ring.enter),false);
       }
+      active.update(frame);
     },
     dispose(){cross.dispose();full.dispose();alone.dispose();reef.dispose();}
   };

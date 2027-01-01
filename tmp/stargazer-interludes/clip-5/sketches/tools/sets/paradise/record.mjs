@@ -94,8 +94,9 @@ try{
         entry.view.push(record);
       }};
     }
-    const orbit=unit('Orbit',175,start,Math.ceil(24*179.33)-1);
-    const day=unit('Reef',181.5,Math.ceil(24*178.24),Math.ceil(24*183.58)-1);
+    const {descent}=await import('/js/film-paradise-path.mjs');
+    const orbit=unit('Orbit',175,start,Math.ceil(24*descent.submerged)-1);
+    const day=unit('Reef',181.5,Math.ceil(24*descent.clouds),Math.ceil(24*183.58)-1);
     const sea=unit('Surface',193,Math.ceil(24*182.94),end);
     for(let f=start;f<=end;f++){
       // Use every frame for the near fish and the fastest surface motion.

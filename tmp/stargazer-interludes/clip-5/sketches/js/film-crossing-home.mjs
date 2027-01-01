@@ -3,14 +3,14 @@
 import * as T from '/three/three.module.js';
 import {mirrors} from '/js/light-mirrors.mjs';
 import {stage,beam} from './film-light.mjs';
-import {lots,facing,stands} from './draft-kit.mjs';
+import {lots,facing} from './draft-kit.mjs';
 import {vec,put} from './film-forms.mjs';
-import {swimmer} from './film-swimmers.mjs';
+import {swept} from './film-lamp-passage.mjs';
+import {followDive,intoSea,ring} from './film-ring-flight.mjs';
 import {company} from './film-school.mjs';
 import {arranged} from './film-company-motion.mjs';
 import {openNight,lookingBack} from './film-strange-tide.mjs';
 import {dolly,fade,pulse} from './film-architect-camera.mjs';
-import {swimCourse} from './film-swim-course.mjs';
 import {faceFocus} from './film-face-focus.mjs';
 import {sharp} from './film-hall-focus.mjs';
 import {blended,handAt} from './film-attitude.mjs';
@@ -42,7 +42,7 @@ function waitingForThem(scene){
     strength:1.64+.09*i,left:.52-.04*i,right:.271+.034*i
   }));
   const move=arranged(group,{start:-.5,end:18.5,swim({pos,phase,radius},elapsed,at){
-    const dist=(elapsed-5)*(.82+.21*Math.cos(phase));
+    const dist=(elapsed-5)*(1.14+.26*Math.cos(phase));
     const side=pos.x/(.01+radius);
     at.x+=dist*side+.16*Math.sin(phase+elapsed*.73);
     at.z+=dist*pos.z/(.01+radius);
@@ -61,33 +61,24 @@ function waitingForThem(scene){
 // back: the head and one wing first, then the body half round, so far that one
 // still sees its face. It waves to the lamp, and turns to its new world, which is
 // where we are. Its head is in the picture, and sharp, to the last one.
-const away=[
-  {at:251,place:[-.42,-2.0,4.4],nose:[-.1,.14,-1],back:[.05,1,.1]},
-  {leave:251.2,at:256.8,place:[-1.04,.60,-3.9],nose:[.02,.26,-1],back:[.08,1,.1],strokes:2},
-  {leave:256.2,at:261.6,place:[.12,.22,-12.5],nose:[.10,-.05,-1],back:[.06,1,.1],strokes:2},
-  // Right up to us, so that one sees its face when it turns.
-  {leave:261.0,at:263.7,place:[-.66,.54,-14.9],nose:[-.10,.06,-1],back:[-.1,1,.1],strokes:1},
-  {leave:263.0,at:265.6,place:[-.42,.56,-15.15],nose:[-.94,.16,-.10],back:[-.22,.9,-.80],strokes:1},
-  {leave:267.4,at:269.2,place:[-.95,.46,-15.3],nose:[-.62,.04,-.78],back:[-.1,1,-.2],strokes:1},
-  {leave:268.9,at:272.2,place:[-2.35,.20,-16.5],nose:[-.40,.02,-.92],back:[.1,1,-.15],strokes:1}
-];
-const swims={left:handAt([.17,-.085,.24],[-.06,.02,1],[-.35,-.93,0],[1,-.05,-.1],.35),
-  right:handAt([.17,-.085,.24],[-.06,.02,1],[-.35,-.93,0],[1,-.05,-.1],.35)};
-const beside=handAt([.50,-.24,-.40],[.35,-.25,-1],[.1,1,.1],[1,-.3,.4],.35);
-const longs=handAt([.56,.06,-.78],[.25,.22,-1],[.1,1,.15],[1,-.7,.2],.10);
-// A wave goes to and fro between these two. The palm looks at the lamp.
-const waves=[-.32,.42].map(aside=>handAt([.38,.40-.05*Math.abs(aside),-.62-.16*aside],[.12,1,-1.1*aside],[0,.1,1],[1,-.5,.4],.06));
-export async function crossingHome(tools,empty){
+const swims={left:swept,right:swept};
+// Come forward outside the flank. A straight reach from the trail pose
+// swung the fingers through the chest.
+const carried=handAt([.80,-.30,.06],[.78,-.12,.45],[.10,.98,.04],[1,-.20,.16],.08);
+const beside=handAt([.76,-.28,-.62],[.55,-.10,-.72],[.08,.98,.04],[1,-.18,.14],.08);
+const longs=handAt([.72,-.18,-.84],[.16,-.02,-1],[.06,.98,.10],[1,-.22,.20],.08);
+// A wave goes to and fro beside the head, outside the wing and clear of the skull.
+const waves=[-.28,.36].map(aside=>handAt([1.02,.08-.02*Math.abs(aside),-.46-.08*aside],[.12,.85,-.25*aside],[0,.25,1],[1,-.05,.1],.04));
+export async function crossingHome(tools,empty,full){
   const {scene,camera}=stage({near:.035,far:228,grade:{exposure:1.16,
     clarity:.76,haze:.68,bloom:.94,reach:.68,grain:.63,warmth:.52,vibrance:.4}});
   const night=await openNight(scene,tools);
   const crowd=waitingForThem(scene);
   const returnLight=await lookingBack(tools,empty);
   scene.add(returnLight.opening);
-  const actor=await swimmer(scene,{number:3,kind:'architects',at:away[0].place,nose:away[0].nose,
-    back:away[0].back,size:1.26,build:[1.07,1.04,.92,1],strength:1.38,transmission:.76,
-    posture:{look:.68,energy:.46,spread:.71,held:swims}});
-  const course=swimCourse({swimmer:actor,size:1.26,stations:away});
+  const {fleet,cast:{figure:actor}}=full.bank;
+  const channel=put(scene,new T.Group());
+  intoSea(channel);
   const lamp=vec();
   const rim=beam(scene,{from:[5.84,2.16,-3.71],to:[0,0,0],power:83,tint:0xffab73,far:12,wide:.52,edge:.83});
   const blue=put(scene,new T.PointLight(0x6bbaff,9.87,7.27));
@@ -106,26 +97,72 @@ export async function crossingHome(tools,empty){
     [270.75,[-4.32,.54,-19.41],[-2.15,.67,-10.43],43.42,1.32,.053,30.37]
   ]);
   const probe=mirrors(tools.renderer);
-  const set={scene,camera,update({time:t,view}){
+  const set={scene,camera,actor,update({time:t,view}){
     // The cut owns the change of direction. A retimed swimming stroke
     // must never put a second angle into the first exposure.
     (view==='beyond'?backward:forward)(t);
-    night.update(t-251.55);
+    night.update(t-ring.beat);
     returnLight.update(t-260);
     crowd(t-253.13);
-    const {place,nose,back,swim}=course(t);
-    stands(actor,place,nose,back,1.26);
-    actor.root.position.y+=.05*Math.sin(.9*t);
+    full.contact.inSea();
+    if(actor.root.parent!==scene)scene.add(actor.root);
+    if(fleet.parent!==channel)channel.add(fleet);
+    // During the overlap the hall has already posed every joint this frame.
+    if(t>=ring.clear){
+      full.companyAt(t);
+      const {place,turn,swim}=full.course(t);
+      actor.root.position.fromArray(place);
+      actor.root.quaternion.copy(turn);
+      intoSea(actor.root);
+      swimOn(t,swim);
+    }else intoSea(actor.root);
+    if(view!=='beyond'){
+      followDive(camera,actor.root.position,t,true);
+      for(const child of fleet.children)if(child.name?.startsWith('architects'))child.visible=true;
+    }else keepTheOnesBehind(fleet,camera,actor.root.position);
+    camera.userData.focus=faceFocus(camera,sharp.beyond,t,{maker:actor});
+    rim.position.copy(actor.root.position).add(vec(4.63,2.9,2.12));
+    rim.target.position.copy(actor.root.position);
+    blue.position.copy(actor.root.position).add(vec(-1.12,1.47,-1.09));
+  },dispose(){night.dispose();returnLight.dispose();probe.dispose();}};
+  // The look-back sits past the lead. Anyone who has already swum by him
+  // stands between the lens and his face; the ones still coming stay behind.
+  const held=new T.Matrix4(), at=new T.Vector3(), turn=new T.Quaternion(), size=new T.Vector3(), world=new T.Vector3();
+  function keepTheOnesBehind(fleet,camera,lead){
+    fleet.updateMatrixWorld(true);
+    const reach=camera.position.distanceTo(lead);
+    fleet.traverse(mesh=>{
+      if(!mesh.isInstancedMesh)return;
+      for(let i=0;i<mesh.count;i++){
+        mesh.getMatrixAt(i,held);
+        held.decompose(at,turn,size);
+        if(size.lengthSq()<.002)continue;
+        world.copy(at).applyMatrix4(mesh.matrixWorld);
+        if(world.distanceTo(camera.position)<reach-.35||world.distanceTo(lead)<3.4){
+          held.compose(at,turn,size.setScalar(0));
+          mesh.setMatrixAt(i,held);
+        }
+      }
+      mesh.instanceMatrix.needsUpdate=true;
+    });
+    for(const child of fleet.children){
+      if(!child.name?.startsWith('architects'))continue;
+      child.getWorldPosition(world);
+      child.visible=world.distanceTo(camera.position)>=reach-.35&&world.distanceTo(lead)>=3.4;
+    }
+  }
+  function swimOn(t,swim){
     // The one wing opens to the light before the body turns, and folds first when it is time to go.
     const looks=fade(261.7,262.8,t)*(1-fade(267.1,267.9,t)), opens=pulse(261.9,263.2,266.9,267.7,t), reaches=fade(263.9,264.8,t);
-    const waving=pulse(264.7,265.3,266.9,267.5,t), sways=.5+.5*Math.sin(7.4*(t-264.9)), misses=pulse(263.6,264.2,264.5,265.1,t), joy=.42+.18*fade(264.6,265.6,t)-.18*misses;
+    const waving=pulse(264.45,265.35,266.85,267.55,t), sways=.5+.5*Math.sin(6.2*(t-264.9)), misses=pulse(263.6,264.2,264.5,265.1,t), joy=.42+.18*fade(264.6,265.6,t)-.18*misses;
     returnLight.opening.getWorldPosition(lamp);
     const last=[swims.left,fade(267.3,268.3,t)];
-    actor.swim(swim.seconds,{...swim,look:.40+.42*opens,spread:.82,energy:swim.energy+.06,
+    const release=fade(ring.clear,254.34,t);
+    actor.swim(swim.seconds,{...swim,look:.43-.03*release+.42*opens,spread:.71+.11*release,energy:swim.energy+.16-.10*release,
       gaze:[swim.gaze[0]*(1-looks),swim.gaze[1]*(1-looks)],
       cradle:{left:swim.cradle.left+.26*opens,right:swim.cradle.right+.14*opens*fade(264,265.2,t)},
-      held:{left:blended(swims.left,[[beside,fade(262.6,264,t)],[longs,.30*reaches],last]),
-        right:blended(swims.right,[[beside,fade(262.6,264,t)],[waves[0],waving],[waves[1],waving*sways],last])}});
+      held:{left:blended(swept,[[swims.left,release],[carried,fade(262.45,263.05,t)],[beside,fade(263.05,263.75,t)],[longs,.30*reaches],last]),
+        right:blended(swept,[[swims.right,release],[carried,fade(262.45,263.05,t)],[beside,fade(263.05,263.75,t)],[waves[0],waving],[waves[1],waving*sways],last])}});
     // Happy; and for one moment it misses those who are not here. The lamp lies behind it at first: the head
     // begins to turn, and only when the body has come half way round do the eyes find the light.
     const finds=fade(263.9,264.9,t)*(1-fade(267.1,267.9,t)), begins=pulse(262.1,263.1,263.9,264.9,t), faces=fade(262,263.4,t);
@@ -133,11 +170,7 @@ export async function crossingHome(tools,empty){
       lookAt:lamp,weight:.6*finds,turn:-.35*begins,posture:.4,
       // It does not hold still like a picture while it waves.
       tilt:finds*(.10*Math.sin(2.1*(t-264.6))+.04*Math.sin(3.7*t)),lift:.05*finds*Math.sin(1.6*(t-264.3)),toward:camera,show:.62*faces*(1-fade(267.1,267.9,t))+.35*fade(267.4,268.4,t)});
-    camera.userData.focus=faceFocus(camera,sharp.beyond,t,{maker:actor});
-    rim.position.copy(actor.root.position).add(vec(4.63,2.9,2.12));
-    rim.target.position.copy(actor.root.position);
-    blue.position.copy(actor.root.position).add(vec(-1.12,1.47,-1.09));
-  },dispose(){night.dispose();returnLight.dispose();probe.dispose();}};
+  }
   probe.prepare(set,{time:255,name:'Beyond',seconds:0});
   scene.userData.ownMirrors=true;
   return set;

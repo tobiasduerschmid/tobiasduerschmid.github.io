@@ -8,7 +8,7 @@ import {fade,pulse} from './film-architect-camera.mjs';
 import {stands} from './draft-kit.mjs';
 import {surface} from './film-shore.mjs';
 import {hand,swimmer} from './film-swimmers.mjs';
-import {belowView,crossing,dive,drum,joyAt,leavingWhirl,middleOf,outOf,parts,poised,ready,stationsOf,whirl} from './film-farewell-nearest-places.mjs';
+import {crossing,dive,drum,joyAt,leavingWhirl,middleOf,outOf,parts,poised,ready,stationsOf,whirl} from './film-farewell-nearest-places.mjs';
 import {vec} from './film-forms.mjs';
 
 const laid=handAt([.17,-.085,.24],[-.06,.02,1],[-.35,-.93,0],[1,-.05,-.1],.35);
@@ -87,7 +87,7 @@ export async function nearest(scene,seen) {
     if(name==='child')place.y+=1.02*pulse(236.8,237.55,238.1,238.91,t);
     stands(one,place.toArray(),now.nose,now.back,size);
     one.root.rotateZ(.10*Math.sin(2.3*t+own)*(1-focus));
-    one.root.visible=t>=(actor.from??0)&&!belowView(place.y,size);
+    one.root.visible=t>=(actor.from??0);
     const waves=.5+.5*(1-hold)*Math.sin(5.2*t+own), glad=joyAt(t)+(name==='child'?.04:0);
     // The child throws its arms open, the big one reaches for it, and two go hand in hand.
     const left=name==='puller'?[[behind,calm]]:name==='pulled'?[[laid,1]]:[[open,calm*(name==='child'?.5+.5*waves:.8)],[ahead,name==='catcher'?0:going]];
@@ -127,7 +127,6 @@ export async function nearest(scene,seen) {
     one.root.position.copy(place);
     one.root.quaternion.copy(turn);
     one.root.scale.setScalar(whirl.size);
-    one.root.visible=!belowView(place.y,whirl.size);
     const {swim}=now, energy=(.5+(swim.energy-.5)*off)*(1-.8*hold);
     // Release the embrace before they bank apart. Arms trail during the hold.
     const letGo=fade(235.48+.12*i,236.93+.12*i,t);

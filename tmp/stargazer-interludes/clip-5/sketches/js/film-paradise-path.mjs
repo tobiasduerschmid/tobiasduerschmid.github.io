@@ -7,7 +7,9 @@ import {track,pulse,fade,between} from './film-architect-camera.mjs';
 const radians=Math.PI/180;
 const west=22.25*radians;
 const c=Math.cos(west),s=Math.sin(west);
-const reefPort=[1.31,3.83,1.65];
+export const descent={clouds:177.96,contact:178.86,submerged:179.33};
+export const reefLevel=3.83;
+const reefPort=[1.31,reefLevel,1.65];
 const seaPort=[.03,0,2.70];
 
 // Convert a sky bearing into the coordinates of the channel.
@@ -31,9 +33,14 @@ const levelKey=(t,x,y,z,heading,fov,focus)=>[t,x,y,z,heading,levelAngle(fov),0,f
 
 const through=track([
   ...[
-    [178.24,-.56,3.814,5.97,  6.4,-62.3,-1.93,53.46,4.11,0],
-    [178.54,-.48,3.58,5.53,  5.8,-44.5,-3.68,55.46,3.98,0],
-    [178.92,-.41,2.64,5.08,  3.2,-25.4,-4.46,59.54,3.84,.02],
+    // Aim down the sand channel. Shed altitude before levelling into
+    // the reef so its two banks grow apart as the cloud breaks.
+    [descent.clouds,-2.18,40.3,13.81, 7.3,-84.5,-1.93,53.38,40.5,0],
+    [178.24,-1.02,15.48,10.51, 6.4,-71.2,-1.93,53.46,16.3,0],
+    [178.45,-.72,8.35,8.18,   6.1,-58.6,-2.85,54.68,9.8,0],
+    [178.66,-.53,5.31,6.67,   5.4,-44.9,-3.87,56.72,7.2,0],
+    [descent.contact,-.41,reefLevel,5.83, 3.8,-31.7,-4.46,58.96,5.74,.01],
+    [179.12,-.31,2.36,5.17,   .6,-16.8,-4.22,60.79,4.18,.03],
     [179.46,-.13,1.48,4.79, -5.4,-4.61,-3.54,61.61,3.64,.05],
     [179.96,.31,1.016,4.52,-11.4,3.15,-1.78,61.5,3.64,.091],
     [180.57,.53,.82,3.84,-15.34,4.53,.51,58,2.47,.128],
@@ -66,7 +73,7 @@ const through=track([
 const weights=[1,6,15,20,15,6,1];
 function bearing(time){
   const lens=through(time);
-  const spread=(.082+.115*fade(183.8,185,time))*fade(178.24,178.63,time);
+  const spread=(.082+.115*fade(183.8,185,time))*fade(descent.clouds,178.42,time);
   const samples=weights.map((_,i)=>through(time+(i-3)*spread));
   for(const k of [3,4,5,6]){
     lens[k]=weights.reduce((sum,w,i)=>sum+w*samples[i][k],0)/64;
@@ -78,8 +85,8 @@ function bearing(time){
   return lens;
 }
 
-// Keep both sides of the split port in their media. They converge to
-// the physical eye away from the thin layer of water on the glass.
+// Only the upward crossing uses two lenses at the split port. The
+// descending lens passes through the surface on a single track.
 const above=z=>.5*(z+Math.hypot(z,.089));
 export function bayView(camera,time,air=false,seat){
   let [x,y,z,heading,pitch,roll,fov,focus,aperture]=bearing(time);
@@ -100,7 +107,7 @@ export function bayView(camera,time,air=false,seat){
     const a=x-seaPort[0],b=z-seaPort[2];
     x=reefPort[0]+c*a+s*b;
     z=reefPort[2]-s*a+c*b;
-    y=reefPort[1]-.061-above(-y-.061);
+    y=reefLevel+between(y,-.061-above(-y-.061),fade(179.04,179.46,time));
     yaw-=west;
   }
   const up=pitch*radians;

@@ -8,7 +8,8 @@ import {surface} from './film-pond.mjs';
 import {bearer} from './film-lamp-passage.mjs';
 import {asSeen} from './film-as-seen.mjs';
 import {vec} from './film-forms.mjs';
-import {belowView,dive,drum,entrySecond,fleetTime,joyAt,poised,ready} from './film-farewell-nearest-places.mjs';
+import {dive,drum,entrySecond,fleetTime,joyAt,poised,ready} from './film-farewell-nearest-places.mjs';
+import {followDive} from './film-ring-flight.mjs';
 import {nearest} from './film-farewell-nearest.mjs';
 import {faceFocus} from './film-face-focus.mjs';
 import {sharp} from './film-hall-focus.mjs';
@@ -27,16 +28,15 @@ function familyJourney({people,above,family:{group,pair},cast:{friends}},close,l
   const move=track([
     [229.25,4.24,3.02,5.15],[235.12,4.03,3.38,4.84],[237.8,3.90,3.26,4.73],[drum(0),3.90,3.26,4.73],
     [drum(0)+.31,3.78,3.21,4.57],[243.47,3.45,3.13,4.04],[246.33,2.91,2.97,3.46],[248.21,2.42,2.43,2.72],
-    [250.48,1.34,.67,1.95],[252,.93,-1.03,1.26]
+    [250.48,1.34,.67,1.95],[252,.93,-1.03,1.26],
+    [254,.68,-3.74,-1.6],[257,1.52,-7.25,-6.15],[262,4.14,-12.4,-13.2]
   ]);
-  const under=251.87;
   function positionFamily(time){
     const away=fade(drum(0),247.58,time), turn=fade(233.8,237.37,time);
     // Pitch them into the same lane as one unit, keeping the clasp intact.
     group.position.set(...move(time));
     group.rotation.set(1.7-2.16*turn-.45*away,-.4+.51*turn+.60*away,0,'YXZ');
     group.rotateY(Math.PI).rotateZ(.067*Math.sin(time-240)-.43*turn+.53*away);
-    group.visible=time<under;
     // Both fitted roots use explicit matrices. Refresh their world space
     // here, before the clearance planner or either eyeline reads a child.
     group.updateMatrixWorld(true);
@@ -45,7 +45,7 @@ function familyJourney({people,above,family:{group,pair},cast:{friends}},close,l
   // Fixed relative transforms keep the two hands together. Reserve the
   // space of both bodies through the last frame of the joint dive.
   const family=[pair.big,pair.little].map(({mesh})=>({
-    size:mesh.getWorldScale(vec()).x,until:under,
+    size:mesh.getWorldScale(vec()).x,
     course(time){
       positionFamily(time);
       return {place:mesh.getWorldPosition(vec()).toArray(),turn:mesh.getWorldQuaternion(group.quaternion.clone())};
@@ -53,8 +53,8 @@ function familyJourney({people,above,family:{group,pair},cast:{friends}},close,l
   }));
   people.plan(above,[...ways,...close.divers,lamp,...family]);
   return time=>{
-    people.at(time);
-    above(time,people.placed);
+    people.at(time,people.journey);
+    above(time,people.journey);
     const away=positionFamily(time);
     // One pulse runs over the small swimmer. It passes through the
     // joined hands to the parent as they reach the first wake.
@@ -76,7 +76,6 @@ function familyJourney({people,above,family:{group,pair},cast:{friends}},close,l
       child.swim(swim.seconds,{...swim,energy:swim.energy*(1-.82*hold),left:.13,right:.46+.40*depart,look:.63-.2*depart,spread:.3,
         gaze:[swim.gaze[0]-(i?.12:.20)*wait,swim.gaze[1]+.04*wait]});
       child.face({joy:joyAt(time)-.05,wonder:.12,excite:.35,lookAt:group.position.clone().lerp(ways[i].entry,focus),weight:.82*wait,lift:-.2*focus});
-      child.root.visible=!belowView(place[1],ways[i].size);
     });
   };
 }
@@ -112,7 +111,7 @@ export async function shoreScene(tools,empty){
   const {camera,bank,scene}=set;
   const {pool,rim,mirror,world,seat,sconces,glow,cast}=bank;
 
-  const close=empty?null:await nearest(scene,asSeen(own=>parting(own,seat)));
+  const close=empty?null:await nearest(bank.fleet,asSeen(own=>parting(own,seat)));
   const lamp=bearer(bank,empty);
   const crowd=empty?null:familyJourney(bank,close,lamp);
   // Our Architect and the pair at the right first, so that their rings are never left out.
@@ -122,11 +121,19 @@ export async function shoreScene(tools,empty){
   const path=(empty?collect:parting)(camera,seat);
   const glass=vec();
   const relight=scene.children.filter(o=>o.isLight&&o!==glow).map(o=>[o,o.intensity]);
-  return {...set,dispose(){contact?.dispose();set.dispose();},update({time}){
+  function companyAt(swim){
+    crowd(swim);
+    close.at(swim,bank.lamp.position);
+  }
+  return {...set,companyAt,course:lamp.course,contact,dispose(){contact?.dispose();set.dispose();},update({time}){
     path(time);
     const open=empty?1-fade(273.24,276.36,time):1;
     const swim=empty?time:fleetTime(time);
-    lamp.at(swim,camera);crowd?.(swim);close?.at(swim,bank.lamp.position);
+    lamp.at(swim,camera);
+    if(!empty){
+      companyAt(swim);
+      followDive(camera,cast.figure.root.position,time);
+    }
     camera.userData.focus=empty
       ? faceFocus(camera,sharp.alone,time,{lamp:bank.lamp.getWorldPosition(glass),skeptic:cast.figure})
       : faceFocus(camera,sharp.evening,time,{maker:cast.figure,...close.actors});
@@ -137,7 +144,7 @@ export async function shoreScene(tools,empty){
     }
     wave(time,open);
     if(open>0)world.draw(camera,time);
-    if(contact)contact.draw(swim>=drum(0));
+    if(contact)contact.draw(swim>=drum(0),time);
     else mirror.draw(camera,[pool,rim]);
   }};
 }

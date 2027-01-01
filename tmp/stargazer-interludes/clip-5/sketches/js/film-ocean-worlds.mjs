@@ -44,19 +44,33 @@ async function globe(spec) {
   // The model is a true ray/sphere intersection. Adapt only its pigmentation
   // and the altitude of the cloud deck in units of this planet's radius.
   const gas=model.material;
-  gas.fragmentShader=orbitalWater(gas.fragmentShader).replace('const vec3 jade=vec3(.0085,.072,.056);','uniform vec3 jade;')
+  gas.fragmentShader=orbitalWater(gas.fragmentShader)
+    .replace('const vec3 jade=vec3(.0085,.072,.056);','uniform vec3 jade; uniform float descent;')
     .replace('smoothstep(-3.6,1.16,log','smoothstep(-4.3,-.53,log')
     // The last few kilometres move the remaining cloud wisps out of frame.
     // Once the bay opens, the light reaches the clear shallows below them.
     .replace('vec3 air=vec3(d.xy*mix(.45,.18,entry),.61+.063*entry);',`
-      vec3 air=vec3(d.xy*mix(.63,.11,entry)+vec2(.06,.04)*entry,.61+.063*entry);`)
+      float proximity=smoothstep(.0,.46,descent);
+      vec2 wind=vec2(.06,.04)*entry+vec2(-.015,.072)*proximity;
+      vec3 air=vec3(d.xy*mix(.63,.11,entry)*(1.-.88*proximity)+wind,.61+.063*entry);`)
     .replace('rgb=mix(rgb,scattered,inside*(.71+.23*cloudPath));',`
       float breakThrough=smoothstep(.24,.85,entry);
       vec3 shallows=mix(vec3(.015,.167,.238),vec3(.089,.387,.437),detail);
       float veilEdge=smoothstep(.29,.78,cloudPath+.24-.45*breakThrough);
       vec3 column=mix(shallows,scattered,.31+.65*veilEdge);
-      rgb=mix(rgb,column,inside*(.69+.29*cloudPath));`);
+      rgb=mix(rgb,column,inside*(.69+.29*cloudPath));`)
+    // The orbital cloud itself occludes the moving reef. Thin gaps open
+    // first, with the edges of the bank flowing past the lens last.
+    .replace('color=vec4(rgb*brightness',`
+      float vapour=.68*cloudPath+.32*detail;
+      float gap=.29*(vapour-.37)+.11*length(d.xy);
+      opacity*=1.-smoothstep(.0,.29,descent-gap*sin(6.283185*min(.5,descent)));
+      color=vec4(rgb*brightness`);
+  if(!gas.fragmentShader.includes('float vapour=')||!gas.fragmentShader.includes('float proximity=')){
+    throw Error('Paradise cloud projection is missing from the planet shader');
+  }
   gas.uniforms.jade={value:new T.Vector3(...spec.water)};
+  gas.uniforms.descent={value:0};
   function update(camera,time,fineness){
     model.setFineness(fineness);
     const {centre,toPlanet,sun:light,brightness}=model.uniforms;
@@ -83,11 +97,18 @@ export async function oceanWorlds({fineness=2,catalogue}) {
   sky.rotation.set(-.18,-.06,.12);
   scene.add(sky);
   planets.forEach(({model},i)=>{model.renderOrder=i+1;scene.add(model);});
+  const foreground=planets.at(-1).model;
+  function belowClouds(water,phase){
+    foreground.uniforms.descent.value=phase;
+    water.renderOrder=foreground.renderOrder-.5;
+    scene.add(water);
+  }
   function update(frame) {
+    foreground.uniforms.descent.value=0;
     const t=T.MathUtils.clamp(frame.time-172,0,7.35);
     plunge(camera,t);
     for(const planet of planets)planet.update(camera,t,fineness);
   }
   update({time:172});
-  return {scene,camera,update,dispose(){veil.uniforms.grains.value.dispose();}};
+  return {scene,camera,update,belowClouds,dispose(){veil.uniforms.grains.value.dispose();}};
 }

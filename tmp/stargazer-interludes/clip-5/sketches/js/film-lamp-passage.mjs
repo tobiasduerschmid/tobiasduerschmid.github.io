@@ -6,10 +6,11 @@ import {lampGrip} from './film-lamp.mjs';
 import {fade,pulse,track} from './film-architect-camera.mjs';
 import {facing} from './draft-kit.mjs';
 import {vec} from './film-forms.mjs';
-import {handAt} from './film-attitude.mjs';
+import {bearing,handAt} from './film-attitude.mjs';
 import {drum,firstEntry,joyAt,parts,poised} from './film-farewell-nearest-places.mjs';
 import {surface} from './film-pond.mjs';
 import {swimCourse} from './film-swim-course.mjs';
+import {inHall,ring as crossing} from './film-ring-flight.mjs';
 
 const fromTheRail=track([
   [229.25,1.23,1.49,1.44],[231.62,.53,1.08,.74],[234.39,.16,.25,.12],
@@ -29,8 +30,16 @@ const carry=track([
 const goes=[
   {leave:238.36,at:239.91,place:[.05,3.27,8.16],nose:[.57,-.17,-.86],back:[0,1,.3],strokes:1},
   {leave:drum(0)-.49,at:drum(0)+1.05,place:[-.41,2.95,7.21],nose:[.60,-.28,-.84],back:[0,1,.35],strokes:1},
-  {leave:243.18,at:249.7,place:[-1.3,3.37,5.11],nose:[-.22,-.06,-1],strokes:3},
-  {leave:249.5,at:255.3,place:[-2.95,-1.6,-.6],nose:[-.22,-.72,-.72],strokes:2}
+  {leave:249.5,at:255.3,place:[-2.95,-1.6,-.6],nose:[-.22,-.72,-.72],strokes:2},
+  // The next push starts while the last dive is still carrying the body.
+  ...[
+    {leave:254.20,at:258.05,place:[-1.04,.60,-3.9],nose:[.02,.26,-1],back:[.08,1,.1],strokes:1},
+    {leave:257.45,at:262.85,place:[.12,.22,-12.5],nose:[.10,-.05,-1],back:[.06,1,.1],strokes:2},
+    {leave:262.25,at:264.95,place:[-.66,.54,-14.9],nose:[-.10,.06,-1],back:[-.1,1,.1],strokes:1},
+    {leave:264.25,at:266.85,place:[-.42,.56,-15.15],nose:[-.94,.16,-.10],back:[-.22,.9,-.80],strokes:1},
+    {leave:268.65,at:270.45,place:[-.95,.46,-15.3],nose:[-.62,.04,-.78],back:[-.1,1,-.2],strokes:1},
+    {leave:270.15,at:273.45,place:[-2.35,.20,-16.5],nose:[-.40,.02,-.92],back:[.1,1,-.15],strokes:1}
+  ].map(inHall)
 ];
 // The Skeptic comes low along the rail, stops short of the lamp, and looks first.
 const comes=[
@@ -46,10 +55,21 @@ const level=[.16,1.9,.24];
 // Rest below the wing with the elbow trailing and the palm angled into
 // the current. Keeping the fingers forward avoids a half-turn through the wing.
 const folded=handAt([.34,-.37,-.48],[.23,-.42,-1],[-.24,1,-.43],[.25,-.56,.6],.30);
-const passing=handAt([.42,-.26,-.62],[.18,-.18,-1],[-.1,1,0],[.58,-.6,.55],.32);
 // Come with me!
 const inviting=handAt([.71,-.08,-.78],[.59,.22,-.77],[-.55,.7,-.35],[.22,-.92,.6],.10);
-const reaching=handAt([.42,.07,-.88],[.06,.10,-1],[.1,1,0],[1,-.5,.1],.10);
+export const reaching=handAt([.42,.07,-.88],[.06,.10,-1],[.1,1,0],[1,-.5,.1],.10);
+// The free left hand at the frame the dive takes hold of it, so the arm
+// does not jump. Then it drops under the belly and trails beside the hip,
+// outside the torso. The earlier tuck put both wrists inside the chest.
+const reached=handAt([.467,-.093,-.825],[.542,-.125,-.831],[.15,.98,.10],[.20,-.40,.50],.22);
+// Stay wide of the chest, elbow bent out, then trail beside the hip
+// with the fingers pointing aft. A hanging arm reads as a fall, not a dive.
+// Move the hand out first, still pointing away from the chest. Turning the
+// fingers back while the wrist is beside the wing sweeps them through it.
+const widened=handAt([.78,-.32,-.64],[.88,-.16,-.28],[.10,.96,.06],[1,-.24,.12],.08);
+const opened=handAt([.74,-.32,-.06],[.72,-.10,.62],[.10,.98,.04],[1,-.22,.32],.08);
+const trailed=handAt([.56,-.24,.58],[.04,-.04,1],[.10,.98,.04],[1,-.16,.55],.08);
+export const swept=trailed;
 
 // The best evening of its life. It is proud of the lamp, has one tender look for
 // it, and then only the ring and the others.
@@ -79,6 +99,81 @@ function alone(t,camera,lamp) {
 
 /** The second at which the Skeptic has the lamp safely in its hand. */
 const lifted=292.4;
+
+const diveFrom=243.15;
+const diveUntil=263.4;
+const contactMark=[-1.92,1.54,2.98];
+const strokePeriod=1.05;
+// Cruise in from the far mark, then surge. Each stroke adds a short push
+// and the glide between strokes keeps the body moving.
+function diveStroke(t){
+  return .5+.5*Math.sin(2*Math.PI*(t-diveFrom)/strokePeriod);
+}
+function divePace(t){
+  const rise=t<crossing.beat
+    ?.78+.16*fade(diveFrom,247.8,t)+.24*fade(247.8,251.15,t)+1.78*fade(251.15,crossing.beat,t)
+    :2.96-1.85*fade(crossing.beat+1.2,261.8,t);
+  return rise*(1+.11*(diveStroke(t)-.5)*fade(diveFrom,diveFrom+.8,t));
+}
+function along(samples,arc,distance){
+  let i=1;
+  while(i<arc.length-1&&arc[i]<distance)i++;
+  const u=(distance-arc[i-1])/Math.max(1e-6,arc[i]-arc[i-1]);
+  return samples[i-1].clone().lerp(samples[i],u);
+}
+function diveAttitude(samples,arc,distance,t){
+  const reach=Math.min(.62,arc.at(-1));
+  const place=along(samples,arc,distance);
+  const behind=along(samples,arc,Math.max(0,distance-reach));
+  const ahead=along(samples,arc,Math.min(arc.at(-1),distance+reach));
+  const nose=ahead.clone().sub(behind).normalize();
+  const bend=place.clone().sub(behind).cross(ahead.clone().sub(place));
+  const bank=T.MathUtils.clamp(1.7*bend.y,-.38,.38);
+  const back=Math.abs(nose.y)>.94?[0,0,Math.sign(nose.z)||1]:[0,1,0];
+  const turn=bearing(nose.toArray(),back);
+  turn.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),bank));
+  turn.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),.055*(diveStroke(t)-.5)));
+  return {place,turn,bank};
+}
+// A longer swim into the ring, timed so the body crosses on the drum
+// with the speed still rising. The solver's settle before the dive is left unused.
+function carriedDive(from){
+  const points=[
+    from.place,
+    [-.08,4.24,8.32],[-.38,3.96,7.62],[-.96,2.98,6.42],[-1.48,2.96,5.28],
+    [-2.22,3.08,4.55],[-2.78,2.82,4.02],[-2.52,2.46,3.68],[-2.16,2.14,3.38],
+    [-1.98,1.82,3.16],
+    contactMark,
+    [-1.96,1.05,2.34],[-2.16,.40,1.62],[-2.50,-.42,.76],
+    [-3.10,-1.28,-.22],[-3.48,-2.12,-1.35],[-3.86,-2.88,-2.52],
+    [-4.20,-3.68,-3.72],[-4.46,-4.72,-5.02],[-4.62,-5.92,-6.28],
+    [-4.70,-7.12,-7.38],[-4.72,-8.05,-8.18],[-4.68,-8.55,-8.42],
+    [-4.66,-8.88,-8.55],[-4.68,-9.08,-8.64],[-4.72,-9.22,-8.74],
+    [-4.80,-9.38,-8.86],[-4.92,-9.58,-9.02],[-5.08,-9.82,-9.22],
+    [-5.24,-10.02,-9.42],[-5.40,-10.22,-9.62]
+  ].map(place=>new T.Vector3(...place));
+  const curve=new T.CatmullRomCurve3(points,false,'centripetal');
+  const samples=curve.getSpacedPoints(480);
+  const arc=[0];
+  for(let i=1;i<samples.length;i++)arc.push(arc[i-1]+samples[i].distanceTo(samples[i-1]));
+  const mark=new T.Vector3(...contactMark);
+  const contact=samples.reduce((best,point,i)=>
+    point.distanceTo(mark)<samples[best].distanceTo(mark)?i:best,0);
+  let gained=0;
+  for(let clock=diveFrom;clock<crossing.beat;clock+=1/120)gained+=divePace(clock)/120;
+  const scale=arc[contact]/gained;
+  const speed=t=>scale*divePace(t);
+  const travelled=[0];
+  for(let clock=diveFrom;clock<diveUntil;clock+=1/120)travelled.push(travelled.at(-1)+speed(clock)/120);
+  return t=>{
+    if(t<diveFrom||t>diveUntil)return null;
+    const step=Math.min(travelled.length-1,(t-diveFrom)*120);
+    const i=Math.floor(step), u=step-i;
+    const distance=Math.min(arc.at(-1),travelled[i]+(travelled[Math.min(i+1,travelled.length-1)]-travelled[i])*u);
+    const {place,turn,bank}=diveAttitude(samples,arc,distance,t);
+    return {place:place.toArray(),turn,speed:speed(t),bank,stroke:diveStroke(t)};
+  };
+}
 
 /** The lamp leads each carry. The elbow stays bent through the transfer
  * of weight so that the wing can finish a stroke without moving the grip. */
@@ -116,9 +211,9 @@ export function bearer({lamp,cast:{figure},glow},empty) {
     at(236.7);
     held=root.position.clone();
     const passage=swimCourse({swimmer:figure,size:1.26,stations:[{at:238.4,place:held.clone().add(near(238.6)).toArray(),nose:carry(238.4),back:level},...goes]});
-    // Coast through the last mark. Carry part of the approach into the
-    // downstroke while keeping the stroke clock and actual crossing intact.
-    const approach=246.95, entry=251.55, from=passage(approach), to=passage(entry);
+    // The solver settles at the mark before the dive, which reads as a hover.
+    // Carry a rising swim into the ring and put the surface hit on the drum.
+    const dive=carriedDive(passage(diveFrom));
     // Keep the full glide in the solver, then hold the bearer on its mark
     // up to the first pickup and recover the original track by the bass hit.
     course=t=>{
@@ -126,12 +221,19 @@ export function bearer({lamp,cast:{figure},glow},empty) {
       if(t<=stop)return passage(t);
       if(t<pickup)return passage(stop);
       const now=passage(t-.49*(1-fade(pickup,pickup+1.05,t)));
-      const glide=.45*pulse(approach,248.8,250.6,entry,t);
-      if(glide){
-        const u=(t-approach)/(entry-approach);
-        now.place=now.place.map((x,i)=>T.MathUtils.lerp(x,T.MathUtils.lerp(from.place[i],to.place[i],u),glide));
-        now.turn.slerp(from.turn.clone().slerp(to.turn,u),glide);
-      }
+      const carried=dive(t);
+      if(!carried)return now;
+      const take=fade(diveFrom,diveFrom+.7,t)*(1-fade(262.15,263.35,t));
+      if(!take)return now;
+      now.place=now.place.map((x,i)=>T.MathUtils.lerp(x,carried.place[i],take));
+      now.turn.slerp(carried.turn,take);
+      now.nose=new T.Vector3(0,0,-1).applyQuaternion(now.turn).toArray();
+      now.back=new T.Vector3(0,1,0).applyQuaternion(now.turn).toArray();
+      now.speed=T.MathUtils.lerp(now.speed,carried.speed,take);
+      const surge=fade(251.2,crossing.beat,t);
+      now.swim={...now.swim,seconds:now.swim.seconds+.62*(t-diveFrom)*take,
+        energy:Math.max(now.swim.energy,.58+.34*carried.stroke+.16*surge),
+        bank:now.swim.bank+.55*carried.bank};
       return now;
     };
     dip=250;
@@ -178,10 +280,12 @@ export function bearer({lamp,cast:{figure},glow},empty) {
     root.rotateZ(.46*wonders);
     root.rotateY(-.62*thinks);
     const own=(slow,strokes)=>slow+(strokes-slow)*free;
-    figure.swim(clockOf(t),{look:.65+.26*glance+.14*wonders-.22*free*(empty?1-wonders:1),energy:(own(.27+.51*swim,stroke.energy)+(empty?0:.16*free+.20*calls))*(1-.8*holdStill),spread:.71,right:.87,
+    const drive=empty?0:fade(247.4,248.3,t);
+    figure.swim(clockOf(t),{look:.65+.26*glance+.14*wonders-.22*free*(empty?1-wonders:1),energy:(own(.27+.51*swim,stroke.energy)+(empty?0:.16*free+.20*calls))*(1-.8*holdStill),spread:.71-.07*drive,right:.87,
       gaze:[free*stroke.gaze[0]+.177*hesitate-.214*glance-.10*wonders+.12*thinks,free*stroke.gaze[1]+.135*glance-.123*hesitate-.05*wonders],
       cradle:{left:free*stroke.cradle.left-.19*hesitate-.083*glance+.12*wonders+.12*calls,right:free*stroke.cradle.right+.077*hesitate+.137*glance+.12*wonders+.12*calls},
-      left:empty?.26-.2*free-.24*fade(290,291.3,t)*(1-free):(.26-.19*pulse(235.85,236.3,237.6,238.45,t))*(1-free)+.80*calls,bank:own(.14*Math.cos(clock),stroke.bank),held:{right:hold}});
+      left:empty?.26-.2*free-.24*fade(290,291.3,t)*(1-free):(.26-.19*pulse(235.85,236.3,237.6,238.45,t))*(1-free)+.80*calls,bank:own(.14*Math.cos(clock),stroke.bank),
+      held:empty?{right:hold}:{right:hold,left:diveHand(t)}});
     target.copy(hold.wrist).multiply(root.scale).applyQuaternion(root.quaternion);
     if(carries){
       lamp.position.lerp(vec(...now.place).add(target).sub(hold.offset),carries);
@@ -198,22 +302,33 @@ export function bearer({lamp,cast:{figure},glow},empty) {
       +.19*pulse(287.34,288.03,288.42,289.04,t);
     root.updateMatrixWorld(true);
     figure.face(empty?alone(t,camera,lamp.position):leaving(t,lamp.position));
-    root.visible=empty?t>=278:t<254.36;
+    root.visible=!empty||t>=278;
   }
   // One clock for the beats, whether it swims or holds its place.
   function clockOf(t){
     return empty||t>=238.4?course(t).swim.seconds:course(238.4).swim.seconds+.53*(t-238.4);
   }
-  // The arm that let go sinks, lies back along the body for the strokes, and
-  // reaches out once more just before the skin.
+  function lay(hold,pose,share){
+    if(!share)return;
+    hold.wrist.lerp(pose.wrist,share);
+    hold.turn.slerp(pose.turn,share);
+    hold.out=hold.out.map((v,i)=>v+(pose.out[i]-v)*share);
+    // Fingers have to turn with the wrist. Leaving the old curl in place
+    // swung the hand through the chest while the wrist travelled back.
+    if(hold.fingers&&pose.fingers)hold.fingers=hold.fingers.map((row,i)=>row.map((v,j)=>v+(pose.fingers[i][j]-v)*share));
+  }
+  // The arm that let go sinks, then both hands trail beside the body for the dive.
   function trail(hold,t){
-    // From under the breast it goes forward past the cheek, not down through the open water.
-    for(const [pose,share] of [[folded,fade(239.1,240.6,t)],[inviting,fade(drum(0),drum(3),t)],[folded,fade(246.1,247.3,t)],[passing,fade(249.4,250.1,t)],[reaching,fade(249.9,250.7,t)]]){
-      if(!share)continue;
-      hold.wrist.lerp(pose.wrist,share);
-      hold.turn.slerp(pose.turn,share);
-      hold.out=hold.out.map((v,i)=>v+(pose.out[i]-v)*share);
-    }
+    for(const [pose,share] of [[folded,fade(239.1,240.6,t)],[inviting,fade(drum(0),drum(3),t)],[folded,fade(245.4,246.2,t)],
+      [widened,fade(246.10,246.38,t)],[opened,fade(246.38,246.68,t)],[trailed,fade(246.68,247.02,t)]])lay(hold,pose,share);
+  }
+  function diveHand(t){
+    if(t<246.28)return null;
+    const hold={wrist:reached.wrist.clone(),turn:reached.turn.clone(),out:[...reached.out],fingers:reached.fingers.map(row=>[...row])};
+    lay(hold,widened,fade(246.28,246.52,t));
+    lay(hold,opened,fade(246.52,246.82,t));
+    lay(hold,trailed,fade(246.82,247.12,t));
+    return hold;
   }
   return {at,course,size:1.26,dip:empty?null:[...[0,2].map(i=>course(dip).place[i]),dip]};
 }

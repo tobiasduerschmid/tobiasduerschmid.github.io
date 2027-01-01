@@ -5,6 +5,8 @@ import {patched} from '/js/reef-surface.mjs';
 import {currents} from './film-halocline.mjs';
 import {currentMap,pressureField} from './film-brine-current.mjs';
 import {surface} from './film-shore.mjs';
+import {ring} from './film-ring-flight.mjs';
+import {fade} from './film-architect-camera.mjs';
 
 const signedHeight=`
   ${currents}
@@ -23,11 +25,12 @@ const atSkin=`
     brinePoint=instanceMatrix*brinePoint;
   #endif
   vec3 wetPoint=(modelMatrix*brinePoint).xyz;
-  brineHeight=relativeHeight(wetPoint);
+  // The same skin swims on in the sea, beyond the hall's local interface.
+  brineHeight=brinePass==3?2.:relativeHeight(wetPoint);
   // A common projection through the water keeps the pattern anchored
   // across the body, wings, instanced swimmers and their reflections.
   causticAt=wetPoint.xz+wetPoint.y*vec2(.46,-.32);
-  if(brinePass!=0){
+  if(brinePass==1 || brinePass==2){
     float level=wetPoint.y-brineHeight;
     if(brinePass==1){
       wetPoint.y-=2.*(level-${surface});
@@ -36,7 +39,7 @@ const atSkin=`
       toEye.y=max(.001,cameraPosition.y-level);
       float c=normalize(toEye).y;
       float index=1.394/1.337;
-      wetPoint.y=level+brineHeight*c/sqrt(index*index-1.+c*c);
+      wetPoint.y=level+brineHeight*mix(c/sqrt(index*index-1.+c*c),1.,follow);
     }
     gl_Position=projectionMatrix*viewMatrix*vec4(wetPoint,1.);
   }`;
@@ -60,7 +63,7 @@ const immersed=`
   if(brinePass==1){
     gl_FragColor.a=smoothstep(0.,1.8,brineHeight);
   }else if(brinePass==2){
-    float depth=max(0.,-brineHeight);
+    float depth=max(0.,-brineHeight)*(1.-.92*follow);
     vec3 transmittance=exp(-depth*vec3(2.92,1.96,1.52));
     float suspended=1.-transmittance.r;
     vec3 fill=vec3(.026,.117,.19)*suspended;
@@ -69,7 +72,7 @@ const immersed=`
 
 function dressSkin(material,uniforms){
   patched(material,'Architects through brine',{
-    uniforms,declare:'uniform int brinePass; varying float brineHeight; varying vec2 causticAt;\n',
+    uniforms,declare:'uniform int brinePass; uniform float follow; varying float brineHeight; varying vec2 causticAt;\n',
     fragmentDeclare:'uniform sampler2D brineVeil; uniform float brineTime;\n',
     vertexDeclare:signedHeight,
     vertex:{project_vertex:atSkin},
@@ -87,10 +90,10 @@ function dimOrgans(material,uniforms){
   // These little transparent meshes have their own shader. A glint must
   // never shine back from a tail which is already below the interface.
   Object.assign(material.uniforms,uniforms);
-  material.vertexShader=signedHeight+material.vertexShader.replace(
+  material.vertexShader='uniform int brinePass;\n'+signedHeight+material.vertexShader.replace(
     'gl_Position = projectionMatrix*seen;',
     `gl_Position = projectionMatrix*seen;
-     glow *= smoothstep(-.02,.12,relativeHeight((at*vec4(seat.at,1.)).xyz));`);
+     if(brinePass!=3)glow *= smoothstep(-.02,.12,relativeHeight((at*vec4(seat.at,1.)).xyz));`);
   material.needsUpdate=true;
 }
 
@@ -106,7 +109,8 @@ export function passage({scene,camera,bank},renderer){
   });
   const ids=new Set(),bodies=[];
   const {brineTime,crossings,spring,flux}=pool.material.uniforms;
-  const uniforms={brineTime,crossings,spring,flux,brineVeil:pool.material.uniforms.waves,brineField:{value:field.texture},brinePass:pass};
+  const follow={value:0};
+  const uniforms={brineTime,crossings,spring,flux,follow,brineVeil:pool.material.uniforms.waves,brineField:{value:field.texture},brinePass:pass};
   scene.traverse(part=>{
     if(!part.isMesh)return;
     const material=part.material;
@@ -154,7 +158,8 @@ export function passage({scene,camera,bank},renderer){
       renderer.shadowMap.autoUpdate=shadows;
     }
   }
-  function draw(entering){
+  function draw(entering,time){
+    follow.value=fade(ring.enter-.56,ring.enter+.68,time);
     scene.updateMatrixWorld(true);
     field.update(bodies,scene.userData.sun.position);
     try{
@@ -164,5 +169,5 @@ export function passage({scene,camera,bank},renderer){
       if(active.value)through();
     }finally{pass.value=0;}
   }
-  return {draw,dispose(){field.texture.dispose();wet.dispose();}};
+  return {draw,inSea(){pass.value=3;},dispose(){field.texture.dispose();wet.dispose();}};
 }

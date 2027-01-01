@@ -134,18 +134,99 @@ test('A swimmer yielding for more than three seconds still starts its wake at ac
   assert.ok(Math.abs(time-251.35)<1/24&&Math.abs(x-1.35)<.05,'early wake on a delayed lane');
 });
 
-test('The lamp bearer glides into the final downstroke without stopping short',async()=>{
+test('The lamp bearer carries speed into the ring and crosses on the drum',async()=>{
   const {T}=await import('./builders-on-paper.mjs');
   const {bearer}=await import('/js/film-lamp-passage.mjs');
   const {swimmer}=await import('/js/film-swimmers.mjs');
   const {crookedLamp}=await import('/js/film-lamp.mjs');
+  const {ring}=await import('/js/film-ring-flight.mjs');
   const scene=new T.Scene(), lamp=crookedLamp(scene,[-1.5,2.85,9]);
   const figure=await swimmer(scene,{number:3,kind:'architects',at:[0,3,10],size:1.26});
   const {course,dip}=bearer({lamp,cast:{figure},glow:new T.PointLight()},false);
   const at=t=>new T.Vector3(...course(t).place);
-  for(let t=247.5;t<251.5;t+=.125)
-    assert.ok(at(t).z-at(t+.125).z>.012,'lost forward motion at '+t);
+  const speed=t=>at(t).distanceTo(at(t+1/24))*24;
+  const contact=new T.Vector3(-1.92,surface,2.98);
+  assert.ok(at(246).distanceTo(contact)>5.6,'the run-up still starts too close to the pond');
+  assert.ok(at(246).y>surface+2.4,'the run-up still starts too low over the pond');
+  for(let t=246;t<ring.beat;t+=.125)
+    assert.ok(at(t).distanceTo(at(t+.125))>.08,'lost the carry at '+t);
+  assert.ok(speed(250.4)>speed(247.2)+.15,'the approach never gathers speed');
+  assert.ok(speed(ring.beat)>speed(251.4)+.7,'the surge into the beat is missing');
+  assert.ok(speed(ring.beat)>2.4,'the crossing itself still looks parked');
+  assert.ok(Math.abs(speed(ring.beat)-speed(ring.beat-1/24))<.28,'speed jumps at the surface');
+  assert.ok(Math.abs(dip[2]-ring.beat)<1/24,'surface hit missed the drum');
   assert.ok(at(dip[2]-1/24).y>surface&&at(dip[2]).y<=surface,'wake misses entry');
+  assert.ok(at(247.2).y<3.85,'the lead still sits over the pond action');
+  let heading=null;
+  for(let t=246;t<262.2;t+=1/24){
+    const here=at(t), next=at(t+1/24), travel=next.clone().sub(here);
+    const nose=new T.Vector3(0,0,-1).applyQuaternion(course(t).turn);
+    assert.ok(travel.length()*24>.48,'the lead parks at '+t.toFixed(2));
+    assert.ok(travel.dot(nose)>0,'the lead faces away from its swim at '+t.toFixed(2));
+    if(heading)assert.ok(heading.angleTo(course(t).turn)<.18,'the body snaps at '+t.toFixed(2));
+    heading=course(t).turn.clone();
+  }
+});
+
+test('The school swims faster through the hall approach',async()=>{
+  const {T}=await import('./builders-on-paper.mjs');
+  const {goodbyes}=await import('/js/film-goodbyes.mjs');
+  const {watchers}=await import('/js/film-gallery-watchers.mjs');
+  const {fromGallery}=await import('/js/film-goodbye-places.mjs');
+  const {fleetTime}=await import('/js/film-farewell-nearest-places.mjs');
+  const scene=new T.Scene(), crowd=goodbyes(scene);
+  crowd.plan(watchers(scene,{departure:fromGallery,keepClear:a=>Math.cos(a)>.55}),[]);
+  const bodies=[];
+  crowd.root.traverse(mesh=>{
+    if(mesh.isInstancedMesh)for(let i=0;i<mesh.count;i++)bodies.push({mesh,i});
+  });
+  const matrix=new T.Matrix4();
+  const sample=t=>{
+    crowd.at(fleetTime(t));
+    return bodies.map(({mesh,i})=>{
+      mesh.getMatrixAt(i,matrix);
+      return new T.Vector3().setFromMatrixPosition(matrix);
+    });
+  };
+  const before=sample(248), after=sample(248.1);
+  const speeds=before.map((place,i)=>place.distanceTo(after[i])/.1).filter((_,i)=>before[i].lengthSq()>.01).sort((a,b)=>a-b);
+  assert.ok(speeds[Math.floor(speeds.length/2)]>1.36,'the school is still cruising too slowly');
+});
+
+test('Far swimmers finish their turn before the sea is clear, each on its own clock',async()=>{
+  const {T}=await import('./builders-on-paper.mjs');
+  const {goodbyes}=await import('/js/film-goodbyes.mjs');
+  const {watchers}=await import('/js/film-gallery-watchers.mjs');
+  const {fromGallery}=await import('/js/film-goodbye-places.mjs');
+  const {ring,intoSea}=await import('/js/film-ring-flight.mjs');
+  const scene=new T.Scene(), crowd=goodbyes(scene);
+  crowd.plan(watchers(scene,{departure:fromGallery,keepClear:a=>Math.cos(a)>.55}),[]);
+  const bodies=[];
+  crowd.root.traverse(mesh=>{
+    if(mesh.isInstancedMesh)for(let i=0;i<mesh.count;i++)bodies.push({mesh,i});
+  });
+  const matrix=new T.Matrix4(), place=new T.Vector3(), turn=new T.Quaternion(), size=new T.Vector3();
+  const sample=t=>{
+    crowd.at(t);
+    return bodies.map(({mesh,i})=>{
+      mesh.getMatrixAt(i,matrix);
+      matrix.decompose(place,turn,size);
+      const sea=new T.Object3D();
+      sea.position.copy(place);
+      intoSea(sea);
+      return {reach:sea.position.length(),nose:new T.Vector3(0,0,-1).applyQuaternion(turn),size:size.x};
+    });
+  };
+  const enter=sample(ring.enter), mid=sample(ring.enter+.55), clear=sample(ring.clear), later=sample(ring.clear+.8);
+  const far=enter.map((one,i)=>one.size>.05&&one.reach>8?i:null).filter(i=>i!=null);
+  assert.ok(far.length>40,'the far school is missing');
+  const remain=far.map(i=>clear[i].nose.angleTo(later[i].nose));
+  const settled=remain.filter(angle=>angle<.21).length;
+  assert.ok(settled>.9*far.length,`${far.length-settled} far swimmers are still turning after the sea is clear`);
+  const turned=far.map(i=>enter[i].nose.angleTo(mid[i].nose));
+  const mean=turned.reduce((sum,angle)=>sum+angle,0)/turned.length;
+  const spread=Math.sqrt(turned.reduce((sum,angle)=>sum+(angle-mean)**2,0)/turned.length);
+  assert.ok(spread>.08,'the far school turned as one body');
 });
 
 test('three lead swimmers enter together and the largest change in speed lands on the bass attack',async()=>{

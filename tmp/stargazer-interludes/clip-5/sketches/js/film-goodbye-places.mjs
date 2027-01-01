@@ -86,7 +86,7 @@ function route(one) {
   const x=1.12*reach*Math.cos(a),z=.89*reach*Math.sin(a);
   // Near the lip they have a short, direct dive. The rows in deeper water
   // glide clear of each other's tails while the inner water empties.
-  const speed=1.48+.24*second-.60*row;
+  const speed=1.70+.26*second-.54*row;
   one.into=[x,z];
   one.goes=drum(0)+place.distanceTo(vec(x,surface,z))/speed;
 }
@@ -97,7 +97,7 @@ export function fromGallery(one) {
   const {place,size,number,lot}=one;
   const into=[.37*place.x,.37*place.z];
   const ray=vec(into[0],surface,into[1]).sub(place);
-  const goes=drum(0)+ray.length()/(1.02+.11*lot);
+  const goes=drum(0)+ray.length()/(1.18+.12*lot);
   const course=dive({size,number,into,goes},[{at:229,place:place.toArray(),nose:ray.toArray()}]);
   // Wind the stroke clock to the nearest cycle as they leave the rail.
   const rest=25*one.second+(.34+.16*lot)*drum(0);

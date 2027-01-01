@@ -14,7 +14,7 @@ import { glider } from './film-glider.mjs';
 import { waterGrain } from './film-bay-grain.mjs';
 import { transmitted } from './film-bay-optics.mjs';
 import { localSun } from './film-solar-disc.mjs';
-import { reefBearing } from './film-paradise-path.mjs';
+import { reefBearing, reefLevel } from './film-paradise-path.mjs';
 import { amberPath,copperPath } from './film-channel-paths.mjs';
 import { reefLight } from './film-reef-grain.mjs';
 import { gardens } from './film-flora.mjs';
@@ -65,7 +65,7 @@ function rays(scene,sun) {
   return (clock,wet)=>{
     cast.seconds.value=clock;
     const dx=wet.x/wet.y-v.x/v.y,dz=wet.z/wet.y-v.z/v.y;
-    mesh.matrix.set(1,dx,0,-3.83*dx, 0,1,0,0, 0,dz,1,-3.83*dz, 0,0,0,1);
+    mesh.matrix.set(1,dx,0,-reefLevel*dx, 0,1,0,0, 0,dz,1,-reefLevel*dz, 0,0,0,1);
     mesh.matrixWorldNeedsUpdate=true;
   };
 }
@@ -214,7 +214,7 @@ export const lagoon=tools=>onMarks('17-day',daylight,tools);
 
 async function daylight({renderer,rest,fineness=2,marks}) {
   const {scene,camera}=stage({near:.024,far:160,grade:{exposure:.82,reach:.64,haze:.94,clarity:.84,vibrance:.46,grain:.67,shade:.85}});
-  const arrive=underWater(scene,{density:.067,surface:3.83,snow:.28});
+  const arrive=underWater(scene,{density:.067,surface:reefLevel,snow:.28});
   const {sun}=scene.userData;
   const evening=await skyWindow(scene);
   sun.position.set(-6.6,9.5,-10.59);

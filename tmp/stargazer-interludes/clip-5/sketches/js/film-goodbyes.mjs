@@ -13,6 +13,7 @@ import {people} from './film-people.mjs';
 import {audienceClearance} from './film-company-motion.mjs';
 import {belowView,crossing,drum,joyAt,poised,ready} from './film-farewell-nearest-places.mjs';
 import {landing,lastEvening} from './film-goodbye-places.mjs';
+import {openLanes} from './film-ring-flight.mjs';
 
 const beside=handAt([.84,-.10,-.40],[1,.02,-.22],[.1,1,.1],[.3,-1,.3]);
 const round=handAt([.30,-.20,-.88],[-.62,.10,-1],[.55,.8,-.2],[1,-.4,.2],.3);
@@ -133,7 +134,7 @@ export function goodbyes(scene,{keep=[]}={}) {
   // The two crowds meet over the pool. Reserve the paths of the close
   // swimmers as they dive and resolve both crowds in the same hall space.
   const end=271;
-  let space;
+  let space,journey;
   function plan(above,leaders){
     const reserved=leaders.map(({course,size,from,until})=>({name:'solo',size,from,until,course}));
     // The raised hand of a diver reaches beyond its wingtip, so leave
@@ -154,6 +155,8 @@ export function goodbyes(scene,{keep=[]}={}) {
       // Let the first three land on the drum before the rows converge.
       glide:t=>fade(244.1,245.4,t),
       fixed:one=>one.name==='solo'||one.name==='first'||one.name==='bearer'||!!one.carrier});
+    // Passengers need their carriers' solved positions at the same instant.
+    journey=openLanes([...all.filter(one=>!one.carrier),...all.filter(one=>one.carrier),...above.divers],placed);
   }
   // Keep each swimmer's clearance through the push. Interpolating into the
   // next avoidance move during the rest can make a neighbour start early.
@@ -170,15 +173,16 @@ export function goodbyes(scene,{keep=[]}={}) {
   const contact=one=>crossing(one,t=>placed(one,t).place.toArray(),end);
   return {
     root,plan,placed,
+    get journey(){return journey;},
     /** Where somebody dips into the ring, and when: [x,z,second,strength], in the order of time. */
     get dips(){return all.filter(one=>one.goes&&one.into).map(contact).sort((a,b)=>a[2]-b[2]);},
-    at(t) {
+    at(t,route=placed) {
       bodies.clear();
       // Who carries somebody comes first.
       for(const one of staged)if(staged.some(({carrier})=>carrier===one))pose(one,t);
       for(const {members,draw} of batches){
         draw.feel(gladness(t));
-        members.forEach((one,i)=>draw.show(i,placed(one,t)));
+        members.forEach((one,i)=>draw.show(i,route(one,t)));
         draw.done();
       }
     }

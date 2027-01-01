@@ -237,13 +237,16 @@ export async function leaving(tools,empty) {
   // The film has people who act. The held study keeps its still crowd.
   galleries(scene,{pool:true,low:true,spectators:empty||tools.motion?0:.38,illumination:empty?.067:.132});
   const glow=practicals(scene,empty);
-  const company=empty?{}:{family:await nearFamily(scene,renderer)};
+  const fleet=tools.motion&&!empty?put(scene,new T.Group()):scene;
+  const company=empty?{}:{family:await nearFamily(fleet,renderer)};
   if(!empty&&tools.motion){
-    company.people=goodbyes(scene,{keep:onTheLanding});
-    company.above=watchers(scene,{strength:.95,feel:gladness,departure:fromGallery,keepClear:a=>Math.cos(a)>.55});
+    company.fleet=fleet;
+    company.people=goodbyes(fleet,{keep:onTheLanding});
+    company.above=watchers(fleet,{strength:.95,feel:gladness,departure:fromGallery,keepClear:a=>Math.cos(a)>.55});
   }else if(!empty)families(scene);
   const lamp=landing(scene);
   const cast=await lastLook(scene,empty,tools.motion);
+  for(const friend of cast.friends)fleet.add(friend.root);
   const sconces=hallGlow(scene,{strength:empty?.014:.92});
   const width=tools.motion?Math.min(capture?.width??(capture?1472:864),2272):capture?2272:1024;
   const mirror=reflection(renderer,scene,seat,width);

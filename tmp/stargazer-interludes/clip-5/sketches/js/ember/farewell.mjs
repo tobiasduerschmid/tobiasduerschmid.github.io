@@ -141,7 +141,7 @@ function landing({scene,bank,update},empty) {
 
 // Follow the light that is still coming through the narrow patch of home.
 // Air bubbles would break the illusion of passing between two liquids.
-function farSide({scene,update}) {
+function farSide({scene,update,actor:{root:actor}}) {
   const honey = new T.Color(1,.48,.086);
   const rim = new T.PointLight(0xffba51,0,10.4);
   rim.userData.noHaze = true;
@@ -157,7 +157,6 @@ function farSide({scene,update}) {
   const glow = scatter(scene,2,'Scattered light from the last view of home');
   const window = scene.getObjectByName('The last sight of the landing');
   const beacon = window.children.find(o=>o.geometry?.type==='SphereGeometry');
-  const actor = scene.getObjectByName('architects · 3');
   const at = vec();
   const direction = vec(), from = vec(-2.53,2.36,-2.76);
   const time = track([
