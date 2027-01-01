@@ -43,11 +43,14 @@ const bark=`
 `;
 const insect=`
   vec2 p=onShell*vec2(42.,77.);
+  // Measure the unstaggered UVs. The half-cell jump between rows is
+  // part of the pattern and must never change its level of detail.
+  float footprint=max(length(dFdx(p)),length(dFdy(p)));
+  float resolved=1.-smoothstep(.14,.46,footprint);
   p.y+=.5*mod(floor(p.x),2.);
   vec2 d=fract(p)-.5;
-  float dots=1.-smoothstep(.27,.56,length(d));
-  float cell=dots*(.29+.71*flake(floor(p)));
-  float magnification=1.-smoothstep(.61,1.67,length(fwidth(p)));
+  float dots=1.-smoothstep(.14,.5,length(d));
+  float cell=(dots*(.29+.71*flake(floor(p)))-.22)*resolved;
   vec3 v=normalize(vViewPosition);
   float facet=abs(dot(v,normalize(vNormal)));
   float eye=part.g;
@@ -58,9 +61,12 @@ const insect=`
   float flecks=dapple(146.*pointOnSkin.xy+82.*pointOnSkin.zy);
   edge*=.906+.31*flecks;
   edge+=.61*smoothstep(.75,.93,flecks)*smoothstep(.64,.76,spot);
-  diffuseColor.rgb*=mix(edge,vec3(1.36,.83,.61)*(.82+.77*(cell-.17)*magnification)*(1.-.91*pupil),eye);
+  diffuseColor.rgb*=mix(edge,vec3(1.36,.83,.61)*(.94+.68*cell)*(1.-.91*pupil),eye);
   diffuseColor.rgb*=1.+.41*part.b;
-  float relief=mix(.00083*stipple+.0015*spot,.0011*dots*magnification,eye);
+  // Keep the reflection on the curved eye. Facets vary its roughness
+  // without redirecting the sun into isolated, one-pixel glints.
+  float eyeRoughness=.386-.09*cell;
+  float relief=(.00083*stipple+.0015*spot)*(1.-eye);
 `;
 const wing=`
   vec3 v=normalize(vViewPosition);
@@ -112,7 +118,7 @@ function carve(shader,source){
   if(source!==bark&&source!==leaves)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',after);
   if(source===insect)shader.fragmentShader=shader.fragmentShader.replace(
     '#include <roughnessmap_fragment>',
-    '#include <roughnessmap_fragment>\nroughnessFactor=mix(.36+.21*stipple,.208,eye);');
+    '#include <roughnessmap_fragment>\nroughnessFactor=mix(.36+.21*stipple,eyeRoughness,eye);');
 }
 
 export function amber({name,roughness,metalness}){

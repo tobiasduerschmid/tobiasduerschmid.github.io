@@ -42,8 +42,9 @@ def body(which,t):
 
 def wing(which,t,side,hind):
     phase = .88*t+.613*side+.39*hind
-    twitch = exp(-3.31*(t-2.21)**2)*sin(31.9*t)
-    opening = .012*sin(phase)+.057*twitch
+    # One small lift keeps the membrane highlights steady at 24 fps.
+    lift = exp(-3.31*(t-2.21)**2)
+    opening = .012*sin(phase)+.024*lift
     size = [1.,1.,1.]
     if which.dye.fresh:
         flex = bend((t-.86)/5.532)
