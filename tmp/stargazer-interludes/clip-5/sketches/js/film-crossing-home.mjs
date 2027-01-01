@@ -123,6 +123,7 @@ export async function crossingHome(tools,empty,full){
     }else intoSea(actor.root);
     if(view!=='beyond')followDive(camera,actor.root.position,t,true);
     else reverseMask();
+    full.equipment();
     camera.userData.focus=faceFocus(camera,sharp.beyond,t,{maker:actor});
     rim.position.copy(actor.root.position).add(vec(4.63,2.9,2.12));
     rim.target.position.copy(actor.root.position);
@@ -145,7 +146,7 @@ export async function crossingHome(tools,empty,full){
       const reach=camera.position.distanceTo(lead.position);
       const blocks=p=>p.distanceTo(camera.position)<reach-.35||p.distanceTo(lead.position)<3.4;
       fleet.traverse(mesh=>{
-        if(!mesh.isInstancedMesh)return;
+        if(!mesh.isInstancedMesh||mesh.userData.instrument)return;
         if(!hidden.has(mesh))hidden.set(mesh,new Set());
         for(let i=0;i<mesh.count;i++){
           mesh.getMatrixAt(i,matrix);

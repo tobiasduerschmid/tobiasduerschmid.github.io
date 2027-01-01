@@ -74,7 +74,7 @@ function dressSkin(material,uniforms){
   patched(material,'Architects through brine',{
     uniforms,declare:'uniform int brinePass; uniform float follow; varying float brineHeight; varying vec2 causticAt;\n',
     fragmentDeclare:'uniform sampler2D brineVeil; uniform float brineTime;\n',
-    vertexDeclare:signedHeight,
+    vertexDeclare:signedHeight+'\n',
     vertex:{project_vertex:atSkin},
     fragment:{
       clipping_planes_fragment:`
@@ -114,9 +114,10 @@ export function passage({scene,camera,bank},renderer){
   scene.traverse(part=>{
     if(!part.isMesh)return;
     const material=part.material;
-    if(material.userData?.faction==='architects'){
+    if(material.userData?.faction==='architects'||part.userData.instrument){
       part.layers.enable(transmittedLayer);
-      bodies.push(part);
+      // The case travels in its wearer's wake, with the same refraction.
+      if(!part.userData.instrument)bodies.push(part);
       if(!ids.has(material))dressSkin(material,uniforms);
     }else if(part.name==='lamps' && material.isShaderMaterial){
       if(!ids.has(material))dimOrgans(material,uniforms);

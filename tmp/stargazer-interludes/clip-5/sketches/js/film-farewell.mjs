@@ -1,3 +1,4 @@
+import {expeditionCases} from './film-expedition-cases.mjs';
 import {passage} from './film-brine-contact.mjs';
 // The full hall and the deserted one use the same engraved landing and lens.
 // The two camera paths share an exact mark, seven seconds into the reprise.
@@ -114,6 +115,7 @@ export async function shoreScene(tools,empty){
   const close=empty?null:await nearest(bank.fleet,asSeen(own=>parting(own,seat)));
   const lamp=bearer(bank,empty);
   const crowd=empty?null:familyJourney(bank,close,lamp);
+  const equipment=empty?null:expeditionCases(bank);
   // Our Architect and the pair at the right first, so that their rings are never left out.
   const wave=memories(pool,empty,empty?[]:[[...lamp.dip,.137],[1.83,2.32,249.21,.081],...bank.people.dips,...close.dips]
     .sort((a,b)=>a[2]-b[2]));
@@ -127,13 +129,14 @@ export async function shoreScene(tools,empty){
     crowd(swim);
     close.at(swim,bank.lamp.position);
   }
-  return {...set,companyAt,course:lamp.course,contact,dispose(){contact?.dispose();set.dispose();},update({time}){
+  return {...set,companyAt,equipment,course:lamp.course,contact,dispose(){contact?.dispose();set.dispose();},update({time}){
     path(time);
     const open=empty?1-fade(273.24,276.36,time):1;
     const swim=empty?time:fleetTime(time);
     lamp.at(swim,camera);
     if(!empty){
       companyAt(swim);
+      equipment();
       followDive(camera,cast.figure.root.position,time);
     }
     camera.userData.focus=empty
