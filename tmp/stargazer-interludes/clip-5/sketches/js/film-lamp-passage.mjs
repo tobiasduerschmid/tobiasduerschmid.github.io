@@ -249,7 +249,11 @@ export function bearer({lamp,cast:{figure},glow},empty) {
       if(t<=stop)return passage(t);
       if(t<pickup)return passage(stop);
       const now=passage(t-.49*(1-fade(pickup,pickup+1.05,t)));
-      return t<=diveFrom?now:dive(now,t);
+      const pose=t<=diveFrom?now:dive(now,t);
+      // Keep the near wing below the first three divers, then rejoin
+      // the rising bank before the turn into the channel.
+      pose.place[1]-=.44*pulse(pickup,firstEntry-.22,firstEntry,245.55,t);
+      return pose;
     };
     dip=250;
     while(course(dip).place[1]>surface)dip+=1/24;
