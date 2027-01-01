@@ -3,13 +3,15 @@
 import * as T from '/three/three.module.js';
 import {lampOcclusion,shadowUniforms} from './film-crew-shadow.mjs';
 import {crewLights,emitters,sourceCount} from './film-crew-light.mjs';
+import {hairsOnTheWay} from './film-groom-depth.mjs';
+import {marksMatte} from './film-hair-matte.mjs';
+import {follows} from './crew/follow.mjs';
+import {keepsOff} from './film-groom-shade.mjs';
+import {carriedRoots} from './film-groom-roots.mjs';
+import {EPIC_HAIR,fibreModel,scatterTexture} from './film-groom-fibre.mjs';
 
 // A stored byte of the groom's depth field is exp(-depth/DEPTH_SCALE).
 export const DEPTH_SCALE=3;
-
-// How smooth the cuticle of each person's hair is (1 = polished). Every
-// other difference between them comes from the dye of their strands.
-const profiles={sophia:{polish:.84},mara:{polish:.97},malik:{polish:.855},captain:{polish:.854}};
 
 export function dressingLight(light,origin){
   const center=new T.Vector3(origin[0]+.25,origin[2]+.27,-origin[1]-.25);
@@ -82,20 +84,29 @@ export function windowLight(shader,uniforms){
   `);
 }
 
-// A drawn ribbon stands for a few hairs lying side by side. Narrower than
-// MIN_WIDTH pixels it is drawn that wide and carries the lost width as
-// coverage, which the multisampled target resolves (alpha to coverage).
-// Not a whole pixel: every fragment takes the same samples of a pixel
-// first, so hairs drawn over each other do not add up. At 1.15 a fringe of
-// fine hairs side by side all but vanished in master quality. At .6 the
-// neighbours fall on different samples and the sheet keeps its density.
-const MIN_WIDTH='.6';
+// A hair is .08 mm thick, a point of a close picture .3 mm. A hair thinner than MIN_WIDTH points is drawn that wide with its true share of
+// it as coverage (Tafuri 2019, strands in Frostbite); the multisampled target resolves that (alpha to coverage).
+const MIN_WIDTH='1.';
 // Radii travel as normalized 16-bit numbers of this many metres.
 export const RADIUS_SCALE=.002;
 
-// Everything a fibre does with light follows from two things it owns: its
-// pigment (the dye attribute) and the roughness of its cuticle. The only
-// per-person number left is how smooth the cuticle is.
+// Hair that hangs below the ear hangs down, however the head is held: hang.xyz is
+// the world's down in the head's axes minus the head's own, hang.w the height
+// where cheek and ear stop holding it. Towards the neck it can hardly go.
+// hangsAt() in film-groom-binding.mjs is the same in JavaScript, for the shadow.
+export const hanging=`
+  vec3 hangs(vec3 p,vec4 hang,vec3 centre){
+    float below=max(0.,hang.w-p.y);
+    vec3 move=hang.xyz*(below*below/(below+.02));
+    vec2 out2=p.xz-centre.xz;
+    out2*=inversesqrt(max(1.e-6,dot(out2,out2)));
+    float inward=min(0.,dot(move.xz,out2));
+    move.xz-=out2*inward*.8;
+    return move;
+  }`;
+
+// What a hair does with light is film-groom-fibre.mjs (the model Unreal uses). Here is what reaches it: how much hair, head and
+// gear stand between it and each lamp, and how the hair is drawn on the picture.
 // filament: a lock of lone hairs (fringe, tendrils, loose hairs). Each is
 // drawn as a line whose share of every pixel is worked out exactly and
 // blended over what is behind it, as film-facial-fibres.mjs does for down.
@@ -104,7 +115,6 @@ export const RADIUS_SCALE=.002;
 // multisampled pixel cannot do, and a thin hair is a thin clean line at
 // one sample as well as at many.
 export function keratin(uniforms,key,rooted=false,filament=false){
-  const {polish}=profiles[key];
   const viewport=new T.Vector4();
   const coat=new T.ShaderMaterial({
     side:T.DoubleSide,
@@ -112,15 +122,19 @@ export function keratin(uniforms,key,rooted=false,filament=false){
     ...filament&&{transparent:true,depthWrite:false,blending:T.CustomBlending,
       blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
       blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor},
-    defines:{...filament&&{FILAMENT:1},SKY_SHARE:Number(new URLSearchParams(globalThis.location?.search).get('sky')??.5).toFixed(3),...rooted&&{SHORT_HAIR:1},...new URLSearchParams(globalThis.location?.search).has('hairair')&&{DEBUG_AIR:1}},
+    defines:{...filament&&{FILAMENT:1},...filament&&rooted&&{CENTRED:1},...rooted&&{SHORT_HAIR:1},...rooted&&uniforms.skinNow&&{CARRIED:1},...new URLSearchParams(globalThis.location?.search).has('hairair')&&{DEBUG_AIR:1}},
     uniforms:{
       ...uniforms,
-      polish:{value:polish},
+      scatterTable:{value:scatterTexture()},
+      hang:uniforms.hang??{value:new T.Vector4()},
+      trail:uniforms.trail??{value:new T.Matrix4().set(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)},
+      bulk:uniforms.bulk??{value:0},
+      skinRound:uniforms.skinRound??{value:null},neckAxis:uniforms.neckAxis??{value:new T.Vector4()},
       viewport:{value:viewport},
       coverageSamples:{value:4},
       // Set by the groom once its strands exist.
       bundleSpread:{value:0},
-      massDye:uniforms.massDye??{value:new T.Vector3(.02,.02,.02)},
+      hairField:{value:null},fieldLower:{value:new T.Vector3()},fieldPerMetre:{value:new T.Vector3(1,1,1)},
       depthSlab:{value:null},depthBody:{value:null},
       depthLower:{value:new T.Vector3()},depthPerMetre:{value:new T.Vector3(1,1,1)}
     },
@@ -130,10 +144,28 @@ export function keratin(uniforms,key,rooted=false,filament=false){
       attribute float signedRadius;
       uniform vec4 viewport;
       uniform vec3 skullCentre,skullRadii;
+      #ifdef FILAMENT
+      uniform vec4 hang;
+      attribute float loose;
+      ${hanging}
+      ${keepsOff}
+      #endif
+      #ifndef SHORT_HAIR
+      uniform mat4 trail;
+      uniform float bulk;
+      ${follows}
+      #endif
       #ifndef SHORT_HAIR
       uniform vec3 depthLower,depthPerMetre;
       varying vec3 cell;
       attribute float aperture;
+      // Hairs between this point and every lamp.
+      varying vec4 hairsA,hairsB;
+      varying float hairsC,hairsBehind;
+      uniform vec4 fixture[${sourceCount+1}],flux[${sourceCount+1}];
+      uniform vec3 lamp;
+      uniform float warmth,practical;
+      ${hairsOnTheWay}
       varying vec4 opening;
       // The two lower five-bit coordinates are octahedral. Decode them
       // before interpolation, rotating the direction into world space.
@@ -149,21 +181,50 @@ export function keratin(uniforms,key,rooted=false,filament=false){
       varying vec4 coating;
       varying vec4 band;
       varying mat3 toShell;
+      #ifdef CARRIED
+      ${carriedRoots}
+      #endif
       void main(){
+        vec3 flow=fibre;
+        #ifdef CENTRED
+        // Rooted lone hairs (beard, stubble, brows): the skin carries their
+        // centre line, the radius comes in metres.
+        float r=abs(signedRadius);
+        #else
         float r=abs(signedRadius)*${RADIUS_SCALE.toFixed(4)};
+        #endif
         float way=sign(signedRadius);
         #ifdef SHORT_HAIR
         // Rooted hairs are carried by the skin as baked ribbons. Their
         // own width stays, only the missing part of a pixel is added.
         vec3 core=position;
+        #ifdef CARRIED
+        vec3 facing;
+        carried(core,facing,flow);
         #else
+        vec3 facing=normal;
+        #endif
+        #else
+        vec3 facing=normal;
         // The normal attribute holds the side the ribbon was baked along.
         vec3 core=position-normal*(way*r);
         opening=admittedLight(aperture);
         cell=(core-depthLower)*depthPerMetre;
+        vec3 rooted=core;
+        #endif
+        #ifndef SHORT_HAIR
+        float sway=bulk*smoothstep(1.1,2.,length((core-skullCentre)/skullRadii));
+        #ifdef FILAMENT
+        sway+=(1.-sway)*loose;
+        vec3 rest=core;
+        core+=hangs(rest,hang,skullCentre);
+        core=keepsOff(core+follows(rest,trail,sway,skullCentre),core);
+        #else
+        if(sway>0.)core+=follows(core,trail,sway,skullCentre);
+        #endif
         #endif
         vec4 view=modelViewMatrix*vec4(core,1.);
-        vec3 along=mat3(modelViewMatrix)*fibre;
+        vec3 along=mat3(modelViewMatrix)*flow;
         vec3 side=cross(along,view.xyz);
         side*=inversesqrt(max(1.e-14,dot(side,side)));
         float pixel=max(1.e-7,-2.*view.z/(projectionMatrix[1][1]*viewport.w));
@@ -172,14 +233,30 @@ export function keratin(uniforms,key,rooted=false,filament=false){
         #else
         float drawn=max(r,.5*${MIN_WIDTH}*pixel);
         #endif
-        #ifdef SHORT_HAIR
+        #ifdef CENTRED
+        view.xyz+=side*(way*drawn);
+        #elif defined(SHORT_HAIR)
         view.xyz+=side*(way*(drawn-r));
         #else
         view.xyz+=side*(way*drawn);
         #endif
         P=(modelMatrix*vec4(core,1.)).xyz;
-        N=mat3(modelMatrix)*normal;
-        F=mat3(modelMatrix)*fibre;
+        N=mat3(modelMatrix)*facing;
+        #ifndef SHORT_HAIR
+        float hairs[${sourceCount+1}];
+        for(int i=0;i<=${sourceCount};i++){
+          vec3 way=(i==${sourceCount}?lamp:fixture[i].xyz)-P;
+          bool dark=i==${sourceCount}?warmth*practical<=0.:flux[i].r+flux[i].g+flux[i].b<=0.;
+          hairs[i]=dark?0.:hairsOnTheWay(rooted,normalize(way*mat3(modelMatrix)));
+        }
+        hairsA=vec4(hairs[0],hairs[1],hairs[2],hairs[3]);
+        hairsB=vec4(hairs[4],hairs[5],hairs[6],hairs[7]);
+        hairsC=hairs[8];
+        #ifndef FILAMENT
+        hairsBehind=hairsOnTheWay(rooted,normalize((P-cameraPosition)*mat3(modelMatrix)));
+        #endif
+        #endif
+        F=mat3(modelMatrix)*flow;
         ink=dye;
         coating=lustre;
         // Across the ribbon, the part of it that is hair, and its true
@@ -200,149 +277,23 @@ export function keratin(uniforms,key,rooted=false,filament=false){
       varying vec4 coating;
       varying vec4 band;
       varying mat3 toShell;
-      uniform float polish,coverageSamples,bundleSpread;
-      uniform vec3 massDye;
+      uniform float coverageSamples,bundleSpread;
       #ifndef SHORT_HAIR
       varying vec4 opening;
+      varying vec4 hairsA,hairsB;
+      varying float hairsC,hairsBehind;
       varying vec3 cell;
       uniform vec3 skullRadii;
-      uniform mediump sampler3D depthSlab,depthBody;
+      uniform mediump sampler3D depthSlab;
       uniform vec3 depthPerMetre;
       #endif
       ${sources}
-      // A normal distribution of unit area: narrowing a lobe raises its
-      // peak and never adds light.
-      float lobe(float x,float variance){
-        return exp(-.5*x*x/variance)*inversesqrt(6.2831853*variance);
-      }
-      float gaussian(float x,float sharpness){
-        return exp(-x*x*sharpness);
-      }
+      ${fibreModel}
       float hash(vec2 p){
         vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
         q+=dot(q,q.yzx+33.33);
         return fract((q.x+q.y)*q.z);
       }
-
-      // What a hair mass of this colour says about one fibre. A deep layer
-      // of fibres with single-scattering albedo w returns about
-      // (1-s)/(1+s), s=sqrt(1-w), of the light (two-flux solution). The
-      // dye is that return, so w follows. The cuticle alone reflects about
-      // six percent, whatever is left of w passed through the pigment.
-      // Black hair (dye near .01) leaves nothing for the inside paths.
-      vec3 pigmentPassage(vec3 dyeColour){
-        vec3 s=(1.-dyeColour)/(1.+dyeColour);
-        vec3 albedo=1.-s*s;
-        return clamp((albedo-.06)/.94,0.,1.);
-      }
-
-      // The head with its hair is a closed body. A ray towards a lamp
-      // on the far side crosses centimetres of hair and the skull, and
-      // nothing arrives. Only fibres standing clear of the mass see past it.
-      float pastHead(vec3 ray,float spread){
-        vec3 d=toShell*ray;
-        float d2=dot(d,d);
-        float towards=-dot(shell,d)/d2;
-        float miss=sqrt(max(0.,dot(shell,shell)-towards*towards*d2));
-        float clear=smoothstep(.93-.3*spread,1.09+.3*spread,miss);
-        return mix(1.,clear,smoothstep(0.,.12,towards*sqrt(d2)));
-      }
-
-      #ifndef SHORT_HAIR
-      // The baked opening is the mean transmittance of the hair around
-      // the point along the six axis directions, and the direction of the
-      // most open side. Read it as a cone of open sky around that side
-      // whose share of the sphere is that mean: light inside the cone
-      // arrives, light outside has to cross the lock. A wide lamp softens
-      // the cone's edge.
-      // (Tried and dropped: reading a mean of 1/6 as a whole hemisphere,
-      // which is what a fibre on top of a flat layer has. It lit every
-      // flank that faces a lamp evenly, a painted patch instead of lines
-      // on the outer strands. A flank of hair is not flat at this scale.)
-      float throughLock(vec3 axis,float air,vec3 ray,float spread){
-        float flat_=air<.1667?3.*air:mix(.5,1.,min(1.,(air-.1667)/.4333));
-        float sky=mix(air,flat_,SKY_SHARE);
-        float soft=.3+.5*spread;
-        float limit=mix(1.+soft,-1.-soft,sky);
-        return smoothstep(limit-soft,limit+soft,dot(axis,ray));
-      }
-
-      // Optical depth of the whole groom between the point and a lamp.
-      // The field gives the open side of the hair around the point, the
-      // depth of hair above it that way and through the body the other
-      // way. A slanting ray crosses 1/cos as much. Below the horizon of
-      // the slab it has the body to cross.
-      float hairBetween(vec3 ray,vec4 slab,float below){
-        vec3 d=(toShell*ray)*skullRadii;
-        d*=inversesqrt(max(1.e-9,dot(d,d)));
-        vec3 open=slab.xyz*2.-1.;
-        float sure=min(1.,dot(open,open)*1.4);
-        float above=-${DEPTH_SCALE.toFixed(1)}*log(max(slab.w,.004));
-        float cosine=dot(d,open)*inversesqrt(max(.01,dot(open,open)));
-        float outside=smoothstep(-.2,.2,cosine);
-        float slanted=mix(below,above,outside)/max(.2,abs(cosine));
-        return mix(.5*(above+below),slanted,sure);
-      }
-
-      // Marschner's three paths of one fibre, with unit-area lobes, times
-      // the cosine of incidence: R off the cuticle in the lamp's colour,
-      // TT once through the pigment and out forwards, TRT twice through it
-      // and back. Then the light scattered on among neighbours, which
-      // returns the dye's own colour.
-      vec3 fibreLight(Ray ray,vec3 V,vec3 f,float beta,float shift,vec3 passage,vec3 arrive,vec3 tone){
-        vec3 L=ray.direction;
-        float si=clamp(dot(f,L),-1.,1.);
-        float sv=clamp(dot(f,V),-1.,1.);
-        float ci=sqrt(1.-si*si);
-        float cv=sqrt(1.-sv*sv);
-        float cosPhi=clamp((dot(L,V)-si*sv)/max(.001,ci*cv),-1.,1.);
-        // cos of half the difference and sin of half the sum of the two
-        // inclinations (exact for the two sines).
-        float cosD2=max(.02,.5*(1.+ci*cv+si*sv));
-        float h=.5*(si+sv)*inversesqrt(cosD2);
-        float halfPhi=sqrt(.5+.5*cosPhi);
-        // A lamp disk of angular radius span adds its variance to a lobe.
-        float disk=.0625*ray.span*ray.span;
-        float fresnel=.0465+.9535*pow(1.-clamp(sqrt(cosD2)*halfPhi,0.,1.),5.);
-        float variance=beta*beta;
-        // Cuticle scales tilt about three degrees to the root: R leans to
-        // the root, TT half as far to the tip, TRT one and a half times.
-        float r=fresnel*lobe(h+.055-shift,variance+disk)*.25*halfPhi;
-        float enter=(1.-fresnel)*(1.-fresnel);
-        float forward=lobe(halfPhi,.03+.25*disk)*.5;
-        vec3 tt=enter*passage*lobe(h-.028-.5*shift,.25*variance+disk)*forward;
-        vec3 trt=enter*.1*passage*passage*lobe(h-.083-1.5*shift,4.*variance+disk)*.25*halfPhi;
-        vec3 single=(vec3(r)+tt+trt)/cosD2;
-        // 1.72 = pi * .548 brings the fibre terms to the scale on which
-        // the skin's diffuse return is .548 of the same fixtures.
-        // Light that went on among the neighbours comes back through
-        // their pigment as much as through this fibre's own.
-        vec3 among=pow(tone,vec3(.7))*pow(massDye,vec3(.3));
-        return ray.energy*arrive*ci*(1.72*single+.548*among);
-      }
-      #else
-      // Clipped hairs follow the living jaw, including its changing angle
-      // to the bulb. Keep the tip glints independent of that broad return.
-      vec3 shortLight(Ray ray,vec3 n,vec3 R,vec3 V,vec3 f,float shine,float shift){
-        vec3 L=ray.direction;
-        vec3 H=V+L;
-        H*=inversesqrt(max(.00001,dot(H,H)));
-        float bend=dot(R,L);
-        float front=dot(n,L);
-        float disk=.31+.36*ray.span;
-        float diffuse=clamp((front+disk)/(1.+disk),0.,1.);
-        float wrapped=smoothstep(-.53,.52,bend);
-        float curve=1.-.46*abs(dot(f,L));
-        float fray=pow(1.-clamp(dot(n,V),0.,1.),1.7);
-        float reflection=gaussian(dot(f,H)-shift,71./(1.+ray.span));
-        float returnLight=.66*diffuse+.49*wrapped+.31*fray*wrapped;
-        vec3 base=ink*curve*returnLight;
-        float back=smoothstep(.19,.9,-dot(V,L));
-        float glint=shine*wrapped*(.069*reflection+.034*fray);
-        glint+=shine*back*fray*(.119+.091*reflection)*smoothstep(-.34,.35,bend);
-        return ray.energy*(base+glint);
-      }
-      #endif
 
       void main(){
         vec3 V=normalize(cameraPosition-P);
@@ -363,12 +314,9 @@ export function keratin(uniforms,key,rooted=false,filament=false){
         if(cover<.004)discard;
         #else
         #ifndef SHORT_HAIR
-        // Inside a mass the pixel is full of hair whatever one fibre
-        // covers, and the samples of a pixel cannot add up many thin
-        // layers. Only fibres with open air around them are thinned: a
-        // lone hair, not a thin lock (a fringe lock has a mean of about
-        // .7 and went transparent when it was thinned).
-        cover=mix(1.,cover,smoothstep(.75,.95,opening.w));
+        // All hairs of one point of the picture get the same samples of it, so several thin ones do not add up. Each is therefore drawn
+        // as full as it and the hairs behind it are together: 1 inside the mass, a hair's own share where air is behind it.
+        cover=1.-(1.-cover)*exp(-max(0.,hairsBehind));
         #endif
         if(cover<.999){
           float piece=max(1.e-5,fwidth(along));
@@ -386,42 +334,43 @@ export function keratin(uniforms,key,rooted=false,filament=false){
         vec3 outward=shell*inversesqrt(max(1.e-6,dot(shell,shell)))*toShell;
         outward*=inversesqrt(max(1.e-9,dot(outward,outward)));
         #ifdef SHORT_HAIR
+        // Hair on the face: the same fibre, standing on skin. The skin under it
+        // is its horizon, its neighbours shade its lower part, and what the
+        // lit skin returns shines through it.
         vec3 n=normalize(N);
-        float gloss=.16+1.81*pow(detail.x,4.5);
-        float shift=(detail.y-.5)*.142+.014*sin(21.*along+11.*detail.x);
-        float response=2.*detail.z*polish;
-        float shine=gloss*response*(.35+.65*smoothstep(.0,.18,along));
-        vec3 light=ambient*ink*vec3(.48,.44,.39);
+        vec3 bendX=dFdx(f),bendY=dFdy(f);
+        float blur=min(.03,(dot(bendX,bendX)+dot(bendY,bendY))/12.);
+        Hair hair=hairAt(ink,-f,V,mix(${EPIC_HAIR.roughness.map(x=>x.toFixed(2))},detail.x),mix(${EPIC_HAIR.specular.map(x=>x.toFixed(2))},hash(detail.xy*vec2(131.,71.)+17.)),blur);
+        float clear=mix(.55,1.,smoothstep(0.,.6,along));
+        // Hairs between its root and the open air: 1.1 in a brow (475 hairs a square centimetre, 4 mm long, 60 micrometres).
+        const float crowd=1.1;
+        float round_=mix(1.,.40+.90*sqrt(max(0.,1.-min(1.,abs(band.x)))),smoothstep(1.6,4.,band.z));     // several pixels wide, a hair is round
+        vec3 light=ambient*hairRoom(hair,clear)*mix(vec3(.346,.319,.296),vec3(.487,.541,.616),.5+.5*n.y);
         for(int i=0;i<=${sourceCount};i++){
           Ray ray=illuminate(i,P);
           if(dot(ray.energy,ray.energy)<1.e-10)continue;
-          ray.energy*=mix(.084,1.,strandVisibility(i,P,outward,ray.direction,ray.span));
-          light+=shortLight(ray,n,outward,V,f,shine,shift);
+          float front=dot(n,ray.direction);
+          float open=smoothstep(-.12-.4*ray.span,.55,front)*clear;
+          if(open<.0005)continue;
+          open*=mix(.05,1.,strandVisibility(i,P,outward,ray.direction,ray.span));
+          if(i==${sourceCount})ray.energy*=vec3(.941,1.374,1.563);
+          // Its lamp, and through it the light of the skin it stands on, which lies in the shadow of the same hairs.
+          light+=ray.energy*open*(1.72*hairLight(hair,ray.direction,ray.span,crowd*(1.-along)/max(.3,front),0.,0.,0.)+hair.on*max(0.,front)*.548*exp(-crowd)*vec3(.42,.24,.16));
         }
+        light*=round_;
         #else
-        // A strand keeps one cuticle from root to tip: its own roughness,
-        // its own scale tilt, and a slow turn of the elliptic shaft that
-        // moves the highlight along it. Nothing here depends on the lens.
-        float turns=mix(9.,38.,detail.x);
-        float resolved=1.-smoothstep(.62,2.32,fwidth(along)*turns);
-        float twist=sin(6.2831853*detail.y+turns*along)*resolved;
-        float shift=(detail.y-.5)*.07+.025*twist;
-        // The ribbon stands for several hairs. Across it their scale
-        // tilts differ, which breaks a highlight into fine lines.
         // Close enough to tell them apart (two pixels each), every hair
-        // of the ribbon gets its own tilt and tone, and the seam between
+        // of the ribbon gets its own tone, and the seam between
         // two round shafts is darker than their crowns.
         float hairs=max(1.,min(floor(band.w+.5),floor(band.z*.5)));
         float across=(.5+.5*band.x)*hairs;
         float lane=floor(across);
         float apart=step(1.5,hairs);
         vec2 own=vec2(hash(vec2(lane+7.,97.*detail.y+13.*detail.x)),hash(vec2(lane+31.,53.*detail.y+29.*detail.x)));
-        shift+=(own.x-.5)*.05*apart;
         float crown=1.-abs(2.*fract(across)-1.);
         float relief=mix(1.,(.45+.75*sqrt(crown))*(.75+.5*own.y),apart);
-        float beta=mix(.13,.06,detail.x)*(1.6-.7*polish);
-        // Lustre z is the share of intact cuticle on this lock (0..2).
-        beta*=mix(1.25,.85,clamp(detail.z,0.,1.));
+        // One hair seen so close that it is several pixels wide is round too: its two edges turn away from the light and the lens.
+        relief*=mix(1.,.40+.90*sqrt(crown),(1.-apart)*smoothstep(1.6,4.,band.z));
         // One ribbon stands for several hairs that do not lie exactly
         // parallel. Their spread of direction widens the ribbon's lobes.
         // A pixel that holds a bend of the fibre holds all the directions
@@ -429,52 +378,34 @@ export function keratin(uniforms,key,rooted=false,filament=false){
         // curls far away break into single bright points.
         vec3 bendX=dFdx(f),bendY=dFdy(f);
         float bent=min(.03,(dot(bendX,bendX)+dot(bendY,bendY))/12.);
-        beta=sqrt(beta*beta+bundleSpread*bundleSpread+bent);
-        // The dye is what a deep mass of this hair returns, on the scale
-        // on which the skin's diffuse return is .548 of a fixture.
-        vec3 tone=min(vec3(.95),ink);
-        vec3 passage=pigmentPassage(tone);
+        Hair hair=hairAt(ink,-f,V,mix(${EPIC_HAIR.roughness.map(x=>x.toFixed(2))},own.x),mix(${EPIC_HAIR.specular.map(x=>x.toFixed(2))},own.y),bundleSpread*bundleSpread+bent);
         float air=opening.w;
         vec3 freeAxis=opening.xyz;
         freeAxis*=inversesqrt(max(.01,dot(freeAxis,freeAxis)));
         // Room light arrives from everywhere, so the mean opening is
         // exactly the share of it that reaches the fibre.
-        float layered=1.-smoothstep(.3,.75,air);
         vec3 room=mix(vec3(.346,.319,.296),vec3(.487,.541,.616),.5+.5*freeAxis.y);
-        vec3 light=ambient*air*room*pow(tone,vec3(.7))*pow(massDye,vec3(.3));
         vec4 slab=texture(depthSlab,cell);
         // The packet's opening already accounts for the hair within
         // 18 mm of the point. Read the depth above the place where that
         // reach ends, or the same hair would shade twice.
         vec3 outwardCells=(slab.xyz*2.-1.)*depthPerMetre*.018;
         slab.w=texture(depthSlab,cell+outwardCells).w;
-        float below=-${DEPTH_SCALE.toFixed(1)}*log(max(texture(depthBody,cell).r,.004));
+        float above=-${DEPTH_SCALE.toFixed(1)}*log(max(slab.w,.004)),local=1.-smoothstep(.45,.95,air);
+        vec3 light=ambient*room*hairRoom(hair,air*exp(-above));
+        // Which hairs of the outer layers are in the light: changes slowly along each hair. Hairs far below a point of the picture show their mean.
+        float stretch=along*7.+31.*detail.y,knot=floor(stretch),between=stretch-knot;
+        float luck=mix(hash(vec2(knot,173.*detail.y+61.*detail.x)),hash(vec2(knot+1.,173.*detail.y+61.*detail.x)),between*between*(3.-2.*between));
+        float apartness=smoothstep(.06,.25,band.z);
         for(int i=0;i<=${sourceCount};i++){
           Ray ray=illuminate(i,P);
           if(dot(ray.energy,ray.energy)<1.e-10)continue;
-          float open=throughLock(freeAxis,air,ray.direction,ray.span)
-            *exp(-hairBetween(ray.direction,slab,below))
-            *pastHead(ray.direction,ray.span)
-            *strandVisibility(i,P,outward,ray.direction,ray.span);
-          // A closed layer of hair takes light like any surface made of
-          // small scatterers: what one sees of it is lit by
-          // 2*mu_i/(mu_i+mu_v), mu the cosines of lamp and lens to the
-          // layer's open side (single scattering in a deep layer). This is
-          // what models a wave: bright where it turns to the lamp, dark
-          // in the trough, a little brighter along the outline. A fibre
-          // standing free has no layer and takes the lamp from any side.
-          float lit=max(0.,dot(freeAxis,ray.direction)+.25*ray.span);
-          float seen=max(.08,dot(freeAxis,V));
-          open*=mix(1.,min(1.7,2.*lit/(lit+seen)),layered);
+          float open=strandVisibility(i,P,outward,ray.direction,ray.span);
           if(open<.0005)continue;
-          // Light that crossed n fibres survived each with the fibre's
-          // forward passage: pale hair lets it in deeper, tinted.
-          // Only half of what passes a fibre keeps the lamp's direction.
-          vec3 arrive=pow(vec3(open),1.-.5*passage);
-          // The skin reads the portable lamp through this balance (see
-          // cabinIrradiance). Hair beside it has to see the same lamp.
+          float count=max(0.,i<4?hairsA[i]:i<8?hairsB[i-4]:hairsC);
+          // The skin reads the lamp on the table through this balance (see cabinIrradiance). Hair beside it has to see the same lamp.
           if(i==${sourceCount})ray.energy*=vec3(.941,1.374,1.563);
-          light+=relief*fibreLight(ray,V,f,beta,shift,passage,arrive,tone);
+          light+=relief*ray.energy*(open*1.72)*hairLight(hair,ray.direction,ray.span,count,local,fract(luck+.37*float(i)),apartness);
         }
         #endif
         #ifdef DEBUG_AIR
@@ -485,11 +416,12 @@ export function keratin(uniforms,key,rooted=false,filament=false){
         gl_FragColor=vec4(light,cover);
       }`
   });
-  coat.userData.ribbon=true;
+  coat.userData.ribbon=!(filament&&rooted);
+  coat.userData.filament=filament&&rooted;
   if(filament)coat.forceSinglePass=true;
   coat.onBeforeRender=renderer=>{
     renderer.getCurrentViewport(viewport);
     coat.uniforms.coverageSamples.value=renderer.getRenderTarget()?.samples??0;
   };
-  return coat;
+  return marksMatte(coat);
 }

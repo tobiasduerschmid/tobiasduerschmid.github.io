@@ -1,6 +1,6 @@
 // Portrait marks are angular offsets from each listener's chair, in metres and degrees.
 import * as T from '/three/three.module.js';
-import {vec,look} from './film-optics.mjs';
+import {vec,look,openingFor} from './film-optics.mjs';
 import {casting,seats} from './film-dialogue.mjs';
 import {fade,between} from './film-architect-camera.mjs';
 
@@ -63,7 +63,60 @@ function replyCamera(camera,frame,eyes,who,side,aim,lens){
   return true;
 }
 
+// The marks above were made with a short lens a metre from the face. A portrait is taken from farther away with a longer lens: the camera
+// goes back along the line on which it sees the eyes, so whoever looked into the lens still does. The angle narrows by as much, and the
+// camera turns by the degree or two that keep the eyes at their place: everything as far away as they are stays as large as it was.
+// Noses, cheeks and the room behind get the proportions of a portrait. Metres and degrees; `glass` is the radius of the
+// opening, one for all: the smaller the piece of the world in the picture, the larger the discs behind it.
+const portrait={angle:15.5,nearest:1.7,farthest:2.4,glass:.02,head:.25},near=.015;
+// The three signs in the window behind Sophia are what she asks about. They stay readable.
+const glasses={58:.002};
+// How far before the eyes the view begins. Elsewhere it begins where the short lens stood, so nothing new comes before the face; here
+// the table lamp or the tips of the light flowers would still stand in a corner, which the short lens left out.
+const clearance={3:.36,48:.36,56:.36,67:.36,71:.5,72:.5,74:.61};
+const halfAngle=degrees=>Math.tan(T.MathUtils.degToRad(degrees/2));
+/** How many times farther away than its mark the camera of shot NUMBER stands. */
+function retreat(number){
+  const [metres,fov]=replies[number]?[(replies[number][2]+replies[number][3])/2,replies[number][6]]:[coverageMarks[number][1],coverageMarks[number][3]];
+  return T.MathUtils.clamp(metres*halfAngle(fov)/halfAngle(portrait.angle),portrait.nearest,portrait.farthest)/metres;
+}
+// Trial, only with &frame=tight in the address: Sophia nearer in two shots, her face 48 % of the height of the picture as in clip 2.
+// Each row: size of the piece of the world against the usual frame, then where her eyes lie (0 the middle, 1 right or upper edge).
+// In "Then where are they?" the lamp is out of the picture at first; the frame opens onto it while she turns to it.
+const near48=new URLSearchParams(globalThis.location?.search??'').get('frame')==='tight';
+const closer={
+  3:()=>[.81,-.05,.15],
+  74:t=>{const open=fade(682.05,684.2,t);return [between(.68,.95,open),between(-.24,.15,open),between(.15,.1,open)];}
+};
+const ahead=vec(),kept=vec(),turn=new T.Quaternion();
+function fromAfar(camera,eyes,number,time){
+  const times=retreat(number),seen=ahead.copy(eyes).applyMatrix4(camera.matrixWorldInverse.copy(camera.matrixWorld).invert());
+  const before=-seen.z,after=before*times,clear=clearance[number];
+  const [scale,x,y]=near48&&closer[number]?.(time)||[1],half=before*halfAngle(camera.fov)*scale;
+  camera.position.sub(eyes).multiplyScalar(times).add(eyes);
+  // Where the eyes have to lie before the longer lens to be at the same place in the picture, and the turn from there to where they are.
+  if(x===undefined)kept.set(seen.x/times,seen.y/times,seen.z).normalize();
+  else kept.set(x*half*camera.aspect,y*half,-after).normalize();
+  camera.quaternion.multiply(turn.setFromUnitVectors(kept,seen.normalize()));
+  camera.updateMatrixWorld();
+  camera.fov=T.MathUtils.radToDeg(2*Math.atan(half/after));
+  camera.near=near+after-(clear??before);
+  camera.updateProjectionMatrix();
+  camera.userData.focus=after;
+  camera.userData.aperture=openingFor((glasses[number]??portrait.glass)/(2*half),after);
+  camera.userData.head=portrait.head;
+}
+
 export function coverage(camera,targets){
+  const marked=onMarks(camera,targets);
+  return frame=>{
+    camera.near=near;
+    camera.userData.head=0;
+    marked(frame);
+    if(frame.view==='single')fromAfar(camera,targets[casting[frame.person]],frame.number,frame.time);
+  };
+}
+function onMarks(camera,targets){
   const side=vec(),aim=vec(),lens=vec();
   return frame=>{
     const {time:t,number,seconds,duration,view,person}=frame;
@@ -84,7 +137,7 @@ export function coverage(camera,targets){
         aim.y+=.021*audience;
         aim.addScaledVector(side,.061*audience);
         look(camera,lens.toArray(),aim.toArray(),{fov:20.4-4.2*audience,aperture:.107,focus:lens.distanceTo(eyes)});
-      }else look(camera,lens.toArray(),aim.toArray(),{fov,aperture:number===2?.57:.23,focus:lens.distanceTo(eyes)});
+      }else look(camera,lens.toArray(),aim.toArray(),{fov,aperture:number===2?.3:.23,focus:lens.distanceTo(eyes)});
       return;
     }
     if(view==='table'){

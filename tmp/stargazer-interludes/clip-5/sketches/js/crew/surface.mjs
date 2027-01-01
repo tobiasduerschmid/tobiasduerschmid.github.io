@@ -4,6 +4,7 @@ import * as T from '/three/three.module.js';
 import {scattering} from './transport.mjs';
 import {vertexNormals} from './normals.mjs';
 import {deform} from './anatomy.mjs';
+import {markLids} from '../film-crew-margin.mjs';
 import {sophiaRelief} from './sophia-relief.mjs';
 
 export function face(meta,buf,materials){
@@ -39,15 +40,19 @@ export function face(meta,buf,materials){
     list.push(materials[slot]);
   }
   geo.setIndex(indices);
+  markLids(geo,meta);
   geo.setAttribute('normal',new T.BufferAttribute(new Float32Array(rest.length),3).setUsage(T.DynamicDrawUsage));
   vertexNormals(geo);
   geo.setAttribute('bindNormal',geo.attributes.normal.clone());
   const shapes=Object.entries(meta.shapes).map(([control,[idx,delta]])=>
     ({control,pair:control.startsWith('blink.')?control.slice(6):null,
-      indices:u16(idx),delta:new Int16Array(buf,...delta)}));
+      indices:ArrayBuffer.isView(idx)?idx:u16(idx),delta:ArrayBuffer.isView(delta)?delta:new Int16Array(buf,...delta)}));
   const spread=scattering(geo,u16(meta.components[0]),meta.teeth[0]);
   const mesh=new T.Mesh(geo,list);
   mesh.frustumCulled=false;
+  // How the rest shape moved after the hair was grown on it (crew/form.mjs).
+  mesh.userData.sinceHair=meta.sinceHair;
+  mesh.userData.sinceStrands=meta.sinceStrands;
   mesh.name=meta.name+' • Head';
   const relief=sophiaRelief(meta,geo.attributes);
   function finish(pose,frames,action){

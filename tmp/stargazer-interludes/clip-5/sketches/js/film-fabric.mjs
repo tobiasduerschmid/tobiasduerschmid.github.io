@@ -286,6 +286,8 @@ const fragmentShader=`
     #endif
     height+=(.0015+.0012*coated)*fold-.00048*seam+relief*crown;
     if(metal>0.)height=.000044*brush+.000071*dyeField-.000098*patina;
+    // Gilt is thin sheet over a former: worn, a little dented, never flat.
+    height+=brass*(.00034*(weather.r-.5)+.00016*(weather.g-.5));
     #ifdef GOLD_THREAD
       // Gold wire wound around a textile core. Filter the turns as the
       // camera pulls back so the braid keeps its colour without sparkling.
@@ -351,7 +353,7 @@ const fragmentShader=`
     // The rubbed top of the graphite ring is smoother than its underside.
     float polish=seal*smoothstep(.07,.76,N.y);
     float graphite=.184*seal-.064*polish+.073*seal*(weather.r-.5);
-    float gloss=clamp(rough*rough+.066*patina+.062*dyeField-.21*glaze+graphite+.054*brush+.052*gilt,.035,.94);
+    float gloss=clamp(rough*rough*(1.-.34*brass)+.066*patina+.062*dyeField-.21*glaze+graphite+.054*brush+.052*gilt,.035,.94);
     float nv=max(.035,dot(micro,V));
     vec3 reflectance=mix(vec3(.042-.034*fibre+.014*glaze),pigment,metal);
     // Account for the finite radius of each fixture. The coat’s tiny
@@ -384,7 +386,7 @@ const fragmentShader=`
       float rim=pow(1.-clamp(lh,0.,1.),5.);
       vec3 fresnel=mix(reflectance,vec3(.71),rim);
       vec3 reflection=fresnel*distribution*shadow*nl*(.79-.39*fibre);
-      reflection*=1.-.84*seal-.35*brass-.145*gilt;
+      reflection*=1.-.84*seal-.05*brass;
       float lint=(fuzz+(.019+.014*nap+.023*roll)*rim*fibre)*(.048+1.24*mean);
       lint+=.011*glaze*edge*mean;
       // Fibres on top of a thread pick up the grazes across its axis.
@@ -431,7 +433,7 @@ const fragmentShader=`
       specular+=metal*ambient*pigment*(.27+.37*flats)*vec3(.91,.98,1.);
     #endif
     float visible=mix(sqrt(occlusion),occlusion,.62);
-    vec3 colour=pigment*diffuse*(1.-metal*.82)*occlusion+specular*visible;
+    vec3 colour=pigment*diffuse*(1.-metal*(.82+.13*brass))*occlusion+specular*visible;
     colour*=chinShade(localCut);
     gl_FragColor=vec4(max(vec3(.0),colour),1.);
   }`;
@@ -442,6 +444,8 @@ const stains={'Fired canvas':.87,'Flight twill':.62,Linen:.54,'Midnight wool':.0
 
 export function finish(part,master,light,tile,key,skin,yarn){
   const dye=new T.Color(...part.colour);
+  // The tunic's double seams are sewn in its own midnight thread, a shade above the wool.
+  if(key==='captain'&&part.name==='Double topstitch')dye.multiplyScalar(.5);
   const braid=key==='captain'&&['Gilt edging','Brass','Brushed brass'].includes(part.name);
   const rank=braid&&part.name==='Gilt edging';
   const roughness=braid?(rank ? .67 : .56):part.roughness;

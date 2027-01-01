@@ -7,12 +7,16 @@
 // and shortest towards the nose, where the last sixth of the lid has none;
 // a shaft is about a tenth of a millimetre thick and runs out into a point;
 // about one in seven is a short one that is still growing. An upper lash
-// leaves the rim forwards and a little down, then curls up; towards the
-// temple it sweeps outwards more than up. Lower lashes point down and out.
+// leaves the rim forwards and down, then curls up; towards the
+// temple it sweeps outwards more than up. Lower lashes start down along the lid and bend forwards.
 // Neighbours are not parallel, so some cross. And lashes that touch stay
 // together (skin oil, tears): two to five lean into one point, which is
 // why a lash line seen from a metre away is a row of fine spikes and not
 // an even fringe.
+//
+// Sophia, measured: 147 upper lashes a lid in Asian women of 20 to 29, thicker, lying lower and curling less than Caucasian ones (Na 2006,
+// Br J Dermatol 155:1170); mean length 7.5 mm above, 5.6 mm below, four tenths as dense below as above, three of four curled, all lower ones
+// curled (Kikuchi 2015, Global Dermatology, Japanese women); 79 to 99 µm thick in Epic's scanned lashes. Longest about a third of the eye's width.
 function margin(points,loop,upper){
   const edges=[],half=loop.length/2;
   let length=0;
@@ -33,17 +37,24 @@ function margin(points,loop,upper){
 // The person's own lashes: count, length (m) at the longest place, the
 // pitch at which a lash leaves the rim and the pitch its tip reaches
 // (degrees above the horizontal), and the radius of a shaft at its root (m).
+// `outer` is the pitch of the tips at the temple: there a lash sweeps outwards rather than up.
 export const lashes={
-  sophia: {upper:{count:104,length:.0084,leave:-10,reach:46,radius:.000058},lower:{count:52,length:.0050,leave:-30,reach:-52,radius:.000040}},
-  mara:   {upper:{count:128,length:.0106,leave:-5, reach:68,radius:.000066},lower:{count:66,length:.0064,leave:-28,reach:-58,radius:.000046}},
-  malik:  {upper:{count:102,length:.0080,leave:-8, reach:50,radius:.000060},lower:{count:54,length:.0054,leave:-28,reach:-55,radius:.000042}},
-  captain:{upper:{count:90, length:.0074,leave:-12,reach:36,radius:.000054},lower:{count:48,length:.0048,leave:-30,reach:-50,radius:.000038}}
+  sophia: {upper:{count:150,length:.0104,leave:-22,reach:80,outer:2,radius:.000043,fan:[-16,80],wild:1},lower:{count:62,length:.0076,leave:-66,reach:-30,radius:.000030,fan:[-26,62],wild:1}},
+  mara:   {upper:{count:128,length:.0102,leave:-22,reach:76,outer:34,radius:.000078},lower:{count:46,length:.0056,leave:-54,reach:-16,radius:.000050}},
+  malik:  {upper:{count:108,length:.0080,leave:-24,reach:62,outer:20,radius:.000072},lower:{count:36,length:.0045,leave:-52,reach:-14,radius:.000040}},
+  captain:{upper:{count:66, length:.0064,leave:-32,reach:34,outer:4,radius:.000058},lower:{count:28,length:.0036,leave:-50,reach:-16,radius:.000036}}
 };
 
 const rad=Math.PI/180;
 
+// A slow uneven wave along the lid, about -1 to 1: its three channels change density, length and direction of whole tufts.
+function wave(random){
+  const terms=[0,1,2].map(()=>[5,9,14].map(f=>[f*(.8+.5*random()),6.283*random()]));
+  return (x,channel)=>terms[channel].reduce((sum,[f,phase])=>sum+Math.sin(6.283*f*x+phase),0)/2;
+}
+
 // Lashes per point: women's longer lashes meet more often.
-const gathering={sophia:3.4,mara:3.8,malik:2.6,captain:2.4};
+const gathering={sophia:3.8,mara:3.2,malik:2.8,captain:2.2};
 
 export function follicles(key,rings,points){
   let seed=143;
@@ -55,42 +66,47 @@ export function follicles(key,rings,points){
     const sign=side?1:-1;
     for(const upper of [true,false]){
       const root=margin(points,rings[side],upper);
-      const {count,length:longest,leave,reach,radius}=upper?style.upper:style.lower;
+      const {count,length:longest,leave,reach,outer:atTemple=reach,radius,fan:span=upper?[-18,38]:[-10,32],wild=0}=upper?style.upper:style.lower;
+      const sway=wild?wave(random):()=>0;
       for(let j=0;j<count;j++){
         // Fraction of the way from the nasal to the temporal corner.
-        const out=(upper?.15:.2)+(upper?.82:.75)*(j+random())/count;
+        // WILD: they stand thicker here and thinner there, and whole tufts lean another way or stay short.
+        const even=(j+random())/count;
+        const out=(upper?.15:.2)+(upper?.82:.75)*(even+wild*.035*sway(even,0)*Math.sin(Math.PI*even));
         const t=side?out:1-out;
-        const middle=Math.exp(-(((out-.6)/.33)**2));
+        const middle=Math.exp(-(((out-(wild?.70:.6))/(wild?.36:.33))**2));
         const short=random()<.14;
-        const length=longest*(.45+.55*middle)*(.8+.28*random())*(short?.36+.26*random():1);
+        const length=longest*(.45+.55*middle)*(wild?.62+.48*random():.42+.75*random())*(short?.36+.26*random():1)*(1+wild*.24*sway(even,1));
         const outer=out*out;
         // Yaw towards the temple (degrees): the row fans out from the nose.
-        const fan=upper?-18+56*out:-10+42*out;
-        const yaw=fan+7*noise();
-        const yawTip=yaw+(upper?14:8)*(out-.3)+9*noise();
-        const pitch=leave+6*noise();
-        const pitchTip=reach+(upper?-14*outer:6*outer)+(upper?11:9)*noise();
+        const fan=span[0]+span[1]*out+wild*(upper?9:16)*sway(even,2);
+        const yaw=fan+(upper?7:12)*noise();
+        const yawTip=yaw+(upper?14:8+wild*34)*(out-.3)+(upper?9:15+wild*14)*noise();
+        const pitch=leave+9*noise();
+        const pitchTip=reach+(upper?(atTemple-reach)*outer*outer:6*outer)+(upper?19:20)*noise();
         // Two or three rows across a millimetre of rim.
-        const row=random();
-        const thickness=radius*(.8+.4*random())*(short?.72:1);
+        const seat=random();
+        const thickness=radius*(.8+.4*random())*(short?.72:1)*(wild?.6+.4*Math.min(1,Math.max(0,(out-.15)/.3)):1);
         const hinge=upper?1.26+.15*Math.pow(Math.sin(Math.PI*t),.49)-.16*out:0;
         strands.push({...root(.02+.96*t),length,upper,hinge,sign,yaw,yawTip,pitch,pitchTip,
-          row:upper?[0,.0007*row,-.0002*row]:[0,-.0005*row,-.0001*row],
+          row:upper?[0,(wild?.0013:.0008)*seat-(wild?.0002:0),-.0002*seat]:[0,-.0005*seat,-.0001*seat],
           thickness,tone:.85+.3*random(),bend:(pitchTip-pitch)/90});
       }
       // Gather neighbours along the rim into points. The longest of a
       // group leads; the others lean to it, the more the nearer their tip.
       const row=strands.slice(-count);
-      const mean=(gathering[key]??2.5)*(upper?1:.75);
+      const mean=(gathering[key]??2.5)*(upper?1:.55);
       for(let from=0;from<count;){
-        const size=Math.max(1,Math.min(count-from,Math.round(mean+1.6*noise())));
+        const size=Math.max(1,Math.min(count-from,Math.round(mean+2.2*noise())));
         const group=row.slice(from,from+size);
         const leader=group.reduce((a,b)=>b.length>a.length?b:a);
         const at=place(points,leader);
         for(const strand of group){
           if(strand===leader)continue;
           const own=place(points,strand);
-          strand.gather={leader,offset:at.map((x,i)=>x-own[i]),pull:.62+.3*random()};
+          // Lashes standing more than a millimetre apart do not meet: pulled together they bent sideways at their roots.
+          const offset=at.map((x,i)=>x-own[i]),near=wild?Math.max(0,1-Math.hypot(...offset)/.0016):1;
+          strand.gather={leader,offset,pull:((wild?.3:.7)+(wild?.66:.28)*random())*near};
         }
         from+=size;
       }

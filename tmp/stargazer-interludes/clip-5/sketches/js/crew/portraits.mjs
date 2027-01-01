@@ -35,7 +35,7 @@ const limits={
   sophia: {muscles:{lift:.27,cheek:.3,question:.36,sink:.16,resolve:.24,breathe:.3},brow:.28,lids:{wide:[.15,.16],squint:[.05,.08]}},
   mara:   {muscles:{lift:.3,cheek:.28,question:.4,sink:.14,resolve:.24,breathe:.3},brow:.3,lids:{wide:[.15,.12],squint:[.06,.08]}},
   malik:  {muscles:{lift:.3,cheek:.26,question:.4,sink:.14,resolve:.22,breathe:.3},brow:.28,lids:{wide:[.12,.16],squint:[.06,.07]}},
-  captain:{muscles:{lift:.24,cheek:.24,question:.32,sink:.12,resolve:.26,breathe:.3},brow:.28,lids:{wide:[.1,.1],squint:[.06,.07]}}
+  captain:{muscles:{lift:.24,cheek:.24,question:.32,sink:.12,resolve:.26,breathe:.3},brow:.18,lids:{wide:[.06,.12],squint:[.07,.03]}}
 };
 export const faceLimits=key=>limits[key];
 

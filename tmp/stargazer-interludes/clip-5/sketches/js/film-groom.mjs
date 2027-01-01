@@ -6,9 +6,14 @@ import {coatFor} from './film-facial-fibres.mjs';
 import {strands} from './film-groom-strands.mjs';
 import {dressingLight,keratin,windowLight} from './film-groom-light.mjs';
 import {attachedToSkin} from './film-groom-binding.mjs';
-import {hairDepth} from './film-groom-depth.mjs';
+import {carriedBySkin,onProcessor} from './film-groom-roots.mjs';
+import {crewLights} from './film-crew-light.mjs';
+import {hairDepth,hairField} from './film-groom-depth.mjs';
+import {neckField,tendrilShade} from './film-groom-shade.mjs';
 
 const cast=new Set(['sophia','mara','malik','captain']);
+// Hair piled up on the head sways a little as one: the share at its outer end. A tied knot hardly does, cropped hair not at all.
+const bulk={sophia:.07,mara:.22,malik:0,captain:0};
 
 // Communication gear a scene can take off: every hardware part whose name
 // (the text before " • side") is listed here. Jewellery (Mara's nose stud,
@@ -105,19 +110,62 @@ export async function groom(key,{master=false,light,gear=true}={},assets=default
   shell.geometry.dispose();
   uniforms.skullCentre={value:skull.centre};
   uniforms.skullRadii={value:skull.radii};
+  const hang=new T.Vector4(0,0,0,skull.centre.y-.05);
+  uniforms.hang={value:hang};
+  // What loose hair and its shadow follow (crew/follow.mjs) and meet (film-groom-shade.mjs).
+  const trail=new T.Matrix4(),back=new T.Matrix4();
+  const strongest=new T.Vector3(),neck=neckField(hang.w);
+  uniforms.skinRound={value:neck.texture};
+  uniforms.neckAxis={value:neck.axis};
+  uniforms.trail={value:trail};
+  uniforms.bulk={value:bulk[key]};
+  // Rooted hair is carried by the graphics card; the few hard things on the skin (Mara's nose stud) by the processor.
+  const carrier=onProcessor()?null:carriedBySkin(uniforms);
   const hair=keratin(uniforms,key);
   const beard=keratin(uniforms,key,true);
   // Lone hairs (locks the packet marks "thin") are blended lines with the
   // same light as the mass, sharing its measured fields.
   const wisp=keratin(uniforms,key,false,true);
-  for(const name of ['massDye','depthSlab','depthBody','depthLower','depthPerMetre','bundleSpread'])wisp.uniforms[name]=hair.uniforms[name];
-  const coats={hair,beard,wisp};
+  for(const name of ['hairField','fieldLower','fieldPerMetre','depthSlab','depthBody','depthLower','depthPerMetre','bundleSpread'])wisp.uniforms[name]=hair.uniforms[name];
+  const coats={hair,beard,wisp,whisker:keratin(uniforms,key,true,true)};
   group.userData.dim=dim;
   const materials=new Map();
   const skin=attachedToSkin();
-  group.userData.express=skin.express;
+  // Lone hairs throw their shadow away from the strongest lamp before the face.
+  const key_=new T.Vector3(),ray=new T.Vector3(),turn=new T.Matrix4();
+  const down=new T.Vector3();
+  group.userData.follows=meta.locks.some(lock=>lock.thin&&lock.surface===undefined);
+  let field,filled=false;
+  group.userData.express=(mesh,delta,trailing)=>{
+    if(!filled&&mesh.geometry.getAttribute('rest')){filled=true;field.fillHead(mesh,hang.w-.045);}
+    if(trailing)trail.copy(delta).invert().multiply(trailing);
+    else trail.identity();
+    for(const i of [0,5,10,15])trail.elements[i]--;
+    group.updateWorldMatrix(true,false);
+    turn.copy(group.matrixWorld).invert();
+    down.set(0,-1,0).transformDirection(turn);
+    down.y+=1;
+    down.clampLength(0,.6);
+    hang.set(down.x,down.y,down.z,hang.w);
+    const free={hang,centre:skull.centre,trail};
+    if(group.userData.follows)neck.update(mesh,back.copy(delta).invert());
+    carrier?.express(mesh,delta);
+    if(!light)return skin.express(mesh,delta,null,free);
+    const {fixture,flux}=crewLights(light);
+    let best=0;
+    fixture.forEach((lamp,i)=>{
+      const power=flux[i].x+flux[i].y+flux[i].z;
+      if(!(power>0))return;
+      ray.set(lamp.x,lamp.y,lamp.z).applyMatrix4(turn).sub(uniforms.center.value);
+      const front=ray.z/ray.length(),share=power/(ray.lengthSq()+.06)*Math.max(0,front+.35);
+      if(share>best){best=share;key_.copy(ray).normalize();}
+    });
+    if(best)strongest.copy(key_);
+    else strongest.set(0,0,0);
+    skin.express(mesh,delta,best?key_:null,free);
+  };
   function add(obj,record){
-    skin.bind(obj,record,bytes);
+    (carrier&&record.m&&record.surface!==undefined?carrier:skin).bind(obj,record,bytes);
     group.add(obj);
   }
   // Without gear its parts are never built: nothing of them is drawn,
@@ -127,33 +175,42 @@ export async function groom(key,{master=false,light,gear=true}={},assets=default
     add(fit(meta,part,bytes,materials,uniforms),part);
   }
   group.userData.gear=gear;
-  // Mean pigment of the free hair, weighted by the length drawn.
-  const mass=new T.Vector3(),dye=new T.Vector3();
-  let weight=0;
   const free=[];
   for(const lock of meta.locks){
     // A lock marked "on" lies as the gear presses it and is drawn only
     // with the gear, one marked "off" is its free twin (hair shape's mark).
     if(lock.gear&&lock.gear!==(gear?'on':'off'))continue;
+    if(lock.name==='Contact shade'&&lock.m===2&&!lock.free)continue;     // the first form of it stayed behind on a turning neck
+    // Its second form (underHair in film-groom-binding.mjs) has never been seen: the normals it writes are rounded to nothing, so its
+    // lines have no width. Mending that would darken the skin under every fringe, so it is left out here until somebody decides for it.
+    if(lock.free&&carrier)continue;
     const material=coatFor(lock,coats,uniforms);
     const obj=strands(meta,lock,bytes,material);
+    if(material===coats.shade)obj.renderOrder=-1;   // on the skin, before the hairs over it
     add(obj,lock);
     if(material!==hair&&material!==wisp)continue;
     free.push(obj);
-    const colours=obj.geometry.getAttribute('dye');
-    const step=Math.max(1,Math.floor(colours.count/4096));
-    for(let i=0;i<colours.count;i+=step){
-      mass.add(dye.fromBufferAttribute(colours,i));
-      weight++;
-    }
   }
-  if(weight)hair.uniforms.massDye.value.copy(mass.divideScalar(weight));
+  // Dense hair in master quality is more work than the graphics card gives to one piece of a picture: hand it over lock by lock.
+  if(master)for(const obj of group.children){
+    if(!obj.geometry.getAttribute('dye'))continue;
+    const own=obj.onBeforeRender;
+    obj.onBeforeRender=function(renderer,...rest){renderer.getContext().flush();own.call(this,renderer,...rest);};
+  }
+  const lone=group.children.filter(obj=>obj.geometry.getAttribute('loose'));
+  skin.loosen(lone);
+  const shadow=tendrilShade(lone.filter(obj=>obj.name==='Fringe'),hang.w,uniforms,strongest);
+  if(shadow)group.add(shadow);
   const depth=hairDepth(free);
   hair.uniforms.depthSlab.value=depth.slab;
   hair.uniforms.depthBody.value=depth.body;
   hair.uniforms.depthLower.value.copy(depth.lower);
   hair.uniforms.depthPerMetre.value.copy(depth.perMetre);
-  group.userData.disposeHairDepth=()=>{depth.slab.dispose();depth.body.dispose();};
+  field=hairField(free);
+  hair.uniforms.hairField.value=field.texture;
+  hair.uniforms.fieldLower.value.copy(field.lower);
+  hair.uniforms.fieldPerMetre.value.copy(field.perMetre);
+  group.userData.disposeHairDepth=()=>{field.texture.dispose();depth.slab.dispose();depth.body.dispose();neck.texture.dispose();carrier?.dispose();};
   // The hairs a ribbon stands for lie some ten degrees apart in a combed
   // lock (more of them, and so a wider spread, in the live packets).
   hair.uniforms.bundleSpread.value=Number(new URLSearchParams(globalThis.location?.search).get('spread')??.05);

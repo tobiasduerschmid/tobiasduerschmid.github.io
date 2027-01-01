@@ -9,6 +9,84 @@ import * as T from '/three/three.module.js';
 import {DEPTH_SCALE,RADIUS_SCALE} from './film-groom-light.mjs';
 
 const PITCH=.004;      // metres per cell
+const FINE=.002;       // and of the field that each lamp's way is followed through
+
+// How many hairs lie between a point of the groom and each lamp: the opacity a deep opacity map keeps per lamp (Yuksel & Keyser 2008), read here
+// from one field for all lamps, as Unreal reads its voxels. The field is hair area per volume at 2 mm, so a sum along the way to the lamp is a
+// number of hairs. Steps grow with the distance and read coarser levels: near the point single locks count, farther off only the mass.
+// It runs per point of a strand, not per point of the picture.
+const STEPS=[.003,.0045,.0065,.009,.012,.016,.021,.028,.037,.05,.085,.13];      // ends of the steps, metres; the first is what the hair's own lock hides from itself
+export const hairsOnTheWay=`
+  uniform mediump sampler3D hairField;
+  uniform vec3 fieldLower,fieldPerMetre;
+  float hairsOnTheWay(vec3 from,vec3 way){
+    float hairs=0.;
+    ${STEPS.slice(1).map((end,k)=>{
+      const begin=STEPS[k],length=end-begin,level=Math.max(0,Math.log2(length/FINE)-2);
+      return `hairs+=${length.toFixed(5)}*textureLod(hairField,(from+way*${(.5*(begin+end)).toFixed(5)}-fieldLower)*fieldPerMetre,${level.toFixed(2)}).r;`;
+    }).join('\n    ')}
+    return hairs*.785;       // a way crosses hairs of every direction: the mean sine of the angle between them is pi/4
+  }`;
+
+/** Hair area per volume (1/m) on a grid of 2 mm, with its coarser levels. */
+export function hairField(meshes){
+  const box=new T.Box3();
+  for(const mesh of meshes){mesh.geometry.computeBoundingBox();box.union(mesh.geometry.boundingBox);}
+  box.expandByScalar(8*FINE);
+  const extent=box.getSize(new T.Vector3()),[nx,ny,nz]=[extent.x,extent.y,extent.z].map(e=>8*Math.ceil(e/FINE/8)),sum=new Float32Array(nx*ny*nz);
+  const {x:x0,y:y0,z:z0}=box.min,each=2/32767*RADIUS_SCALE/FINE**3;
+  for(const mesh of meshes){
+    const p=mesh.geometry.getAttribute('position').array,r=mesh.geometry.getAttribute('signedRadius').array,m=mesh.userData.samples,count=p.length/6;
+    for(let k=0;k<count;k++){
+      if(k%m===m-1)continue;
+      const a=6*k,x=.5*(p[a]+p[a+3]),y=.5*(p[a+1]+p[a+4]),z=.5*(p[a+2]+p[a+5]);
+      const u=.5*(p[a+6]+p[a+9])-x,v=.5*(p[a+7]+p[a+10])-y,w=.5*(p[a+8]+p[a+11])-z,length=Math.sqrt(u*u+v*v+w*w);
+      const pieces=Math.ceil(length/FINE),part=Math.abs(r[2*k])*each*length/pieces;
+      for(let q=0;q<pieces;q++){
+        const t=(q+.5)/pieces;
+        sum[((x+u*t-x0)/FINE|0)+nx*(((y+v*t-y0)/FINE|0)+ny*((z+w*t-z0)/FINE|0))]+=part;
+      }
+    }
+  }
+  const half=new Uint16Array(sum.length);
+  for(let c=0;c<sum.length;c++)if(sum[c])half[c]=T.DataUtils.toHalfFloat(Math.min(6e4,sum[c]));
+  const texture=new T.Data3DTexture(half,nx,ny,nz);
+  texture.format=T.RedFormat;
+  texture.type=T.HalfFloatType;
+  texture.minFilter=T.LinearMipmapLinearFilter;
+  texture.magFilter=T.LinearFilter;
+  texture.wrapS=texture.wrapT=texture.wrapR=T.ClampToEdgeWrapping;
+  texture.generateMipmaps=true;
+  texture.needsUpdate=true;
+  // Head: the skin of the face at rest (crew/surface.mjs). Its inside is filled, so a lamp behind the head has the head to cross and not
+  // only hair. Each row of cells from ear to ear is full between its outermost skin points, a little inside them. The ears
+  // stand off the head: only their own cells are filled.
+  function fillHead(head,lowest){
+    const {rest,pinna}=head.geometry.attributes,index=head.geometry.index.array,left=new Float32Array(ny*nz).fill(1e3),right=new Float32Array(ny*nz).fill(-1e3);
+    const skin=i=>i<24049&&rest.getY(i)>lowest,ear=i=>pinna&&pinna.getX(i)>.05,full=T.DataUtils.toHalfFloat(4000);
+    for(let t=0;t<index.length;t+=3){
+      const a=index[t],b=index[t+1],c=index[t+2];
+      if(!skin(a)||!skin(b)||!skin(c))continue;
+      const pinnate=ear(a)&&ear(b)&&ear(c);
+      if(!pinnate&&(ear(a)||ear(b)||ear(c)))continue;
+      const at=(axis,i)=>rest.array[3*i+axis],size=Math.max(...[1,2].map(k=>Math.max(at(k,a),at(k,b),at(k,c))-Math.min(at(k,a),at(k,b),at(k,c)))),n=Math.ceil(1.5*size/FINE)+1;
+      for(let i=0;i<=n;i++)for(let j=0;j<=n-i;j++){
+        const u=i/n,v=j/n,w=1-u-v,mix=axis=>u*at(axis,a)+v*at(axis,b)+w*at(axis,c);
+        const row=Math.floor((mix(1)-y0)/FINE),layer=Math.floor((mix(2)-z0)/FINE);
+        if(row<0||row>=ny||layer<0||layer>=nz)continue;
+        const cell=row+ny*layer,x=mix(0);
+        if(pinnate){half[Math.floor((x-x0)/FINE)+nx*cell]=full;continue;}
+        left[cell]=Math.min(left[cell],x);right[cell]=Math.max(right[cell],x);
+      }
+    }
+    for(let l=0;l<nz;l++)for(let r=0;r<ny;r++){
+      const cell=r+ny*l,from=Math.ceil((left[cell]+.003-x0)/FINE),to=Math.floor((right[cell]-.003-x0)/FINE);
+      for(let i=Math.max(0,from);i<Math.min(nx,to);i++)half[i+nx*(r+ny*l)]=full;
+    }
+    texture.needsUpdate=true;
+  }
+  return {texture,fillHead,lower:box.min.clone(),perMetre:new T.Vector3(1/(nx*FINE),1/(ny*FINE),1/(nz*FINE))};
+}
 
 // Hair area per volume (1/m): the optical depth of a metre of this hair for
 // light that crosses the fibres. Each sample of a strand stands for the

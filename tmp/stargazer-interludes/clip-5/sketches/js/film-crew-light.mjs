@@ -78,6 +78,9 @@ function lightBank(light){
   function refresh(){
     dim();
     refreshFixtures(arrays,light.directors??bench);
+    // The portable lamp has no entry of its own in the list: its place holds how softly its light falls off close by. On the
+    // table .13 (nearly even over a person); `light.lampFloor` near 0 is the true inverse square of a lamp held in the hand.
+    arrays.fixture[sourceCount].w=light.lampFloor??.13;
   }
   return {fixture:arrays.fixture,flux:arrays.flux,uniforms,dim,refresh};
 }
@@ -157,7 +160,7 @@ export const emitters=`
     // Short baffles behind the nearby seats intercept the blue spots
     // before their cones can illuminate the opposite side of the table.
     if(reachSq[i]>0.)watts*=1.-smoothstep(.417*reachSq[i],reachSq[i],distance2);
-    float softening=portable?.13:.055;
+    float softening=portable?fixture[i].w:.055;
     float divisor=distance2+radius*radius+softening;
     return Ray(delta*inversesqrt(distance2),watts/divisor,radius*inversesqrt(divisor));
   }
@@ -166,8 +169,17 @@ export const emitters=`
 export const sources=emitters+lampOcclusion+`
   // A broad diffuse term transports a little red farther past the light's
   // terminator. Integrate the apparent size of each fixture in the same pass.
+  #ifdef FLESH
+    uniform vec3 fleshSigma,fleshBroad;
+  #endif
   vec3 throughSkin(float incidence,float spread){
-    vec3 sigma=vec3(.358,.312,.293)+spread*.38;
+    #ifdef FLESH
+      // Close to measured skin: red travels millimetres past the shadow edge, green and blue hardly at all. Together with a
+      // finished skin map (round 4) this gives cheekbones, nose and jaw their edges back.
+      vec3 sigma=fleshSigma+spread*.3;
+    #else
+      vec3 sigma=vec3(.358,.312,.293)+spread*.38;
+    #endif
     vec3 width=sigma*sigma;
     return smoothstep(-.62,-.03,incidence)*(incidence+sqrt(incidence*incidence+width))/(1.+sqrt(1.+width));
   }
@@ -212,7 +224,11 @@ export const sources=emitters+lampOcclusion+`
     float turn=sqrt(max(.0,1.-dot(mean,mean)));
     vec3 shallow=throughSkin(cosine,span);
     vec3 broad=throughSkin(dot(mean,direction),span+1.23*turn);
-    return mix(shallow,broad,vec3(.687,.399,.286));
+    #ifdef FLESH
+      return mix(shallow,broad,fleshBroad);
+    #else
+      return mix(shallow,broad,vec3(.687,.399,.286));
+    #endif
   }
   vec3 cabinIrradiance(vec3 n,vec3 micro,vec3 v,float wet,float fibre,vec3 mean,vec3 throughEar,float padArea,vec3 padDirection,
       vec3 forward,out vec3 dome,out vec3 spec){

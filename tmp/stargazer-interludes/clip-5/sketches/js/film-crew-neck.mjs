@@ -178,15 +178,25 @@ export const throatSurface=`
     float fine=1.-smoothstep(.173,.602,pixel);
     float thread=throatShape.w*fine*(.31*woven+.69*pore);
     float trust;
+    #ifdef FLESH
+      // The skin map carries the neck's own lines and pores. The front painting read here again brought its tendrils and its
+      // collar's shade back as colour on the neck, and the woven grain read as a regular pattern of scales.
+      float detail=0.;
+      thread*=.25;
+      folds*=.55;
+      contour.y*=.5;
+    #else
     float detail=skinGrain(pixel,trust);
     thread*=mix(1.12,.89,trust);
+    #endif
     outSkin.mask=mask;
     outSkin.relief=.001*mask*(.109*contour.x-.027*folds+.01*thread+.016*detail);
     outSkin.pigment=1.+mask*(.47*contour.y-.081*folds+.039*warp+
        .077*thread+.73*neckFinish.y*detail);
     // Both portrait exposures measure the same mark just under the jaw.
-    vec3 dotOffset=q-vec3(-14.65296,45.43736,69.40024);
-    float r=length(dotOffset*vec3(.92,.98,.87));
+    // Depth counts little: the mark stays when the throat's shape is corrected by a millimetre or two.
+    vec3 dotOffset=q-vec3(-14.3,46.8,67.3);
+    float r=length(dotOffset*vec3(.92,.98,.2));
     float fuzz=clamp(.18+.49*pixel,.21,1.62);
     outSkin.original=max(.78*mask,beautySpot*(1.-smoothstep(2.7,5.3,r)));
     outSkin.mark=beautySpot*(1.-smoothstep(.63-fuzz,.63+fuzz,r))*min(1.,.94/fuzz);

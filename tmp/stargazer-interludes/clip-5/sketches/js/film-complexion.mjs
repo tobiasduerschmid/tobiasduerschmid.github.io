@@ -7,18 +7,21 @@ import { tissueFields, microstructure, skinDisplacement } from './crew/relief.mj
 import { strainResponse } from './crew/deformation.mjs';
 import { tearContact,wetlineVertex } from './crew/wet-line.mjs';
 import { lidProfile } from './crew/lids.mjs';
+import { fitCanthi } from './crew/canthus.mjs';
 import { captureFields, captureConfidence } from './crew/reflectometry.mjs';
 import { cartilage } from './film-crew-nose.mjs';
 import { tearMargin } from './film-crew-margin.mjs';
 import { ocularMaterial, prepareCornea } from './film-crew-ocular.mjs';
 import { oralMaterial, lipOpening } from './film-enamel.mjs';
 import { filmCurve } from '/js/light-curve.mjs';
-import { castShadows } from './film-crew-shadow.mjs';
+import { castShadows,pictureWidth } from './film-crew-shadow.mjs';
 import { foldControls, expressionFolds } from './film-crew-folds.mjs';
+import { ownWrinkles } from './rig/wrinkles.mjs';
 import { neckControls, throatSurface } from './film-crew-neck.mjs';
 import { castContact, contactUniforms } from './film-crew-contact.mjs';
 import { pigmentProfile, crewLights, calibration, reflectance, sourceCount, sources } from './film-crew-light.mjs';
 import { chartVertex, chartFragment } from './crew/skin-map.mjs';
+import { layered, layeredSkin, skinLight } from './crew/skin-layers.mjs';
 
 const vertexShader=`
   attribute vec4 features;
@@ -120,7 +123,11 @@ const skin=`
   ${lighting}
   ${filmCurve}
   uniform sampler2D pigment,second,bodyTone;
-  uniform float piercing,lipMoisture,earShade,cheekBloom,cheekPad;
+  uniform vec3 bodyColour;
+  #ifdef FLESH
+    uniform float fleshTinge,fleshLimit,fleshDetail,fleshSheen,fleshNeck,fleshCap;
+  #endif
+  uniform float piercing,lipMoisture,earShade,cheekBloom,cheekPad,reliefTilt;
   uniform vec3 orbit,jaw,nose,bite,ala;
   ${sources}
   ${reflectance}
@@ -133,9 +140,10 @@ const skin=`
   ${tearMargin}
   ${expressionFolds}
   ${throatSurface}
-  uniform float studioHair,lidClosure;
+  uniform float studioHair;
   ${captureConfidence}
   ${chartFragment}
+  ${ownWrinkles}
   ${dermis}
   ${sampledDermis}
   ${microstructure}
@@ -203,8 +211,17 @@ const skin=`
     vec3 X=dFdx(P),Y=dFdy(P),s=cross(Y,n),t=cross(n,X);
     float determinant=dot(X,s);
     compression=skinCompression(1000.*footprint,fleck-.5);
+    #ifdef SKIN_LINES
+      // The scanned wrinkles carry the lines; of the drawn ones only a soft hollow stays under them.
+      compression*=.4;
+    #endif
     throat=neckSurface(1000.*footprint);
-    float bump=.000021*height-.000093*compression+throat.relief+layer.height+.000061*relief;
+    float bump=.000021*height-.000093*compression+throat.relief
+    #ifdef FLESH
+      *fleshNeck
+    #endif
+      +layer.height+.000061*relief;
+    if(st.x<1.)bump+=lidCrepe(1000.*footprint);
     measured=0.;
     #ifndef HAND_FINISH
     #ifdef SKIN_MAP
@@ -220,6 +237,28 @@ const skin=`
     #endif
     bump+=.000127*measured;
     #endif
+    vec2 lean=vec2(0.);
+    vec4 frame=vec4(0.);
+    #if defined(SKIN_RELIEF) && !defined(HAND_FINISH)
+      if(st.x<1.){
+        Chart spot=chartAt();
+        // Pores and fine lines as tilts of the surface, in the chart's own directions; the lips keep less (their furrows are in the map's height).
+        lean=(textureGrad(skinPores,spot.at,spot.dx,spot.dy).rg-.5)*(1.+.35*masks.b);
+        frame=vec4(spot.dx,spot.dy);
+        #ifdef SKIN_LINES
+          // Folds beside the mouth, frown, raised brows and squint, as strong as the acting has them on this side of the face.
+          vec4 acted=mix(creaseR,creaseL,smoothstep(-.004,.004,local.x-jaw.x));
+          float down=1.-spot.at.y;
+          float strip=(1.-smoothstep(.035,.06,abs(spot.at.x-.5)))*(1.-smoothstep(.375,.395,down));
+          float low=smoothstep(.325,.35,down);
+          float share=mix(mix(acted.z,mix(acted.w,acted.x,smoothstep(.43,.49,down)),low),acted.y,strip);
+          if(share>.004)lean+=1.15*share*(textureGrad(skinLines,spot.at,spot.dx,spot.dy).rg-.5);
+        #endif
+        #ifdef OWN_RIG
+          lean+=2.*foldGain*foldLayer(foldTilt,spot,foldShares(spot)).rg;
+        #endif
+      }
+    #endif
     float sx=dFdx(bump)+dot(layer.slope,dFdx(local));
     float sy=dFdy(bump)+dot(layer.slope,dFdy(local));
     // At a grazing silhouette a single texel can span a wide sliver of
@@ -229,13 +268,24 @@ const skin=`
     float distance=dot(grad,grad);
     float limit=.47+.48*masks.b;
     grad*=inversesqrt(1.+distance/(limit*limit));
-    return normalize(n-sign(determinant)*grad);
+    vec3 result=normalize(n-sign(determinant)*grad);
+    if(dot(lean,lean)>0.){
+      // The chart's u and v directions on the surface, from how position and chart place change across the screen.
+      vec3 along=s*frame.x+t*frame.z,up=s*frame.y+t*frame.w;
+      float unit=inversesqrt(max(1.e-24,max(dot(along,along),dot(up,up))));
+      result=normalize(result+reliefTilt*unit*(along*lean.x+up*lean.y));
+    }
+    return result;
   }
   float oralCavity(){
     vec3 tissue=local-bite;
     float edge=1.-smoothstep(.006,.014,abs(tissue.y));
     edge*=1.-smoothstep(.012,.025,abs(tissue.x));
-    return edge*(1.-smoothstep(-.014,.001,tissue.z));
+    // Only as deep as a mouth is: without the far limit the nape, at the same height, was darkened in a rectangle.
+    // Only what lies behind the wet line of the lips. Without this a box of 5 by 3 cm of the outer skin round the mouth counted as its inside:
+    // no sheen, no light through the skin, and dark fields with straight sides beside both corners.
+    edge*=smoothstep(.04,.4,-masks.a);
+    return edge*(1.-smoothstep(-.014,.001,tissue.z))*smoothstep(-.085,-.07,tissue.z);
   }
   ${cartilage}
   // Use the inpainted primer at the edges of the external ear. These
@@ -337,6 +387,22 @@ const skin=`
     vec3 vermilion=ground*vec3(.882,.565,.643);
     return mix(pigment,vermilion,.776*lipEdge*pigmentLoss);
   }
+  // Epic's body pattern is redder at knuckles, pads and forearms than these faces are; keep its light and dark, and two fifths of its hue.
+  vec3 bodyVariation(vec3 factor){
+    float level=dot(factor,vec3(.35,.5,.15));
+    return mix(vec3(level),factor,.4);
+  }
+  #ifdef FLESH
+  // A warm lamp on warm skin multiplies red by red: brown faces and shadows turn brick-coloured, which no eye and no painted portrait
+  // shows. Beyond a tenth above the person's own ratio of red to green only two fifths of the excess stay; the brightness is kept.
+  vec3 restrained(vec3 c,float share,float kept){
+    float limit=share*dermal.r/dermal.g,ratio=c.r/max(.00005,c.g);
+    if(ratio<=limit)return c;
+    float wanted=limit+kept*(ratio-limit);
+    vec3 softer=vec3(c.r,c.r/wanted,c.b*mix(1.,ratio/wanted,.8));
+    return softer*luminance(c)/max(.00005,luminance(softer));
+  }
+  #endif
   float visibilityAt(float mask,float below,float reach,float nostril){
     float tissue=clamp(masks.g,.005,1.);
     float throat=smoothstep(.002,.031,below)*(1.-smoothstep(2.35,3.21,reach));
@@ -368,7 +434,15 @@ const skin=`
     Ray bulb=illuminate(${sourceCount},P);
     return cartilage*min(vec3(.9),bulb.energy)*.21+top*ridge*ambient;
   }
+  ${layered()}
+  ${layeredSkin}
+  #ifdef FACE_ONLY
+  void main(){layeredHead();}
+  #else
   void main(){
+    #ifdef LAYERED
+      if(st.x<1.){layeredHead();return;}
+    #endif
     vec3 V=normalize(cameraPosition-P);
     vec3 L=normalize(lamp-P);
     vec3 n=normalize(N);
@@ -399,17 +473,30 @@ const skin=`
         float distant=smoothstep(1.5,6.,texels);
         if(distant>0.){
           vec3 around=textureGrad(skinColour,place.at,4.*place.dx,4.*place.dy).rgb;
-          tone*=pow((tone+.01)/(around+.01),vec3(.55*distant));
+          #ifdef FLESH
+            tone*=pow((tone+.01)/(around+.01),vec3(.25*distant));
+          #else
+            tone*=pow((tone+.01)/(around+.01),vec3(.55*distant));
+          #endif
         }
+        #ifdef OWN_RIG
+          // The blood that a contracting muscle presses out or holds, and the shade in its folds (rig/wrinkles.mjs).
+          tone=flushed(tone,foldGain*foldLayer(foldTone,place,foldShares(place)));
+        #endif
         sampled=vec4(tone,1.);
       }
       vec3 baked=head?textureGrad(skinFine,place.at,place.dx,place.dy).rgb:vec3(.5,0.,0.);
+      // Epic's cavity: pores and fine lines hold a little less light and no sheen. 1 on level skin.
+      float pit=1.;
+      #ifdef SKIN_RELIEF
+        if(head)pit=clamp(textureGrad(skinPores,place.at,place.dx,place.dy).b/.75,0.,1.2);
+      #endif
       float sooty=0.;
       #ifdef SKIN_SOOT
         // Soot is a thin matte film: it takes colour away and, further down, the sheen with it.
-        vec3 film=mix(vec3(1.),textureGrad(skinSoot,place.at,place.dx,place.dy).rgb,head?sootAmount:0.);
-        sampled.rgb*=film;
-        sooty=1.-dot(film,vec3(.3,.5,.2));
+        vec3 sootFilm=mix(vec3(1.),textureGrad(skinSoot,place.at,place.dx,place.dy).rgb,head?sootAmount:0.);
+        sampled.rgb*=sootFilm;
+        sooty=1.-dot(sootFilm,vec3(.3,.5,.2));
       #endif
     #else
       vec4 sampled=head?portrait(ground,lateral):vec4(ground,0.);
@@ -446,7 +533,7 @@ const skin=`
     if(!head){
       // Torso, arms and hands: the person's tone times MetaHuman's scanned variation over the body (redder knuckles and palms,
       // veins, paler inner arms), in the body's own chart, which is the second tile.
-      light=dermal.rgb*layer.tint*(1.+.031*fineHeight+.033*(fleck-.5))*2.*texture2D(bodyTone,vec2(st.x-1.,st.y)).rgb;
+      light=bodyColour*layer.tint*(1.+.031*fineHeight+.033*(fleck-.5))*bodyVariation(2.*texture2D(bodyTone,vec2(st.x-1.,st.y)).rgb);
     }
     Ala wing=Ala(0.,0.,0.);
     if(head)wing=nostrils();
@@ -462,6 +549,8 @@ const skin=`
       light=upperLid(light,ground,midTone,local,rim,lidClosure);
     }
     float visibility=visibilityAt(sampled.a,below,reach,nostril);
+    // The place where the lips meet is measured on the closed mouth. Where they part, each sees the other one and the light in front.
+    if(head)visibility=mix(visibility,max(visibility,.8),smoothstep(.1,.6,masks.b));
     // The posed head already casts a directional shadow at each fixture.
     // On the throat only its residual ambient contact is missing. Leave
     // sleeves and the collar on their original wider occlusion profile.
@@ -490,8 +579,11 @@ const skin=`
       tarsalOil=1.+orbitalScale*(.027-.206*tarsalFold);
       float rimCrest=(belowLid-3.12-.124*lateralLid)/1.41;
       float rimFlesh=exp(-.5*rimCrest*rimCrest);
+      #ifdef DRAWN_SHADE
+      // Drawn shade and light under the lower lid, from the time of the projected paintings; the head's own shape and the lamps make them now.
       light*=1.-.222*orbitalScale*tarsalFold;
       light*=1.+vec3(.093,.105,.116)*orbitalScale*rimFlesh;
+      #endif
       float ink=smoothstep(.42,1.,studioHair)*(1.-smoothstep(.167,.46,luminance(light)));
       vec3 detailTint=layer.tint*(1.+.044*fineHeight+.042*(fleck-.5));
       #ifndef SKIN_MAP
@@ -500,7 +592,12 @@ const skin=`
       #endif
       light*=throat.pigment*mix(vec3(1.),vec3(.067,.032,.025),throat.mark);
       contact*=1.-(.058-.021*throat.mask)*jawShelter();
-      contact*=hairShade()*jawReturn(n);
+      #ifdef FLESH
+        // The hair that now stands on these heads casts its own shadow; the analytic one put a dark band on the bare forehead.
+        contact*=mix(1.,hairShade(),.3)*jawReturn(n);
+      #else
+        contact*=hairShade()*jawReturn(n);
+      #endif
     }
     // The portrait coverage already falls away at the jaw. Let the
     // actual lamps and moving chin supply its shadow only once.
@@ -538,7 +635,11 @@ const skin=`
       wet*=(1.-.85*sooty)*(1.-.7*baked.g);
     #endif
     vec3 spec;
-    float detailGain=.34;
+    #ifdef FLESH
+      float detailGain=fleshDetail;
+    #else
+      float detailGain=.34;
+    #endif
     vec3 shaped=normalize(mix(n,micro,detailGain*(1.-.78*padArea)));
     // The nasolabial plane scatters light across a folded smile. Preserve
     // the moving ridge for oil and sweat, broadening only the soft diffuse
@@ -568,7 +669,9 @@ const skin=`
       // The rounded nose casts a soft occlusion over both wings. Keep
       // relief shading on the lower side and a narrow return on top.
       float arch=smoothstep(-1.,6.8,-offset.y)*(1.-smoothstep(7.,12.8,-offset.y));
+      #ifdef DRAWN_SHADE
       light*=1.-(.103-.079*cheekPad)*arch*alar*(1.-nostril);
+      #endif
       float slope=exp(-.061*pow(abs(abs(offset.x)-11.8),2.));
       float tip=exp(-.017*pow(abs(offset.y-1.21),2.));
       wet=mix(wet,.571,.719*tip*alar*smoothstep(-.09,.67,restNormal.z)*(1.-.59*slope));
@@ -614,7 +717,12 @@ const skin=`
     }
     vec3 dome;
     vec3 faceNormal=normalize(mat3(modelMatrix)*headBasis*vec3(0.,0.,1.));
-    vec3 incident=cabinIrradiance(shaped,micro,V,wet,fibre,mean,throughEar,padArea,
+    vec3 film=micro;
+    #ifdef FLESH
+      // The film of oil bridges the small ridges of a smile on full young cheeks; followed exactly, each of them shone like a wet thread. Pores stay.
+      if(head)film=normalize(mix(n,normalize(distributed),.95*cheekPad*(1.-smoothstep(.1,.5,max(masks.b,ear)))*(1.-smoothstep(.2,.7,rim.x)))+micro-n);
+    #endif
+    vec3 incident=cabinIrradiance(shaped,film,V,wet,fibre,mean,throughEar,padArea,
                                    padDirection,faceNormal,dome,spec);
     if(head){
       // Soft return from the malar pad reaches the underside of the
@@ -626,7 +734,15 @@ const skin=`
       float returnMask=max(socket,.96*exp(-.5*dot(alarFold,alarFold)));
       returnMask*=(.18+.82*cheekPad)*(1.-smoothstep(.12,.81,nostril))*(1.-smoothstep(.24,.71,rim.x));
       incident+=returnMask*(.401*ambient+.082*luminance(incident))*vec3(1.11,.923,.811);
+      #ifdef FLESH
+        // Pale sheets of sheen beside the nose and at the inner corner under the eye: no painting has them.
+        float oil=1.-.75*returnMask;
+        vec2 innerLid=vec2(sign(local.x)*orbitOffset.x+11.,orbitOffset.y+11.)/vec2(8.,7.);
+        vec2 besideNose=vec2(abs(noseOffset.x)-19.,noseOffset.y-6.)/vec2(6.,11.);
+        oil*=1.-.7*max(exp(-.5*dot(innerLid,innerLid)),exp(-.5*dot(besideNose,besideNose)));
+      #else
       float oil=1.-.65*returnMask;
+      #endif
       spec*=oil;
       // The oily nose ridge is soft where the two alar cartilages turn
       // into the cheek. Suppress a second thin highlight along the fold.
@@ -667,6 +783,11 @@ const skin=`
     spec*=1.+ear*ridge*(.094+.298*convexFold);
     spec+=ear*convexFold*incident*vec3(.017,.014,.01);
     spec+=.071*ear*ridge*incident*grazing;
+    if(head){
+      // The underside of the upper lip turns away from every lamp above. What it gets comes back from the lower lip and the teeth: warm and red.
+      float under=smoothstep(.15,-.65,dot(n,normalize(mat3(modelMatrix)*headBasis[1])))*smoothstep(.2,.8,masks.b);
+      incident+=under*luminance(dome)*vec3(.30,.20,.17);
+    }
     vec3 diffuse=light*incident*visibility;
     diffuse*=vec3(1.,1.,1.02)+layer.blood*vec3(.022,-.012,-.004);
     diffuse=mix(diffuse,vec3(luminance(diffuse)),.039*neck);
@@ -698,6 +819,38 @@ const skin=`
     float tight=1.-smoothstep(.08,.403,footprint);
     float oilgrain=1.+tight*(1.192*(cheekSpotting-.5)+.46*fineHeight);
     spec*=mix(1.,mantle*max(.34,oilgrain),dry);
+    #ifdef SKIN_MAP
+      spec*=pit*pit;
+      #ifdef FLESH
+        // Living skin carries a thin oily film: strongest down the middle of the forehead, on nose, cheekbones and chin, least on the
+        // sides of the cheeks and the neck. Lips and the wet rims of the eyes have their own.
+        if(head){
+          vec3 up=(local-nose)*1000.;
+          float middle=exp(-.5*up.x*up.x/650.);
+          float zone=.7+.8*middle*(1.-.6*neck)+.7*curve;
+          spec*=mix(1.,fleshSheen*zone*(1.-.45*neck),dry*(1.-.9*max(masks.b,ear)));
+          // A lamp close to the face must not turn that film into gold leaf: bright returns are compressed, soft ones are not.
+          spec/=1.+fleshCap*dry*luminance(spec);
+        }else{
+          // Arms and hands are drier than a face, and nearer to the table lamp.
+          spec*=.55;
+          spec/=1.+fleshCap*luminance(spec);
+        }
+      #endif
+      diffuse*=mix(1.,pit,.35);
+    #endif
+    #if defined(FLESH) && !defined(SKIN_MAP)
+      // The hands' finish (film-hand-light.mjs) has no map: drier than a face, and nearer to the table lamp.
+      spec*=.55;
+      spec/=1.+fleshCap*luminance(spec);
+    #endif
+    #ifdef FLESH
+      // The film over living skin is thin, uneven and lies over blood: what it returns towards us carries the skin's own hue. Returned as white
+      // it lay as a grey veil on every lit plane of a dark face, and a cool lamp left blue spots on it. A rim seen at a slant stays the lamp's colour.
+      vec3 tinged=spec*dermal.rgb*vec3(1.1,1.,1.25);
+      tinged*=luminance(spec)/max(.00001,luminance(tinged));
+      spec=mix(spec,tinged,fleshTinge*smoothstep(.08,.4,dot(n,V))*(1.-.6*clamp(masks.b,0.,1.)));
+    #endif
     // The free edge of skin reflects the environment. At the lower
     // cheek it faces the throat. Limit reflected light to the part
     // of the hemisphere not occupied by the actor's own body.
@@ -728,7 +881,9 @@ const skin=`
       spec+=fresh*spec*grainCover*1.171;
       // The back of the mouth only receives a faint red return between
       // the two lips. It cannot see any of the cabin sources directly.
-      vec3 back=vec3(.053,.0081,.0073)*(.234*ambient+.064*luminance(incident));
+      // Towards the opening the inner lip is wet rose skin that still sees the light in front of the mouth; it darkens step by step.
+      vec3 wetRose=vec3(.150,.040,.034)*(.30*ambient+.30*luminance(incident));
+      vec3 back=mix(wetRose,vec3(.053,.0081,.0073)*(.234*ambient+.064*luminance(incident)),smoothstep(.55,1.,inside));
       diffuse=mix(diffuse,back,smoothstep(.31,.856,inside));
     }
     float fringe=1.-smoothstep(.0,.56,clamp(dot(n,V),0.,1.));
@@ -745,9 +900,36 @@ const skin=`
       vec3 returnLight=min(.72*diffuse,ground*vec3(.16,.109,.076)*ambient);
       radiance=mix(radiance,.88*radiance+.38*returnLight,margin*shadow);
     }
-    lidEdge(radiance,n,V,incident,ground,spec);
+    #ifdef FLESH
+      // Cool light on brown or rosy skin leaves red and blue without green: a violet bruise. Skin under a cool lamp reads grey-brown,
+      // so the blue that stands above the green is mostly taken back where red is the strongest. A teal or blue rim keeps its colour.
+      // "Above the green" is measured by the person's own skin: a tenth more blue against green than it has at rest is the bound.
+      float violet=max(0.,radiance.b-min(1.,1.1*dermal.b/dermal.g)*radiance.g)*smoothstep(1.1,1.5,radiance.r/max(.0001,radiance.g));
+      radiance+=violet*vec3(-.08,.1,-.8)*(1.-.6*clamp(masks.b,0.,1.));
+      // Hands lie nearest to the warm table lamp: they keep a little more of it than the face.
+      radiance=mix(radiance,head?restrained(radiance,fleshLimit,.4):restrained(radiance,1.04*fleshLimit,.5),1.-.75*max(clamp(masks.b,0.,1.),inside));
+    #endif
+    // After the two rules for skin: the wet pink rims of the lids are mucosa and keep their own hue.
+    lidEdge(radiance,n,V,incident,ground,spec,dome);
     gl_FragColor=vec4(clamp(vestibule(wing,radiance),vec3(.0001),vec3(2.)),reflectionMask);
-  }`;
+  }
+  #endif`;
+
+// How strongly Epic's scanned pore relief tilts the surface: 1 is as scanned, each person's own strength is in the map's json. `&relief=2` in the address tries another strength.
+function reliefStrength(own=1){
+  const asked=Number(new URLSearchParams(globalThis.location?.search??'').get('relief')??NaN);
+  return Number.isFinite(asked)&&asked>0?asked:own;
+}
+
+// How skin with a round 4 map takes light (see throughSkin and skinDiffuse in film-crew-light.mjs): how far red, green and blue wrap
+// round a shadow's edge, how much of each travels deep, how much of the pores' relief the diffuse light sees.
+// round, how strong the oily film is, and how much of the drawn neck creases stays.
+// `&flesh=.25,.18,.15,.42,.25,.17,.6,1.8,.5,5` in the address tries other numbers.
+function flesh([ownSheen,ownCap,ownLimit=1.1,ownTinge=.7]=[1.8,5.]){
+  const asked=(new URLSearchParams(globalThis.location?.search??'').get('flesh')??'').split(',').map(Number);
+  const [r,g,b,deepR,deepG,deepB,detail,sheen=ownSheen,creases=.5,cap=ownCap]=asked.length>6?asked:[.25,.18,.15,.42,.25,.17,.6];
+  return {fleshSigma:{value:new T.Vector3(r,g,b)},fleshBroad:{value:new T.Vector3(deepR,deepG,deepB)},fleshLimit:{value:Number(new URLSearchParams(globalThis.location?.search??'').get('limit')??ownLimit)},fleshTinge:{value:Number(new URLSearchParams(globalThis.location?.search??'').get('tinge')??ownTinge)},fleshDetail:{value:detail},fleshSheen:{value:sheen},fleshNeck:{value:creases},fleshCap:{value:cap}};
+}
 
 // Without a skin map the body keeps one even tone: a single texel that says "factor 1".
 function evenTone(){
@@ -817,7 +999,12 @@ export function complexion(key,meta,rest,texture,turn,light,skinMap=null,{gear=t
     pigment:texture,second:turn,intrinsicStrength:Number(key==='sophia'&&!skinMap),piercing:Number(key==='mara'),
     ...(skinMap?{skinColour:skinMap.colour,skinFine:skinMap.fine,skinMicro:skinMap.micro}:{}),
     ...(skinMap?.soot?{skinSoot:skinMap.soot,sootAmount:soot}:{}),
+    ...(skinMap?.relief?{skinPores:skinMap.relief}:{}),...(skinMap?.lines?{skinLines:skinMap.lines}:{}),reliefTilt:reliefStrength(skinMap?.tilt),
     bodyTone:skinMap?.body??evenTone(),
+    // Read by film-hand-light.mjs: the scanned lines of hands and forearms, and how deep this person's are.
+    ...(skinMap?.hands?{handScan:skinMap.hands,scanDepth:{sophia:.75,mara:1.3,malik:1.8,captain:2.1}[key]}:{}),
+    // Hands, arms and torso have the face's own tone.
+    bodyColour:skinMap?.tone?new T.Vector3(...skinMap.tone):new T.Vector3().copy(dermalSample(key)),
     // With the clean map every mouth has blood and a soft wet sheen as painted; the old table left three of the four dry.
     lipMoisture:skinMap?Math.max(tone[key].moisture,.6):tone[key].moisture,earShade:tone[key].earShade,
     cheekBloom:tone[key].bloom,cheekPad:tone[key].pad,
@@ -827,7 +1014,28 @@ export function complexion(key,meta,rest,texture,turn,light,skinMap=null,{gear=t
     nose:new T.Vector3().fromArray(rest,17088*3),bite:new T.Vector3().fromArray(rest,2883*3)});
   base.defines.LID_CONTACT=1;
   if(skinMap)base.defines.SKIN_MAP=1;
+  // Fixed dark shapes under the lids and round the nose wings, drawn for the projected paintings; `&drawn=1` shows them.
+  if(!skinMap||new URLSearchParams(globalThis.location?.search??'').get('drawn')==='1')base.defines.DRAWN_SHADE=1;
   if(skinMap?.soot&&soot>0)base.defines.SKIN_SOOT=1;
+  if(skinMap?.relief)base.defines.SKIN_RELIEF=1;
+  if(skinMap?.relief&&skinMap.lines)base.defines.SKIN_LINES=1;
+  if(skinMap?.flesh){
+    base.defines.FLESH=1;
+    Object.assign(base.uniforms,flesh(skinMap.sheen));
+  }
+  // The three layers of living skin (crew/skin-layers.mjs) need the finished map and the lamps' shadow maps.
+  const laid=skinMap?.flesh&&light.renderer&&skinMap.layers?skinLight(light.renderer,base.uniforms,
+    {size:light.master||pictureWidth(light.renderer)>2100?2048:1024,pores:skinMap.relief,tilt:reliefStrength(skinMap.tilt)}):null;
+  if(laid){
+    base.defines.LAYERED=1;
+    Object.assign(base.uniforms,{skinLit:{value:laid.texture},reliefVariance:{value:skinMap.variance??.0042}});
+    if(skinMap.surface){base.defines.SKIN_SURFACE=1;base.uniforms.skinSurface={value:skinMap.surface};}
+    if(skinMap.pores){base.defines.SKIN_TILE=1;base.uniforms.skinTile={value:skinMap.pores};}
+    if(skinMap.detail&&skinMap.relief&&skinMap.pores&&skinMap.surface&&skinMap.vermilion){
+      base.defines.SKIN_DETAIL=1;
+      base.uniforms.skinDetailAtlas={value:skinMap.detail};
+    }
+  }
   if(light.master)base.defines.DERMAL_SURFACE=1;
   Object.assign(base.uniforms,contactUniforms(key));
   // The two ends of the posed lip loop continue the seven interior pairs.
@@ -835,18 +1043,29 @@ export function complexion(key,meta,rest,texture,turn,light,skinMap=null,{gear=t
   const aperture=lipOpening(meta.aperture,skinMap?.vermilion?[loop[0],loop[loop.length>>1]]:[]);
   const enamel=make(teeth,{bite:new T.Vector3().fromArray(rest,2883*3),...aperture.fields});
   enamel.defines.DENTAL=1;
+  // One measurement of the posed lip gap drives both the light on the
+  // teeth and the contact shadow on the skin that closes over them.
+  if(laid&&skinMap.vermilion){
+    base.defines.LIP_FILM=1;
+    base.uniforms.lipActivity={value:0};
+    enamel.defines.LIP_FILM=1;
+    enamel.uniforms.lipActivity=base.uniforms.lipActivity;
+    base.uniforms.lipColour={value:skinMap.vermilion};
+    for(const name of ['mouthOrigin','upperRim','lowerRim','mouthEnds','mouthBanks'])base.uniforms[name]=enamel.uniforms[name];
+  }
   const margins=meta.eyes.map((p,i)=>lidProfile(meta.rings[i],p));
   const eyes=meta.eyes.map((p,i)=>make(eye,{
     curvature,
     center:new T.Vector3(...p),colour,irisRadius,eyeFrame:new T.Matrix3(),...margins[i].fields
   }));
+  const corners=key==='sophia'?fitCanthi(base,eyes,margins,meta.eyes,light.master):null;
   return {0:base,1:enamel,3:eyes[1],4:eyes[0],chart:skinMap?.chart,
     express(pose,action){
       folds.express(pose);
       if(base.uniforms.lipActivity)base.uniforms.lipActivity.value=action?.activity??0;
       base.uniforms.lidClosure.value=T.MathUtils.clamp(pose.blink??0,0,1);
     },
-    shade:shadow.shade,dispose(){seal.dispose();tissue.pores.dispose();shadow.dispose?.();skinMap?.dispose();},
+    shade(root){shadow.shade(root);laid?.draw(root);},dispose(){laid?.dispose();seal.dispose();tissue.pores.dispose();shadow.dispose?.();skinMap?.dispose();},
     contact(position,action){
       base.uniforms.chinTip.value.fromBufferAttribute(position,16958);
       aperture.follow(position,action?.corners);
@@ -862,6 +1081,7 @@ export function complexion(key,meta,rest,texture,turn,light,skinMap=null,{gear=t
         uniforms.eyeFrame.value.setFromMatrix4(frames[4+i]);
         margins[i].follow(position,frames[4+i],frames[3]);
       });
+      corners?.(frames[3],action);
     },
     dim:directors.dim
   };

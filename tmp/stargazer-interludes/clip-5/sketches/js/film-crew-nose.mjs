@@ -45,8 +45,28 @@ export const cartilage=`
   vec3 vestibule(Ala wing,vec3 radiance){
     // Ambient return through the rim is warm. Occlusion increases towards
     // the posterior wall and suppresses specular transmission altogether.
-    vec3 scatter=midTone*ambient*vec3(.423,.266,.195);
+    // Light also comes through the thin wing: red at the rim, fading inwards.
+    vec3 scatter=midTone*ambient*mix(vec3(.72,.33,.21),vec3(.423,.225,.16),wing.depth);
     radiance+=scatter*.847*wing.interior*(1.-.65*wing.depth);
-    return mix(radiance,min(radiance,scatter*.426),.774*max(wing.depth,wing.interior*.449));
+    return mix(radiance,min(radiance,scatter*.52),.774*max(wing.depth,wing.interior*.449));
   }
+  #ifdef SKIN_DETAIL
+  // The thin rim returns some warm light. The enclosed walls lose more
+  // incident light than the floor that faces the upper lip. Both use the
+  // solid angle blocked by the fitted head, carried by the skin chart.
+  vec3 inRecess(Ala wing,vec3 radiance,float blocked,vec3 incident){
+    if(blocked<=0.)return radiance;
+    float lining=max(wing.depth,wing.interior);
+    float wall=smoothstep(.152,.522,blocked);
+    float slope=smoothstep(.18,.90,abs(restNormal.y));
+    float edge=blocked*smoothstep(.035,.19,blocked);
+    float passage=wall*(.94+.98*lining)+mix(.46,1.12,slope)*edge;
+    float sill=smoothstep(-.15,.86,restNormal.y);
+    float loss=(passage+.39*lining)*(1.-.46*sill);
+    loss*=mix(.81,1.,smoothstep(0.,.37,luminance(incident)));
+    vec3 visibility=exp(-loss*vec3(.754,1.,1.114));
+    vec3 returned=vec3(.50,.17,.072)*midTone*.013*ambient;
+    return mix(min(radiance,returned),radiance,visibility);
+  }
+  #endif
 `;

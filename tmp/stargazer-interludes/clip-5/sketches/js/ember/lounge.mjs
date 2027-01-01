@@ -2,6 +2,7 @@ import * as T from '/three/three.module.js';
 import {beam} from '../film-light.mjs';
 import {between} from '../film-architect-camera.mjs';
 import {scatter} from './scatter.mjs';
+import {keepMatte} from '../film-hair-matte.mjs';
 import {readingLight,readingZoom} from './reading.mjs';
 
 // Warm the furniture from the reflector above the empty chair. The actor
@@ -24,6 +25,9 @@ export function lounge(set) {
   const socket=scene.getObjectByName('03 • Portable lamp');
   const bulb=socket.getObjectByName('Lamplight');
   const corona=scatter(socket,1,'Diffusion in the reading lamp');
+  // In the last shot arm and hand pass between lens and lamp. The glow is one flat disk: tested against them it is cut along a hard
+  // edge that runs down the sleeve. The veil round a bright lamp arises in the lens and in the air before the arm as well.
+  const veil=socket.getObjectByName('Diffusion in the reading lamp').material;
   const tint=new T.Color(1,.514,.162);
   const blue=scene.getObjectByName('Blue window return');
   const windowPower=blue.intensity;
@@ -31,6 +35,7 @@ export function lounge(set) {
   const bounce=beam(scene,{from:[.62,1.89,-.49],to:[.53,.9,.424],
     wide:.792,edge:.938,tint:0xffc480,power:0,far:2.64});
   bounce.userData.noHaze=true;
+  keepMatte(scene);
   const room={...scene.userData.look};
   return {...set,update(frame){
     const light=readingLight(frame);
@@ -44,10 +49,11 @@ export function lounge(set) {
     bulb.intensity*=light.lampGain;
     corona.set(0,bulb.position,.514,tint,.28+.21*reveal+.14*hand);
     corona.show(open>0);
-    const exposure=(wide?1.174:1.094)-.019*glass-.024*hush-.038*hand;
+    veil.depthTest=frame.number!==75;
+    const exposure=(wide?1.24:1.16)-.019*glass-.024*hush-.038*hand;
     const warmth=.38-.072*glass-.087*hush+.084*last;
-    const target={exposure,warmth,bloom:.756+.106*reveal+.041*hand,
-      clarity:.428,vibrance:.19,vignette:(wide?.553:.728)+.048*hush,grain:.553};
+    // What does not move with the light (hues, clarity, vibrance, grain) is decided in film-lounge-story.mjs.
+    const target={exposure,warmth,bloom:.756+.106*reveal+.041*hand,vignette:(wide?.553:.728)+.048*hush};
     for(const [field,value] of Object.entries(target)) {
       look[field]=between(frame.number===1?look[field]:room[field],value,open);
     }

@@ -38,6 +38,11 @@ export async function comparison({renderer,capture},params){
   camera.fov=2*Math.atan(.5/frame.lens)*180/Math.PI;
   camera.userData.focus=-frame.shift[2];
   camera.userData.aperture=0;
+  // &macro=x,y,times: only the part round this place (shares of the picture's width and height), so many times larger.
+  if(params.has('macro')){
+    const [x,y,times]=params.get('macro').split(',').map(Number),size=camera.aspect||16/9;
+    camera.setViewOffset(size*1e4,1e4,(x-.5/times)*size*1e4,(y-.5/times)*1e4,size*1e4/times,1e4/times);
+  }
   camera.updateProjectionMatrix();
   const gaze=portraitGaze(key,side?'front':view);
   const seed={sophia:17,mara:31,malik:47,captain:53}[key];
@@ -65,6 +70,8 @@ export async function comparison({renderer,capture},params){
       pose.eyeYaw+=8-16*ease(-.33,3.37,t)+8*ease(3.71,6.3,t);
     }
     for(const name of Object.keys(pose))if(params.has(name))pose[name]=Number(params.get(name));
+    // &p.jaw=.5: any mark by its name, also one that this pose does not hold.
+    for(const [name,value] of params)if(name.startsWith('p.'))pose[name.slice(2)]=Number(value);
     followLids(pose);
     actor.update(pose);
     actor.shade();

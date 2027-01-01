@@ -1,6 +1,7 @@
 // Portable acting controls. Seconds, degrees and metres. A performance is a
 // pure function of film time, including a reverse scrub or shutter subframe.
 // It has no dependency on a camera, renderer, language or particular scene.
+import {scanner} from './scan.mjs';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export function ease(a,b,t){
   const u=clamp((t-a)/(b-a));
@@ -36,12 +37,22 @@ export function speech(takes,t){
   return best?readPose(best,t):{};
 }
 
+// Lids fall fast, rest shut for a moment and rise slowly: quick at first, then
+// ever slower into their place (Trutoiu et al. 2011, measured at 300 pictures a
+// second; the kind rated most natural lasts .3 s and closes fully).
+// An event is a second, [second, depth, width], or the lids of the game's own
+// planner: {at, closing, shut, opening, depth}, down at `at`.
+const lids={closing:.083,shut:.032,opening:.19};
 export function blinkAt(t,blinks){
   let shut=0;
   for(const event of blinks){
-    const [time,depth=1,width=1]=Array.isArray(event)?event:[event];
-    const age=(t-time)/width;
-    if(age>-.092&&age<.173)shut=Math.max(shut,depth*hold(-.092,-.006,.022,.173,age));
+    const row=Array.isArray(event)?event:[event],wide=row[2]??1;
+    const {at,depth=1,closing,shut:rests,opening}=event.at===undefined
+      ?{at:row[0],depth:row[1],closing:lids.closing*wide,shut:lids.shut*wide,opening:lids.opening*wide}:event;
+    const age=t-at;
+    if(age<=-closing||age>=rests+opening)continue;
+    const up=Math.max(0,(age-rests)/opening);
+    shut=Math.max(shut,depth*ease(-closing,0,Math.min(0,age))*(1-ease(0,1,up+.6*up*(1-up))));
   }
   return shut;
 }
@@ -94,26 +105,12 @@ export function performance({takes=[],beats=[],blinks=[],blinkTrack=true,baselin
   };
 }
 
-// Deterministic irregular holds, with a short saccade between them. There is
-// no accumulated noise, feedback integrator, or frame-dependent random jitter.
-function noise(i){
-  const a=Math.imul(i^0x2a36a3,0x45d9f3b);
-  const b=Math.imul(a^(a>>>16),0x45d9f3b);
-  return ((b^(b>>>16))>>>0)/4294967296-.5;
-}
+// Small leaps of the eyes around one point, for a face without a partner.
+const scans=new Map();
 export function fixation(age,seed,extent=1){
-  // Select the nearest time slot. Each event (including the end of the
-  // saccade) lies inside that slot, leaving the same settled value on
-  // either side of the boundary whichever direction time is sampled.
-  const next=Math.round(age/.56);
-  const id=seed*2347;
-  function event(k){return (k+.54*noise(k+id))*.56;}
-  const u=ease(-.022,.035,age-event(next));
-  const axis=offset=>{
-    const n=id+offset+next*3;
-    return noise(n-3)*(1-u)+noise(n)*u;
-  };
-  return [axis(115)*1.62*extent,axis(717)*1.08*extent];
+  if(!scans.has(seed))scans.set(seed,scanner({seed}));
+  const {x,y}=scans.get(seed)(age);
+  return [x*extent,y*extent];
 }
 
 export function followLids(pose){

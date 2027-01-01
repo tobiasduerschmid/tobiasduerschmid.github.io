@@ -31,7 +31,7 @@ test('Only Sophia receives a personal rig and personal dialogue by default',asyn
   }
 });
 
-const {own,shared,meta}=await heads();
+const {own,shared,meta,rest}=await heads();
 const front={...restingExpression('sophia','front'),...portraitGaze('sophia','front'),restLids:1};
 const talk={...front,'voice:jawOpen':.18,
   controls:{mouthCornerPullL:.23,mouthCornerPullR:.22,eyeCheekRaiseL:.21,eyeCheekRaiseR:.19}};
@@ -96,6 +96,41 @@ test('A lip seal closes a speaking smile, while a rounded vowel stays open',()=>
   const rounded=intervals({...front,'voice:jawOpen':.25,lipRound:.78,
     'voice:mouthFunnelUL':.4,'voice:mouthFunnelUR':.4});
   assert.ok(rounded.mouth[3]>1);
+});
+
+test('The cheek stays raised through a blink during a spoken smile',()=>{
+  // Track an area of the cheek, 14 to 23 mm below the eye. The eyelid
+  // itself has to travel, and is a poor proxy for the bulk of the cheek.
+  const spots=meta.eyes.map(([x,y,z])=>{
+    const samples=[];
+    for(let i=0;i<meta.teeth[0];i++){
+      const out=Math.sign(x)*(rest[3*i]-x),down=y-rest[3*i+1],forward=rest[3*i+2]-z;
+      if(out>.004&&out<.015&&down>.014&&down<.023&&forward>.002&&forward<.020)samples.push(i);
+    }
+    assert.ok(samples.length);
+    return samples;
+  });
+  function height(pose){
+    const {p,frames}=own(pose);
+    const skull=frames[3].clone().invert();
+    const y=i=>new T.Vector3().fromArray(p,3*i).applyMatrix4(skull).y*1000;
+    return spots.map(ids=>ids.reduce((sum,i)=>sum+y(i),0)/ids.length);
+  }
+  for(const jaw of [.06,.19,.3]){
+    const vowel={...front,'voice:jawOpen':jaw,blink:0};
+    const smile={...vowel,controls:{
+      mouthCornerPullL:.48,mouthCornerPullR:.38,eyeCheekRaiseL:.38,eyeCheekRaiseR:.30
+    }};
+    const relaxed=height(vowel),lifted=height(smile);
+    for(const blink of [.25,.5,.75,1]){
+      const held=height({...smile,blink});
+      for(const i of [0,1]){
+        assert.ok(lifted[i]>relaxed[i]+1,'The smile needs a visible lift under both eyes');
+        assert.ok(held[i]>lifted[i]-.5,`Cheek ${i} fell ${lifted[i]-held[i]} mm during blink ${blink}`);
+      }
+    }
+    assert.deepEqual(height(smile),lifted);
+  }
 });
 
 const surface=readFileSync(new URL('sophia.bin',assets));

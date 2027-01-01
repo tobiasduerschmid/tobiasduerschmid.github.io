@@ -15,6 +15,9 @@
 //   vibrance  0    bring coloured midtones forward without clipping highlights
 //   warmth    1    cool shade, warm light. 0: colours exactly as they are
 //   grain     1    fine grain of the film in the middle tones
+//   hues      0    how colour passes the film curve. 0: every colour has a curve of its own, which makes dim things more colourful than they are and
+//                  bright ones paler. 1: one curve for the brightness of a point; its colour stays, and only bright light still turns golden and pale
+//   matte     0    1: hair in focus has marked its share of every point in the alpha of the picture (film-hair-matte.mjs), and all other things leave 1 there
 // Every frame says in frame.fineness how much this computer can do: 2, 1 or 0. At 0 the lens leaves out the darkness in corners and paints beams
 // without shadows. ?fine=0 in the address asks for one of them.
 // The sun of a scene is scene.userData.sun (a DirectionalLight or SpotLight with a shadow map); underWater() sets it.
@@ -25,7 +28,7 @@ import * as T from '/three/three.module.js';
 import { gentle } from '/js/voidbound/gentle-light.mjs';
 import { air, lampLimit } from './whirl-air.mjs';
 import { bloom } from './light-bloom.mjs';
-import { blur, disc } from './light-blur.mjs';
+import { behind, blur, disc, lensOf } from './film-depth-of-field.mjs';
 import { corners, darkened } from './light-corners.mjs';
 import { filmCurve } from './light-curve.mjs';
 import { gentleLight } from './light-gentle.mjs';
@@ -37,7 +40,7 @@ import { water } from './water-optics.mjs';
 
 export { filmCurve };
 
-const usual = { exposure:1, shade:1, reach:.8, haze:0, density:.05, lampHaze:1, bloom:1, vignette:1, warmth:1, clarity:0, vibrance:0, grain:1 };
+const usual = { exposure:1, shade:1, reach:.8, haze:0, density:.05, lampHaze:1, bloom:1, vignette:1, warmth:1, clarity:0, vibrance:0, grain:1, hues:0, matte:0 };
 
 // Light of the screen to its numbers, with the grain of the film and without steps in the dark.
 const numbers = `
@@ -53,13 +56,15 @@ const numbers = `
 const develop = `
   in vec2 at; out vec4 screen;
   uniform sampler2D picture,distances,corners_,air_,far,near,bloom_; uniform highp sampler2D depth;
-  uniform vec2 range,size; uniform vec3 lens; uniform float flat_,exposure,shade,watery,haze,blurred,flare,vignette,warmth,clarity,vibrance,gain,grain,moment;
+  uniform vec2 range,size; uniform vec3 lens; uniform float flat_,matte,exposure,shade,watery,haze,blurred,flare,vignette,warmth,clarity,vibrance,hues,gain,grain,moment;
   ${numbers}
   ${disc}
   ${darkened}
   ${filmCurve}
   ${recoverLight}
+  ${behind}
   void main(){
+    vec3 shaded=vec3(1.), hanging=vec3(0.);
     float d=texture(depth,at).r, z=flat_>.5?mix(range.x,range.y,d):range.x*range.y/(range.y-d*(range.y-range.x));
     vec3 c=recoverLight(picture,ivec2(at*size),texture(picture,at).rgb);
     // The smaller pictures are read where they belong to the same thing, so that nothing glows or darkens past an edge.
@@ -69,7 +74,7 @@ const develop = `
         vec2 o=vec2(i&1,i>>1), s=mix(1.-f,f,o); vec2 v=texelFetch(corners_,clamp(ivec2(base+o),ivec2(0),ivec2(size*.5)-1),0).rg;
         float w=(s.x*s.y+.02)*exp(-abs(v.g-z)/(.02*z+.004)); open+=v.r*w; all+=w;
       }
-      if (all>.0001) c*=darkened(open/all,c,z,shade,watery,exposure);
+      if (all>.0001) { shaded=vec3(darkened(open/all,c,z,shade,watery,exposure)); c*=shaded; }
     }
     if (haze>0.) {
       ivec2 grain_=textureSize(air_,0); cell=at*vec2(grain_)-.5; base=floor(cell); f=cell-base; vec3 sum=vec3(0.); all=1e-5;
@@ -77,11 +82,11 @@ const develop = `
         vec2 o=vec2(i&1,i>>1), s=mix(1.-f,f,o); vec4 v=texelFetch(air_,clamp(ivec2(base+o),ivec2(0),grain_-1),0);
         float w=(s.x*s.y+.01)*(exp(-abs(v.a-z)/(.06*z+.02))+.0005); sum+=v.rgb*w; all+=w;
       }
-      c+=sum/all;
+      hanging=sum/all; c+=hanging;
     }
     if (blurred>.5) {
       float r=disc(z,lens)*size.y; vec4 n=texture(near,at);
-      c=mix(c,texture(far,at).rgb,smoothstep(.7,2.2,r)); vec3 over=c*(1.-n.a)+n.rgb;
+      c=behind(c,r,ivec2(at*size),shaded,hanging); vec3 over=c*(1.-n.a)+n.rgb;
       c=n.a>.02?mix(over,n.rgb/n.a,smoothstep(.7,2.2,-r)):over;
     }
     c=c*exposure+texture(bloom_,at).rgb*flare;
@@ -96,7 +101,11 @@ const develop = `
       c+=(c-vec3(tone))*(clarity*.32*pale*body);
       c*=1.+clarity*.24*body;
     }
-    c=developed(c);
+    if (hues>0.) {
+      vec3 light=max(c,vec3(0.)), weigh=vec3(.2126,.7152,.0722);
+      float y=max(dot(light,weigh),1e-6), shown=dot(developed(vec3(y)),weigh);
+      c=mix(developed(c),min(light*(shown/y),vec3(1.)),hues*(1.-.6*smoothstep(.13,.42,shown)));
+    } else c=developed(c);
     if(vibrance>0.){
       // Work in perceptual values after the shoulder. Each channel rolls
       // towards its own gamut boundary. Neutral stars and deep blacks stay put.
@@ -200,7 +209,7 @@ export function lens(host, capture, shots){
   const now = canvas(), before = canvas(), dark = corners(master), hanging = air(master), soft = blur(master), glow = bloom(), mirror = mirrors(renderer), fine = fineness(renderer, capture, shots);
   const seen = () => ({ picture:negative.texture, depth:negative.depthTexture, distances:dark.distances, corners_:dark.texture, air_:hanging.texture,
     far:soft.far, near:soft.near, bloom_:glow.texture, range:new T.Vector2(), size:new T.Vector2(), lens:new T.Vector3(),
-    flat_:0, exposure:1, shade:0, watery:0, haze:0, blurred:0, flare:0, vignette:1, warmth:1, clarity:0, vibrance:0, gain:1, grain:1, moment:0 });
+    flat_:0, matte:0, exposure:1, shade:0, watery:0, haze:0, blurred:0, flare:0, vignette:1, warmth:1, clarity:0, vibrance:0, hues:0, gain:1, grain:1, moment:0 });
   // The second one goes straight to the screen, in one step: for small computers, whenever nothing dissolves.
   const film = pass(develop, seen()), direct = pass(develop, seen(), { DIRECT:1 });
   const printer = pass(print, { now:now.texture, before:before.texture, calmer:null, calm:0, incoming:1, gain:1, grain:1, moment:0 },
@@ -298,21 +307,20 @@ export function lens(host, capture, shots){
     }
     watery?.apply();
     const lensOfCamera = camera.projectionMatrix.elements, opening = new T.Vector2(1/lensOfCamera[0], 1/lensOfCamera[5]);
-    const focus = Math.max(camera.userData.focus ?? 1, .02), strength = camera.userData.aperture*.0375/focus**.75;
-    const disc_ = new T.Vector3(focus, strength, .036), blurred = strength*negative.height > .6 && !camera.isOrthographicCamera, hangs = hang(set, look);
+    const disc_ = lensOf(camera), blurred = disc_.y*negative.height > .6 && !camera.isOrthographicCamera, hangs = hang(set, look);
     if (blurred || hangs || look.shade > 0) dark.measure(renderer, negative.depthTexture, camera);
     if (look.shade > 0) dark.draw(renderer, opening, look.reach, fine.level);
     if (hangs) hangs(opening);
     water.here = 0;
     const inCorners = { shade:look.shade, watery:watery ? .05 : 0, haze:+!!hangs, exposure:look.exposure };
     if (blurred) {
-      soft.halve(renderer, { picture, distances:dark.distances, corners_:dark.texture, air_:hanging.texture, lens:disc_, ...inCorners });
+      soft.halve(renderer, { depth:negative.depthTexture, range:new T.Vector2(camera.near, camera.far), flat_:+!!camera.isOrthographicCamera, matte:+!!look.matte, picture, distances:dark.distances, corners_:dark.texture, air_:hanging.texture, lens:disc_, ...inCorners });
       soft.draw(renderer, fine.level);
     }
     if (look.bloom > 0) glow.draw(renderer, fine.level ? 6 : 4, { picture:blurred ? soft.halved : picture, near_by:blurred ? 1 : .5, far:soft.far, near:soft.near, blurred:+blurred, exposure:look.exposure });
     (end ? direct : film).draw(renderer, target, {
-      picture, range:new T.Vector2(camera.near, camera.far), size:new T.Vector2(negative.width, negative.height), lens:disc_, blurred:+blurred, flat_:+!!camera.isOrthographicCamera,
-      ...inCorners, flare:look.bloom*.14, vignette:look.vignette, warmth:look.warmth, clarity:look.clarity, vibrance:look.vibrance, ...end && { ...end, grain:look.grain } });
+      picture, range:new T.Vector2(camera.near, camera.far), size:new T.Vector2(negative.width, negative.height), lens:disc_, blurred:+blurred, flat_:+!!camera.isOrthographicCamera, matte:+!!look.matte,
+      ...inCorners, flare:look.bloom*.14, vignette:look.vignette, warmth:look.warmth, clarity:look.clarity, vibrance:look.vibrance, hues:look.hues, ...end && { ...end, grain:look.grain } });
     return look;
   }
 

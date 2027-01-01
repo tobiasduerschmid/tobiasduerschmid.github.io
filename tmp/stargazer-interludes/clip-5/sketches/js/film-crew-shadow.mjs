@@ -176,10 +176,17 @@ function depthMaterial(fields,active){
   });
 }
 
+// How wide the picture will be. The first scene of a page builds its people before the canvas has its size (300 points): counted by the
+// canvas alone they got shadow maps of a quarter of the size, with borders six millimetres wide, and the same people later in the film did not.
+export function pictureWidth(renderer){
+  const canvas=renderer.domElement,room=(canvas.parentElement?.clientWidth??0)*(globalThis.devicePixelRatio??1);
+  return Math.max(canvas.width,room);
+}
+
 export function castShadows(light,meta,directors){
   const renderer=light.renderer;
   if(!renderer)return {fields:depthFields(),shade:directors?.refresh};
-  const pixels=renderer.domElement.width;
+  const pixels=pictureWidth(renderer);
   // A rig can start in total darkness. Its first frame cannot determine
   // whether the next lamp also needs a shadow tile.
   const single=!directors;

@@ -52,7 +52,7 @@ function margin(curve,x){
     +(curve[i+1]??0)*(4-6*u*u+3*u*u*u)+(curve[i+2]??0)*t*t*t)/600;
 }
 
-function articulation(takes,margins){
+export function articulation(takes,margins){
   const windows=[];
   for(const {start,end,onset,n,speaker} of takes){
     const cue=margins[n];
@@ -107,10 +107,11 @@ export function temper(pose,limits,rest={}){
   return pose;
 }
 
-// People at a table speak with less jaw than a recording booth asks for,
-// and their lips come nearly together where a phrase rests. All speech
-// coefficients share one factor, so every shape keeps its proportions
-// and a closure stays a closure.
+// The bank of recorded mouths holds .503 of what Epic's solve asks for, so a
+// level of 2 is the whole of it (film/crew-check/acting/mouth.mjs measures it).
+// Lips come nearly together where a phrase rests. All speech coefficients
+// share one factor, so every shape keeps its proportions and a closure stays
+// a closure.
 function delivery(takes,rests,effort){
   const windows=[];
   for(const {onset,end,n} of takes){
@@ -123,16 +124,16 @@ function delivery(takes,rests,effort){
     windows.push({onset,end,level,pauses});
   }
   return time=>{
-    let gain=1;
+    let gain;
     for(const {onset,end,level,pauses} of windows){
       if(time<onset-.4||time>end+.4)continue;
       let rest=0;
       for(const [a,b,c,d,depth] of pauses){
         if(time>a&&time<d)rest=Math.max(rest,depth*hold(a,b,c,d,time));
       }
-      gain=Math.min(gain,level*(1-rest));
+      gain=Math.min(gain??Infinity,level*(1-rest));
     }
-    return gain;
+    return gain??1;
   };
 }
 

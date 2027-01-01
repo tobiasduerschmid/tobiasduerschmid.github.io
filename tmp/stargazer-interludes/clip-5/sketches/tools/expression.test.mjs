@@ -3,11 +3,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {performance,followLids} from '../js/crew/acting.mjs';
-import {expressive} from '../js/crew/expression.mjs';
-import {loungeActing} from '../js/film-lounge-acting.mjs';
-import {margins} from '../js/film-lounge-margins.mjs';
-import {rests} from '../js/film-lounge-rests.mjs';
+// The acting imports the game's planners by the page's addresses (/js/…).
+import './sets/lounge/modules.mjs';
+
+const {performance}=await import('../js/crew/acting.mjs');
+const {expressive}=await import('../js/crew/expression.mjs');
+const {loungeActing}=await import('../js/film-lounge-acting.mjs');
+const {margins}=await import('../js/film-lounge-margins.mjs');
+const {rests}=await import('../js/film-lounge-rests.mjs');
+const {feelings}=await import('../js/crew/feelings.mjs');
+const {score:lounge,swallows}=await import('../js/film-lounge-score.mjs');
 
 const score=options=>performance({...options,...expressive(options)});
 const read=name=>JSON.parse(readFileSync(new URL('../assets/clip5/'+name+'.json',import.meta.url),'utf8'));
@@ -135,40 +140,65 @@ test('An unlabelled take keeps every speech key under overlapping turns, reactio
   nearly(p.lean,-4);
 });
 
-test('Directing the lounge leaves every recording, gaze and head track intact',()=>{
+test('Directing the lounge keeps every recording and blink, and leaves the muscles to the score',()=>{
   assert.ok(dialogue.length);
   for(const [key,takes] of Object.entries(Object.groupBy(dialogue,t=>t.speaker.toLowerCase()))){
     const act=loungeActing(key,takes),before=loungeActing(key,takes,{directed:false});
-    assert.deepEqual(act(0),before(0));
     for(const line of takes){
-      let changed=false;
+      let strongest=0;
       for(let t=line.onset;t<line.end;t+=1/12){
         const p=act(t),q=before(t);
-        const channels=new Set([...Object.keys(q),...Object.keys(p)]);
-        const fields=['eyeYaw','eyeNod','blink','yaw','nod','lean','body','breath'];
         // The table uses a share of the recorded mouth movement, less where
         // a phrase rests. One factor for every shape keeps their proportions.
-        const voices=Array.from(channels).filter(k=>k.startsWith('voice'));
-        const strongest=voices.reduce((a,b)=>Math.abs(q[a])>Math.abs(q[b])?a:b);
-        const share=p[strongest]/q[strongest];
-        assert.ok(share>.25&&share<=.9,`Line ${line.n} speaks with ${share} of its recording`);
+        const voices=Object.keys(q).filter(k=>k.startsWith('voice'));
+        const loudest=voices.reduce((a,b)=>Math.abs(q[a])>Math.abs(q[b])?a:b),share=p[loudest]/q[loudest];
+        assert.ok(share>.25&&share<=2,`Line ${line.n} speaks with ${share} of its recording`);
         for(const name of voices)nearly(p[name],share*q[name]);
-        // Sophia briefly opens her mouth on two recorded chuckles.
-        // The surrounding syllables retain the full original jaw solve.
-        const laughing=key==='sophia'&&((t>569.91&&t<570.963)||(t>572.299&&t<573.248));
-        if(!laughing)fields.push('jaw','openTop','openBase');
-        for(const name of fields)assert.equal(p[name],q[name],`Line ${line.n} changed ${name}`);
-        for(const name of Object.keys(p)){
-          assert.ok(Number.isFinite(p[name]));
-          if(/^(lift|sink|knit|question|worry|resolve|cheek|breathe)[LR]$/.test(name)){
-            assert.ok(p[name]>=0&&p[name]<=1);
-            changed ||= p[name]!==q[name];
-          }
+        assert.equal(p.blink,q.blink);
+        // A feeling written as an old mark and as a control would count twice.
+        for(const name of Object.keys(p))if(/^(lift|sink|knit|question|worry|resolve|cheek|breathe)[LR]$/.test(name))assert.equal(p[name],0,`${name} on line ${line.n}`);
+        for(const [name,value] of Object.entries(p.controls)){
+          assert.ok(value>0&&value<=1,`${name} is ${value} on line ${line.n}`);
+          strongest=Math.max(strongest,value);
         }
       }
-      assert.ok(changed,`No new expression on line ${line.n}`);
+      assert.ok(strongest>.25,`Nothing can be read on the face on line ${line.n}`);
     }
   }
+});
+
+test('A smile is felt: cheeks rise with it, it comes softly, survives a word, and gives way where lips must round or meet',()=>{
+  const score=[[1,{joy:1}],[6,{}]],at=(speech,t=3)=>feelings({key:'sophia',score,...speech&&{speech:()=>speech}})(t).controls;
+  const free=at(null);
+  assert.ok(free.mouthCornerPullL>.4&&free.eyeCheekRaiseL>.3);
+  assert.notEqual(free.mouthCornerPullL,free.mouthCornerPullR);
+  const act=feelings({key:'sophia',score});
+  assert.ok(!(act(1.02).controls.mouthCornerPullL>.02),'It starts with a jerk');
+  assert.ok(act(6.4).controls.eyeCheekRaiseL>0&&!(act(9.5).controls.mouthCornerPullL>0));
+  const rounded=at({round:1,open:0,seal:0,talk:1}),shut=at({round:0,open:0,seal:1,talk:1});
+  assert.ok(rounded.mouthCornerPullL<.6*free.mouthCornerPullL&&rounded.eyeCheekRaiseL>free.eyeCheekRaiseL);
+  assert.ok(!shut.jawOpen&&!shut.mouthUpperLipRaiseL);
+});
+
+test('Feelings are a pure function of time and never jump, however moments crowd',()=>{
+  for(const key of ['sophia','mara','malik','captain']){
+    const act=feelings({key,score:lounge[key],swallows:swallows[key]});
+    assert.deepEqual(act(641.3),(act(20),act(641.3)));
+    let last=act(526);
+    for(let t=526+1/96;t<692;t+=1/96){
+      const now=act(t);
+      for(const name of new Set([...Object.keys(last.controls),...Object.keys(now.controls)])){
+        const step=Math.abs((now.controls[name]??0)-(last.controls[name]??0));
+        assert.ok(step<.09,`${key} ${name} moves ${step.toFixed(3)} in a ninety-sixth of a second at ${t.toFixed(2)}`);
+      }
+      last=now;
+    }
+  }
+});
+
+test('A score that is out of order or names an unknown feeling is refused',()=>{
+  assert.throws(()=>feelings({key:'mara',score:[[2,{joy:1}],[1,{}]]}),/order/);
+  assert.throws(()=>feelings({key:'mara',score:[[2,{bliss:1}]]}),/bliss/);
 });
 
 test('Marks that pile up on one face bend towards its ceiling and keep small feelings whole',()=>{
@@ -238,34 +268,16 @@ test('The production margins let a test smile yield to every rounded syllable',(
   assert.deepEqual(checked,new Set(dialogue.map(line=>line.speaker)));
 });
 
-test('Sophia opens her eyes on the answer, keeping her aim and full blink',()=>{
-  const takes=dialogue.filter(t=>t.speaker==='Sophia');
-  const act=loungeActing('sophia',takes),before=loungeActing('sophia',takes,{directed:false});
-  const t=15.71,answer=act(t),prior=before(t);
-  assert.ok(answer.wide>prior.wide);
-  assert.ok(answer.squint<prior.squint);
-  assert.equal(answer.eyeYaw,prior.eyeYaw);
-  assert.equal(answer.eyeNod,prior.eyeNod);
-  const shut=followLids({...answer,blink:1,eyeNod:-13});
-  assert.equal(shut.wide,0);
-  assert.equal(shut.squint,0);
-  assert.ok(shut.lidFollow===0);
-});
-
-test('Both chuckles reach the cheeks and leave the surrounding speech intact',()=>{
-  const takes=dialogue.filter(t=>t.speaker==='Sophia');
-  const act=loungeActing('sophia',takes),before=loungeActing('sophia',takes,{directed:false});
-  for(const [peak,breath,word] of [[570.12,570.61,571.086],[572.49,572.93,573.384]]){
-    const laugh=act(peak),rest=act(breath),talk=act(word);
-    assert.ok(laugh.jaw>0&&laugh.openTop>0);
-    assert.ok(laugh.openBase<0);
-    assert.ok(rest.cheekL>0&&rest.cheekR>0);
-    for(const name of ['jaw','openTop','openBase']){
-      assert.equal(rest[name]??0,0);
-      assert.equal(talk[name],before(word)[name]);
-    }
-    assert.deepEqual(laugh,act(peak));
+test('Sophia opens her eyes on the answer and laughs twice before she can go on',()=>{
+  const act=loungeActing('sophia',dialogue.filter(t=>t.speaker==='Sophia'));
+  assert.ok(act(15.71).controls.eyeWidenL>.15);
+  for(const [before,peak] of [[569.75,570.5],[571.9,572.7]]){
+    const {eyeCheekRaiseL:cheek,mouthCornerPullL:corner=0}=act(peak).controls;
+    assert.ok(cheek>act(before).controls.eyeCheekRaiseL+.15);
+    // The recorded chuckle moves the mouth itself. A second full smile on top of it tore the face.
+    assert.ok(corner<.45,`The smile is laid on twice at ${peak}: ${corner}`);
   }
+  assert.deepEqual(act(570.5),act(570.5));
 });
 
 test('Sophia raises her fixation during two answers and releases it before changing listeners',()=>{

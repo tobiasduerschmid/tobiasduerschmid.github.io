@@ -25,6 +25,12 @@ const vertices=original=>`
 const anatomy=`
   #define HAND_FINISH
   uniform sampler2D handRelief;
+  #ifdef HAND_SCAN
+    // Epic's scanned hand: tilt along the chart and depth in the skin's lines. The picture holds the left half of the chart's top, the right is its mirror.
+    uniform sampler2D handScan;
+    uniform float scanDepth;
+  #endif
+  float scanned;
   vec2 anatomySample;
   vec3 anatomyNormal;
   vec3 palmNormal(vec3 n,vec3 point,vec2 bodyUV){
@@ -41,6 +47,19 @@ const anatomy=`
     vec3 slope=dFdx(rise)*rx+dFdy(rise)*ry;
     anatomySample=ink;
     anatomyNormal=normalize(n-sign(area)*slope/max(1.e-10,abs(area)));
+    scanned=0.;
+    #ifdef HAND_SCAN
+      vec2 chart=vec2(bodyUV.x-1.,bodyUV.y),ax=dFdx(chart),ay=dFdy(chart);
+      float mirror=chart.x>.5?-1.:1.;
+      vec2 size=vec2(2.*mirror,1./.4375);
+      vec3 scan=textureGrad(handScan,vec2(mirror<0.?2.-2.*chart.x:2.*chart.x,(chart.y-.5625)/.4375),ax*size,ay*size).rgb;
+      float deep=scanDepth*smoothstep(0.,.25,handTone.w);
+      scanned=deep*2.*(scan.b-.5);
+      vec2 lean=deep*vec2(mirror,1.)*(scan.rg-.5);
+      vec3 along=rx*ax.x+ry*ay.x,upwards=rx*ax.y+ry*ay.y;
+      float unit=sign(area)*inversesqrt(max(1.e-24,max(dot(along,along),dot(upwards,upwards))));
+      anatomyNormal=normalize(anatomyNormal+unit*(along*lean.x+upwards*lean.y));
+    #endif
     return anatomyNormal;
   }`;
 
@@ -180,15 +199,20 @@ const surface=original=>`
     float relief=anatomySample.r-.30;
     vec3 skin=baseLight+projectedLight(n,eye,cap);
     // A raised cord or knuckle is lit by its slope alone: height adds no light.
-    skin*=1.+.146*melanin+.115*fleck+.082*pore-.17*crease+.06*relief;
-    skin*=mix(vec3(1.),vec3(.73,.86,.99),veins);
-    skin*=mix(vec3(1.),vec3(1.046,.818,.82),.62*padTone+.53*fold);
+    // Young, light hands are even: mottling, creases and veins belong to the older and darker ones.
+    float even=1.-.6*smoothstep(.3,.45,dermal.r);
+    skin*=1.+even*(.146*melanin+.115*fleck-.17*crease)+.082*pore+.06*relief;
+    skin*=mix(vec3(1.),vec3(.73,.86,.99),even*veins);
+    skin*=mix(vec3(1.),vec3(1.01,.94,.935),.62*padTone+.53*even*fold);
+    // Lines hold less light and more blood; ridges, knuckles and tendons are paler and drier.
+    float line=clamp(-scanned,0.,1.),crest=clamp(scanned,0.,1.);
+    skin*=mix(vec3(1.),vec3(.84,.74,.72),line)*mix(vec3(1.),vec3(1.03,1.04,1.04),crest);
     float rim=pow(max(0.,1.-abs(dot(n,eye))),2.);
     float thin=max(0.,dot(-n,bulb.direction))*padTone;
     // Short red transmission survives farther round a narrow finger than
     // the blue return. Limit the effect to soft tissue close to the lamp.
     float halo=throughSkin(dot(n,bulb.direction),.83).r;
-    skin+=bulb.energy*vec3(.054,.011,.006)*(thin*rim+.74*halo);
+    skin+=bulb.energy*vec3(.054,.011,.006)*(thin*rim+.08*halo);
     // Back of the hand: the rest surface looks up. Hair stops at the last
     // finger bone, on the nail, in the knuckle folds and on the palm.
     vec3 lie=cross(dFdx(local),dFdy(local));
@@ -198,7 +222,7 @@ const surface=original=>`
     float hair=handHair.a*growth*hairCoat(local,footprint);
     skin=mix(skin,baseLight*handHair.rgb/max(dermal.rgb,vec3(.01)),min(.85,hair));
     // Blood shows through the plate; the half-moon and the free edge do not have it.
-    vec3 nail=skin*vec3(1.085,.905,.95)+ambient*vec3(.032,.016,.018);
+    vec3 nail=skin*vec3(1.04,.955,.975)+ambient*vec3(.032,.016,.018);
     nail=mix(nail,skin*vec3(1.12,1.07,1.06)+ambient*vec3(.04,.036,.034),.7*crescent);
     nail*=1.+.024*sin(96.*p.y);
     nail=mix(nail,skin*vec3(1.24,1.22,1.2)+ambient*vec3(.052,.05,.046),free);
@@ -206,7 +230,11 @@ const surface=original=>`
     float contact=mix(.23,1.03,pow(occlusion,2.26));
     float crown=smoothstep(.38,.84,manicure.z)*(1.-smoothstep(.8,1.62,abs(p.y)));
     skin*=mix(contact,.44+.59*occlusion,.74*crown);
-    skin+=(.2+.68*cap)*shine*smoothstep(.5,1.,handTone.w)*surfaceLight(n,eye,cap);
+    skin+=(.1+.6*cap)*shine*smoothstep(.5,1.,handTone.w)*surfaceLight(n,eye,cap);
+    #ifdef FLESH
+      // The table's lamp on pads and nails: held to the person's own red, as the face is.
+      skin=restrained(skin,1.04*fleshLimit,.5);
+    #endif
     gl_FragColor.rgb=mix(baseLight,skin,min(1.,2.*handTone.w));
   }`;
 
@@ -236,6 +264,10 @@ export function palm(clothes,meta,bytes){
       nearPosition:{value:new T.Vector3()},nearFlux:{value:new T.Vector4(0,0,0,0)}}
   });
   Object.assign(finish.defaultAttributeValues,original.defaultAttributeValues);
+  // The rules for living skin (hue of the sheen, red held to the person's own) hold for hands too; until round 6 they were lost here.
+  // Only that switch: the face's chart and pictures would need more vertex attributes than a graphics card offers beside the nails' own.
+  if(original.defines?.FLESH)finish.defines.FLESH=1;
+  if(original.uniforms.handScan)finish.defines.HAND_SCAN=1;
   mesh.material=finish;
   return {
     hold(amount){

@@ -2,10 +2,12 @@
 // through a camera move and shares the scene depth buffer with the face and ears.
 import * as T from '/three/three.module.js';
 import {RADIUS_SCALE} from './film-groom-light.mjs';
+import {looseness} from './crew/follow.mjs';
+import {melaninColour,pigments} from './film-groom-fibre.mjs';
 
 const fine=new Set(['Wisps','Crown wisps','Flyaways','Feather','Halo','Brows','Fringe','Tendrils','Face tendrils','Stubble']);
 const facial=new Set(['Vellus','Lower beard','Fine stubble','Beard','Under lip','Brows','Stubble','Jaw','Chin','Sideburns','Moustache']);
-const seated=new Set(['Forelock','Behind ears','Ringlets','Ear curls','Ear sweep','Nape','Hairline','Waves','Crest','Sweep','Parting','Fine hair','Temples']);
+const seated=new Set(['Forelock','Behind ears','Ringlets','Ear curls','Ear sweep','Nape','Hairline','Waves','Crest','Sweep','Parting','Fine hair','Temples','Fringe']);
 const silver={'Lower beard':.273,Beard:.254,Moustache:.178,'Under lip':.194,Jaw:.127,Sideburns:.16,Brows:.065,
               Feather:.174,Crest:.196,'Ear sweep':.163,Nape:.17};
 
@@ -47,6 +49,9 @@ function ink(live,name){
   if(name==='Fade'||name==='Twists')return live?5.4:3.75;
   return live?4.6:2.32;
 }
+
+// &melanin=.95 and &painted=0 on a page: another pigment for everybody, to lay the picture beside a path-traced one.
+const query=new URLSearchParams(globalThis.location?.search),asked=Object.fromEntries(['melanin','vary','redness','painted'].filter(n=>query.has(n)).map(n=>[n,+query.get(n)]));
 
 function strandState(i){
   // A strand keeps its own pigment and glints across all its vertices.
@@ -93,15 +98,24 @@ export function strands(meta,lock,buffer,material){
   // are enough. Hairs carried by the skin keep their baked cross section.
   const ribbon=!!material.userData.ribbon;
   const facing=ribbon&&lock.surface===undefined;
-  const sides=fine.has(lock.name)&&!facing?3:2;
+  const sides=fine.has(lock.name)&&!facing&&!material.userData.filament?3:2;
   const xyz=new Uint16Array(buffer,lock.xyz,n*m*3);
   const grey=lock.grey!==undefined?new Uint8Array(buffer,lock.grey,n*m):null;
   const exposure=lock.exposure!==undefined?new Uint8Array(buffer,lock.exposure,n):null;
   const width=lock.width!==undefined?new Uint8Array(buffer,lock.width,n):null;
+  // The thickness of every hair from root to tip, 128 = its own (capture/detail.py). Then nothing is thinned or varied here.
+  const girth=lock.girth!==undefined?new Uint8Array(buffer,lock.girth,n*m):null;
   const tone=lock.tone!==undefined?new Uint8Array(buffer,lock.tone,n*m):null;
   const tint=lock.tint!==undefined?new Uint8Array(buffer,lock.tint,n*2):null;
   const windows=lock.window!==undefined?new Uint16Array(buffer,lock.window,n*m):null;
-  const thickness=ink(meta.live,lock.name);
+  // Lone hairs are kept whole in both packets and drawn at their own width.
+  const thickness=lock.ink??(lock.thin?1.15:ink(meta.live,lock.name));
+  // Captured hair (tools/sets/groom/capture): `dye` is the colour at tone 1 and
+  // `tone` the pigment painted at each point, in stops of 32 steps. Nothing
+  // random is laid over it: the differences between hairs are the painted ones.
+  const measured=lock.dye?new T.Color(...lock.dye):null;
+  // Dark hair has the colour of its melanin. Only hair the packet calls grey (the Captain's) keeps the painted colour.
+  const pigmented=measured&&measured.g<.04?{...pigments[meta.key],...asked}:null,own=new T.Color();
   const greyed=lock.surface===undefined&&!facial.has(lock.name)?greying[meta.key]??0:0;
   // A reduced sampling represents several hairs with a single ribbon.
   // Bring that ribbon down to a fine root where it enters the skin.
@@ -118,6 +132,8 @@ export function strands(meta,lock,buffer,material){
   const lustre=new Uint8Array(vertexCount*4);
   const aperture=lock.surface!==undefined?null:new Uint16Array(vertexCount);
   const [x0,y0,z0]=meta.origin,step=meta.step;
+  // Lone hairs come after a turn of the head (crew/follow.mjs): how far, at each point.
+  const loose=facing&&material.defines.FILAMENT&&windows?new Uint8Array(vertexCount):null,gives=loose&&new Uint8Array(m);
   const center=new T.Vector3(x0+.25,z0+.274,-y0-.25);
   const base=new T.Color(...meta.keyColor);
   // What a mass of unpigmented hair returns. Scalp hair without an entry in
@@ -142,6 +158,7 @@ export function strands(meta,lock,buffer,material){
 
   for(let i=0;i<n;i++){
     const style=strandState(i);
+    if(girth)style.width=1;
     const faded=greyed?Math.min(1,Math.max(0,greyed+(meta.live?.5:.8)*(style.angle-.5))):0;
     const incident=exposure?exposure[i]/127:1;
     const cheekCurl=lock.name==='Loose curls'&&x0+step*xyz[i*m*3]>0;
@@ -151,6 +168,11 @@ export function strands(meta,lock,buffer,material){
     const red=tint?1+(tint[i*2]-128)/392:1;
     const blue=tint?1+(tint[i*2+1]-128)/392:1;
     before.set(0,0,0);
+    if(pigmented)melaninColour(pigmented.melanin+pigmented.vary*(2*style.gloss-1),pigmented.redness,own);
+    if(loose){
+      looseness(m,j=>read(point,(i*m+j)*3),j=>(windows[i*m+j]>>10)/63,gives,0);
+      for(let v=0;v<m*sides;v++)loose[i*m*sides+v]=gives[v/sides|0]*(.75+.25*style.angle);
+    }
     for(let j=0;j<m;j++){
       const sample=i*m+j,k=sample*3;
       read(point,k);
@@ -167,13 +189,15 @@ export function strands(meta,lock,buffer,material){
       before.copy(side);
       side.applyAxisAngle(tangent,style.tilt);
       normal.crossVectors(tangent,side).normalize();
-      const spread=j<rootSpan ? .13+.87*j/rootSpan : 1;
+      const spread=girth?girth[sample]/128:j<rootSpan ? .13+.87*j/rootSpan : 1;
       const radius=thickness*style.width*lock.radius[j]*spread;
       const salt=Math.max(faded,grey?grey[sample]/255:0);
-      const relief=tone?2**((tone[sample]-128)/122):1;
+      const relief=tone?2**((tone[sample]-128)/(measured?32:122)):1;
       const value=incident*style.colour*relief*(.72+.28*Math.min(1,j*4/m));
-      pigment.copy(base).lerp(pewter,salt).multiplyScalar(value);
-      let catchLight=(response+.19*salt)*incident*(.65+.35*relief);
+      if(pigmented)pigment.copy(own).multiplyScalar(2**((tone?tone[sample]-128:0)/32*pigmented.painted));
+      else if(measured)pigment.copy(measured).multiplyScalar(relief*(.9+.2*style.gloss));
+      else pigment.copy(base).lerp(pewter,salt).multiplyScalar(value);
+      let catchLight=(response+.19*salt)*incident*(.65+.35*Math.min(2,relief));
       let gloss=style.gloss;
       if(lock.name==='Loose curls'){
         // Only the exposed ends and the occasional free filament transmit
@@ -243,6 +267,7 @@ export function strands(meta,lock,buffer,material){
   geometry.setAttribute('dye',new T.BufferAttribute(dye,3,true));
   geometry.setAttribute('lustre',new T.BufferAttribute(lustre,4,true));
   if(aperture)geometry.setAttribute('aperture',new T.BufferAttribute(aperture,1));
+  if(loose)geometry.setAttribute('loose',new T.BufferAttribute(loose,1,true));
   if(cuticle)geometry.setAttribute('signedRadius',new T.BufferAttribute(cuticle,1));
   if(halfWidth)geometry.setAttribute('signedRadius',new T.BufferAttribute(halfWidth,1,true));
   geometry.setIndex(connections(n,m,sides));

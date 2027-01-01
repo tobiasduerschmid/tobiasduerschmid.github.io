@@ -19,7 +19,7 @@ export function readingLight({number,time:t,view}){
   const rail=.121+open*((wide?.633:.208)-.063*hush-.122*hand-.021*ocean);
   const bounce=open*(.391-.084*hush-.279*hand-.036*ocean-.031*glance);
   const lampGain=1.156-.064*hush;
-  const blueGain=1+.067*glass+.201*ocean+.164*glance-.139*hush-.287*last;
+  const blueGain=1+.067*glass+.201*ocean+.164*glance-.139*hush-.287*last-.42*hand;
   // The cabin metal contributes a broad hemisphere of indirect light.
   // Normalize the two reflector settings against the regular close-up.
   const ambientGain=.818+.118*rail+.366*bounce;
