@@ -147,6 +147,13 @@ function exploration(root) {
   };
 }
 
+// The children grow up in one continuous dolly. Sample the room at the
+// handoff, when the lamp has reached the window, for both parts of the move.
+function reflectionShot(frame,shots){
+  if(frame.name!=='three children')return;
+  return shots.find((shot,i)=>shot.name==='grown up'&&shot.scene===frame.scene&&shots[i-1]?.from===frame.from);
+}
+
 export async function windowStory(tools) {
   const old=await friends(tools);
   const {scene,camera,reef,players}=old;
@@ -193,7 +200,7 @@ export async function windowStory(tools) {
   room.updateMatrixWorld();
   const parts=[pane,...room.children];
   const rest=fixture.position.clone();
-  return {scene,camera,players,dispose:old.dispose,update(frame){
+  return {scene,camera,players,reflectionShot,dispose:old.dispose,update(frame){
     const cue=cues[frame.name];
     if(!cue)throw Error('Unexpected visit to the window '+frame.name);
     stage.restore();

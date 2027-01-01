@@ -265,12 +265,19 @@ export function lens(host, capture, shots){
     shadow.needsUpdate = true;
   }
 
+  // Use the same probe reference on warm-up, playback and direct seeks.
+  // Only the probe borrows the other shot's clock and cues.
+  function reflectionFrame(set, frame) {
+    const shot = set.reflectionShot?.(frame, shots);
+    return shot ? { ...shot, time:shot.from, seconds:0, progress:0, fineness:frame.fineness } : frame;
+  }
+
   /** Draws and develops one side of the film into TARGET, or with END, the last touches, straight to the screen. Steps that nobody would see are left out. */
   function expose(set, frame, target, end) {
     // A single performance can cut between spaces with different water
     // levels. Attach each light probe only to the space in this frame.
     set.select?.(frame);
-    mirror.prepare(set, frame);
+    mirror.prepare(set, reflectionFrame(set, frame));
     // Everything is sharp unless the scene says otherwise in this very picture: nothing may be left over from the shot before.
     set.camera.userData.aperture = 0;
     if (master) capture.begin();
@@ -339,12 +346,12 @@ export function lens(host, capture, shots){
     for (const frame of frames) {
       if (stop()) return;
       set.select?.(frame);
-      mirror.paint(set, frame);
+      mirror.paint(set, reflectionFrame(set, frame));
       await rest();
     }
     if (stop()) return;
     set.select?.(frames[0]);
-    mirror.prepare(set, frames[0]);
+    mirror.prepare(set, reflectionFrame(set, frames[0]));
     set.scene.userData.water?.settle();
     fitShadow(set.scene.userData.sun);
     await warm(renderer, set, frames, trial, rest, stop);
