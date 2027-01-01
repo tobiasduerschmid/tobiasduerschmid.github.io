@@ -18,7 +18,7 @@ export const trio={
 
 /** The cells grow from the middle, the rays from the nape, the waves out
  * towards the trailing edge. Their own scattered organs remain throughout. */
-function livingSign(one,kind,mount) {
+function livingSign(one,kind,trim) {
   const material=one.mesh.material,base=material.onBeforeCompile;
   const grown={value:1.2},pulse={value:1};
   material.customProgramCacheKey=()=>kind+(one.coat?'-coming-of-age':'-growing');
@@ -49,15 +49,12 @@ function livingSign(one,kind,mount) {
       transmitted=mix(transmitted,colour,turn);
       `);
   };
-  const size=mount.scale.clone();
   return (fraction,breath=1)=>{
     grown.value=-.13+1.31*fraction;
     pulse.value=breath;
     // The ears turn with the lights, from the first of them to the last.
     if(kind==='listeners')growEars(one,ease(.10,.92,fraction));
-    const k=ease(.4,.97,fraction);
-    mount.visible=k>.004;
-    mount.scale.copy(size).multiplyScalar(Math.max(.001,k));
+    else trim.reveal(fraction);
   };
 }
 
@@ -72,7 +69,7 @@ export function identify(one,shape){
   one.root.name=shape.kind+' · '+shape.number;
   mark(one.mesh.material,shape.kind,shape.strength??1,shape.transmission??1);
   const trim=attire(one,shape);
-  const choose=livingSign(one,shape.kind,trim.mount);
+  const choose=livingSign(one,shape.kind,trim);
   const swim=one.swim;
   one.swim=(t,pose,signal=0)=>{
     swim(t,pose);

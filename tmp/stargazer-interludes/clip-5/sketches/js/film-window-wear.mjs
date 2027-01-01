@@ -34,6 +34,22 @@ function settings(parent,frame){
   scatter(parent,new T.CylinderGeometry(.94,1,1,10),gilt,rings).name='Prism settings';
 }
 
+// rides gives each wearer private materials. Restore opaque depth ordering
+// once the fastening has settled, including on a direct seek.
+function setBlending(material,enabled){
+  if(material.transparent===enabled)return;
+  material.transparent=enabled;
+  material.depthWrite=!enabled;
+  material.needsUpdate=true;
+}
+
+function fadeParts(parts,opacity){
+  for(const {material} of parts){
+    material.opacity=opacity;
+    setBlending(material,opacity<1);
+  }
+}
+
 function diadem(root){
   const neck=body(root,'The six-sided frame',[0,.036,-.709]);
   const frame=(i,s=1)=>{const a=tau*i/6;const y=Math.cos(a);return [.172*s*Math.sin(a),-.036+s*y*(y>0?.112:.096),.104-.020*y];};
@@ -59,7 +75,28 @@ function diadem(root){
   }
   oval(neck,spark,[0,.082,.190],[.021,.012,.021],14).name='Crystal tongue';
   settings(neck,frame);
-  return {mount:neck,animate(){}};
+  function reveal(fraction){
+    neck.visible=fraction>.4;
+    fadeParts(neck.children,T.MathUtils.smoothstep(fraction,.4,.97));
+  }
+  return {mount:neck,animate(){},reveal};
+}
+
+const rows=82,columns=12,tipLength=.14;
+
+function unroll(blade,fraction){
+  const lag=.036*blade.rank+.016*blade.side;
+  const front=(1+tipLength)*T.MathUtils.smoothstep(fraction,.46+lag,.918+lag);
+  if(front===blade.front)return;
+  blade.front=front;
+  setBlending(blade.mesh.material,front<1+tipLength);
+  const {geom}=blade;
+  geom.setDrawRange(0,Math.ceil(rows*Math.min(1,front))*columns*6);
+  const {color,uv}=geom.attributes;
+  for(let i=0;i<color.count;i++){
+    color.setW(i,T.MathUtils.smoothstep(front-uv.getX(i),0,.08));
+  }
+  color.needsUpdate=true;
 }
 
 function ribbons(root){
@@ -76,17 +113,18 @@ function ribbons(root){
       const fold=.005*Math.cos(3*span)-.012*span*span;
       return [side*(x+width*span*Math.cos(twist)),y+width*span*Math.sin(twist)+fold,z];
     };
-    const geom=skin(82,12,baseAt);
+    const geom=skin(rows,columns,baseAt);
     const pos=geom.attributes.position;
-    const colour=new T.BufferAttribute(new Float32Array(pos.array.length),3);
+    const colour=new T.BufferAttribute(new Float32Array(pos.count*4),4);
     for(let i=0;i<pos.count;i++){
-      const inner=Math.abs((i%13)-6);
+      const inner=Math.abs((i%(columns+1))-columns/2);
       const k=inner===0?.93:inner===6?.72:inner%2?.33:.45;
-      colour.setXYZ(i,k*.52,k*1.15,k*.879);
+      colour.setXYZW(i,k*.52,k*1.15,k*.879,1);
     }
     geom.setAttribute('color',colour);
-    form(knot,geom,woven).name=rank?'Inner blade':'Trailing blade';
-    leaves.push({geom,side,rank,rest:pos.array.slice()});
+    const mesh=form(knot,geom,woven);
+    mesh.name=rank?'Inner blade':'Trailing blade';
+    leaves.push({mesh,geom,side,rank,rest:pos.array.slice(),front:1+tipLength});
   }
   for(const side of [-1,1]){
     const loop=Array.from({length:15},(_,i)=>{
@@ -98,16 +136,24 @@ function ribbons(root){
   oval(knot,gilt,[0,.049,-.008],[.028,.014,.022],24).name='Seagrass knot';
   oval(knot,new T.MeshStandardMaterial({color:0x305449,roughness:.24,metalness:.27}),
     [0,.061,-.008],[.019,.008,.014],18).name='Stone';
-  return {mount:knot,animate(t){
-    for(const {geom,side,rank,rest} of leaves){
+  const fastenings=knot.children.slice(leaves.length);
+  function reveal(fraction){
+    knot.visible=fraction>.4;
+    fadeParts(fastenings,T.MathUtils.smoothstep(fraction,.4,.59));
+    for(const blade of leaves)unroll(blade,fraction);
+  }
+  return {mount:knot,reveal,animate(t){
+    for(const {geom,side,rank,rest,front} of leaves){
       const pos=geom.attributes.position;
       for(let i=0;i<pos.count;i++){
-        const u=Math.floor(i/13)/82;
+        const u=Math.floor(i/(columns+1))/rows;
         const a=u*9.79-rank*1.9+side*.43-2.37*t;
         const x=rest[3*i]+u*(.040*Math.sin(a)+.035*u*Math.cos(.7*a+.172*t));
         // On the back it only ever lifts; behind the body it swings freely.
         const free=T.MathUtils.smoothstep(u,.62,.95), y=rest[3*i+1]+u*(.030*(1-free)*(1+Math.cos(a))+.046*free*Math.cos(a)-.076*free*u*Math.sin(.9*a+.96));
-        pos.setXYZ(i,x,y,rest[3*i+2]-.02*u*Math.sin(a));
+        // A small travelling curl lifts the loose tip while the root stays pinned.
+        const curl=T.MathUtils.smoothstep(u,0,.12)*(1-T.MathUtils.smoothstep(front-u,0,tipLength));
+        pos.setXYZ(i,x,y+.045*curl,rest[3*i+2]-.02*u*Math.sin(a)-.055*curl);
       }
       pos.needsUpdate=true;
       geom.computeVertexNormals();
