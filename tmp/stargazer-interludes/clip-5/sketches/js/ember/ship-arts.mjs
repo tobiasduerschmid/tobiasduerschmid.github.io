@@ -31,7 +31,9 @@ export async function glassMusic(room,make,{filaments}) {
   return t=>{
     const drift=Math.sin((t-345.3)*2.12);
     const centre=.325+.014*drift;
-    stands(player,[-1.105,.21+.056*drift,.434],[.80,-.06,-.68],[.34,-.18,1],.773);
+    // Give the free hand space above the strings. The playing fingertip
+    // remains constrained to the actual filament during each stroke.
+    stands(player,[-1.105,.21+.056*drift,.509],[.80,-.06,-.68],[.34,-.18,1],.773);
     const finger=strings[3](centre);
     let planted=0;
     for(const [i,when] of notes.entries()){

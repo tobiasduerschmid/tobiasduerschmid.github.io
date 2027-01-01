@@ -8,34 +8,51 @@ import {reassurance} from './listener-pair.mjs';
 import {acting, lampsOfTheHeads, lensOpen, sharpOn, showFaces, together as converse} from '../film-cabin-story.mjs';
 import {faceFocus} from '../film-face-focus.mjs';
 import {freeWing} from '../film-free-wing.mjs';
-import {glassPassage} from './glass-passage.mjs';
+import {glassPassage,passageTime} from './glass-passage.mjs';
 import {cabinReflection} from './cabin-reflection.mjs';
 import {scatter} from './scatter.mjs';
 
-const merge = [371,375.4];
-function flight(camera, end) {
+const merge = [364.8,366.92];
+export function cabinFlight(camera, end, cues) {
+  const call = cues.returnToChild ?? cues.little;
+  const cut = cues.cutToPair ?? cues.drop + 7.35;
+  const school = (time,roll) => [time,[0,28.38,-.63],[.05,.09,.13],57.86,roll,.075,22.4];
+  const approach = fraction => T.MathUtils.lerp(call,cues.first,fraction);
   const path = dolly(camera, [
-    // On "still little" the small one hangs before the star, with the hands
-    // and the grown one's head beside it. The lens creeps nearer and stays.
-    [371,[1.44,7.0,.22],[.18,.46,-.13],31,-8.2,.114,6.35],
-    [375,[1.16,5.75,-.34],[.22,.55,.06],31,-4,.112,5.1],
-    [378.6,[1.0,4.75,-.58],[.28,.6,.09],31.4,-1,.11,4.05],
+    // Let the child's first look land. Open onto the school on “thirty
+    // years”, looking along the ribs as the clock slows.
+    [364.8,[1.15,5.92,-.92],[.10,.43,.13],32.86,-3.84,.11,5.27],
+    [366.32,[1.26,6.24,-.74],[.11,.44,.09],33.6,-4.92,.105,5.64],
+    [368.35,[1.19,9.23,-.46],[.11,.41,.03],43.3,-7.1,.076,8.46],
+    [370.68,[.48,17.1,-.23],[.04,.28,.01],63.4,-9.2,.053,15.92],
+    [371.97,[.21,19.3,-.09],[.02,.26,.03],70.25,-9.58,.049,18.4],
+    // Stay with the whole school through “four years” and the silence.
+    // Only the first spoken word of the next line brings us back in.
+    [374.96,[.04,19.82,.08],[.02,.25,.04],70.25,-8.45,.049,18.92],
+    [call,[.12,20.06,.01],[.03,.27,.05],70.25,-6.2,.049,19.13],
+    // Ease towards the small one and settle in time for its first fright.
+    [approach(.19),[.22,17.04,-.08],[.06,.31,.05],63.1,-5.2,.057,16.25],
+    [approach(.4),[.49,11.81,-.24],[.155,.43,.075],51.2,-3.61,.075,11],
+    [approach(.6),[.81,7.91,-.45],[.245,.545,.09],40,-2.02,.097,7.26],
+    [approach(.8),[.98,5.28,-.55],[.275,.59,.09],33.68,-.88,.108,4.63],
+    [cues.first,[1.0,4.59,-.59],[.28,.6,.09],31.4,-.35,.11,3.88],
     [384.6,[.93,4.4,-.62],[.28,.6,.08],31.4,.6,.108,3.7],
-    [386.9,[.75,6.3,-1.02],[.17,.5,-.05],32.6,4.4,.105,5.9],
-    [389.6,[.95,14.82,-1.39],[-.05,.2,.05],37.71,10.1,.097,12.2],
-    [393.2,[.25,24.6,-.73],[.01,.08,.18],40.18,7.23,.083,18.6],
-    [395.42,[.0,21.6,-.63],[.05,.09,.13],39.6,5.9,.08,17.2],
-    [398.32,[-.42,20.4,-.86],[.13,.11,.09],39.2,3.4,.084,17],
-    [399.5,[-.5,16.6,-1.0],[.15,.2,.08],38,1.9,.092,18.3],
-    // Two faces and four hands in the dark. Stay with them, then come in as the hands hold tighter.
-    [400.9,[.05,8.6,-.7],[.16,.5,.12],34,.4,.104,7.9],
-    [401.9,[.3,4.4,-.34],[.24,.7,.10],32,.2,.11,4.1],
-    [404,[.36,3.77,-.22],[.25,.7,.15],32,.4,.106,3.3],
-    [end,[.42,3.47,-.16],[.27,.6,.181],32,.9,.1,2.7]
+    // Let the light travel out to the last swimmers. Keep the same
+    // distance and lens through the flute, with only a gentle roll.
+    [386.9,[.75,6.72,-1.02],[.17,.5,-.05],32.6,4.4,.105,5.9],
+    [389.6,[.95,14.04,-1.39],[-.05,.2,.05],43.4,10.1,.097,12.2],
+    [393.2,[.25,27.84,-.73],[.01,.08,.18],57.2,7.23,.076,21.9],
+    school(cues.drop,5.9),
+    school(cut,3.4)
   ], [0,0,1]);
+  // Cut on the answering chord. The grip and the two faces move within
+  // one fixed composition until the flute takes us to the garden.
+  const portrait = [[.36,3.72,-.21],[.25,.70,.18],31.4,.4,.16,3.26];
+  const pair = dolly(camera, [[cut,...portrait],[end,...portrait]], [0,0,1]);
   const eye = new T.Vector3(), turn = new T.Quaternion();
   return time => {
     if (time <= merge[0]) return;
+    if (time >= cut) return pair(time);
     // Merge into the existing orbit while the viewer is watching the pair.
     eye.copy(camera.position);
     turn.copy(camera.quaternion);
@@ -68,7 +85,10 @@ function windowLight(scene) {
   medium.nearColour = nearColour.slice();
   medium.farColour = farColour.slice();
   return (frame,dark) => {
-    const reveal = pulse(.2,2.4,5.1,frame.cues.pair-frame.from,frame.seconds)*(1-dark);
+    // Follow the flight down the aisle even if the exterior lingers.
+    // Keep a real fade back to daylight before the child's first look.
+    const clear = Math.max(5,frame.cues.pair+2.75-frame.arrival);
+    const reveal = pulse(.2,2.4,Math.min(4.5,clear-1.6),clear,frame.time-frame.arrival)*(1-dark);
     reflected.intensity = 42*reveal;
     sun.color.copy(daylight).lerp(gold,reveal);
     for (let i=0; i<3; i++) {
@@ -108,10 +128,10 @@ function together(set,star,live) {
   return frame => {
     const act = stage(frame);
     const t = frame.time, {big,little,hands} = act.pair.gesture;
-    // Carry the push into the first flute note, even when the outgoing cut is trimmed.
-    move ??= flight(camera, frame.from + frame.duration);
+    // Both sides of the cut use the same performance clock.
+    move ??= cabinFlight(camera, frame.from + frame.duration, frame.cues);
     move(t);
-    enter(frame.seconds);
+    enter(passageTime(t,frame.arrival));
     reflect(act.dark);
     const inClose = act.dark > .975 && camera.position.y < 8;
     for (const mesh of outer) mesh.castShadow = !inClose;
@@ -130,8 +150,11 @@ function together(set,star,live) {
     act.placed = () => {
       showFaces(set.pair,t,camera.position);
       lightFaces(set.pair,camera.position,t,act.dark);
-      camera.userData.focus = faceFocus(camera,sharpOn,t,set.pair);
-      camera.userData.aperture *= lensOpen(t);
+      // Both the school and the last portrait have their own fixed focus.
+      if (t < frame.cues.drop) {
+        camera.userData.focus = faceFocus(camera,sharpOn,t,set.pair);
+        camera.userData.aperture *= lensOpen(t);
+      }
     };
     touch.position.set(hands.at[0]+.28,hands.at[1]+.38,hands.at[2]+.22);
     // Warm light from the adult's wing falls on their hands as the grip settles.
@@ -165,9 +188,18 @@ function together(set,star,live) {
   };
 }
 
-export function cabin(tools) {
+export async function cabin(tools) {
   const star = {};
-  return createWhirl({...tools, choreography:set => together(set,star,!tools.capture), try:{
+  const set = await createWhirl({...tools, choreography:set => together(set,star,!tools.capture), try:{
     star, drift:true, water:{lanes:.0102}, look:{grain:.55, vignette:.52, clarity:.61}
   }});
+  // The dissolve moved down the aisle. Keep the school, hand contact,
+  // eclipse and lamp wave on the same performance clock seen through glass.
+  const update = set.update;
+  set.update = frame => {
+    const from = frame.cues.swim ?? frame.from;
+    update({...frame, arrival:frame.from, from, seconds:frame.time-from,
+      duration:frame.duration+(frame.from-from)});
+  };
+  return set;
 }

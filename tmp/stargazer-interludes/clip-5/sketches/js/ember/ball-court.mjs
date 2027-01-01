@@ -6,7 +6,8 @@ import {form,vec} from '../film-forms.mjs';
 import {clamp,fade,pulse,track} from '../film-architect-camera.mjs';
 import {patched} from '/js/reef-surface.mjs';
 
-const release = 346.48, catchAt = 347.12;
+export const catchAt = 347.12;
+const release = 346.48;
 const radius = .166;
 
 function pearl(room) {

@@ -4,7 +4,8 @@ import numpy as np
 from mathutils import Matrix
 from atelier import X, Z, place, ring, section
 from starship_plan import NAVE, NOSE, wall
-from cabins import BLUE, BRASS, HONEY, LENS, MINT, RIM, Room, greens, kelp, oval, room_finish
+from cabins import BACK, BLUE, BRASS, HONEY, LENS, MINT, RIM, Room, greens, kelp, oval, room_finish
+from hatches import doorway
 from pastimes import harp, infirmary, light_garden, nursery, feast
 
 STEP = 2*np.pi/12
@@ -53,15 +54,15 @@ def rim(room, half, height, profile_power):
     return boundary
 
 
-def lined_wall(room, boundary, crop, tint, lamp):
+def lined_wall(room, boundary, crop, tint, lamp, title):
     # The dark returns stop short of the side arches. Those two gaps lead
     # from the gallery to the shared water channel down the spine.
-    back = -4.39
+    back = BACK
     rim_scale = 1.103  # Leave a gap between the adjacent rolled edges.
     for start in (0, 48):
         shoulder = 11 if crop else 14
         arch = boundary[start+shoulder:start+49-shoulder]
-        room[BLUE].grid(np.stack([arch*(.95+.158*u)-4.39*u*Z for u in np.linspace(.0, 1., 17)]))
+        room[BLUE].grid(np.stack([arch*(.95+.158*u)+back*u*Z for u in np.linspace(.0, 1., 17)]))
         for end in (0, -1):
             room[BRASS].cord([arch[end]*.95, arch[end]*1.108+back*Z], .092)
         for r in (.4, .85):
@@ -77,11 +78,12 @@ def lined_wall(room, boundary, crop, tint, lamp):
                 room[BRASS].cord(path, .077, side=X)
     # A softly glowing inner shell with the repeating arches of the reef.
     silk = (tint, .49, .09, .069)
-    room[silk].grid(np.stack([boundary*r+back*Z for r in np.linspace(.001, rim_scale, 28)]))
+    edge = boundary*rim_scale+back*Z
+    doorway(room, edge, silk, title)
     room.illuminate([0., .0, back-1.77], lamp, 4.)
-    room[BRASS].cord(boundary*rim_scale+back*Z, .139, side=Z)
-    for i in range(-2, 3):
-        start = i*boundary[0, 0]*.34
+    room[BRASS].cord(edge, .139, side=Z)
+    for i in (-1, 1):
+        start = i*boundary[0, 0]*.74
         for side in (-1, 1):
             a = np.linspace(0., 1., 22)
             left = start+side*.67
@@ -116,8 +118,8 @@ def bays():
         ('Shared harvest', feast, (.62, .257, .103), HONEY, 1.08)]
     yield 95.5, [
         ('Orchard', greens, (.031, .276, .36), MINT, .916),
-        ('Gallery', None, None, None, .916),
-        ('Kelp garden', kelp, (.054, .182, .195), MINT, .864)]
+        ('Kelp garden', kelp, (.054, .182, .195), MINT, .864),
+        ('Gallery', None, None, None, .916)]
 
 
 def habitation():
@@ -130,7 +132,7 @@ def habitation():
             room = Room()
             boundary = rim(room, 3.38 if station == 78. else 3.93, 2.129, power)
             if tint:
-                lined_wall(room, boundary, dress in (greens, kelp), tint, lamp)
+                lined_wall(room, boundary, dress in (greens, kelp), tint, lamp, title)
             strings = dress(room) if dress else None
             first = room.fit(group, title, lambda p: skin(p, station), mat)
             first.data.transform(basis.inverted())

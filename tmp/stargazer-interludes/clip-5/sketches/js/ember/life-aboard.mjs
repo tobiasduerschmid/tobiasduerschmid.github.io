@@ -6,7 +6,7 @@ import {shape} from '../pair-builder.mjs';
 import {swimmer} from '../film-swimmers.mjs';
 import {vec} from '../film-forms.mjs';
 import {reflectedGlow} from './listener-hull.mjs';
-import {ballCourt} from './ball-court.mjs';
+import {ballCourt,catchAt} from './ball-court.mjs';
 import {infirmary,nursery,harvest} from './reef-rooms.mjs';
 import {glassMusic,sculpture} from './ship-arts.mjs';
 
@@ -73,9 +73,12 @@ export async function lifeAboard(scene,camera) {
     return action(room,make,hull.userData);
   }));
   reflectedGlow(passengers);
-  return t => {
+  return (time, catchCue = catchAt) => {
     bank.visible = camera.position.lengthSq()<4600*4600;
     if (!bank.visible) return;
+    // The examination, music and game form one take. Let the edit move
+    // them together without stretching a throw or breaking hand contact.
+    const t = time-(catchCue-catchAt);
     for (const play of performances) play(t);
   };
 }

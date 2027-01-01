@@ -15,7 +15,8 @@ const rate = time => (exteriorClock(time+1/48)[0] - exteriorClock(time-1/48)[0])
 test('The launch stays on the beat and the fleet clock keeps moving forward', () => {
   assert.ok(Math.abs(exteriorClock(327.83)[0] - 327.83) < 0.02);
   let previous = exteriorClock(325.32)[0];
-  for (let time = 325.32 + 1/24; time <= 349.21; time += 1/24) {
+  const cabin = shot('whirl');
+  for (let time = 325.32 + 1/24; time <= cabin.from + cabin.dissolve; time += 1/24) {
     const scene = exteriorClock(time)[0];
     assert.ok(scene > previous, 'the exterior clock went backward at '+time.toFixed(2));
     previous = scene;

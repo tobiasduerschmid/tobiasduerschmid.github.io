@@ -565,6 +565,8 @@
       "scene": "ember-film-fleet",
       "view": "among",
       "cues": {
+        "swim": { "at": "#whirl" },
+        "catch": { "at": "#whirl", "offset": 2.8 },
         "launch": {
           "at": "#launch"
         }
@@ -581,6 +583,10 @@
       "offset": -1.5,
       "scene": "ember-film-fleet",
       "view": "sail",
+      "cues": {
+        "swim": { "at": "#whirl" },
+        "catch": { "at": "#whirl", "offset": 2.8 }
+      },
       "title": "On the light of their own star",
       "picture": "Along one golden sail and down its lines to the ship.",
       "number": 33,
@@ -590,9 +596,11 @@
     {
       "name": "whirl",
       "at": "#whirl",
+      "offset": 9.96,
       "dissolve": 0.8,
       "scene": "ember-film-cabin",
       "cues": {
+        "swim": { "at": "#whirl" },
         "pair": {
           "at": "And that’s our Listener"
         },
@@ -605,8 +613,15 @@
         "little": {
           "at": 37
         },
+        "returnToChild": {
+          "at": "So that little one is still little"
+        },
         "drop": {
           "at": "#drop"
+        },
+        "cutToPair": {
+          "at": "#drop",
+          "offset": 7.35
         }
       },
       "title": "Inside one of the ships",

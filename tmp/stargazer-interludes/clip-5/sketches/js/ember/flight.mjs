@@ -9,7 +9,7 @@ import {vec,tau} from '../film-forms.mjs';
 import {scatter} from './scatter.mjs';
 import {behindGlass} from './listener-hull.mjs';
 import {lifeAboard} from './life-aboard.mjs';
-import {glassPassage} from './glass-passage.mjs';
+import {glassPassage,passageTime} from './glass-passage.mjs';
 import {coatFoil,finishSpars} from './listener-foil.mjs';
 
 function sunlight(scene,star,radius) {
@@ -158,17 +158,17 @@ export async function flight(set) {
   set.update = frame => {
     const t = frame.time, [time] = exteriorClock(t);
     const arrival = frame.view === 'sail' ? frame.from + frame.duration : undefined;
-    const seconds = arrival === undefined ? -Infinity : t - arrival;
-    camera.near = near + (.08-near)*fade(-1.1,-.28,seconds);
-    update({...frame,time}, () => enter(seconds));
+    const path = passageTime(t,arrival);
+    camera.near = near + (.08-near)*fade(354.5,355.9,path);
+    update({...frame,time}, () => enter(path));
     close(time-327.83);
-    swimmers(t,arrival);
-    bays(t);
+    swimmers(t,frame.cues.swim ?? arrival);
+    bays(t,frame.cues.catch);
     light(camera,t);
     flash(camera,t);
     const look = scene.userData.look;
-    look.bloom = .49+.32*pulse(326.96,327.83,328.31,330.17,t)+.17*pulse(340.7,341.16,341.85,344.61,t);
-    look.exposure = 1.01-.147*pulse(335,337.69,341.42,343.4,t);
+    look.bloom = .49+.32*pulse(326.96,327.83,328.31,330.17,t)+.17*pulse(343.5,344.66,345.84,348.6,path);
+    look.exposure = 1.01-.147*pulse(335,337.69,345,347.4,path);
     look.vibrance = .19;
     look.grain = .46;
   };

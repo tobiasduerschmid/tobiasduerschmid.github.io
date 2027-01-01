@@ -6,11 +6,10 @@ open ways at the sides leaves room to swim through, even with wings spread.
 
 import numpy as np
 from atelier import X, Y, Z, unit
-from cabins import BLUE, BRASS, HONEY, LENS, MINT, RIM, FRUIT, oval, rosette
+from cabins import BACK, BLUE, BRASS, HONEY, LENS, MINT, RIM, FRUIT, oval, rosette
 
 VIOLET = ((.629, .307, .992), .27, .09, 2.9)
 GLASS = ((.87, .726, .377), .18, .43, 1.16)
-BACK = -4.39
 
 
 def socket(room, point, width=.066):
@@ -117,7 +116,8 @@ def nursery(room):
     for index in range(3):
         pivot = np.array([(index-1)*1.46, .524+.502*(index%2), -2.87])
         room[BRASS].hoop(pivot, Z, .838, .036, segments=46)
-        socket(room, pivot-.838*Y)
+        # The middle hoop hangs from the lintel, clear of the leaves.
+        socket(room, pivot+(.838 if index == 1 else -.838)*Y)
         for angle in np.arange(8)*np.pi/4:
             point = pivot+.838*(X*np.cos(angle)+Y*np.sin(angle))
             room[HONEY].bead(point, .055, sides=8)

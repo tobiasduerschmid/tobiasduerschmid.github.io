@@ -48,14 +48,14 @@ export async function nursery(room,make) {
     ...[183,184,185].map(n=>make(room,n,{young:true}))]);
   return t => {
     const drift = Math.sin(1.51*t), turn = fade(345.43,346.73,t);
-    stands(teacher,[1.485+.108*drift,.202-.156*turn,.727],[-1,.14-.36*turn,.14],[.1,.28,1],.694);
+    stands(teacher,[1.485+.108*drift,.202-.156*turn,.812],[-1,.14-.36*turn,.14],[.1,.28,1],.694);
     teacher.swim(t-320,{faceSeconds:t,energy:.48,bank:.14*drift,left:.24+.51*turn,right:.65,palm:.36});
     const guide = teacher.root.getWorldPosition(vec());
     pupils.forEach((one,i) => {
       // The same little turn travels along the school. They answer the
       // adult in sequence, keeping their tails clear of the one behind.
       const arc = Math.sin(3*(t-345.6)-i*.79), beat = 2*t-.86*i;
-      const x = .063-.996*i+.18*drift;
+      const x = .063-1.095*i+.18*drift;
       stands(one,[x, .075+.302*arc+.28*(i%2),1.025+.093*arc],
         [1,.34*Math.cos(beat),-.16],[.05,.24+.39*arc,1],.294+.035*i);
       one.swim(beat,{faceSeconds:t,energy:.76,bank:.3*arc,right:.23+.46*turn,look:.33});
@@ -72,7 +72,9 @@ export async function harvest(room,make) {
     diners.forEach((one,i) => {
       const s = 2*i-1, share = pulse(345.2+i*.46,345.92+i*.46,346.46+i*.46,347.28+i*.46,t);
       const beat = Math.sin(1.56*t+i*3.66);
-      stands(one,[s*(1.12-.11*share),.478+.072*beat,1.108+.053*beat],
+      // Float just outside the high fruit cup on the port side.
+      const depth = i === 0 ? 1.183 : 1.108;
+      stands(one,[s*(1.12-.11*share),.478+.072*beat,depth+.053*beat],
         [-s,-.559,-.398],[0,.21,1],.615);
       one.swim(t-310+i*9,{faceSeconds:t,energy:.33,bank:.08*beat,
         left:.49+.33*share,right:.48+.29*share,look:.21,palm:.49});
