@@ -1,7 +1,7 @@
 // One continuous lens across two lighting rigs. All bearings are in ship
 // coordinates, with the floor of the sail in XZ and the long axis along Y.
 import * as T from '/three/three.module.js';
-import {between, fade, track} from '../film-architect-camera.mjs';
+import {between, fade, glide, track} from '../film-architect-camera.mjs';
 
 const rad = Math.PI/180;
 const join = 358.28;
@@ -21,8 +21,8 @@ export function passageTime(time, arrival = join) {
 const orbit = track([
   // time, range, axial aim, elevation, lead, pan, tilt, roll, field, aperture
   [331.30,17700,164,595,56,87.2,1.82,-7,70.3,.08],
-  [332.20,16000,164,575,54,87.5,1.81,-7,70,.08],
-  [333.05,13330,164,526,45,83.5,1.07,-7.6,68.9,.081],
+  [332.20,16000,164,575,53.7,86.9,1.81,-7,70,.08],
+  [333.05,13330,164,526,46.2,82.7,1.07,-7.6,68.9,.081],
   [334.42,7710,164,422,28,60.5,-1.82,-10.4,66.2,.085],
   [335.46,4430,164,232,12,31,-2.89,-15.3,64.1,.088],
   [336.43,3480,164,46,0,0,-.76,-20.4,63.5,.093],
@@ -34,10 +34,10 @@ const orbit = track([
   [342.56,681,119,41,0,-47,-3.2,-11.1,47,.115],
   [343.58,318,96,32,0,-43,-5.43,-2,40.8,.117],
   [344.90,201.5,83.6,20.4,0,-37.6,-5.2,5.1,36.4,.117],
-  [345.40,171.5,82.7,22.35,0,-32.8,-7.4,5.28,36.5,.115],
-  [345.98,99.4,83.8,31.44,0,-23.5,-17.54,4.35,37.5,.108],
-  [346.45,57.3,85.19,32.7,0,-15,-29.64,3.1,38.8,.095],
-  [347.26,24.8,86.2,21.5,0,-4,-40.6,.85,40.5,.073],
+  [345.40,172,82.7,23.5,0,-32.8,-7.25,5.28,36.5,.115],
+  [345.98,96.4,85.2,32.5,0,-23.5,-17.54,4.35,37.5,.108],
+  [346.45,51.9,86.5,31.5,0,-15,-29.4,3.1,38.8,.095],
+  [347.21,24.9,86.5,21.4,0,-3.8,-39.5,.85,40.5,.073],
   [347.64,24.95,86.5,20.1,0,0,-38.8,0,40.5,.067]
 ].map(([t,range,...rest]) => [t,Math.log(range),...rest]));
 
@@ -68,7 +68,7 @@ function orbitRooms(time) {
 const passage = track([
   [lowerDeck-.4,orbitRooms(lowerDeck-.4)],
   [lowerDeck,orbitRooms(lowerDeck)],
-  [355.32,[26.42,90.19,-8.94],-.4,18.54,-.62,42.9,18.7,.065],
+  [355.32,[26.42,90.19,-8.94],.9,18.54,-.62,42.9,18.7,.065],
   [355.92,[18.12,95.03,-6.13],5.45,18.48,-2,49.76,12.2,.061],
   [356.45,[11.95,96.54,-4.04],16.42,18.1,-3,55.8,9.6,.061],
   [356.94,[7.86,96.08,-2.66],31.62,16.3,-2.1,60.8,11.2,.063],
@@ -92,21 +92,16 @@ function travel(time) {
   return approach(time).map((v,i) => between(v,circle[i],mix));
 }
 
-// A cubic B-spline in film time carries velocity and acceleration through
-// the marks, including pitch and focus. No history, even on a reverse seek.
-function glide(time) {
-  const t = time*4, i = Math.floor(t), u = t-i, v = 1-u;
-  const a = travel((i-1)/4), b = travel(i/4), c = travel((i+1)/4), d = travel((i+2)/4);
-  return b.map((centre,k) => (v**3*a[k] + (4-6*u*u+3*u**3)*centre +
-    (4-6*v*v+3*v**3)*c[k] + u**3*d[k])/6);
-}
+// Carry the last part of each turn into the next one. Both lighting
+// rigs use the same half-second marks as we cross the glass.
+const lensPath = glide(travel,.5);
 
 export function glassPassage(camera) {
   const rig = new T.Object3D();
   return time => {
-    const weight = fade(331.3,332.2,time)*(1-fade(363.4,handover,time));
+    const weight = T.MathUtils.smootherstep(time,331.3,332.2)*(1-T.MathUtils.smootherstep(time,363.4,handover));
     if (!weight) return;
-    const [x,y,z,pan,tilt,roll,field,focus,aperture] = glide(time);
+    const [x,y,z,pan,tilt,roll,field,focus,aperture] = lensPath(time);
     rig.position.set(x,y,z);
     rig.rotation.set((90+tilt)*rad,0,(pan+90)*rad,'ZXY');
     rig.rotateZ(roll*rad);

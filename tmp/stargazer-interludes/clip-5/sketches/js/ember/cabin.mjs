@@ -3,7 +3,7 @@
 import * as T from '/three/three.module.js';
 import {createWhirl} from '../whirl.mjs';
 import {choreography, spreads} from '../film-golden-cabin.mjs';
-import {dolly, fade, pulse} from '../film-architect-camera.mjs';
+import {dolly, fade, glide, pulse, track} from '../film-architect-camera.mjs';
 import {reassurance} from './listener-pair.mjs';
 import {acting, lampsOfTheHeads, lensOpen, sharpOn, showFaces, together as converse} from '../film-cabin-story.mjs';
 import {faceFocus} from '../film-face-focus.mjs';
@@ -17,34 +17,40 @@ export function cabinFlight(camera, end, cues) {
   const call = cues.returnToChild ?? cues.little;
   const cut = cues.cutToPair ?? cues.drop + 7.35;
   const school = (time,roll) => [time,[0,28.38,-.63],[.05,.09,.13],57.86,roll,.075,22.4];
-  const approach = fraction => T.MathUtils.lerp(call,cues.first,fraction);
+  // Anchor the spline to the spoken line. The first three marks share
+  // the same distance and lens so the push cannot lead the first word.
+  const step = (cues.first-call)/8;
+  const wide = (time,roll) => [time,[.12,20.06,.01],[.03,.27,.05],70.25,roll,.049,19.13];
   const path = dolly(camera, [
     // Let the child's first look land. Open onto the school on “thirty
     // years”, looking along the ribs as the clock slows.
     [364.8,[1.15,5.92,-.92],[.10,.43,.13],32.86,-3.84,.11,5.27],
     [366.32,[1.26,6.24,-.74],[.11,.44,.09],33.6,-4.92,.105,5.64],
-    [368.35,[1.19,9.23,-.46],[.11,.41,.03],43.3,-7.1,.076,8.46],
-    [370.68,[.48,17.1,-.23],[.04,.28,.01],63.4,-9.2,.053,15.92],
-    [371.97,[.21,19.3,-.09],[.02,.26,.03],70.25,-9.58,.049,18.4],
+    [368.35,[1.19,9.42,-.46],[.11,.41,.03],43.9,-7.1,.076,8.65],
+    [370.68,[.48,17.1,-.23],[.04,.28,.01],64.1,-9.2,.053,15.92],
+    [372.32,[.18,19.45,-.06],[.02,.26,.03],70.25,-9.58,.049,18.54],
     // Stay with the whole school through “four years” and the silence.
     // Only the first spoken word of the next line brings us back in.
     [374.96,[.04,19.82,.08],[.02,.25,.04],70.25,-8.45,.049,18.92],
-    [call,[.12,20.06,.01],[.03,.27,.05],70.25,-6.2,.049,19.13],
+    wide(call-step,-6.59), wide(call,-6.2), wide(call+step,-5.73),
     // Ease towards the small one and settle in time for its first fright.
-    [approach(.19),[.22,17.04,-.08],[.06,.31,.05],63.1,-5.2,.057,16.25],
-    [approach(.4),[.49,11.81,-.24],[.155,.43,.075],51.2,-3.61,.075,11],
-    [approach(.6),[.81,7.91,-.45],[.245,.545,.09],40,-2.02,.097,7.26],
-    [approach(.8),[.98,5.28,-.55],[.275,.59,.09],33.68,-.88,.108,4.63],
+    [call+2*step,[.28,17,-.095],[.077,.335,.055],64.25,-5.02,.059,16.1],
+    [call+3*step,[.48,13.25,-.22],[.143,.415,.073],56.2,-4.06,.072,12.46],
+    [call+4*step,[.69,10.15,-.35],[.2,.49,.08],48,-3,.087,9.42],
+    [call+5*step,[.875,7.65,-.475],[.25,.558,.09],40.45,-1.98,.098,6.94],
+    [call+6*step,[.98,5.82,-.56],[.275,.59,.09],34.66,-1.14,.106,5.13],
+    [call+7*step,[1,4.74,-.587],[.28,.6,.09],31.67,-.65,.11,4.03],
     [cues.first,[1.0,4.59,-.59],[.28,.6,.09],31.4,-.35,.11,3.88],
     [384.6,[.93,4.4,-.62],[.28,.6,.08],31.4,.6,.108,3.7],
     // Let the light travel out to the last swimmers. Keep the same
     // distance and lens through the flute, with only a gentle roll.
-    [386.9,[.75,6.72,-1.02],[.17,.5,-.05],32.6,4.4,.105,5.9],
+    [386.9,[.75,6.58,-1.02],[.17,.5,-.05],33.1,4.4,.105,5.76],
     [389.6,[.95,14.04,-1.39],[-.05,.2,.05],43.4,10.1,.097,12.2],
-    [393.2,[.25,27.84,-.73],[.01,.08,.18],57.2,7.23,.076,21.9],
+    [393.2,[.25,27.31,-.73],[.01,.08,.18],56.7,7.23,.076,21.6],
+    school(cues.drop-2*step,6.43),
     school(cues.drop,5.9),
     school(cut,3.4)
-  ], [0,0,1]);
+  ], [0,0,1], keys => glide(track(keys),step,call));
   // Cut on the answering chord. The grip and the two faces move within
   // one fixed composition until the flute takes us to the garden.
   const portrait = [[.36,3.72,-.21],[.25,.70,.18],31.4,.4,.16,3.26];
@@ -59,7 +65,7 @@ export function cabinFlight(camera, end, cues) {
     const {fov,userData:{focus, aperture}} = camera;
     path(time);
     if (time >= merge[1]) return;
-    const previous = 1 - fade(...merge,time);
+    const previous = 1 - T.MathUtils.smootherstep(time,...merge);
     camera.position.lerp(eye,previous);
     camera.quaternion.slerp(turn,previous);
     camera.fov = T.MathUtils.lerp(camera.fov,fov,previous);

@@ -89,7 +89,10 @@ function nearFleet(scene,source,sun,radius) {
   ships.name = 'Near hemisphere | glass cabins';
   scene.add(sails,ships);
   const paths = Array.from({length:count},(_,i) => {
-    const azimuth = 2.39996323*i + .28*random();
+    // Two flights used to track the open seams for several seconds,
+    // making the booms look broken. Turn their entire launch radii.
+    const clearance = i===34 || i===68 ? 3.5*Math.PI/180 : 0;
+    const azimuth = 2.39996323*i + .28*random() + clearance;
     const latitude = .169 + .986*random();
     const dir = axis.clone().multiplyScalar(Math.cos(latitude))
       .addScaledVector(east,Math.sin(latitude)*Math.cos(azimuth))

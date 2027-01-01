@@ -1,4 +1,4 @@
-// Bright aluminium laid on a polymer carrier. A small change in the film's
+// Gold-coated aluminium on a polymer carrier. A small change in the film's
 // normal moves the reflected disc of their star across a whole quadrant.
 export const sailFilm=/* glsl */`
   varying vec3 along,across;
@@ -77,18 +77,19 @@ export const sailFilm=/* glsl */`
     float white=.012+pow(horizon,2.)*.223+flash*.43+thin*.166+rim*.076+.048*rollGlint;
     white*=.79+.36*rollGlint+.33*narrow+.22*joint;
     vec3 steel=mix(vec3(.29,.37,.48),vec3(.79,.84,.9),fold);
-    // The illuminated face returns their star's honey-coloured light.
-    // Keep the colder sky in the troughs and near-white grazing glints.
-    vec3 metal=mix(vec3(.56,.216,.045),vec3(1.22,.698,.214),fold);
+    // The gold layer absorbs blue most strongly on the broad faces.
+    // Let glancing light return closer to the colour of the star, and
+    // keep the dark sky reflection separate from the metal.
+    vec3 metal=mix(vec3(.71,.274,.016),vec3(1.52,.816,.068),fold);
     float polish=pow(max(0.,flash),3.)+pow(max(0.,thin),3.);
     vec3 back=mix(steel,metal,.27)*(.054+.84*white)+vec3(.019,.027,.046)*rim;
-    vec3 goldFace=metal*(.018+1.46*white)+vec3(1.54,.99,.446)*polish;
+    vec3 goldFace=metal*(.018+1.46*white)+vec3(1.78,1.12,.224)*polish;
     goldFace+=vec3(1.,.86,.61)*.27*narrow*fold*smoothstep(.28,.87,grain(uv*.043));
     vec3 base=mix(back,goldFace,warm)*brushed+sky*(.16+.39*rim);
     float gild=warm*(.23*pow(max(0.,solar),9.)+1.59*disc)*brushed;
     float scatter=(.005+.029*warm+.13*thin+.024*narrow)*brushed*incidence;
     scatter+=.074*(1.-warm)*rollGlint*rollGlint*flash;
-    vec3 gold=vec3(1.,.49,.106);
+    vec3 gold=mix(vec3(1.18,.598,.042),vec3(1.,.76,.385),rim);
     vec3 colour=base+gold*(gild+scatter);
     colour*=1.-.61*seam-.53*tab;
     colour+=gold*(seam*.042+tab*.041)+vec3(.89,.79,.64)*scoring*.16;
@@ -105,8 +106,8 @@ export const sailFilm=/* glsl */`
       edge=min(edge,abs(min(p.x,p.y)-6.4-38.4*cut*(1.-cut)));
       float border=1.-smoothstep(1.,5.+.81*pixel,edge);
       float kick=border*(.19+.81*fold)+.32*thin+.67*polish;
-      vec3 bronze=mix(vec3(.67,.206,.036),vec3(1.27,.69,.175),fold);
-      colour=bronze*(.094+1.98*white)*brushed+vec3(1.,.62,.203)*(.55*kick+.048);
+      vec3 bronze=mix(vec3(.79,.26,.016),vec3(1.42,.775,.064),fold);
+      colour=bronze*(.094+1.98*white)*brushed+vec3(1.1,.65,.112)*(.55*kick+.048);
       colour+=vec3(1.,.746,.342)*(1.16*kick+.48*scoring)*(.08+.92*rollGlint);
       colour*=1.-.52*seam-.42*tab;
       float glancing=pow(1.-abs(toward-.51),6.);

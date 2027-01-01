@@ -28,10 +28,23 @@ export function track(keys) {
   };
 }
 
+// Uniform cubic B-spline through samples of a continuous take. The step
+// sets how long the lens eases into a change. Anchor a knot at a spoken
+// cue with origin. Sampling by film time also works on a reverse seek.
+export function glide(sample,step,origin=0) {
+  const mark=i=>sample(origin+i*step);
+  return time=>{
+    const t=(time-origin)/step,i=Math.floor(t),u=t-i,v=1-u;
+    const a=mark(i-1),b=mark(i),c=mark(i+1),d=mark(i+2);
+    return b.map((centre,k)=>(v**3*a[k]+(4-6*u*u+3*u**3)*centre+
+      (4-6*v*v+3*v**3)*c[k]+u**3*d[k])/6);
+  };
+}
+
 // Keys are [time,eye,look at,vertical field in degrees,roll in degrees,
 // aperture,optional focus distance]. The hull and the pond use different up axes.
-export function dolly(camera,keys,up=[0,1,0]) {
-  const sample=track(keys);
+export function dolly(camera,keys,up=[0,1,0],curve=track) {
+  const sample=curve(keys);
   return t=>{
     const [x,y,z,a,b,c,fov,roll=0,aperture=0,focus]=sample(t);
     camera.position.set(x,y,z);

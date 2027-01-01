@@ -146,6 +146,44 @@ test('The camera clears the lower-right gallery on “ships” and looks down th
   }
 });
 
+test('Banking past the decks and turning through the gallery never snaps the camera around',()=>{
+  const {camera,at}=flyby(), fps=24;
+  let previous,turn;
+  for(let frame=Math.ceil(sail.from*fps);frame<cabin.cues.pair*fps;frame++){
+    at(frame/fps);
+    const orientation=camera.quaternion.clone();
+    if(previous){
+      // Compare full rotations. A sudden reversal can preserve speed.
+      const delta=orientation.clone().multiply(previous.invert());
+      if(turn){
+        const change=T.MathUtils.radToDeg(turn.angleTo(delta))*fps;
+        assert.ok(change<1.5,'turn rate jumped by '+change+' degrees/s on frame '+frame);
+      }
+      turn=delta;
+    }
+    previous=orientation;
+  }
+});
+
+test('The two pullbacks and the return to the child ease in and out before the hard cut',()=>{
+  const camera=new T.PerspectiveCamera(40,16/9,.08,500);
+  const move=cabinFlight(camera,cabin.from+cabin.duration,cabin.cues);
+  // Use apparent size at the pair, so a lens change and a physical move
+  // count together. Log scale compares fractional growth at any distance.
+  const sizes=[], fps=24, first=Math.ceil(cabin.cues.years*fps);
+  for(let k=first;k<cabin.cues.cutToPair*fps;k++){
+    move(k/fps);
+    const depth=-new T.Vector3(0,.7,0).applyMatrix4(camera.matrixWorldInverse).z;
+    sizes.push(Math.log(camera.projectionMatrix.elements[5]/depth));
+  }
+  const changes=values=>values.slice(1).map((v,i)=>v-values[i]);
+  const acceleration=changes(changes(sizes));
+  // At a 1,000 px radius, avoid an abrupt half-pixel change in acceleration.
+  changes(acceleration).forEach((jerk,i)=>{
+    assert.ok(Math.abs(jerk)<.0005,'abrupt zoom near frame '+(first+i+2));
+  });
+});
+
 test('The first pullback holds through “four years” and returns only when Sophia speaks of the child',()=>{
   const camera=new T.PerspectiveCamera(40,16/9,.08,500);
   const move=cabinFlight(camera,cabin.from+cabin.duration,cabin.cues);
