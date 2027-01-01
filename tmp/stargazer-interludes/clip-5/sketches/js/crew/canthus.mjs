@@ -42,8 +42,8 @@ export const canthus=`
   uniform vec4 nasalRims[${2*(span+1)}];
   // The master integrates jittered samples in linear light. On a
   // single sample the narrow reflected image and the meniscus lose
-  // coverage to the pixel filter. Limit the correction to these two
-  // reflections. Iris transmission, tissue and shape are shared.
+  // coverage to the pixel filter. The integrated film also
+  // changes how much colour shows through near the limbus.
   #ifdef RESOLVED_MENISCUS
     const float emitterWidth=.063;
     const float lampReflectance=.032;
@@ -160,6 +160,8 @@ export const canthus=`
     cave*=.54+.46*smoothstep(.15,4.2,across);
     cave=mix(cave,.43,mound);
     float drops=smoothstep(.68,.93,grain(socket*vec3(1.1,2.3,1.7)));
+    float tendon=smoothstep(.23,2.21,across)*smoothstep(.00,.42,below);
+    drops*=mix(1.,tendon,0.82);
     cave=mix(cave,.49,mound*.44);
     light*=mix(vec3(1.),vec3(1.02,.93,.92),.79);
     light*=.88;
@@ -172,6 +174,17 @@ export const canthus=`
     vec3 wet=light*(body+3.2*drops*mound)*cave;
     wet+=mound*(bounced*body+.11*bounced*drops);
     wet+=(1.-mound)*.29*diffuse*vec3(.17,.185,.2)*cave;
+    // The wet skin returns through the same fold on both surfaces.
+    vec3 sight=normalize(cameraPosition-P);
+    float off=1.-abs(dot(normalize(basis[2]),sight));
+    float oblique=smoothstep(.022,.28,off);
+    float plica=smoothstep(1.05,4.65,d)*(1.-smoothstep(5.22,9.72,d));
+    float bow=smoothstep(2.5,6.6,x);
+    float skyShare=smoothstep(.16,.64,ambient);
+    float bridge=bow*plica*oblique*skyShare;
+    float reach=smoothstep(-.1,1.38,across);
+    vec3 wallLight=mix(vec3(1.),vec3(1.,.82,.73),0.75*reach*mix(0.04,1.,skyShare));
+    wet*=wallLight*exp(-1.22*bridge*vec3(.86,1.,1.05));
     return mix(value,wet,blend);
   }
 #endif

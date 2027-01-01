@@ -37,7 +37,7 @@ function lowerLid(meta,rest,side){
     const edge=lip*bell((u-.4)/5.4);
     const contact=ease(.003,.48,back)*ease(3.18,1.28,back)*ease(-1.9,-1.12,d)*ease(1.2,.065,d)*breadth;
     // Allow the mobile rim to roll down around the convex cornea.
-    // Fade on both sides of the wet ledge, not just the tarsal edge.
+    // Fade on both sides of the wet ledge and along the tarsal edge.
     const release=ease(-12.,-4.,u)*ease(13.4,8.4,u);
     const roll=ease(-2.6,-.3,d)*ease(8.1,1.4,d)*ease(5.4,2.0,back)*ease(-5.1,-2.0,back)*release;
     const margin=roll*ease(3.9,1.05,d);
@@ -58,14 +58,50 @@ function effort(pose,side){
   return Math.tanh(2.85*cheek+1.7*smile+1.2*tighten);
 }
 
-export function sophiaRelief(meta,{rest,position}){
+// The overhang sits in front of the tarsal plate. Its distance
+// along the skin separates the two sides of the fold, which may
+// have almost the same height even though one covers the other.
+function upperLid(lid,n){
+  const sites=[];
+  for(let i=0;i<n;i++){
+    const d=4.*(1.-lid.getX(i));
+    if(d<=1.01||d>=7.98||lid.getY(i)>=.6||lid.getW(i)>=.05)continue;
+    const t=lid.getZ(i);
+    const centre=ease(.01,.31,t)*ease(.99,.57,t);
+    const span=ease(-.025,.15,t)*ease(1.,.82,t);
+    const along=.58*centre+.42*span;
+    const outside=ease(.06,-.69,lid.getW(i))*(1.-ease(.04,.6,lid.getY(i)));
+    const reach=along*outside*ease(7.98,4.57,d);
+    if(reach<.0001)continue;
+    const fold=1.01+.44*(1.-centre);
+    const lip=ease(fold,fold+3.4,d);
+    const top=bell((d-5.17)/1.7);
+    sites.push({k:i*3,feed:reach*lip,shelf:reach*top*lip});
+  }
+  return sites;
+}
+
+export function sophiaRelief(meta,attributes){
+  const {rest,position}=attributes;
   if(meta.name!=='SophiaKo'||!meta.sinceHair)return null;
+  const upper=upperLid(attributes.lidRegion,meta.teeth[0]);
   const sets=[0,1].map(i=>lowerLid(meta,rest,i));
   const p=position.array;
   return (pose,head,compression)=>{
     const m=head.elements;
     const roll=.94,cut=.24,bank=.095,fullness=.69;
     const open=1.-ease(.0,.97,pose.blink??0);
+    // The film applies the fitted open lids along with blink.restLids.
+    // A neutral rig query still returns the original bind surface.
+    const fitted=open*(pose.restLids??0);
+    // Ease the shelf away as the two margins come into contact.
+    for(const {k,feed,shelf} of upper){
+      const y=.001*.82*feed*fitted;
+      const z=.001*(.03*feed+.10*shelf)*fitted;
+      p[k]+=m[4]*y+m[8]*z;
+      p[k+1]+=m[5]*y+m[9]*z;
+      p[k+2]+=m[6]*y+m[10]*z;
+    }
     for(let s=0;s<2;s++){
       const gather=effort(pose,s?'L':'R');
       const depth=(.42*ease(0,.44,pose.wide??0)+.86*gather)*(.59+.41*open);
@@ -86,11 +122,13 @@ export function sophiaRelief(meta,{rest,position}){
         const rim=.415*edge+down*((bank-.415)*edge+tuck);
         const arc=engaged?bell((u-0.77*peak-0.98)/6.94):0;
         const bow=engaged?engaged*(0.93*arc-0.22*bell((u+6.)/4.2)+0.22*bell((u-8.)/3.6)):0;
-        const sink=engaged*.39;
+        const sink=engaged*0.59;
         const tie=engaged?engaged*0.21*lid*bell((u-7.4)/3.6):0;
         const y=(-bow*lid+gather*(.38*cheek-.08*furrow)-rim*pressure)*.001;
         const rolling=-.27*bow*margin;
-        const z=(-tie+rolling+depth*((roll-sink)*crest-(cut+.028*sink)*furrow)+(fullness+.07*sink)*gather*cheek)*.001;
+        const pad=0.17*(.57*crest+.89*furrow+.04*cheek)*fitted;
+        const line=(roll-sink)*crest-(cut-.075*engaged)*furrow;
+        const z=(-tie+rolling+depth*line+pad+(fullness+.07*sink)*gather*cheek)*.001;
         p[k]+=m[4]*y+m[8]*z;
         p[k+1]+=m[5]*y+m[9]*z;
         p[k+2]+=m[6]*y+m[10]*z;

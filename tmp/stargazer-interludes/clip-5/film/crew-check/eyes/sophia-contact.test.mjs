@@ -14,7 +14,8 @@ const controls=side=>({['mouthCornerPull'+side]:.41,['eyeCheekRaise'+side]:.45})
 
 function deform(pose,frame=new T.Matrix4()){
   const position=original.clone().applyMatrix4(frame);
-  const apply=sophiaRelief(meta,{rest:original,position});
+  const {lidRegion}=head.mesh.geometry.attributes;
+  const apply=sophiaRelief(meta,{rest:original,position,lidRegion});
   apply(pose,frame);
   return position.applyMatrix4(frame.clone().invert());
 }
@@ -26,7 +27,7 @@ function distance(point,i){
 
 test('The unposed face stays in bind and the lid response stays attached through a turn',()=>{
   const back=new T.Matrix4().makeRotationFromEuler(new T.Euler(-.19,.42,.11)).setPosition(.7,1.32,-.13);
-  const pose={wide:.55,eyeYaw:12,controls:controls('R')};
+  const pose={wide:.55,eyeYaw:12,controls:controls('R'),restLids:1};
   const neutral=deform({}),front=deform(pose),turned=deform(pose,back);
   const a=new T.Vector3(),b=new T.Vector3();
   let worst=0;
@@ -60,7 +61,7 @@ test('Gaze and blink keep the lash roots and the orientation of the skin they bo
   }
   for(const eyeYaw of [-18,0,18]){
     for(const blink of [0,.25,.5,.75,1]){
-      const pose=deform({wide:.58,eyeYaw,blink,controls:{...controls('R'),...controls('L')}});
+      const pose=deform({wide:.58,eyeYaw,blink,restLids:1,controls:{...controls('R'),...controls('L')}});
       for(const i of marks)assert.ok(distance(pose,i)<.001,'detached lash '+i);
       const changed=new Set();
       for(let i=0;i<meta.teeth[0];i++)if(distance(pose,i)>.001)changed.add(i);

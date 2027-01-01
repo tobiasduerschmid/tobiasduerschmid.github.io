@@ -56,6 +56,7 @@ export function pivotingLashes(eyes,strands,chance){
       const weight=Math.min(1.,near+.44*pinch+.56*soft);
       const rest=weight?knots.map(k=>({...k})):null;
       strand.bind={C,S,fall,length:length*1000,guideC:Math.cos(lead),guideS:Math.sin(lead),
+        curl:0.6832*(1.+0.28*(2.*chance(Math.floor(out*19),72)-1.)),
         near,weight,rest,previous:0,scatter:.124*(chance(Math.round(out*32000),51)-.5)};
     }
   }
@@ -84,7 +85,8 @@ export function pivotingLashes(eyes,strands,chance){
   }
   function rotate(strand,turned,blink,at,head,skull){
     const {knots,out,side,row,bind:{C,S,fall,length}}=strand;
-    const amount=pressure[side],bind=strand.bind;
+    const amount=row?pressure[side]:Math.max(0.96,pressure[side]);
+    const bind=strand.bind;
     if(bind.rest&&bind.previous!==amount){
       for(let i=0;i<knots.length;i++)Object.assign(knots[i],bind.rest[i]);
       guideRoot(knots,bind.guideC,bind.guideS,bind.weight*amount,bind.near);
@@ -116,6 +118,13 @@ export function pivotingLashes(eyes,strands,chance){
       const open=Math.max(small*pushed,risk)*tuck*Math.max(0,pitch+pushed*(.145+.49*(1.-smooth(length,3.6,5.2))));
       turn=.91*open+roll*(turnOut-.91*open);
       turn=Math.min(turn,pitch+(.51-.28*small+.53*smooth(out,.4,.56)));
+      // Long hairs arch clear of the tarsal plate. They move in
+      // tufts and give way as the lid rolls over the cornea.
+      const free=smooth(length,3.9,6.7)*smooth(reach,.002,.0055);
+      const tuft=smooth(out,.27,.46)*(1.-smooth(out,.84,.97));
+      const aim=0.35+.42*smooth(length,4.75,7.55)+.33*bind.scatter;
+      const slack=Math.max(0.,aim-pitch+turn);
+      turn-=bind.curl*free*tuft*(1.-roll)*Math.min(slack,0.6);
     }
     turn=amount*T.MathUtils.clamp(turn,-.85,1.21);
     if(!row){
